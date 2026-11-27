@@ -23,6 +23,7 @@ type cli struct {
 	Prices    pricesCLI    `cmd:"" group:"market" help:"Manage Yahoo market prices."`
 
 	Doctor   doctorCLI   `cmd:"" group:"operations" help:"Validate local dependencies."`
+	Ingest   ingestCLI   `cmd:"" group:"operations" help:"Inspect local ingest coverage."`
 	Setup    setupCLI    `cmd:"" group:"operations" help:"Initialize application infrastructure."`
 	Status   statusCLI   `cmd:"" group:"operations" help:"Show live application status."`
 	Rebuild  rebuildCLI  `cmd:"" group:"operations" help:"Rebuild disposable state."`
@@ -47,7 +48,8 @@ type pricesOptions struct {
 }
 
 type priceStorageOptions struct {
-	Manifest string `default:"${market_manifest}" help:"Constituent manifest path." placeholder:"path"`
+	Set      *string `help:"Use a named constituent set."       placeholder:"name" xor:"price-source"`
+	Manifest *string `help:"Use a custom constituent manifest." placeholder:"path" xor:"price-source"`
 
 	Database string `default:"${market_db}" help:"Market SQLite database." placeholder:"path"`
 

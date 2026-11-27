@@ -1,13 +1,16 @@
 package market
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	marketstore "wingman.com/chopstick/internal/market/store"
+	"wingman.com/chopstick/internal/platform/ctxlog"
 )
 
 type testFetcher struct {
@@ -58,7 +61,10 @@ func (batches *testBatches) Recover(
 }
 
 func TestSyncCompletesRequestedUniverse(t *testing.T) {
-	ctx := t.Context()
+	var logs bytes.Buffer
+
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	ctx := ctxlog.WithLogger(t.Context(), logger)
 	store, security, cfg, now := testRepository(t)
 	price := marketstore.Price{
 		Date:          cfg.Through,
@@ -84,6 +90,11 @@ func TestSyncCompletesRequestedUniverse(t *testing.T) {
 
 	if fetcher.calls != 1 || summary.Pending != 0 || summary.Completed != 1 {
 		t.Fatalf("fetch calls=%d summary=%+v", fetcher.calls, summary)
+	}
+
+	if !strings.Contains(logs.String(), "fetching Yahoo market data") ||
+		!strings.Contains(logs.String(), "stored Yahoo market data") {
+		t.Errorf("per-ticker debug logs missing: %s", &logs)
 	}
 
 	items, err := store.PendingWork(

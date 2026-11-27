@@ -19,6 +19,7 @@ import (
 	marketyahoo "wingman.com/chopstick/internal/market"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/transport"
+	"wingman.com/chopstick/internal/platform/xerr"
 )
 
 const defaultUserAgent = "wingman paul@wingmen.io"
@@ -92,6 +93,11 @@ func (d commandDefaults) vars(version string) map[string]string {
 }
 
 func priceConfig(command string, options pricesOptions) (marketyahoo.Config, error) {
+	manifest, err := options.manifestPath()
+	if err != nil {
+		return marketyahoo.Config{}, err
+	}
+
 	from, err := parsePriceDate("from", options.From)
 	if err != nil {
 		return marketyahoo.Config{}, err
@@ -106,10 +112,32 @@ func priceConfig(command string, options pricesOptions) (marketyahoo.Config, err
 	}
 
 	return marketyahoo.Config{
-		Command: command, ManifestPath: options.Manifest,
+		Command: command, ManifestPath: manifest,
 		DatabasePath: options.Database, BatchDir: options.BatchDir,
 		From: from, Through: through, Tickers: normalizePriceTickers(options.Tickers),
 	}, nil
+}
+
+func (options priceStorageOptions) manifestPath() (string, error) {
+	if options.Manifest != nil {
+		return *options.Manifest, nil
+	}
+
+	if options.Set == nil {
+		return marketyahoo.DefaultManifest, nil
+	}
+
+	name := strings.TrimSpace(*options.Set)
+	if !filepath.IsLocal(name) || filepath.Base(name) != name || filepath.Ext(name) != "" {
+		return "", xerr.New(xerr.InvalidInput, "INVALID_PRICE_SET", "--set requires a constituent set name such as sp500")
+	}
+
+	path := appdata.Path("sets", name+".json")
+	if _, err := os.Stat(path); err != nil {
+		return "", &xerr.PreflightError{Title: "Price set is unavailable", Problems: []string{err.Error()}}
+	}
+
+	return path, nil
 }
 
 func parsePriceDate(name, value string) (time.Time, error) {
@@ -169,6 +197,11 @@ func (c *pricesStatusCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 }
 
 func (c *pricesRepairCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	manifest, err := c.manifestPath()
+	if err != nil {
+		return err
+	}
+
 	from, err := parsePriceDate("from", c.From)
 	if err != nil {
 		return err
@@ -180,7 +213,7 @@ func (c *pricesRepairCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 	}
 
 	return runPrices(ctx, runtime, marketyahoo.Config{
-		Command: "repair", ManifestPath: c.Manifest,
+		Command: "repair", ManifestPath: manifest,
 		DatabasePath: c.Database, BatchDir: c.BatchDir,
 		From: from, Through: through, Tickers: normalizePriceTickers(c.Tickers),
 	})

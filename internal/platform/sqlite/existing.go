@@ -17,9 +17,14 @@ func ExistingDSN(path, options string) (string, error) {
 	return existingDSN(path, "mode=rw&"+strings.TrimPrefix(options, "?"))
 }
 
+// ReadOnlyDSN opens an existing database without allowing writes.
+func ReadOnlyDSN(path string) (string, error) {
+	return existingDSN(path, "mode=ro&_busy_timeout=5000")
+}
+
 // InspectSchema reads the schema version without opening a writer connection.
 func InspectSchema(ctx context.Context, path string, want int) error {
-	dsn, err := existingDSN(path, "mode=ro&_busy_timeout=5000")
+	dsn, err := ReadOnlyDSN(path)
 	if err != nil {
 		return err
 	}

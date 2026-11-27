@@ -208,7 +208,7 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 				summary.Prices += len(recovered.Prices)
 				summary.Actions += len(recovered.Actions)
 
-				ctxlog.FromContext(ctx).Info(
+				ctxlog.FromContext(ctx).Debug(
 					"recovered market data from retained CSV batches",
 					"ticker", item.Security.Symbol,
 					"through", recovered.Through.Format(time.DateOnly),
@@ -292,7 +292,7 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 		summary.Prices += len(result.Prices)
 		summary.Actions += len(result.Actions)
 
-		ctxlog.FromContext(ctx).Info(
+		ctxlog.FromContext(ctx).Debug(
 			"stored Yahoo market data",
 			"ticker", item.Security.Symbol,
 			"work_type", item.Kind,
@@ -469,7 +469,7 @@ func calendarDate(value time.Time) time.Time {
 }
 
 func (runner syncRunner) fetch(ctx context.Context, item marketstore.WorkItem) (fetchResult, error) {
-	ctxlog.FromContext(ctx).Info(
+	ctxlog.FromContext(ctx).Debug(
 		"fetching Yahoo market data",
 		"ticker", item.Security.Symbol,
 		"work_type", item.Kind,

@@ -94,6 +94,11 @@ func TestKongParsesCommandHierarchy(t *testing.T) {
 			command: "index status",
 		},
 		{
+			name:    "ingest status",
+			args:    []string{"ingest", "status"},
+			command: "ingest status",
+		},
+		{
 			name:    "default ownership backfill",
 			args:    []string{"ownership", "-f", "4", "--noop"},
 			command: "ownership backfill",
@@ -242,22 +247,22 @@ func TestKongParsesPriceCommands(t *testing.T) {
 		{
 			name: "fetch", command: "prices fetch",
 			args: []string{
-				"prices", "fetch", "--ticker", "msft", "--ticker", "aapl",
+				"prices", "fetch", "--set", "sp500", "--ticker", "msft", "--ticker", "aapl",
 				"--max-symbols", "2", "--max-duration", "30s",
 			},
 		},
 		{
 			name: "sync", command: "prices sync",
-			args: []string{"prices", "sync", "--sync-timeout", "4h"},
+			args: []string{"prices", "sync", "--set", "sp500", "--sync-timeout", "4h"},
 		},
 		{
 			name: "status", command: "prices status",
-			args: []string{"prices", "status", "--to", "2026-11-03"},
+			args: []string{"prices", "status", "--set", "sp500", "--to", "2026-11-03"},
 		},
 		{
 			name: "repair", command: "prices repair",
 			args: []string{
-				"prices", "repair", "--ticker", "MSFT",
+				"prices", "repair", "--set", "sp500", "--ticker", "MSFT",
 				"--from", "2026-10-01", "--to", "2026-10-31",
 			},
 		},
@@ -290,6 +295,48 @@ func TestKongParsesPriceCommands(t *testing.T) {
 				t.Fatalf("unexpected price fetch: %+v", model.Prices.Fetch)
 			}
 		})
+	}
+}
+
+func TestPriceSetManifest(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CHOPSTICK_DATA_DIR", root)
+	manifest := filepath.Join(root, "sets", "sp500.json")
+
+	if err := os.Mkdir(filepath.Dir(manifest), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(manifest, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		flags []string
+		want  string
+	}{
+		{nil, "golden/us-gaap.json"},
+		{[]string{"--manifest", "custom.json"}, "custom.json"},
+		{[]string{"--set", "sp500"}, manifest},
+		{[]string{"--set", "sp500", "--manifest", "custom.json"}, ""},
+		{[]string{"--set", "../sp500"}, ""},
+		{[]string{"--set", "missing"}, ""},
+	} {
+		var model cli
+
+		parser, err := newParser(&model, testDefaults())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var got string
+		if _, err = parser.Parse(append([]string{"prices", "status"}, test.flags...)); err == nil {
+			got, err = model.Prices.Status.manifestPath()
+		}
+
+		if got != test.want || (err != nil) != (test.want == "") {
+			t.Errorf("flags %v resolved to %q with error %v, want %q", test.flags, got, err, test.want)
+		}
 	}
 }
 

@@ -150,6 +150,11 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 		t.Fatalf("output = %q", output.String())
 	}
 
+	if strings.Contains(output.String(), "fetching Yahoo market data") ||
+		strings.Contains(output.String(), "stored Yahoo market data") {
+		t.Errorf("per-ticker logging at info level: %s", output.String())
+	}
+
 	batchPath := filepath.Join(
 		root, "batches", "MSFT", "bootstrap_2020-01-01_2026-10-23.csv",
 	)

@@ -14,11 +14,27 @@ Use the same `--database` and `--batch-dir` flags for setup and sync when you
 keep a separate database or batch directory. Market setup requires no NATS
 connection.
 
+Use `--set` to select one named set for any `prices` command:
+
+```bash
+./bin/chop prices status --set sp500
+./bin/chop prices sync --set sp500
+```
+
+`--set sp500` reads `sets/sp500.json` under the data root (`data` by default).
+Use `--manifest PATH` for a custom file. Choose one of these flags per run.
+
 `sync` works through the manifest and exits when it runs out of eligible work.
 Its summary reports how many requests were attempted, how many failed, and
 how many symbols remain pending. Individual ticker failures still allow a
 successful exit. Schedule the next invocation externally to resume pending
 work.
+
+Run `chop ingest status` for a read-only overview of Yahoo price freshness and
+current-quarter EDGAR filing coverage. It works from local data with `chopd`,
+NATS, and the gateway stopped. The price section estimates missing symbol-days
+over the latest 10 weekdays. Exchange holidays and security-specific closures
+can appear as gaps. Use `chop --log debug prices sync` for per-ticker logs.
 
 Downloaded price series fail closed when Yahoo returns duplicate, unordered,
 stale, or suspiciously discontinuous observations. Failed coverage validation
