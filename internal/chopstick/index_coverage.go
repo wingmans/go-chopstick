@@ -22,11 +22,19 @@ type IndexCoverage struct {
 	LatestFiling  time.Time
 	Indexed       int
 	Downloaded    int
+	Filings       []IndexedFiling
+}
+
+// IndexedFiling records whether the raw file for an index entry is present.
+type IndexedFiling struct {
+	sec.EdgarIndex
+
+	Downloaded bool
 }
 
 // InspectIndexCoverage compares the master index with the local filing cache
 // using the same filing selection as startup reconciliation.
-func InspectIndexCoverage(ctx context.Context, config Config, now time.Time) (IndexCoverage, error) {
+func InspectIndexCoverage(ctx context.Context, config Config, now time.Time, includeFilings bool) (IndexCoverage, error) {
 	if config.SetName == "" || len(config.CIKs) == 0 {
 		return IndexCoverage{}, errors.New("EDGAR_SET must select a nonempty constituent set")
 	}
@@ -99,6 +107,10 @@ func InspectIndexCoverage(ctx context.Context, config Config, now time.Time) (In
 		result.Indexed++
 		if present {
 			result.Downloaded++
+		}
+
+		if includeFilings {
+			result.Filings = append(result.Filings, IndexedFiling{EdgarIndex: record, Downloaded: present})
 		}
 	}
 }

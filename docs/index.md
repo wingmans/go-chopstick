@@ -128,6 +128,13 @@ freshness, durably imported quarters, the last committed import, and an active
 import. Inspecting files directly is a troubleshooting technique, not the
 normal management interface.
 
+Use `chop ingest status` to check how many raw filings are present or missing
+for the current quarter, configured set, and automatic forms. Add `--verbose`
+for details and choose `--filings missing`, `--filings downloaded`, or
+`--filings all` to list individual filings. Use `--set sp500` to select that
+set for both EDGAR and Yahoo prices. Check the latest indexed filing date
+before interpreting a zero missing count.
+
 The full local master contains every quarterly TSV currently present in the
 local cache. It does not require the complete SEC history. A development
 instance can deliberately retain only three or four years:
