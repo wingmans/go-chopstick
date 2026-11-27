@@ -1,4 +1,4 @@
-package market
+package prices
 
 import (
 	"os"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	marketstore "wingman.com/chopstick/internal/market/store"
+	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
 func TestCSVBatchStoreRoundTrip(t *testing.T) {
@@ -16,15 +16,15 @@ func TestCSVBatchStoreRoundTrip(t *testing.T) {
 		t.Fatalf("create CSV batch store: %v", err)
 	}
 
-	item := marketstore.WorkItem{
-		Security: marketstore.Security{
+	item := pricestore.WorkItem{
+		Security: pricestore.Security{
 			CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft",
 		},
-		Kind:    marketstore.WorkBootstrap,
+		Kind:    pricestore.WorkBootstrap,
 		From:    mustDate(t, "2024-01-01"),
 		Through: mustDate(t, "2024-12-31"),
 	}
-	prices := []marketstore.Price{
+	prices := []pricestore.Price{
 		{
 			Date:          mustDate(t, "2024-01-02"),
 			Open:          new(10.25),
@@ -37,7 +37,7 @@ func TestCSVBatchStoreRoundTrip(t *testing.T) {
 			AdjustedClose: 10,
 		},
 	}
-	actions := []marketstore.CorporateAction{
+	actions := []pricestore.CorporateAction{
 		{
 			SourceID: "dividend:1",
 			Date:     mustDate(t, "2024-02-14"),
@@ -96,16 +96,16 @@ func TestCSVBatchStoreRejectsWrongIdentity(t *testing.T) {
 		t.Fatalf("create CSV batch store: %v", err)
 	}
 
-	item := marketstore.WorkItem{
-		Security: marketstore.Security{
+	item := pricestore.WorkItem{
+		Security: pricestore.Security{
 			CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft",
 		},
-		Kind:    marketstore.WorkIncremental,
+		Kind:    pricestore.WorkIncremental,
 		From:    mustDate(t, "2024-01-02"),
 		Through: mustDate(t, "2024-01-02"),
 	}
 
-	path, err := store.Write(t.Context(), item, []marketstore.Price{{
+	path, err := store.Write(t.Context(), item, []pricestore.Price{{
 		Date:          item.From,
 		Open:          new(10.0),
 		Close:         11,
@@ -130,23 +130,23 @@ func TestCSVBatchStoreRecoversContiguousPrefix(t *testing.T) {
 		t.Fatalf("create CSV batch store: %v", err)
 	}
 
-	security := marketstore.Security{
+	security := pricestore.Security{
 		CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft",
 	}
-	bootstrap := marketstore.WorkItem{
+	bootstrap := pricestore.WorkItem{
 		Security: security,
-		Kind:     marketstore.WorkBootstrap,
+		Kind:     pricestore.WorkBootstrap,
 		From:     mustDate(t, "2026-01-01"),
 		Through:  mustDate(t, "2026-01-02"),
 	}
-	incremental := marketstore.WorkItem{
+	incremental := pricestore.WorkItem{
 		Security: security,
-		Kind:     marketstore.WorkIncremental,
+		Kind:     pricestore.WorkIncremental,
 		From:     mustDate(t, "2026-01-02"),
 		Through:  mustDate(t, "2026-01-05"),
 	}
 
-	if _, err := store.Write(t.Context(), bootstrap, []marketstore.Price{{
+	if _, err := store.Write(t.Context(), bootstrap, []pricestore.Price{{
 		Date:          bootstrap.Through,
 		Open:          new(10.0),
 		Close:         11,
@@ -155,7 +155,7 @@ func TestCSVBatchStoreRecoversContiguousPrefix(t *testing.T) {
 		t.Fatalf("write bootstrap: %v", err)
 	}
 
-	if _, err := store.Write(t.Context(), incremental, []marketstore.Price{{
+	if _, err := store.Write(t.Context(), incremental, []pricestore.Price{{
 		Date:          incremental.Through,
 		Open:          new(12.0),
 		Close:         13,

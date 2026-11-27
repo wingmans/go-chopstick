@@ -18,12 +18,12 @@ sql:
           feed_url: FeedURL
   - name: market
     engine: sqlite
-    schema: internal/market/store/sql/schema.sql
-    queries: internal/market/store/sql/queries.sql
+    schema: internal/prices/store/sql/schema.sql
+    queries: internal/prices/store/sql/queries.sql
     gen:
       go:
         package: dbgen
-        out: internal/market/store/dbgen
+        out: internal/prices/store/dbgen
         sql_package: database/sql
         emit_empty_slices: true
         emit_prepared_queries: true

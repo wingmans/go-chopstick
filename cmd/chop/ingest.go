@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"wingman.com/chopstick/internal/chopstick"
-	"wingman.com/chopstick/internal/market"
+	"wingman.com/chopstick/internal/prices"
 )
 
 type ingestCLI struct {
@@ -42,21 +42,21 @@ func (c *ingestStatusCLI) printStatus(ctx context.Context, out io.Writer, now ti
 		fmt.Fprintln(out)
 	}
 
-	prices, priceErr := market.InspectFreshness(ctx, manifest, c.MarketDB, now)
+	freshness, priceErr := prices.InspectFreshness(ctx, manifest, c.MarketDB, now)
 	switch {
 	case priceErr != nil:
 		fmt.Fprintf(out, "Yahoo prices unavailable: %v\n", priceErr)
 	case verbose:
-		fmt.Fprintf(out, "Yahoo prices (%s)\n", prices.Manifest)
-		fmt.Fprintf(out, "  Target %s, latest stored %s\n", prices.Target, cmp.Or(prices.Latest, "none"))
+		fmt.Fprintf(out, "Yahoo prices (%s)\n", freshness.Manifest)
+		fmt.Fprintf(out, "  Target %s, latest stored %s\n", freshness.Target, cmp.Or(freshness.Latest, "none"))
 		fmt.Fprintf(out, "  Symbols: %d current, %d behind, %d without observations\n",
-			prices.Current, prices.Behind, prices.NoObservations)
+			freshness.Current, freshness.Behind, freshness.NoObservations)
 		fmt.Fprintf(out, "  Possible gaps: %d symbol-days (%s through %s, weekday estimate)\n",
-			prices.PossibleGaps, prices.GapStart, prices.Target)
+			freshness.PossibleGaps, freshness.GapStart, freshness.Target)
 	default:
 		fmt.Fprintf(out, "Yahoo prices (%s):\n  Latest %s\n  Weekday target %s\n"+
 			"  Current %d\n  Behind %d\n  Without observations %d\n",
-			prices.Manifest, cmp.Or(prices.Latest, "none"), prices.Target, prices.Current, prices.Behind, prices.NoObservations)
+			freshness.Manifest, cmp.Or(freshness.Latest, "none"), freshness.Target, freshness.Current, freshness.Behind, freshness.NoObservations)
 	}
 
 	fmt.Fprintln(out)

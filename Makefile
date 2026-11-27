@@ -53,11 +53,9 @@ generate:
 
 build: generate
 	mkdir -p $(BIN_DIR)
-	go build -o $(BIN_DIR)/ecb-fx ./cmd/ingest/ecb
 	go build -o $(BIN_DIR)/chop ./cmd/chop
 	go build -o $(BIN_DIR)/chopd ./cmd/chopd
 	go build -o $(BIN_DIR)/constituents ./cmd/ingest/constituents
-	go build -o $(BIN_DIR)/yahoo-prices ./cmd/ingest/yahoo
 
 setup: build
 	$(MAKE) nats-start

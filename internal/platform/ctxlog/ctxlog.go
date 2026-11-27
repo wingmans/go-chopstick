@@ -3,6 +3,7 @@ package ctxlog
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"os"
 	"strings"
@@ -16,6 +17,7 @@ type Option func(*options)
 
 type options struct {
 	levelOverride *string
+	output        io.Writer
 }
 
 func LoggerKey() loggerKeyType {
@@ -23,7 +25,7 @@ func LoggerKey() loggerKeyType {
 }
 
 func New(opts ...Option) *slog.Logger {
-	o := &options{levelOverride: nil}
+	o := &options{output: os.Stdout}
 
 	for _, opt := range opts {
 		opt(o)
@@ -37,7 +39,7 @@ func New(opts ...Option) *slog.Logger {
 		level = parseLogLevel(raw)
 	}
 
-	return slog.New(tint.NewTextHandler(os.Stdout, tintOptions(level)))
+	return slog.New(tint.NewTextHandler(o.output, tintOptions(level)))
 }
 
 func NewLoggerFromEnv() *slog.Logger {
@@ -82,6 +84,11 @@ func WithLevelOverride(lvl string) Option {
 	return func(o *options) {
 		o.levelOverride = &lvl
 	}
+}
+
+// WithOutput sends logs to the given writer instead of stdout.
+func WithOutput(output io.Writer) Option {
+	return func(o *options) { o.output = output }
 }
 
 func WithLogger(ctx context.Context, logger *slog.Logger) context.Context {

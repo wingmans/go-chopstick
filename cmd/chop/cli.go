@@ -1,10 +1,6 @@
 package main
 
-import (
-	"time"
-
-	"github.com/alecthomas/kong"
-)
+import "github.com/alecthomas/kong"
 
 type cli struct {
 	loggingCLI `embed:""`
@@ -21,6 +17,7 @@ type cli struct {
 	Artifacts artifactsCLI `cmd:"" group:"data"   help:"Inspect filing artifacts."`
 	Taxonomy  taxonomyCLI  `cmd:"" group:"data"   help:"Inspect taxonomy coverage."`
 	Prices    pricesCLI    `cmd:"" group:"market" help:"Manage Yahoo market prices."`
+	Forex     forexCLI     `cmd:"" group:"market" help:"Manage ECB exchange rates."`
 
 	Doctor   doctorCLI   `cmd:"" group:"operations" help:"Validate local dependencies."`
 	Ingest   ingestCLI   `cmd:"" group:"operations" help:"Inspect local ingest coverage."`
@@ -28,64 +25,6 @@ type cli struct {
 	Status   statusCLI   `cmd:"" group:"operations" help:"Show live application status."`
 	Rebuild  rebuildCLI  `cmd:"" group:"operations" help:"Rebuild disposable state."`
 	Failures failuresCLI `cmd:"" group:"operations" help:"Inspect and retry failures."`
-}
-
-type pricesCLI struct {
-	Fetch  pricesFetchCLI  `cmd:"" help:"Fetch a bounded batch of pending prices."`
-	Sync   pricesSyncCLI   `cmd:"" help:"Synchronize eligible prices through a date, then exit."`
-	Status pricesStatusCLI `cmd:"" help:"Show pending Yahoo price work."`
-	Repair pricesRepairCLI `cmd:"" help:"Queue a price range for repair."`
-}
-
-type pricesOptions struct {
-	priceStorageOptions `embed:""`
-
-	From string `default:"1900-01-01" help:"First calendar date (YYYY-MM-DD)." placeholder:"date"`
-
-	To string `help:"Last calendar date (YYYY-MM-DD); default is latest complete market date." placeholder:"date"`
-
-	Tickers []string `help:"Limit work to this ticker; repeatable." name:"ticker" placeholder:"symbol" short:"t"`
-}
-
-type priceStorageOptions struct {
-	Set      *string `help:"Use a named constituent set."       placeholder:"name" xor:"price-source"`
-	Manifest *string `help:"Use a custom constituent manifest." placeholder:"path" xor:"price-source"`
-
-	Database string `default:"${market_db}" help:"Market SQLite database." placeholder:"path"`
-
-	BatchDir string `default:"${market_batch_dir}" help:"Retained Yahoo CSV batch directory." name:"batch-dir" placeholder:"path"`
-}
-
-type priceBatchOptions struct {
-	MaxSymbols int `default:"25" help:"Maximum symbols to attempt; zero disables the limit." name:"max-symbols" placeholder:"count"`
-
-	MaxDuration time.Duration `help:"Stop starting work after this duration; zero disables the limit." name:"max-duration" placeholder:"duration"`
-}
-
-type pricesFetchCLI struct {
-	pricesOptions     `embed:""`
-	priceBatchOptions `embed:""`
-}
-
-type pricesSyncCLI struct {
-	pricesOptions     `embed:""`
-	priceBatchOptions `embed:""`
-
-	SyncTimeout time.Duration `default:"2h" help:"Maximum duration of the synchronization." name:"sync-timeout" placeholder:"duration"`
-}
-
-type pricesStatusCLI struct {
-	pricesOptions `embed:""`
-}
-
-type pricesRepairCLI struct {
-	priceStorageOptions `embed:""`
-
-	From string `help:"First calendar date (YYYY-MM-DD)." placeholder:"date" required:""`
-
-	To string `help:"Last calendar date (YYYY-MM-DD)." placeholder:"date" required:""`
-
-	Tickers []string `help:"Repair this ticker; repeatable." name:"ticker" placeholder:"symbol" required:"" short:"t"`
 }
 
 type loggingCLI struct {

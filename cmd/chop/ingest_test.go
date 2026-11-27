@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/market"
-	marketstore "wingman.com/chopstick/internal/market/store"
 	"wingman.com/chopstick/internal/platform/appdata"
+	"wingman.com/chopstick/internal/prices"
+	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
 func TestIngestStatusReadsLocalCoverage(t *testing.T) {
@@ -207,33 +207,33 @@ func seedIngestPrices(t *testing.T, path string, friday time.Time) {
 	t.Helper()
 	ctx := t.Context()
 
-	store, err := marketstore.Open(ctx, path)
+	store, err := pricestore.Open(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	defer func() { _ = store.Close() }()
 
-	securities := []marketstore.Security{
+	securities := []pricestore.Security{
 		{CIK: "0000000001", Symbol: "AAA", Name: "Current"},
 		{CIK: "0000000001", Symbol: "BBB", Name: "Behind"},
 	}
-	if err := store.RegisterSecurities(ctx, market.Provider, securities, friday); err != nil {
+	if err := store.RegisterSecurities(ctx, prices.Provider, securities, friday); err != nil {
 		t.Fatal(err)
 	}
 
 	wednesday := friday.AddDate(0, 0, -2)
 
-	prices := [][]marketstore.Price{
+	observations := [][]pricestore.Price{
 		{{Date: wednesday, Close: 1, AdjustedClose: 1}, {Date: friday, Close: 2, AdjustedClose: 2}},
 		{{Date: friday.AddDate(0, 0, -1), Close: 1, AdjustedClose: 1}},
 	}
 	for index, security := range securities {
-		item := marketstore.WorkItem{
-			Provider: market.Provider, Security: security, Kind: marketstore.WorkBootstrap,
+		item := pricestore.WorkItem{
+			Provider: prices.Provider, Security: security, Kind: pricestore.WorkBootstrap,
 			From: wednesday, Through: friday,
 		}
-		if _, err := store.Save(ctx, item, prices[index], nil, friday); err != nil {
+		if _, err := store.Save(ctx, item, observations[index], nil, friday); err != nil {
 			t.Fatal(err)
 		}
 	}

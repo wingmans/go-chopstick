@@ -1,4 +1,4 @@
-package market
+package prices
 
 import (
 	"bytes"
@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	marketstore "wingman.com/chopstick/internal/market/store"
 	"wingman.com/chopstick/internal/platform/ctxlog"
+	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
 type testFetcher struct {
@@ -36,9 +36,9 @@ type testBatches struct {
 
 func (batches *testBatches) Write(
 	_ context.Context,
-	_ marketstore.WorkItem,
-	prices []marketstore.Price,
-	actions []marketstore.CorporateAction,
+	_ pricestore.WorkItem,
+	prices []pricestore.Price,
+	actions []pricestore.CorporateAction,
 ) (string, error) {
 	batches.result = fetchResult{Prices: prices, Actions: actions}
 
@@ -47,15 +47,15 @@ func (batches *testBatches) Write(
 
 func (batches *testBatches) Read(
 	_ context.Context,
-	_ marketstore.WorkItem,
+	_ pricestore.WorkItem,
 	_ string,
-) ([]marketstore.Price, []marketstore.CorporateAction, error) {
+) ([]pricestore.Price, []pricestore.CorporateAction, error) {
 	return batches.result.Prices, batches.result.Actions, nil
 }
 
 func (batches *testBatches) Recover(
 	_ context.Context,
-	_ marketstore.WorkItem,
+	_ pricestore.WorkItem,
 ) (batchRecovery, error) {
 	return batches.recovery, nil
 }
@@ -66,14 +66,14 @@ func TestSyncCompletesRequestedUniverse(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	ctx := ctxlog.WithLogger(t.Context(), logger)
 	store, security, cfg, now := testRepository(t)
-	price := marketstore.Price{
+	price := pricestore.Price{
 		Date:          cfg.Through,
 		Open:          new(10.0),
 		Close:         11,
 		AdjustedClose: 9,
 	}
 	fetcher := &testFetcher{result: fetchResult{
-		Prices: []marketstore.Price{price},
+		Prices: []pricestore.Price{price},
 	}}
 
 	runner := syncRunner{
@@ -100,7 +100,7 @@ func TestSyncCompletesRequestedUniverse(t *testing.T) {
 	items, err := store.PendingWork(
 		ctx,
 		cfg.Provider,
-		[]marketstore.Security{security},
+		[]pricestore.Security{security},
 		cfg.BootstrapFrom,
 		cfg.Through,
 	)
@@ -139,7 +139,7 @@ func TestSyncRecoversCSVBeforeFetching(t *testing.T) {
 	batches := &testBatches{recovery: batchRecovery{
 		From:    cfg.BootstrapFrom,
 		Through: cfg.Through,
-		Prices: []marketstore.Price{{
+		Prices: []pricestore.Price{{
 			Date:          cfg.Through,
 			Open:          new(10.0),
 			Close:         11,
@@ -168,7 +168,7 @@ func TestSyncRecoversCSVBeforeFetching(t *testing.T) {
 func TestRunBatchRejectsSuspiciousPriceGap(t *testing.T) {
 	store, security, cfg, now := testRepository(t)
 	fetcher := &testFetcher{result: fetchResult{
-		Prices: []marketstore.Price{
+		Prices: []pricestore.Price{
 			testPrice(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)),
 			testPrice(cfg.Through),
 		},
@@ -195,7 +195,7 @@ func TestRunBatchRejectsSuspiciousPriceGap(t *testing.T) {
 	}
 
 	items, err := store.PendingWork(
-		t.Context(), cfg.Provider, []marketstore.Security{security},
+		t.Context(), cfg.Provider, []pricestore.Security{security},
 		cfg.BootstrapFrom, cfg.Through,
 	)
 	if err != nil {
@@ -210,21 +210,21 @@ func TestRunBatchRejectsSuspiciousPriceGap(t *testing.T) {
 
 func TestValidateFetchedPrices(t *testing.T) {
 	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	item := marketstore.WorkItem{
-		Kind:     marketstore.WorkIncremental,
+	item := pricestore.WorkItem{
+		Kind:     pricestore.WorkIncremental,
 		From:     from,
 		Through:  from.AddDate(0, 0, 20),
-		Security: marketstore.Security{Symbol: "AAPL"},
+		Security: pricestore.Security{Symbol: "AAPL"},
 	}
 
 	tests := []struct {
 		name    string
-		prices  []marketstore.Price
+		prices  []pricestore.Price
 		wantErr string
 	}{
 		{
 			name: "continuous",
-			prices: []marketstore.Price{
+			prices: []pricestore.Price{
 				testPrice(from.AddDate(0, 0, 2)),
 				testPrice(from.AddDate(0, 0, 6)),
 				testPrice(from.AddDate(0, 0, 13)),
@@ -233,7 +233,7 @@ func TestValidateFetchedPrices(t *testing.T) {
 		},
 		{
 			name: "missing middle",
-			prices: []marketstore.Price{
+			prices: []pricestore.Price{
 				testPrice(from),
 				testPrice(from.AddDate(0, 0, 8)),
 				testPrice(from.AddDate(0, 0, 20)),
@@ -242,7 +242,7 @@ func TestValidateFetchedPrices(t *testing.T) {
 		},
 		{
 			name: "stale tail",
-			prices: []marketstore.Price{
+			prices: []pricestore.Price{
 				testPrice(from),
 				testPrice(from.AddDate(0, 0, 7)),
 			},
@@ -250,7 +250,7 @@ func TestValidateFetchedPrices(t *testing.T) {
 		},
 		{
 			name: "skipped incremental start",
-			prices: []marketstore.Price{
+			prices: []pricestore.Price{
 				testPrice(from.AddDate(0, 0, 8)),
 				testPrice(from.AddDate(0, 0, 15)),
 				testPrice(from.AddDate(0, 0, 20)),
@@ -259,7 +259,7 @@ func TestValidateFetchedPrices(t *testing.T) {
 		},
 		{
 			name: "unordered",
-			prices: []marketstore.Price{
+			prices: []pricestore.Price{
 				testPrice(from),
 				testPrice(from),
 				testPrice(from.AddDate(0, 0, 20)),
@@ -283,18 +283,18 @@ func TestValidateFetchedPrices(t *testing.T) {
 	}
 }
 
-func testPrice(date time.Time) marketstore.Price {
-	return marketstore.Price{
+func testPrice(date time.Time) pricestore.Price {
+	return pricestore.Price{
 		Date: date, Open: new(10.0), Close: 11, AdjustedClose: 9,
 	}
 }
 
 func testRepository(
 	t *testing.T,
-) (*marketstore.Store, marketstore.Security, syncConfig, time.Time) {
+) (*pricestore.Store, pricestore.Security, syncConfig, time.Time) {
 	t.Helper()
 
-	store, err := marketstore.Open(
+	store, err := pricestore.Open(
 		t.Context(),
 		filepath.Join(t.TempDir(), "market.db"),
 	)
@@ -305,14 +305,14 @@ func testRepository(
 	t.Cleanup(func() { _ = store.Close() })
 
 	now := time.Date(2026, 10, 26, 21, 0, 0, 0, time.UTC)
-	security := marketstore.Security{
+	security := pricestore.Security{
 		CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft",
 	}
 
 	if err := store.RegisterSecurities(
 		t.Context(),
 		"yahoo",
-		[]marketstore.Security{security},
+		[]pricestore.Security{security},
 		now,
 	); err != nil {
 		t.Fatalf("register security: %v", err)
@@ -320,7 +320,7 @@ func testRepository(
 
 	return store, security, syncConfig{
 		Provider:      "yahoo",
-		Securities:    []marketstore.Security{security},
+		Securities:    []pricestore.Security{security},
 		BootstrapFrom: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 		Through:       time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC),
 		MaxItems:      25,

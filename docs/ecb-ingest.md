@@ -1,42 +1,86 @@
-# go-ecb
+# ECB forex ingest
 
-`go-ecb` fetches exchange-rate time series from the European Central Bank
-(ECB) Data API and writes them to standard output as text, JSON, or CSV.
+`chop forex` synchronizes daily rates from the European Central Bank (ECB)
+Data API to `data/forex.db`. `chop forex export` downloads rates as text,
+JSON, or CSV.
 
 ## Requirements
 
 - Go 1.24 or newer
-- Internet access to the ECB Data API
+- A running outbound gateway for synchronization and exports
 
-## Quick Start
+## Synchronization and freshness
+
+```bash
+make gateway-start
+./bin/chop forex status
+./bin/chop forex sync --currency USD
+./bin/chop forex status --currency USD --verbose
+```
+
+`sync` reads one currency pair (USD/EUR by default). It restores rates from
+retained ECB XML, then requests only spans still missing from SQLite. It
+keeps the original XML under `data/cache/forex/ecb`, by pair and request
+range, before committing the observations to SQLite. Requests span at most
+one year. Each successful request is saved, so rerunning a backfill
+resumes from the remaining gaps. Use `--cache-dir` to select a different
+cache.
+
+Replay retained XML without contacting ECB:
+
+```bash
+./bin/chop forex reprocess --currency USD
+```
+
+Replay uses all retained dates for that pair by default. `--from` and `--to`
+limit the replay. Rates stored before XML retention have no raw file to
+replay.
+
+`status` lists stored currency pairs, each pair's earliest and latest dates,
+and its observation count. Use `--currency` or `--currency-denom` to filter
+the list. The command reads locally without creating the database or
+contacting ECB.
+
+`sync` and `status` default to a month through the latest publication day
+expected after 16:00 Frankfurt time. Use `--from` and `--to` to override
+the window.
+The `weekday gaps checked` line shows the window used for `possible gaps`.
+The dates and `stored` count beneath each pair cover its full history
+in the database. Gap checks exclude weekends and TARGET closing days from
+1999 onward. `--verbose` lists the gap dates and enables debug logging. Use
+`--database` to select another file, or `CHOPSTICK_DATA_DIR` to change the
+default data root.
+
+## Export
 
 Run with the default daily USD-to-EUR series:
 
 ```bash
-go run ./cmd/ingest/ecb
+go run ./cmd/chop forex export
 ```
 
 Build a local executable:
 
 ```bash
 make build
-./bin/ecb-fx
+./bin/chop forex export
 ```
 
 ## Inputs
 
-The command accepts flags and environment variables. A flag takes precedence
-over its environment variable.
+The defaults below apply to exports. A flag takes precedence over its
+environment variable. `--start` and `-d` are aliases for `--from`, and
+`--end` is an alias for `--to`.
 
 | Flag | Environment variable | Default | Description |
 | --- | --- | --- | --- |
 | `-c`, `--currency` | `ECB_CURRENCY` | `USD` | Currency to convert |
 | `-n`, `--currency-denom` | `ECB_CURRENCY_DENOM` | `EUR` | Denomination currency |
-| `-s`, `--start` | `ECB_START_PERIOD` | One month ago | First observation date, `YYYY-MM-DD` |
-| `-e`, `--end` | `ECB_END_PERIOD` | Today | Last observation date, `YYYY-MM-DD` |
+| `-s`, `--from` | `ECB_START_PERIOD` | One month ago | First observation date, `YYYY-MM-DD` |
+| `-e`, `--to` | `ECB_END_PERIOD` | Today | Last observation date, `YYYY-MM-DD` |
 | `-o`, `--output` | `ECB_OUTPUT` | `text` | Output format: `text`, `json`, or `csv` |
 
-The ECB dataset is fixed to `EXR`, and requests use a fixed 10-second timeout.
+The ECB dataset is fixed to `EXR`, and requests use a 30-second timeout.
 
 Use `-h` or `--help` to print the command syntax and available options.
 
@@ -75,8 +119,6 @@ download to one filer. The default SEC user-agent is `wingman paul@wingmen.io`;
 set `EDGAR_USER_AGENT` to override it. Set `EDGAR_BASE_URL` to override the SEC
 Archives base URL.
 
-The `-end` flag is optional. When omitted, it defaults to the current date.
-
 Common currency codes:
 
 | Currency | Code |
@@ -91,11 +133,11 @@ Common currency codes:
 Examples:
 
 ```bash
-go run ./cmd/ingest/ecb \
-  -currency GBP \
-  -currency-denom EUR \
-  -start 2025-01-01 \
-  -end 2025-01-31
+go run ./cmd/chop forex export \
+  --currency GBP \
+  --currency-denom EUR \
+  --from 2025-01-01 \
+  --to 2025-01-31
 ```
 
 Using environment variables:
@@ -106,18 +148,18 @@ export ECB_CURRENCY_DENOM="EUR"
 export ECB_START_PERIOD="2025-01-01"
 export ECB_END_PERIOD="2025-01-31"
 export ECB_OUTPUT="json"
-go run ./cmd/ingest/ecb
+go run ./cmd/chop forex export
 ```
 
 ## Outputs
 
 Output is written to standard output, so it can be redirected or piped to
-another command.
+another command. With `--verbose`, debug logs go to standard error.
 
 ### Text
 
 ```bash
-go run ./cmd/ingest/ecb -output text
+go run ./cmd/chop forex export --output text
 ```
 
 ```text
@@ -134,7 +176,7 @@ Observations:
 ### JSON
 
 ```bash
-go run ./cmd/ingest/ecb -output json > rates.json
+go run ./cmd/chop forex export --output json > rates.json
 ```
 
 ```json
@@ -163,7 +205,7 @@ go run ./cmd/ingest/ecb -output json > rates.json
 ### CSV
 
 ```bash
-go run ./cmd/ingest/ecb -output csv > rates.csv
+go run ./cmd/chop forex export --output csv > rates.csv
 ```
 
 CSV includes the series index, observation time, value, and series metadata
@@ -228,5 +270,5 @@ go run ./cmd/chop status
 go run ./cmd/chop failures list
 ```
 
-See the [EDGAR project guide](docs/index.md) for the executable and operational
+See the [EDGAR project guide](index.md) for the executable and operational
 boundaries.

@@ -70,7 +70,12 @@ func runMain(args []string) int {
 		}
 	}
 
-	logger := ctxlog.New()
+	var loggerOptions []ctxlog.Option
+	if parsed.Command() == "forex export" {
+		loggerOptions = append(loggerOptions, ctxlog.WithOutput(os.Stderr))
+	}
+
+	logger := ctxlog.New(loggerOptions...)
 	ctx := ctxlog.WithLogger(context.Background(), logger)
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
@@ -120,6 +125,10 @@ func runCommand(parsed *kong.Context, ctx context.Context,
 func commandArgs(args []string) []string {
 	if len(args) == 0 {
 		return []string{"--help"}
+	}
+
+	if args[0] == "forex" && (len(args) == 1 || len(args) == 2 && args[1] == "-?") {
+		return []string{"forex", "--help"}
 	}
 
 	return args

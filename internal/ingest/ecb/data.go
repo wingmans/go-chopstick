@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -50,7 +51,7 @@ func (parsed *genericData) writeTextOutput(w io.Writer) error {
 		}
 
 		for _, obs := range series.Obs {
-			if _, err := fmt.Fprintf(w, "  %s = %.4f\n", observationTime(obs), obs.ObsValue.Value); err != nil {
+			if _, err := fmt.Fprintf(w, "  %s = %.4f\n", observationTime(obs), obs.Value); err != nil {
 				return err
 			}
 		}
@@ -74,7 +75,7 @@ func (parsed *genericData) writeJSONOutput(w io.Writer, dataset string) error {
 		for _, obs := range series.Obs {
 			item.Observations = append(item.Observations, jsonObs{
 				Time:  observationTime(obs),
-				Value: obs.ObsValue.Value,
+				Value: obs.Value,
 			})
 		}
 
@@ -116,7 +117,7 @@ func (parsed *genericData) writeCSVOutput(w io.Writer) error {
 			row := []string{
 				strconv.Itoa(i),
 				observationTime(obs),
-				strconv.FormatFloat(obs.ObsValue.Value, 'f', -1, 64),
+				strconv.FormatFloat(obs.Value, 'f', -1, 64),
 			}
 
 			for _, key := range keys {
@@ -162,8 +163,9 @@ type obs struct {
 		Value string `xml:"value,attr"`
 	} `xml:"ObsDimension"`
 	ObsValue struct {
-		Value float64 `xml:"value,attr"`
+		Value string `xml:"value,attr"`
 	} `xml:"ObsValue"`
+	Value float64 `xml:"-"`
 }
 
 type jsonOutput struct {
@@ -185,6 +187,32 @@ func parseGenericData(r io.Reader) (*genericData, error) {
 	var parsed genericData
 	if err := xml.NewDecoder(r).Decode(&parsed); err != nil {
 		return nil, fmt.Errorf("XML decode error: %w", err)
+	}
+
+	for index := range parsed.DataSet.Series {
+		series := &parsed.DataSet.Series[index]
+		valid := series.Obs[:0]
+
+		for _, observation := range series.Obs {
+			raw := strings.TrimSpace(observation.ObsValue.Value)
+			if raw == "" {
+				continue
+			}
+
+			value, err := strconv.ParseFloat(raw, 64)
+			if math.IsNaN(value) {
+				continue
+			}
+
+			if err != nil || value <= 0 || math.IsInf(value, 0) {
+				return nil, fmt.Errorf("invalid ECB rate %q on %s", raw, observationTime(observation))
+			}
+
+			observation.Value = value
+			valid = append(valid, observation)
+		}
+
+		series.Obs = valid
 	}
 
 	return &parsed, nil

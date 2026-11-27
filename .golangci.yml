@@ -101,6 +101,11 @@ linters:
   exclusions:
     generated: lax
     rules:
+      # GatewayPassEnv holds the environment variable name.
+      - path: '^internal/platform/outbound/client\.go$'
+        linters: [gosec]
+        text: '^G101:'
+        source: '^\s*GatewayPassEnv\s*=\s*"CHOP_OUTBOUND_GATEWAY_PASS"\s*$'
       # Tests favor explicit setup and assertions over production-sized
       # functions and complexity limits.
       - path: _test\.go$

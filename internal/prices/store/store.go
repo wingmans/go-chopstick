@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/market/store/dbgen"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingman.com/chopstick/internal/prices/store/dbgen"
 )
 
 const dateLayout = "2006-01-02"

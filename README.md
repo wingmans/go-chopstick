@@ -10,11 +10,9 @@ The repository builds two primary executables:
 - `chopd` runs ingestion, processing, and the web application.
 - `chop` is the operator and local-data command-line interface.
 
-Standalone acquisition tools remain available under `cmd/ingest`:
-
-- `constituents` builds the current constituent-set snapshot;
-- `ecb-fx` fetches ECB exchange-rate observations;
-- `yahoo-prices` updates local market prices and corporate actions.
+`chop forex` handles ECB exchange rates, and `chop prices` handles Yahoo
+prices and corporate actions. The `constituents` command builds the current
+constituent-set snapshot.
 
 ## Development
 
@@ -64,7 +62,8 @@ The main ownership rules are:
 - `internal/ingest` owns external source protocols and decoding.
 - `internal/edgar` owns filing discovery, parsing, processing, and archive
   behavior.
-- `internal/market` owns prices and corporate actions.
+- `internal/forex` owns exchange-rate sync, replay, and storage.
+- `internal/prices` owns prices and corporate actions.
 - `internal/constituents` owns the shared constituent model.
 - `internal/chopstick` composes and supervises the application.
 - `internal/chopstick/web` owns HTTP handlers, templates, assets, and viewers.

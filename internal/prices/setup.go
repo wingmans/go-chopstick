@@ -1,4 +1,4 @@
-package market
+package prices
 
 import (
 	"context"
@@ -6,10 +6,10 @@ import (
 	"os"
 	"strings"
 
-	marketstore "wingman.com/chopstick/internal/market/store"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/outbound"
 	"wingman.com/chopstick/internal/platform/xerr"
+	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
 // Setup creates local market storage without contacting NATS or Yahoo.
@@ -23,7 +23,7 @@ func Setup(ctx context.Context, database, directory string) error {
 		return fmt.Errorf("create batch directory %s: %w", batches.root, err)
 	}
 
-	store, err := marketstore.Open(ctx, database)
+	store, err := pricestore.Open(ctx, database)
 	if err != nil {
 		return fmt.Errorf("initialize market database at %s: %w", database, err)
 	}

@@ -3,6 +3,7 @@ package ecb
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -14,7 +15,7 @@ const (
 )
 
 // RequestTimeout is the fixed timeout for ECB requests.
-const RequestTimeout = 10 * time.Second
+const RequestTimeout = 30 * time.Second
 
 // Config contains the application inputs used to request ECB data.
 type Config struct {
@@ -23,6 +24,11 @@ type Config struct {
 	StartPeriod   string
 	EndPeriod     string
 	Output        string
+}
+
+// IsCurrencyCode reports whether a value is a three-letter uppercase code.
+func IsCurrencyCode(value string) bool {
+	return len(value) == 3 && strings.Trim(value, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") == ""
 }
 
 // Validate checks that the configuration contains supported values.

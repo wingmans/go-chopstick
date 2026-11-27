@@ -1,4 +1,4 @@
-package market
+package prices
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ import (
 	"time"
 
 	sourceyahoo "wingman.com/chopstick/internal/ingest/yahoo"
-	marketstore "wingman.com/chopstick/internal/market/store"
+	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
 func TestDefaultTargetDateUsesNewYorkWallClock(t *testing.T) {
@@ -64,7 +64,7 @@ func TestPriceStatusRequiresProvisionedDatabase(t *testing.T) {
 		}
 	}
 
-	store, err := marketstore.OpenExisting(t.Context(), cfg.DatabasePath)
+	store, err := pricestore.OpenExisting(t.Context(), cfg.DatabasePath)
 	if err != nil {
 		t.Fatalf("open provisioned market store: %v", err)
 	}
@@ -104,19 +104,19 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 
 	root := t.TempDir()
 
-	store, err := marketstore.Open(context.Background(), filepath.Join(root, "market.db"))
+	store, err := pricestore.Open(context.Background(), filepath.Join(root, "market.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 
 	defer func() { _ = store.Close() }()
 
-	security := marketstore.Security{
+	security := pricestore.Security{
 		CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft Corporation",
 	}
 
 	now := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
-	if err := store.RegisterSecurities(t.Context(), providerYahoo, []marketstore.Security{security}, now); err != nil {
+	if err := store.RegisterSecurities(t.Context(), providerYahoo, []pricestore.Security{security}, now); err != nil {
 		t.Fatalf("register security: %v", err)
 	}
 
@@ -140,7 +140,7 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 
 	err = executeFetch(
 		t.Context(), &output, logger, store, batches, client,
-		[]marketstore.Security{security}, cfg,
+		[]pricestore.Security{security}, cfg,
 	)
 	if err != nil {
 		t.Fatalf("execute fetch: %v\n%s", err, output.String())
@@ -163,7 +163,7 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 	}
 
 	pending, err := store.PendingWork(
-		t.Context(), providerYahoo, []marketstore.Security{security},
+		t.Context(), providerYahoo, []pricestore.Security{security},
 		cfg.from, cfg.to,
 	)
 	if err != nil {
@@ -184,13 +184,13 @@ func TestExecuteSyncReportsTickerFailureAndSucceeds(t *testing.T) {
 	ctx := t.Context()
 	root := t.TempDir()
 
-	store, err := marketstore.Open(ctx, filepath.Join(root, "market.db"))
+	store, err := pricestore.Open(ctx, filepath.Join(root, "market.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	defer func() { _ = store.Close() }()
 
-	securities := []marketstore.Security{{
+	securities := []pricestore.Security{{
 		CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft Corporation",
 	}}
 	if err := store.RegisterSecurities(ctx, providerYahoo, securities, time.Now()); err != nil {

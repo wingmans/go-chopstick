@@ -23,7 +23,7 @@ limits are:
 
 - `sec.gov` and its subdomains share one eight-request-per-second budget;
 - Yahoo Finance receives five requests per second;
-- the ECB Data API receives five requests per second;
+- the ECB Data API receives one request per second;
 - English Wikipedia receives five requests per second;
 - every other destination is rejected.
 

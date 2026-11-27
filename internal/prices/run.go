@@ -1,6 +1,6 @@
-// Package market downloads Yahoo Finance prices and corporate actions into the
+// Package prices downloads Yahoo Finance prices and corporate actions into the
 // local market-data store.
-package market
+package prices
 
 import (
 	"context"
@@ -13,9 +13,9 @@ import (
 	"time"
 
 	sourceyahoo "wingman.com/chopstick/internal/ingest/yahoo"
-	marketstore "wingman.com/chopstick/internal/market/store"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 	"wingman.com/chopstick/internal/platform/outbound"
+	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
 const (
@@ -76,7 +76,7 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 		syncTimeout: cfg.SyncTimeout,
 	}
 
-	store, err := marketstore.OpenExisting(ctx, internal.databasePath)
+	store, err := pricestore.OpenExisting(ctx, internal.databasePath)
 	if err != nil {
 		return storageError(internal, fmt.Sprintf("SQLite database at %s: %v",
 			internal.databasePath, err))
@@ -141,10 +141,10 @@ func executeFetch(
 	ctx context.Context,
 	output io.Writer,
 	logger *slog.Logger,
-	store *marketstore.Store,
+	store *pricestore.Store,
 	batches batchStore,
 	client *sourceyahoo.Client,
-	securities []marketstore.Security,
+	securities []pricestore.Security,
 	cfg config,
 ) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
@@ -187,10 +187,10 @@ func executeSync(
 	ctx context.Context,
 	output io.Writer,
 	logger *slog.Logger,
-	store *marketstore.Store,
+	store *pricestore.Store,
 	batches batchStore,
 	client *sourceyahoo.Client,
-	securities []marketstore.Security,
+	securities []pricestore.Security,
 	cfg config,
 ) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
@@ -226,8 +226,8 @@ func executeSync(
 func reportStatus(
 	ctx context.Context,
 	output io.Writer,
-	store *marketstore.Store,
-	securities []marketstore.Security,
+	store *pricestore.Store,
+	securities []pricestore.Security,
 	cfg config,
 	now time.Time,
 ) error {
@@ -272,8 +272,8 @@ func reportStatus(
 func queueRepairs(
 	ctx context.Context,
 	output io.Writer,
-	store *marketstore.Store,
-	securities []marketstore.Security,
+	store *pricestore.Store,
+	securities []pricestore.Security,
 	cfg config,
 	now time.Time,
 ) error {
@@ -295,7 +295,7 @@ func queueRepairs(
 
 func syncConfigFor(
 	cfg config,
-	securities []marketstore.Security,
+	securities []pricestore.Security,
 ) syncConfig {
 	return syncConfig{
 		Provider:      providerYahoo,
@@ -307,7 +307,7 @@ func syncConfigFor(
 	}
 }
 
-func loadSecurities(cfg config) ([]marketstore.Security, error) {
+func loadSecurities(cfg config) ([]pricestore.Security, error) {
 	manifest, err := readManifest(cfg.manifestPath)
 	if err != nil {
 		return nil, err
@@ -403,10 +403,10 @@ func validateConfig(cfg Config) error {
 	return nil
 }
 
-func marketSecurities(members []member) []marketstore.Security {
-	securities := make([]marketstore.Security, 0, len(members))
+func marketSecurities(members []member) []pricestore.Security {
+	securities := make([]pricestore.Security, 0, len(members))
 	for _, item := range members {
-		securities = append(securities, marketstore.Security{
+		securities = append(securities, pricestore.Security{
 			CIK: item.CIK, Symbol: item.Ticker, Name: item.Name,
 		})
 	}

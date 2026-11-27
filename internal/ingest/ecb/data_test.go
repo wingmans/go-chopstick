@@ -58,8 +58,8 @@ func TestParseGenericData(t *testing.T) {
 		t.Fatalf("unexpected observation time: %s", series.Obs[0].Time)
 	}
 
-	if math.Abs(series.Obs[0].ObsValue.Value-0.93) > 1e-9 {
-		t.Fatalf("unexpected observation value: %f", series.Obs[0].ObsValue.Value)
+	if math.Abs(series.Obs[0].Value-0.93) > 1e-9 {
+		t.Fatalf("unexpected observation value: %f", series.Obs[0].Value)
 	}
 }
 
@@ -81,9 +81,7 @@ func TestWriteCSVOutput(t *testing.T) {
 							ObsDimension: struct {
 								Value string `xml:"value,attr"`
 							}{Value: ""},
-							ObsValue: struct {
-								Value float64 `xml:"value,attr"`
-							}{Value: 0.93},
+							Value: 0.93,
 						},
 					},
 				},

@@ -99,6 +99,16 @@ func TestKongParsesCommandHierarchy(t *testing.T) {
 			command: "ingest status",
 		},
 		{
+			name:    "forex status",
+			args:    []string{"forex", "status", "--currency-denom", "EUR", "--verbose"},
+			command: "forex status",
+		},
+		{
+			name:    "forex sync",
+			args:    []string{"forex", "sync", "--currency", "GBP", "--from", "2026-11-20", "--to", "2026-11-24"},
+			command: "forex sync",
+		},
+		{
 			name:    "default ownership backfill",
 			args:    []string{"ownership", "-f", "4", "--noop"},
 			command: "ownership backfill",
@@ -407,6 +417,17 @@ func TestNoArgumentsSelectHelp(t *testing.T) {
 	args := commandArgs(nil)
 	if len(args) != 1 || args[0] != "--help" {
 		t.Fatalf("commandArgs(nil) = %v", args)
+	}
+}
+
+func TestForexSelectsHelpWithoutSubcommand(t *testing.T) {
+	t.Parallel()
+
+	for _, input := range [][]string{{"forex"}, {"forex", "-?"}} {
+		args := commandArgs(input)
+		if len(args) != 2 || args[0] != "forex" || args[1] != "--help" {
+			t.Errorf("commandArgs(%v) = %v", input, args)
+		}
 	}
 }
 

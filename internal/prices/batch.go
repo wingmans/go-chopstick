@@ -1,4 +1,4 @@
-package market
+package prices
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	marketstore "wingman.com/chopstick/internal/market/store"
+	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
 const (
@@ -25,8 +25,8 @@ const (
 type batchRecovery struct {
 	From    time.Time
 	Through time.Time
-	Prices  []marketstore.Price
-	Actions []marketstore.CorporateAction
+	Prices  []pricestore.Price
+	Actions []pricestore.CorporateAction
 	Paths   []string
 }
 
@@ -45,9 +45,9 @@ func newCSVBatchStore(root string) (*csvBatchStore, error) {
 
 func (store *csvBatchStore) Write(
 	ctx context.Context,
-	item marketstore.WorkItem,
-	prices []marketstore.Price,
-	actions []marketstore.CorporateAction,
+	item pricestore.WorkItem,
+	prices []pricestore.Price,
+	actions []pricestore.CorporateAction,
 ) (string, error) {
 	if !tickerPattern.MatchString(item.Security.Symbol) {
 		return "", fmt.Errorf(
@@ -103,8 +103,8 @@ func (store *csvBatchStore) Write(
 	return path, nil
 }
 
-func writeBatchRows(ctx context.Context, writer *csv.Writer, item marketstore.WorkItem,
-	prices []marketstore.Price, actions []marketstore.CorporateAction,
+func writeBatchRows(ctx context.Context, writer *csv.Writer, item pricestore.WorkItem,
+	prices []pricestore.Price, actions []pricestore.CorporateAction,
 ) error {
 	if err := writer.Write(batchCSVHeader()); err != nil {
 		return err
@@ -163,8 +163,8 @@ func writeBatchRows(ctx context.Context, writer *csv.Writer, item marketstore.Wo
 	return nil
 }
 
-func (store *csvBatchStore) Read(ctx context.Context, item marketstore.WorkItem, path string) (
-	[]marketstore.Price, []marketstore.CorporateAction, error,
+func (store *csvBatchStore) Read(ctx context.Context, item pricestore.WorkItem, path string) (
+	[]pricestore.Price, []pricestore.CorporateAction, error,
 ) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -186,8 +186,8 @@ func (store *csvBatchStore) Read(ctx context.Context, item marketstore.WorkItem,
 	}
 
 	var (
-		prices  []marketstore.Price
-		actions []marketstore.CorporateAction
+		prices  []pricestore.Price
+		actions []pricestore.CorporateAction
 	)
 
 	seenPrices := make(map[string]struct{})
@@ -266,7 +266,7 @@ func (store *csvBatchStore) Read(ctx context.Context, item marketstore.WorkItem,
 }
 
 type storedBatch struct {
-	item marketstore.WorkItem
+	item pricestore.WorkItem
 	path string
 }
 
@@ -274,7 +274,7 @@ type storedBatch struct {
 // CSV batches. It is used only when a security has lost all database prices.
 func (store *csvBatchStore) Recover(
 	ctx context.Context,
-	item marketstore.WorkItem,
+	item pricestore.WorkItem,
 ) (batchRecovery, error) {
 	directory := filepath.Join(store.root, item.Security.Symbol)
 
@@ -306,8 +306,8 @@ func (store *csvBatchStore) Recover(
 		return batchRecovery{}, nil
 	}
 
-	priceByDate := make(map[string]marketstore.Price)
-	actionByID := make(map[string]marketstore.CorporateAction)
+	priceByDate := make(map[string]pricestore.Price)
+	actionByID := make(map[string]pricestore.CorporateAction)
 	paths := make([]string, 0, len(selected))
 
 	for _, batch := range selected {
@@ -329,7 +329,7 @@ func (store *csvBatchStore) Recover(
 		paths = append(paths, batch.path)
 	}
 
-	prices := make([]marketstore.Price, 0, len(priceByDate))
+	prices := make([]pricestore.Price, 0, len(priceByDate))
 	for _, price := range priceByDate {
 		prices = append(prices, price)
 	}
@@ -338,7 +338,7 @@ func (store *csvBatchStore) Recover(
 		return prices[left].Date.Before(prices[right].Date)
 	})
 
-	actions := make([]marketstore.CorporateAction, 0, len(actionByID))
+	actions := make([]pricestore.CorporateAction, 0, len(actionByID))
 	for _, action := range actionByID {
 		actions = append(actions, action)
 	}
@@ -361,7 +361,7 @@ func (store *csvBatchStore) Recover(
 }
 
 func parseStoredBatch(
-	template marketstore.WorkItem,
+	template pricestore.WorkItem,
 	directory string,
 	name string,
 ) (storedBatch, bool) {
@@ -376,7 +376,7 @@ func parseStoredBatch(
 
 	from, fromErr := time.Parse(dateLayout, parts[1])
 	through, throughErr := time.Parse(dateLayout, parts[2])
-	kind := marketstore.WorkKind(parts[0])
+	kind := pricestore.WorkKind(parts[0])
 
 	if fromErr != nil || throughErr != nil || through.Before(from) ||
 		!validBatchKind(kind) || through.After(template.Through) {
@@ -392,14 +392,14 @@ func parseStoredBatch(
 }
 
 func recoveryChain(
-	item marketstore.WorkItem,
+	item pricestore.WorkItem,
 	batches []storedBatch,
 ) ([]storedBatch, time.Time, time.Time) {
 	baseIndex := -1
 
 	for index, batch := range batches {
-		isSnapshot := batch.item.Kind == marketstore.WorkBootstrap ||
-			batch.item.Kind == marketstore.WorkReconcile
+		isSnapshot := batch.item.Kind == pricestore.WorkBootstrap ||
+			batch.item.Kind == pricestore.WorkReconcile
 		if !isSnapshot || batch.item.From.After(item.From) {
 			continue
 		}
@@ -422,7 +422,7 @@ func recoveryChain(
 		nextIndex := -1
 
 		for index, batch := range batches {
-			if batch.item.Kind != marketstore.WorkIncremental ||
+			if batch.item.Kind != pricestore.WorkIncremental ||
 				!batch.item.Through.After(coveredThrough) ||
 				batch.item.From.After(coveredThrough.AddDate(0, 0, 1)) {
 				continue
@@ -445,7 +445,7 @@ func recoveryChain(
 	// Repairs are applied last so their corrected observations win when rows
 	// are folded into the recovered batch.
 	for _, batch := range batches {
-		if batch.item.Kind == marketstore.WorkRepair &&
+		if batch.item.Kind == pricestore.WorkRepair &&
 			!batch.item.From.Before(coveredFrom) &&
 			!batch.item.Through.After(coveredThrough) {
 			selected = append(selected, batch)
@@ -455,15 +455,15 @@ func recoveryChain(
 	return selected, coveredFrom, coveredThrough
 }
 
-func parseBatchPrice(record []string, date time.Time) (marketstore.Price, error) {
+func parseBatchPrice(record []string, date time.Time) (pricestore.Price, error) {
 	if record[7] != "" || record[8] != "" || record[9] != "" ||
 		record[10] != "" || record[11] != "" {
-		return marketstore.Price{}, errors.New("price has action values")
+		return pricestore.Price{}, errors.New("price has action values")
 	}
 
 	openValue, openValid, err := parseOptionalPriceFloat("open", record[4])
 	if err != nil {
-		return marketstore.Price{}, err
+		return pricestore.Price{}, err
 	}
 
 	var open *float64
@@ -473,15 +473,15 @@ func parseBatchPrice(record []string, date time.Time) (marketstore.Price, error)
 
 	closeValue, err := parseRequiredFloat("close", record[5])
 	if err != nil {
-		return marketstore.Price{}, err
+		return pricestore.Price{}, err
 	}
 
 	adjustedClose, err := parseRequiredFloat("adjusted close", record[6])
 	if err != nil {
-		return marketstore.Price{}, err
+		return pricestore.Price{}, err
 	}
 
-	return marketstore.Price{
+	return pricestore.Price{
 		Date:          date,
 		Open:          open,
 		Close:         closeValue,
@@ -489,20 +489,20 @@ func parseBatchPrice(record []string, date time.Time) (marketstore.Price, error)
 	}, nil
 }
 
-func parseBatchAction(record []string, date time.Time) (marketstore.CorporateAction, error) {
+func parseBatchAction(record []string, date time.Time) (pricestore.CorporateAction, error) {
 	if record[4] != "" || record[5] != "" || record[6] != "" {
-		return marketstore.CorporateAction{}, errors.New(
+		return pricestore.CorporateAction{}, errors.New(
 			"corporate action has price values",
 		)
 	}
 
 	if record[11] == "" {
-		return marketstore.CorporateAction{}, errors.New(
+		return pricestore.CorporateAction{}, errors.New(
 			"corporate action has no source ID",
 		)
 	}
 
-	action := marketstore.CorporateAction{
+	action := pricestore.CorporateAction{
 		SourceID: record[11],
 		Date:     date,
 		Type:     record[7],
@@ -534,7 +534,7 @@ func parseBatchAction(record []string, date time.Time) (marketstore.CorporateAct
 	}
 
 	if err != nil {
-		return marketstore.CorporateAction{}, err
+		return pricestore.CorporateAction{}, err
 	}
 
 	return action, nil
@@ -583,7 +583,7 @@ func batchCSVHeader() []string {
 	}
 }
 
-func batchFilename(item marketstore.WorkItem) string {
+func batchFilename(item pricestore.WorkItem) string {
 	return fmt.Sprintf(
 		"%s_%s_%s.csv", item.Kind,
 		item.From.UTC().Format(dateLayout),
@@ -591,12 +591,12 @@ func batchFilename(item marketstore.WorkItem) string {
 	)
 }
 
-func validBatchKind(kind marketstore.WorkKind) bool {
+func validBatchKind(kind pricestore.WorkKind) bool {
 	switch kind {
-	case marketstore.WorkBootstrap,
-		marketstore.WorkIncremental,
-		marketstore.WorkReconcile,
-		marketstore.WorkRepair:
+	case pricestore.WorkBootstrap,
+		pricestore.WorkIncremental,
+		pricestore.WorkReconcile,
+		pricestore.WorkRepair:
 		return true
 	default:
 		return false

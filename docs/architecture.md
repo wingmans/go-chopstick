@@ -25,7 +25,8 @@ layers:
   presentation;
 - `internal/edgar` owns EDGAR parsing, filings, ownership, news, archive, and
   pipeline behavior;
-- `internal/market` owns prices and corporate actions;
+- `internal/forex` owns exchange-rate sync, raw XML retention, and replay;
+- `internal/prices` owns prices and corporate actions;
 - `internal/constituents` owns the shared constituent model;
 - `internal/ingest` contains concrete external-source adapters; and
 - `internal/platform` contains technical support such as logging, outbound
@@ -68,9 +69,13 @@ synchronous filing extraction, `internal/edgar/filing/store` persists read
 models, and `internal/edgar/filing/dividend` owns the dividend projection.
 EDGAR ownership and news keep their own feature packages and databases.
 
-`internal/market` owns Yahoo synchronization, normalized CSV landing batches,
-watermarks, repair work, and market persistence. Only Yahoo HTTP and JSON
-handling lives in `internal/ingest/yahoo`.
+`internal/forex` owns ECB synchronization, coverage, and offline replay.
+`internal/forex/store` owns SQLite persistence, and `internal/ingest/ecb`
+owns the ECB protocol and decoding.
+
+`internal/prices` owns Yahoo synchronization, normalized CSV landing
+batches, watermarks, and repair work. `internal/prices/store` owns SQLite
+persistence. Yahoo HTTP and JSON handling lives in `internal/ingest/yahoo`.
 
 `internal/constituents` owns validated constituent snapshots. Wikipedia is a
 temporary membership adapter and will be replaced by an MSCI adapter without
@@ -84,8 +89,8 @@ changing the constituent model or command workflow.
 - `chopstick` composes packages; it does not own domain transformations.
 - `platform` depends only on the standard library and third-party packages.
 - Source adapters do not import `chopstick` or own feature persistence.
-- `edgar` and `market` may use source adapters, constituents, and platform
-  packages, but never import `chopstick`.
+- `edgar`, `forex`, and `prices` may use source adapters, constituents, and
+  platform packages. The application composes them through `chopstick`.
 - Domain packages do not import commands or web handlers.
 - `internal/platform/transport` is the local CLI control connection.
 - `internal/edgar/pipeline` owns NATS delivery for pipeline events.
@@ -93,7 +98,7 @@ changing the constituent model or command workflow.
 
 ## Storage and availability
 
-Polling, analysis, ownership, news, and market data remain in separate
+Polling, analysis, ownership, news, forex, and price data remain in separate
 databases. This cleanup does not change their schemas or locations.
 
 The application remains useful when a future archive service is unavailable:
@@ -121,7 +126,8 @@ archive-every-response rule:
 - SEC Atom XML is transient because quarterly indexes reconcile discovery;
 - Yahoo retains normalized CSV landing batches and synchronization state, not
   raw JSON responses;
-- ECB observations are reacquired when needed;
+- ECB keeps raw SDMX XML and stores validated rates in a dedicated SQLite
+  database;
 - constituent snapshots are retained, but Wikipedia HTML is not.
 
 A future EDGAR archive service is separate from form processing. It may retain

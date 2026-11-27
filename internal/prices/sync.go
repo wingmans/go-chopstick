@@ -1,4 +1,4 @@
-package market
+package prices
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"time"
 
 	sourceyahoo "wingman.com/chopstick/internal/ingest/yahoo"
-	marketstore "wingman.com/chopstick/internal/market/store"
 	"wingman.com/chopstick/internal/platform/ctxlog"
+	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
 const (
@@ -22,8 +22,8 @@ const (
 
 // fetchResult is one normalized provider response.
 type fetchResult struct {
-	Prices  []marketstore.Price
-	Actions []marketstore.CorporateAction
+	Prices  []pricestore.Price
+	Actions []pricestore.CorporateAction
 }
 
 // priceFetcher retrieves one provider work range.
@@ -40,25 +40,25 @@ type priceFetcher interface {
 type batchStore interface {
 	Write(
 		ctx context.Context,
-		item marketstore.WorkItem,
-		prices []marketstore.Price,
-		actions []marketstore.CorporateAction,
+		item pricestore.WorkItem,
+		prices []pricestore.Price,
+		actions []pricestore.CorporateAction,
 	) (string, error)
 	Read(
 		ctx context.Context,
-		item marketstore.WorkItem,
+		item pricestore.WorkItem,
 		path string,
-	) ([]marketstore.Price, []marketstore.CorporateAction, error)
+	) ([]pricestore.Price, []pricestore.CorporateAction, error)
 	Recover(
 		ctx context.Context,
-		item marketstore.WorkItem,
+		item pricestore.WorkItem,
 	) (batchRecovery, error)
 }
 
 // syncConfig describes one desired synchronization boundary.
 type syncConfig struct {
 	Provider      string
-	Securities    []marketstore.Security
+	Securities    []pricestore.Security
 	BootstrapFrom time.Time
 	Through       time.Time
 	MaxItems      int
@@ -81,7 +81,7 @@ type syncSummary struct {
 
 // syncRunner coordinates provider fetches, CSV batches, and durable work state.
 type syncRunner struct {
-	Store   *marketstore.Store
+	Store   *pricestore.Store
 	Fetcher priceFetcher
 	Batches batchStore
 	Now     func() time.Time
@@ -192,7 +192,7 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 			continue
 		}
 
-		if item.Kind == marketstore.WorkBootstrap {
+		if item.Kind == pricestore.WorkBootstrap {
 			recovered, recoveredAny, recoveryErr := runner.recover(
 				ctx, item, now,
 			)
@@ -300,8 +300,8 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 			"corporate_actions", len(result.Actions),
 			"batch_file", path,
 			"reconciliation_queued", actionsChanged &&
-				item.Kind != marketstore.WorkBootstrap &&
-				item.Kind != marketstore.WorkReconcile,
+				item.Kind != pricestore.WorkBootstrap &&
+				item.Kind != pricestore.WorkReconcile,
 		)
 	}
 
@@ -339,7 +339,7 @@ func (runner syncRunner) now() time.Time {
 
 func (runner syncRunner) recover(
 	ctx context.Context,
-	item marketstore.WorkItem,
+	item pricestore.WorkItem,
 	now time.Time,
 ) (batchRecovery, bool, error) {
 	recovery, err := runner.Batches.Recover(ctx, item)
@@ -376,7 +376,7 @@ func (runner syncRunner) recover(
 	return recovery, true, nil
 }
 
-func validateFetchedPrices(item marketstore.WorkItem, prices []marketstore.Price) error {
+func validateFetchedPrices(item pricestore.WorkItem, prices []pricestore.Price) error {
 	from := calendarDate(item.From)
 	through := calendarDate(item.Through)
 
@@ -404,8 +404,8 @@ func validateFetchedPrices(item marketstore.WorkItem, prices []marketstore.Price
 		)
 	}
 
-	if item.Kind != marketstore.WorkBootstrap &&
-		item.Kind != marketstore.WorkReconcile &&
+	if item.Kind != pricestore.WorkBootstrap &&
+		item.Kind != pricestore.WorkReconcile &&
 		first.Sub(from) > maxPriceGap {
 		return fmt.Errorf(
 			"%s price series skips work start: %s to %s",
@@ -468,7 +468,7 @@ func calendarDate(value time.Time) time.Time {
 	)
 }
 
-func (runner syncRunner) fetch(ctx context.Context, item marketstore.WorkItem) (fetchResult, error) {
+func (runner syncRunner) fetch(ctx context.Context, item pricestore.WorkItem) (fetchResult, error) {
 	ctxlog.FromContext(ctx).Debug(
 		"fetching Yahoo market data",
 		"ticker", item.Security.Symbol,
@@ -497,7 +497,7 @@ func (runner syncRunner) fetch(ctx context.Context, item marketstore.WorkItem) (
 
 func (runner syncRunner) fail(
 	ctx context.Context,
-	item marketstore.WorkItem,
+	item pricestore.WorkItem,
 	workErr error,
 ) error {
 	if err := runner.Store.Fail(
@@ -575,10 +575,10 @@ func (fetcher yahooFetcher) Fetch(
 	}, nil
 }
 
-func marketPrices(prices []sourceyahoo.Price) []marketstore.Price {
-	result := make([]marketstore.Price, 0, len(prices))
+func marketPrices(prices []sourceyahoo.Price) []pricestore.Price {
+	result := make([]pricestore.Price, 0, len(prices))
 	for _, price := range prices {
-		result = append(result, marketstore.Price{
+		result = append(result, pricestore.Price{
 			Date:          price.Date,
 			Open:          price.Open,
 			Close:         price.Close,
@@ -589,10 +589,10 @@ func marketPrices(prices []sourceyahoo.Price) []marketstore.Price {
 	return result
 }
 
-func marketActions(actions []sourceyahoo.CorporateAction) []marketstore.CorporateAction {
-	result := make([]marketstore.CorporateAction, 0, len(actions))
+func marketActions(actions []sourceyahoo.CorporateAction) []pricestore.CorporateAction {
+	result := make([]pricestore.CorporateAction, 0, len(actions))
 	for _, action := range actions {
-		result = append(result, marketstore.CorporateAction{
+		result = append(result, pricestore.CorporateAction{
 			SourceID:    action.SourceID,
 			Date:        action.Date,
 			Type:        action.Type,

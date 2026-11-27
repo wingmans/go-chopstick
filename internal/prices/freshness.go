@@ -1,4 +1,4 @@
-package market
+package prices
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	marketstore "wingman.com/chopstick/internal/market/store"
+	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
 // Freshness reports the stored Yahoo observations for the selected manifest.
@@ -42,7 +42,7 @@ func InspectFreshness(ctx context.Context, manifestPath, databasePath string, no
 		Manifest: manifest.Name, Target: weekdays[len(weekdays)-1], GapStart: weekdays[0],
 	}
 
-	dates, err := marketstore.InspectPriceDates(ctx, databasePath, providerYahoo, result.GapStart, result.Target)
+	dates, err := pricestore.InspectPriceDates(ctx, databasePath, providerYahoo, result.GapStart, result.Target)
 	if err != nil {
 		return Freshness{}, fmt.Errorf("read market database %s: %w", databasePath, err)
 	}
