@@ -260,3 +260,16 @@ SELECT EXISTS(
     WHERE provider = sqlc.arg(provider)
       AND symbol = sqlc.arg(symbol)
 );
+
+-- name: InspectPriceDates :many
+SELECT s.symbol,
+       CAST(COALESCE((SELECT MIN(p.observation_date) FROM market_prices AS p
+                      WHERE p.provider = s.provider AND p.symbol = s.symbol), '') AS TEXT) AS first_date,
+       CAST(COALESCE((SELECT MAX(p.observation_date) FROM market_prices AS p
+                      WHERE p.provider = s.provider AND p.symbol = s.symbol), '') AS TEXT) AS latest_date,
+       (SELECT COUNT(*) FROM market_prices AS p
+        WHERE p.provider = s.provider AND p.symbol = s.symbol
+          AND p.observation_date >= sqlc.arg(from_date) AND p.observation_date <= sqlc.arg(through_date)
+          AND strftime('%w', p.observation_date) BETWEEN '1' AND '5') AS recent_weekdays
+FROM market_securities AS s
+WHERE s.provider = sqlc.arg(provider);

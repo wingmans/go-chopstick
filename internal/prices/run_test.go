@@ -104,7 +104,7 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 
 	root := t.TempDir()
 
-	store, err := pricestore.Open(context.Background(), filepath.Join(root, "market.db"))
+	store, err := pricestore.Initialize(context.Background(), filepath.Join(root, "market.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestExecuteSyncReportsTickerFailureAndSucceeds(t *testing.T) {
 	ctx := t.Context()
 	root := t.TempDir()
 
-	store, err := pricestore.Open(ctx, filepath.Join(root, "market.db"))
+	store, err := pricestore.Initialize(ctx, filepath.Join(root, "market.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

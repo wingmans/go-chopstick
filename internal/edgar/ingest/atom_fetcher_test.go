@@ -124,7 +124,7 @@ func TestPollingIngestionDeduplicatesFeedEntries(t *testing.T) {
 
 	fetcher := testSECFetcher(server.URL, nil)
 
-	store, err := pipeline.OpenBackground(testDatabasePath(t))
+	store, err := pipeline.Initialize(t.Context(), testDatabasePath(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestPollingIngestionGoldenFeedPopulatesDatabase(t *testing.T) {
 
 	dbPath := testDatabasePath(t)
 
-	store, err := pipeline.OpenBackground(dbPath)
+	store, err := pipeline.Initialize(t.Context(), dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestPollingIngestionGoldenFeedRecordsDeadLetter(t *testing.T) {
 
 	dbPath := testDatabasePath(t)
 
-	store, err := pipeline.OpenBackground(dbPath)
+	store, err := pipeline.Initialize(t.Context(), dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}

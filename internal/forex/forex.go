@@ -44,16 +44,27 @@ func DefaultTargetDate(now time.Time) time.Time {
 
 // Inventory lists the downloaded ranges for the currency pairs in the database.
 func Inventory(ctx context.Context, path string) ([]store.Series, error) {
-	series, err := store.Inventory(ctx, path)
+	db, err := store.OpenReadOnly(ctx, path)
 	if err != nil {
-		return nil, fmt.Errorf("read forex inventory %s: %w", path, err)
+		return nil, databaseError(path, err)
 	}
+	defer func() { _ = db.Close() }()
 
-	return series, nil
+	return db.Inventory(ctx)
 }
 
 // Status reads the database without creating it or contacting ECB.
 func Status(ctx context.Context, path string, config ecb.Config) (Coverage, error) {
+	db, err := store.OpenReadOnly(ctx, path)
+	if err != nil {
+		return Coverage{}, databaseError(path, err)
+	}
+	defer func() { _ = db.Close() }()
+
+	return status(ctx, db, config)
+}
+
+func status(ctx context.Context, db *store.Store, config ecb.Config) (Coverage, error) {
 	from, fromErr := time.Parse(time.DateOnly, config.StartPeriod)
 
 	through, throughErr := time.Parse(time.DateOnly, config.EndPeriod)
@@ -61,9 +72,9 @@ func Status(ctx context.Context, path string, config ecb.Config) (Coverage, erro
 		return Coverage{}, errors.New("forex status requires a valid start and end date")
 	}
 
-	stored, err := store.ReadCoverage(ctx, path, pairFor(config), config.StartPeriod, config.EndPeriod)
+	stored, err := db.ReadCoverage(ctx, pairFor(config), config.StartPeriod, config.EndPeriod)
 	if err != nil {
-		return Coverage{}, fmt.Errorf("read forex database %s: %w", path, err)
+		return Coverage{}, fmt.Errorf("read forex coverage: %w", err)
 	}
 
 	result := Coverage{Latest: stored.Latest, Stored: len(stored.Dates), observed: stored.Dates}
@@ -82,29 +93,35 @@ func pairFor(config ecb.Config) store.Pair {
 	return store.Pair{Currency: config.Currency, Denomination: config.CurrencyDenom}
 }
 
-func saveObservations(ctx context.Context, path string, config ecb.Config, observations []ecb.Observation) error {
+func saveObservations(ctx context.Context, db *store.Store, config ecb.Config, observations []ecb.Observation) error {
 	stored := make([]store.Observation, len(observations))
 	for index, observation := range observations {
 		stored[index] = store.Observation(observation)
 	}
 
-	return store.Save(ctx, path, pairFor(config), stored)
+	return db.Save(ctx, pairFor(config), stored)
 }
 
 // Sync restores cached observations before requesting dates still missing.
 func Sync(ctx context.Context, client *http.Client, path, cacheRoot string, config ecb.Config) (Coverage, int, error) {
+	db, err := store.OpenExisting(ctx, path)
+	if err != nil {
+		return Coverage{}, 0, databaseError(path, err)
+	}
+	defer func() { _ = db.Close() }()
+
 	directory, lock, err := lockCache(cacheRoot, config)
 	if err != nil {
 		return Coverage{}, 0, err
 	}
 	defer func() { _ = lock.Close() }()
 
-	coverage, err := Status(ctx, path, config)
+	coverage, err := status(ctx, db, config)
 	if err != nil || len(coverage.Missing) == 0 {
 		return coverage, 0, err
 	}
 
-	stored, err := recoverCached(ctx, path, directory, config, coverage.observed)
+	stored, err := recoverCached(ctx, db, directory, config, coverage.observed)
 	if err != nil {
 		return coverage, 0, err
 	}
@@ -112,7 +129,7 @@ func Sync(ctx context.Context, client *http.Client, path, cacheRoot string, conf
 	if stored != 0 {
 		ctxlog.FromContext(ctx).DebugContext(ctx, "restored cached ECB rates", "observations", stored)
 
-		coverage, err = Status(ctx, path, config)
+		coverage, err = status(ctx, db, config)
 		if err != nil {
 			return coverage, stored, err
 		}
@@ -122,7 +139,7 @@ func Sync(ctx context.Context, client *http.Client, path, cacheRoot string, conf
 		request := config
 		request.StartPeriod, request.EndPeriod = gap.from, gap.through
 
-		count, err := fetchAndStore(ctx, client, path, directory, request)
+		count, err := fetchAndStore(ctx, client, db, directory, request)
 		if err != nil {
 			return coverage, stored, err
 		}
@@ -130,23 +147,29 @@ func Sync(ctx context.Context, client *http.Client, path, cacheRoot string, conf
 		stored += count
 	}
 
-	coverage, err = Status(ctx, path, config)
+	coverage, err = status(ctx, db, config)
 
 	return coverage, stored, err
 }
 
 // Reprocess imports retained ECB responses without using the network.
 func Reprocess(ctx context.Context, path, cacheRoot string, config ecb.Config) (int, error) {
+	db, err := store.OpenExisting(ctx, path)
+	if err != nil {
+		return 0, databaseError(path, err)
+	}
+	defer func() { _ = db.Close() }()
+
 	directory, lock, err := lockCache(cacheRoot, config)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = lock.Close() }()
 
-	return recoverCached(ctx, path, directory, config, nil)
+	return recoverCached(ctx, db, directory, config, nil)
 }
 
-func fetchAndStore(ctx context.Context, client *http.Client, path, directory string, request ecb.Config) (int, error) {
+func fetchAndStore(ctx context.Context, client *http.Client, db *store.Store, directory string, request ecb.Config) (int, error) {
 	logger := ctxlog.FromContext(ctx)
 	logger.DebugContext(ctx, "fetching ECB rates", "currency", request.Currency,
 		"denomination", request.CurrencyDenom, "from", request.StartPeriod, "through", request.EndPeriod)
@@ -175,8 +198,8 @@ func fetchAndStore(ctx context.Context, client *http.Client, path, directory str
 		return 0, fmt.Errorf("retain ECB response in %s: %w", directory, err)
 	}
 
-	if err := saveObservations(ctx, path, request, observations); err != nil {
-		return 0, fmt.Errorf("save ECB rates in %s: %w", path, err)
+	if err := saveObservations(ctx, db, request, observations); err != nil {
+		return 0, fmt.Errorf("save ECB rates: %w", err)
 	}
 
 	return len(observations), nil

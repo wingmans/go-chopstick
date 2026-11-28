@@ -18,9 +18,35 @@ import (
 	dividendview "wingman.com/chopstick/internal/edgar/filing/dividend"
 	filingnormalize "wingman.com/chopstick/internal/edgar/filing/normalize"
 	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	"wingman.com/chopstick/internal/edgar/news"
+	news "wingman.com/chopstick/internal/edgar/news/store"
 	"wingman.com/chopstick/internal/edgar/parser"
 )
+
+func newEmptyTestServer(t *testing.T) *Server {
+	t.Helper()
+
+	root := t.TempDir()
+	initializeAnalysis(t, root)
+
+	server := NewServer(filepath.Join(root, "parsed"), nil)
+
+	t.Cleanup(func() { _ = server.Close() })
+
+	return server
+}
+
+func initializeAnalysis(t *testing.T, root string) {
+	t.Helper()
+
+	db, err := filingstore.Initialize(t.Context(), filepath.Join(root, "analysis.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
 
 type goldenDetailResults struct {
 	Accession string                                  `json:"accession"`
@@ -71,7 +97,7 @@ func TestGoldenDetailPagePreservesSummaryValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	analysis, err := filingstore.Open(context.Background(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
+	analysis, err := filingstore.Initialize(context.Background(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +259,7 @@ func requireMarkers(t *testing.T, body string, markers ...string) {
 func TestIndexPageIncludesSearchBreadcrumb(t *testing.T) {
 	t.Parallel()
 
-	server := NewServer(t.TempDir(), nil)
+	server := newEmptyTestServer(t)
 	record := httptest.NewRecorder()
 	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)
 
@@ -271,7 +297,7 @@ func TestIndexPageIncludesSearchBreadcrumb(t *testing.T) {
 func TestPublicModulesArePrimaryNavigation(t *testing.T) {
 	t.Parallel()
 
-	record := requestServer(t, NewServer(t.TempDir(), nil), "/")
+	record := requestServer(t, newEmptyTestServer(t), "/")
 	body := record.Body.String()
 
 	for _, route := range publicModuleRoutes() {
@@ -321,7 +347,7 @@ func TestContextualPagesAreLinkedFromParents(t *testing.T) {
 func TestApplicationRoutesModulesOnOneHandler(t *testing.T) {
 	t.Parallel()
 
-	server := NewServer(t.TempDir(), nil)
+	server := newEmptyTestServer(t)
 	server.MountNews(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/news" {
 			t.Errorf("news path = %q", r.URL.Path)
@@ -352,7 +378,7 @@ func TestApplicationRoutesModulesOnOneHandler(t *testing.T) {
 func TestNewsPageUsesConsolidatedRoutes(t *testing.T) {
 	t.Parallel()
 
-	store, _, err := news.Open(t.Context(),
+	store, _, err := news.Initialize(t.Context(),
 		filepath.Join(t.TempDir(), "news.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -370,7 +396,7 @@ func TestNewsPageUsesConsolidatedRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	server := NewServer(t.TempDir(), nil)
+	server := newEmptyTestServer(t)
 	server.MountNews(NewNewsServer(store, nil, nil))
 
 	record := httptest.NewRecorder()
@@ -407,6 +433,8 @@ func TestIndexPageWithoutFiltersDoesNotLoadFilings(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	initializeAnalysis(t, filepath.Dir(parsedDir))
+
 	server := NewServer(parsedDir, nil)
 	record := httptest.NewRecorder()
 	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)
@@ -430,7 +458,7 @@ func TestCompanyPageRealNVIDIASmoke(t *testing.T) {
 		t.Skip("local NVIDIA analysis database is not available")
 	}
 
-	analysis, err := filingstore.Open(context.Background(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
+	analysis, err := filingstore.Initialize(context.Background(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
 	if err != nil {
 		t.Skip("local NVIDIA analysis database cannot be opened")
 	}
@@ -526,7 +554,7 @@ func newCIKTestServer(t *testing.T) *Server {
 		t.Fatalf("filingview.Save returned error: %v", err)
 	}
 
-	analysis, err := filingstore.Open(context.Background(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
+	analysis, err := filingstore.Initialize(context.Background(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
 	if err != nil {
 		t.Fatalf("filingstore.Open returned error: %v", err)
 	}
@@ -602,7 +630,7 @@ func TestRawFilingInspectorIsolatedFromAnalyticalRoutes(t *testing.T) {
 }
 
 func TestRawFilingInspectorReportsMissingRawData(t *testing.T) {
-	server := NewServer(t.TempDir(), nil)
+	server := newEmptyTestServer(t)
 
 	record := requestServer(t, server,
 		"/debug/raw/filings/789019/0001193125-26-027207")

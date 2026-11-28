@@ -54,6 +54,15 @@ func TestRunReusesCacheDeduplicatesAndResumes(t *testing.T) {
 		FromYear: 2022, ToYear: 2026,
 	}
 
+	db, err := ownershipstore.Initialize(t.Context(), database)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
 	summary, err := Run(t.Context(), client, config)
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +88,7 @@ func TestRunReusesCacheDeduplicatesAndResumes(t *testing.T) {
 		t.Fatalf("unexpected resumed summary: %+v", summary)
 	}
 
-	store, err := ownershipstore.Open(t.Context(), database)
+	store, err := ownershipstore.OpenReadOnly(t.Context(), database)
 	if err != nil {
 		t.Fatal(err)
 	}

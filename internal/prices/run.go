@@ -15,6 +15,7 @@ import (
 	sourceyahoo "wingman.com/chopstick/internal/ingest/yahoo"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 	"wingman.com/chopstick/internal/platform/outbound"
+	"wingman.com/chopstick/internal/platform/sqlite"
 	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
@@ -76,10 +77,14 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 		syncTimeout: cfg.SyncTimeout,
 	}
 
-	store, err := pricestore.OpenExisting(ctx, internal.databasePath)
+	open := pricestore.OpenExisting
+	if internal.command == "status" {
+		open = pricestore.OpenReadOnly
+	}
+
+	store, err := open(ctx, internal.databasePath)
 	if err != nil {
-		return storageError(internal, fmt.Sprintf("SQLite database at %s: %v",
-			internal.databasePath, err))
+		return sqlite.SetupError(err, "Market", internal.databasePath, setupCommand(internal.databasePath, internal.batchDir))
 	}
 	defer func() { _ = store.Close() }()
 
@@ -113,6 +118,10 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 	}
 
 	currentTime := now().UTC()
+	if internal.command == "status" {
+		return reportStatus(ctx, output, store, securities, internal, currentTime)
+	}
+
 	if err := store.RegisterSecurities(
 		ctx, providerYahoo, securities, currentTime,
 	); err != nil {
@@ -122,8 +131,6 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 	switch internal.command {
 	case "repair":
 		return queueRepairs(ctx, output, store, securities, internal, currentTime)
-	case "status":
-		return reportStatus(ctx, output, store, securities, internal, currentTime)
 	case "fetch":
 		return executeFetch(
 			ctx, output, logger, store, batches, client, securities, internal,

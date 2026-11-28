@@ -112,6 +112,33 @@ func (q *Queries) PendingOutboxMessages(ctx context.Context) ([]PendingOutboxMes
 	return items, nil
 }
 
+const pollingStats = `-- name: PollingStats :one
+SELECT
+    (SELECT COUNT(*) FROM processed_accessions) AS accessions,
+    (SELECT COUNT(*) FROM polling_outbox WHERE published_at IS NULL) AS outbox_pending,
+    (SELECT COUNT(*) FROM polling_outbox WHERE published_at IS NOT NULL) AS outbox_published,
+    (SELECT COUNT(*) FROM work_failures WHERE resolved_at IS NULL) AS failures
+`
+
+type PollingStatsRow struct {
+	Accessions      int64
+	OutboxPending   int64
+	OutboxPublished int64
+	Failures        int64
+}
+
+func (q *Queries) PollingStats(ctx context.Context) (PollingStatsRow, error) {
+	row := q.queryRow(ctx, q.pollingStatsStmt, pollingStats)
+	var i PollingStatsRow
+	err := row.Scan(
+		&i.Accessions,
+		&i.OutboxPending,
+		&i.OutboxPublished,
+		&i.Failures,
+	)
+	return i, err
+}
+
 const recordOutboxPublishFailure = `-- name: RecordOutboxPublishFailure :exec
 UPDATE polling_outbox
 SET attempts = attempts + 1,

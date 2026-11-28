@@ -1,4 +1,4 @@
-package news
+package store
 
 import "testing"
 
@@ -7,7 +7,7 @@ func TestArchivedNewsAppearsAfterReplayedEvents(t *testing.T) {
 
 	ctx := t.Context()
 
-	store, _, err := Open(ctx, t.TempDir()+"/feed.db")
+	store, _, err := Initialize(ctx, t.TempDir()+"/feed.db")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestArchivedNewsAppearsAfterReplayedEvents(t *testing.T) {
 func TestStoreOrdersByStreamSequenceAndFilters(t *testing.T) {
 	t.Parallel()
 
-	store, created, err := Open(t.Context(), t.TempDir()+"/feed.db")
+	store, created, err := Initialize(t.Context(), t.TempDir()+"/feed.db")
 	if err != nil {
 		t.Fatal(err)
 	}

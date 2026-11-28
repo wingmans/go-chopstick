@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/news"
+	news "wingman.com/chopstick/internal/edgar/news/store"
 	"wingman.com/chopstick/internal/ingest/sec"
 )
 

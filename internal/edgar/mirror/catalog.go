@@ -5,15 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/mirror/dbgen"
-
-	_ "github.com/mattn/go-sqlite3"
+	"wingman.com/chopstick/internal/edgar/mirror/store"
+	"wingman.com/chopstick/internal/edgar/mirror/store/dbgen"
+	"wingman.com/chopstick/internal/platform/sqlite"
 )
 
 const catalogBatchSize = 250
@@ -24,43 +22,46 @@ type Catalog struct {
 	queries *dbgen.Queries
 }
 
-// OpenCatalog opens a catalog and reports whether its file was absent.
-func OpenCatalog(ctx context.Context, path string) (*Catalog, bool, error) {
-	_, statErr := os.Stat(path)
-
-	created := errors.Is(statErr, os.ErrNotExist)
-	if statErr != nil && !created {
-		return nil, false, fmt.Errorf("inspect mirror catalog: %w", statErr)
-	}
-
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return nil, false, fmt.Errorf("create mirror catalog directory: %w", err)
-	}
-
-	db, err := sql.Open(
-		"sqlite3",
-		path+"?_journal_mode=WAL&_busy_timeout=5000&_txlock=immediate",
-	)
+// OpenCatalog opens a provisioned catalog.
+func OpenCatalog(ctx context.Context, path string) (*Catalog, error) {
+	db, err := store.OpenExisting(ctx, path)
 	if err != nil {
-		return nil, false, fmt.Errorf("open mirror catalog: %w", err)
+		return nil, catalogOpenError(err)
 	}
 
+	return prepareCatalog(ctx, db)
+}
+
+func initializeCatalog(ctx context.Context, path string) (*Catalog, bool, error) {
+	db, created, err := store.Initialize(ctx, path)
+	if err != nil {
+		return nil, false, catalogOpenError(err)
+	}
+
+	catalog, err := prepareCatalog(ctx, db)
+
+	return catalog, created, err
+}
+
+func catalogOpenError(err error) error {
+	if _, ok := errors.AsType[*sqlite.SchemaVersionError](err); ok {
+		return fmt.Errorf("%w: %w", ErrCatalogSchema, err)
+	}
+
+	return fmt.Errorf("open mirror catalog: %w", err)
+}
+
+func prepareCatalog(ctx context.Context, db *sql.DB) (*Catalog, error) {
 	db.SetMaxOpenConns(1)
-
-	if err := createCatalogSchema(ctx, db); err != nil {
-		_ = db.Close()
-
-		return nil, false, err
-	}
 
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {
 		_ = db.Close()
 
-		return nil, false, fmt.Errorf("prepare mirror catalog queries: %w", err)
+		return nil, fmt.Errorf("prepare mirror catalog queries: %w", err)
 	}
 
-	return &Catalog{db: db, queries: queries}, created, nil
+	return &Catalog{db: db, queries: queries}, nil
 }
 
 // Close closes the catalog.

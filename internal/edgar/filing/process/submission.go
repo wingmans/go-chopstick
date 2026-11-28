@@ -56,6 +56,12 @@ type ProcessingResult struct {
 func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (ProcessingResult, error) {
 	var result ProcessingResult
 
+	cfg, closeStore, err := attachAnalysisStore(ctx, cfg)
+	if err != nil {
+		return result, err
+	}
+	defer closeStore()
+
 	started := time.Now()
 
 	metadata, err := parser.ReadSubmissionMetadata(ctx, path)
@@ -269,16 +275,16 @@ func storeForConfig(ctx context.Context, cfg ProcessingConfig) (*filingstore.Sto
 		path = filepath.Join(filepath.Dir(cfg.Directory), "analysis.db")
 	}
 
-	store, err := filingstore.Open(ctx, path)
+	store, err := filingstore.OpenExisting(ctx, path)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open analysis database: %w", err)
+		return nil, nil, filingstore.SetupError(path, err)
 	}
 
 	return store, func() { _ = store.Close() }, nil
 }
 
 func attachAnalysisStore(ctx context.Context, cfg ProcessingConfig) (ProcessingConfig, func(), error) {
-	if cfg.AnalysisStore != nil {
+	if cfg.Noop || cfg.AnalysisStore != nil {
 		return cfg, func() {}, nil
 	}
 
@@ -493,18 +499,11 @@ func ProcessLocalSubmissions(ctx context.Context, paths []string, cfg Processing
 	var summary ProcessingSummary
 	defer func() { summary.log(ctx, cfg.Noop) }()
 
-	batchConfig := cfg
-
-	var closeStore func()
-
-	var err error
-	if !cfg.Noop {
-		batchConfig, closeStore, err = attachAnalysisStore(ctx, cfg)
-		if err != nil {
-			return summary, err
-		}
-		defer closeStore()
+	batchConfig, closeStore, err := attachAnalysisStore(ctx, cfg)
+	if err != nil {
+		return summary, err
 	}
+	defer closeStore()
 
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {

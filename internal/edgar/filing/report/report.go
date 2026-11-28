@@ -110,17 +110,17 @@ func Build(ctx context.Context, config Config) (Report, error) {
 		return Report{}, errors.New("from year must not be after to year")
 	}
 
+	analysis, err := filingstore.OpenReadOnly(ctx, config.AnalysisDB)
+	if err != nil {
+		return Report{}, filingstore.SetupError(config.AnalysisDB, err)
+	}
+	defer func() { _ = analysis.Close() }()
+
 	file, err := os.Open(config.MasterPath)
 	if err != nil {
 		return Report{}, fmt.Errorf("open master index: %w", err)
 	}
 	defer func() { _ = file.Close() }()
-
-	analysis, err := filingstore.Open(ctx, config.AnalysisDB)
-	if err != nil {
-		return Report{}, fmt.Errorf("open analysis database: %w", err)
-	}
-	defer func() { _ = analysis.Close() }()
 
 	selection := Selection{
 		SetName: config.SetName, CIK: config.Filter.CIK,

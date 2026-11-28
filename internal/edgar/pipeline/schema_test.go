@@ -12,7 +12,7 @@ func TestPollingSchemaRecordsCurrentVersion(t *testing.T) {
 
 	databasePath := filepath.Join(t.TempDir(), "polling.db")
 
-	store, err := Open(t.Context(), databasePath)
+	store, err := Initialize(t.Context(), databasePath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,9 +36,9 @@ func TestPollingSchemaRecordsCurrentVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if version != pollingSchemaVersion {
+	if version != 1 {
 		t.Fatalf("schema version = %d, want %d", version,
-			pollingSchemaVersion)
+			1)
 	}
 }
 
@@ -61,12 +61,12 @@ func TestPollingSchemaRejectsUnversionedDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = Open(t.Context(), databasePath)
+	_, err = Initialize(t.Context(), databasePath)
 	if err == nil {
-		t.Fatal("Open() succeeded for old schema")
+		t.Fatal("Initialize() succeeded for old schema")
 	}
 
-	if !strings.Contains(err.Error(), "chop rebuild edgar --confirm") {
+	if !strings.Contains(err.Error(), "rebuild is required") {
 		t.Fatalf("error %q does not explain how to rebuild", err)
 	}
 }

@@ -18,6 +18,10 @@ import (
 // Backfill downloads the historical index, publishes discoveries, and drains
 // the finite selection, download, and processing workload.
 func Backfill(ctx context.Context, config Config, logger *slog.Logger) error {
+	if err := CheckInfrastructure(ctx, config); err != nil {
+		return err
+	}
+
 	lock, err := appdata.AcquireLock(appdata.Path("chopd.lock"))
 	if err != nil {
 		return fmt.Errorf("backfill requires chopd to be stopped: %w", err)
@@ -34,10 +38,6 @@ func backfill(ctx context.Context, config Config, logger *slog.Logger) error {
 
 	if config.SetName == "" || len(config.CIKs) == 0 {
 		return errors.New("a constituent set is required")
-	}
-
-	if err := ensureParentDirectories(config); err != nil {
-		return err
 	}
 
 	started := time.Now()
@@ -70,7 +70,7 @@ func backfill(ctx context.Context, config Config, logger *slog.Logger) error {
 	}
 	defer func() { _ = bus.Close() }()
 
-	failures, err := pipeline.Open(ctx, config.PollingDB)
+	failures, err := pipeline.OpenExisting(ctx, config.PollingDB)
 	if err != nil {
 		return err
 	}
@@ -182,6 +182,10 @@ func Rebuild(ctx context.Context, config Config, logger *slog.Logger) error {
 	}
 
 	if err := pipeline.ResetStream(ctx, config.NATSURL); err != nil {
+		return err
+	}
+
+	if err := initializeInfrastructure(ctx, config, true); err != nil {
 		return err
 	}
 

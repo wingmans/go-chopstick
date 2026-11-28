@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -36,24 +35,25 @@ func (c *ingestStatusCLI) printStatus(ctx context.Context, out io.Writer, now ti
 		return err
 	}
 
+	freshness, err := prices.InspectFreshness(ctx, manifest, c.MarketDB, now)
+	if err != nil {
+		return err
+	}
+
 	fmt.Fprintf(out, "Ingest status as of %s\n", now.Format(time.DateOnly))
 
 	if verbose {
 		fmt.Fprintln(out)
 	}
 
-	freshness, priceErr := prices.InspectFreshness(ctx, manifest, c.MarketDB, now)
-	switch {
-	case priceErr != nil:
-		fmt.Fprintf(out, "Yahoo prices unavailable: %v\n", priceErr)
-	case verbose:
+	if verbose {
 		fmt.Fprintf(out, "Yahoo prices (%s)\n", freshness.Manifest)
 		fmt.Fprintf(out, "  Target %s, latest stored %s\n", freshness.Target, cmp.Or(freshness.Latest, "none"))
 		fmt.Fprintf(out, "  Symbols: %d current, %d behind, %d without observations\n",
 			freshness.Current, freshness.Behind, freshness.NoObservations)
 		fmt.Fprintf(out, "  Possible gaps: %d symbol-days (%s through %s, weekday estimate)\n",
 			freshness.PossibleGaps, freshness.GapStart, freshness.Target)
-	default:
+	} else {
 		fmt.Fprintf(out, "Yahoo prices (%s):\n  Latest %s\n  Weekday target %s\n"+
 			"  Current %d\n  Behind %d\n  Without observations %d\n",
 			freshness.Manifest, cmp.Or(freshness.Latest, "none"), freshness.Target, freshness.Current, freshness.Behind, freshness.NoObservations)
@@ -66,7 +66,7 @@ func (c *ingestStatusCLI) printStatus(ctx context.Context, out io.Writer, now ti
 		fmt.Fprintf(out, "EDGAR local index coverage unavailable: %v\n", edgarErr)
 	}
 
-	return errors.Join(priceErr, edgarErr)
+	return edgarErr
 }
 
 func (c *ingestStatusCLI) printEDGARCoverage(ctx context.Context, out io.Writer, now time.Time, verbose bool) error {

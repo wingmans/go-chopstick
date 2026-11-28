@@ -10,14 +10,32 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
 )
 
 func processingConfig(t *testing.T) ProcessingConfig {
 	t.Helper()
 
+	root := t.TempDir()
+	initializeAnalysis(t, root)
+
 	return ProcessingConfig{
-		Directory: filepath.Join(t.TempDir(), "parsed"), FilingsDirectory: "",
+		Directory: filepath.Join(root, "parsed"), FilingsDirectory: "",
 		FormType: "", Reprocess: false, Noop: false,
+	}
+}
+
+func initializeAnalysis(t *testing.T, root string) {
+	t.Helper()
+
+	db, err := filingstore.Initialize(t.Context(), filepath.Join(root, "analysis.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"wingman.com/chopstick/internal/forex/store"
 	"wingman.com/chopstick/internal/ingest/ecb"
 	"wingman.com/chopstick/internal/platform/appdata"
 )
@@ -57,7 +58,7 @@ func writeCache(directory string, config ecb.Config, raw []byte) error {
 	return os.Rename(temporary, path)
 }
 
-func recoverCached(ctx context.Context, database, directory string, config ecb.Config, skip map[string]struct{}) (int, error) {
+func recoverCached(ctx context.Context, db *store.Store, directory string, config ecb.Config, skip map[string]struct{}) (int, error) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return 0, err
@@ -102,8 +103,8 @@ func recoverCached(ctx context.Context, database, directory string, config ecb.C
 		return 0, nil
 	}
 
-	if err := saveObservations(ctx, database, config, slices.Collect(maps.Values(recovered))); err != nil {
-		return 0, fmt.Errorf("save cached ECB rates in %s: %w", database, err)
+	if err := saveObservations(ctx, db, config, slices.Collect(maps.Values(recovered))); err != nil {
+		return 0, fmt.Errorf("save cached ECB rates: %w", err)
 	}
 
 	return len(recovered), nil

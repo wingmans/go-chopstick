@@ -9,6 +9,7 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"wingman.com/chopstick/internal/edgar/pipeline"
+	"wingman.com/chopstick/internal/platform/sqlite"
 )
 
 // InfrastructureRepair describes safe creations and issues requiring manual
@@ -25,19 +26,14 @@ func PlanInfrastructureRepair(ctx context.Context, config Config) Infrastructure
 	missingNews := false
 
 	for _, database := range databases(config) {
-		missing, err := needsDatabase(database.path)
+		err := database.inspect(ctx, database.path)
 		switch {
-		case missing:
+		case sqlite.NeedsSetup(err):
 			plan.Create = append(plan.Create, fmt.Sprintf("%s SQLite database at %s",
 				database.label, database.path))
 			missingNews = missingNews || database.label == "news"
 		case err != nil:
 			plan.Manual = append(plan.Manual, fmt.Sprintf("inspect %s: %v", database.path, err))
-		default:
-			if err := database.inspect(ctx, database.path); err != nil {
-				plan.Manual = append(plan.Manual, fmt.Sprintf("%s SQLite database at %s: %v",
-					database.label, database.path, err))
-			}
 		}
 	}
 
@@ -56,20 +52,6 @@ func PlanInfrastructureRepair(ctx context.Context, config Config) Infrastructure
 	plan.inspectJetStream(ctx, config, missingNews)
 
 	return plan
-}
-
-func needsDatabase(path string) (bool, error) {
-	info, err := os.Stat(path)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return true, nil
-	case err != nil:
-		return false, err
-	case !info.Mode().IsRegular():
-		return false, fmt.Errorf("%s is not a regular database file", path)
-	default:
-		return info.Size() == 0, nil
-	}
 }
 
 func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config Config, missingNews bool) {

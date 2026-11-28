@@ -43,7 +43,7 @@ func TestOwnershipViewerUsesSelectedCompanySet(t *testing.T) {
 	ownershipPath := filepath.Join(root, "ownership.db")
 	sourcePath := writeOwnershipViewerSource(t, root)
 
-	ownershipDB, err := ownershipstore.Open(t.Context(), ownershipPath)
+	ownershipDB, err := ownershipstore.Initialize(t.Context(), ownershipPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,6 +56,8 @@ func TestOwnershipViewerUsesSelectedCompanySet(t *testing.T) {
 	if err := ownershipDB.Close(); err != nil {
 		t.Fatal(err)
 	}
+
+	initializeAnalysis(t, root)
 
 	server, err := NewConfiguredServerWithDatabases(t.Context(),
 		filepath.Join(root, "parsed"), filepath.Join(root, "analysis.db"),

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"wingman.com/chopstick/internal/forex/store"
 	"wingman.com/chopstick/internal/ingest/ecb"
 )
 
@@ -23,14 +24,7 @@ func TestSyncRetriesMissingDatesAndSkipsCompleteRange(t *testing.T) {
 	}
 	ctx := t.Context()
 
-	initial, err := Status(ctx, path, config)
-	if err != nil || len(initial.Missing) != 3 {
-		t.Fatalf("initial coverage = %+v, error = %v", initial, err)
-	}
-
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("status should leave the database absent, got %v", err)
-	}
+	initializeDB(t, path)
 
 	transport := &fixtureTransport{
 		responses: []string{
@@ -64,7 +58,10 @@ func TestSyncRetriesMissingDatesAndSkipsCompleteRange(t *testing.T) {
 		t.Fatalf("completed sync = %+v, stored = %d, requests = %v, error = %v", coverage, stored, transport.requests, err)
 	}
 
-	coverage, stored, err = Sync(ctx, client, filepath.Join(root, "restored.db"), cache, config)
+	restored := filepath.Join(root, "restored.db")
+	initializeDB(t, restored)
+
+	coverage, stored, err = Sync(ctx, client, restored, cache, config)
 	if err != nil || stored != 3 || len(coverage.Missing) != 0 || len(transport.requests) != 2 {
 		t.Fatalf("cache recovery = %+v, stored = %d, requests = %v, error = %v", coverage, stored, transport.requests, err)
 	}
@@ -73,6 +70,8 @@ func TestSyncRetriesMissingDatesAndSkipsCompleteRange(t *testing.T) {
 	replay.StartPeriod, replay.EndPeriod = "", ""
 
 	reprocessed := filepath.Join(root, "reprocessed.db")
+	initializeDB(t, reprocessed)
+
 	if count, err := Reprocess(ctx, reprocessed, cache, replay); err != nil || count != 3 {
 		t.Fatalf("reprocess stored = %d, error = %v", count, err)
 	}
@@ -83,7 +82,7 @@ func TestSyncRetriesMissingDatesAndSkipsCompleteRange(t *testing.T) {
 	}
 }
 
-func TestSyncRejectsInvalidBatchBeforeCreatingDatabase(t *testing.T) {
+func TestSyncRejectsInvalidBatchWithoutStoringRates(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "forex.db")
 	config := ecb.Config{
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2026-11-23", EndPeriod: "2026-11-24",
@@ -93,13 +92,15 @@ func TestSyncRejectsInvalidBatchBeforeCreatingDatabase(t *testing.T) {
 		 <Obs><ObsDimension value="2026-11-23"/><ObsValue value="1.2"/></Obs>`,
 	}}}
 
+	initializeDB(t, path)
+
 	cache := filepath.Join(filepath.Dir(path), "cache")
 	if _, _, err := Sync(t.Context(), client, path, cache, config); err == nil {
 		t.Fatal("expected duplicate observation to fail")
 	}
 
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("invalid response should leave the database absent, got %v", err)
+	if coverage, err := Status(t.Context(), path, config); err != nil || coverage.Stored != 0 {
+		t.Fatalf("invalid response stored observations: %+v, error = %v", coverage, err)
 	}
 
 	if _, err := os.Stat(filepath.Join(cache, "USD-EUR", "2026-11-23_2026-11-24.xml")); !os.IsNotExist(err) {
@@ -123,16 +124,26 @@ func TestRetainedXMLSurvivesDatabaseWriteFailure(t *testing.T) {
 		`<Obs><ObsDimension value="2026-11-23"/><ObsValue value="1.1"/></Obs>`,
 	}}}
 
-	_, saveErr := fetchAndStore(t.Context(), client, root, directory, config)
+	path := filepath.Join(root, "forex.db")
+	initializeDB(t, path)
+
+	db, err := store.OpenReadOnly(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = db.Close() })
+
+	_, saveErr := fetchAndStore(t.Context(), client, db, directory, config)
 	if err := lock.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	if saveErr == nil {
-		t.Fatal("expected SQLite to reject a directory as a database")
+		t.Fatal("expected SQLite to reject a write on the read-only connection")
 	}
 
-	if count, err := Reprocess(t.Context(), filepath.Join(root, "forex.db"), cache, config); err != nil || count != 1 {
+	if count, err := Reprocess(t.Context(), path, cache, config); err != nil || count != 1 {
 		t.Fatalf("reprocess after failed write = %d, error = %v", count, err)
 	}
 }
@@ -161,7 +172,10 @@ func TestStatusSkipsTARGETClosures(t *testing.T) {
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2025-04-17", EndPeriod: "2025-04-22",
 	}
 
-	coverage, err := Status(t.Context(), filepath.Join(root, "forex.db"), config)
+	path := filepath.Join(root, "forex.db")
+	initializeDB(t, path)
+
+	coverage, err := Status(t.Context(), path, config)
 	if err != nil || !slices.Equal(coverage.Missing, []string{"2025-04-17", "2025-04-22"}) {
 		t.Fatalf("coverage = %+v, error = %v", coverage, err)
 	}
@@ -176,6 +190,8 @@ func TestMissingRangesBoundHistoricalRequests(t *testing.T) {
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2020-01-02", EndPeriod: "2022-01-06",
 	}
 	path := filepath.Join(t.TempDir(), "forex.db")
+
+	initializeDB(t, path)
 
 	coverage, err := Status(t.Context(), path, config)
 	if err != nil {
@@ -221,9 +237,52 @@ func TestSyncLeavesGapOnEmptyResponse(t *testing.T) {
 	}
 	client := &http.Client{Transport: &fixtureTransport{responses: []string{""}}}
 
-	coverage, stored, err := Sync(t.Context(), client, filepath.Join(root, "forex.db"), filepath.Join(root, "cache"), config)
+	path := filepath.Join(root, "forex.db")
+	initializeDB(t, path)
+
+	coverage, stored, err := Sync(t.Context(), client, path, filepath.Join(root, "cache"), config)
 	if err != nil || stored != 0 || !slices.Equal(coverage.Missing, []string{"2025-04-22"}) {
 		t.Fatalf("coverage = %+v, stored = %d, error = %v", coverage, stored, err)
+	}
+}
+
+func TestForexRequiresSetupBeforeReadingOrSyncing(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "missing.db")
+	cache := filepath.Join(root, "cache")
+	config := ecb.Config{
+		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2025-04-22", EndPeriod: "2025-04-22",
+	}
+	transport := &fixtureTransport{}
+	client := &http.Client{Transport: transport}
+
+	_, statusErr := Status(t.Context(), path, config)
+	_, _, syncErr := Sync(t.Context(), client, path, cache, config)
+
+	_, replayErr := Reprocess(t.Context(), path, cache, config)
+	for _, err := range []error{statusErr, syncErr, replayErr} {
+		if err == nil || !strings.Contains(err.Error(), "chop setup --forex --database") ||
+			!strings.Contains(err.Error(), path) {
+			t.Fatalf("missing database error = %v", err)
+		}
+	}
+
+	if len(transport.requests) != 0 {
+		t.Fatalf("sync made requests before setup: %v", transport.requests)
+	}
+
+	for _, target := range []string{path, cache} {
+		if _, err := os.Stat(target); !os.IsNotExist(err) {
+			t.Fatalf("%s should be absent, got %v", target, err)
+		}
+	}
+}
+
+func initializeDB(t *testing.T, path string) {
+	t.Helper()
+
+	if err := Setup(t.Context(), path); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -39,6 +39,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.pendingOutboxMessagesStmt, err = db.PrepareContext(ctx, pendingOutboxMessages); err != nil {
 		return nil, fmt.Errorf("error preparing query PendingOutboxMessages: %w", err)
 	}
+	if q.pollingStatsStmt, err = db.PrepareContext(ctx, pollingStats); err != nil {
+		return nil, fmt.Errorf("error preparing query PollingStats: %w", err)
+	}
 	if q.recordOutboxPublishFailureStmt, err = db.PrepareContext(ctx, recordOutboxPublishFailure); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordOutboxPublishFailure: %w", err)
 	}
@@ -91,6 +94,11 @@ func (q *Queries) Close() error {
 	if q.pendingOutboxMessagesStmt != nil {
 		if cerr := q.pendingOutboxMessagesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing pendingOutboxMessagesStmt: %w", cerr)
+		}
+	}
+	if q.pollingStatsStmt != nil {
+		if cerr := q.pollingStatsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing pollingStatsStmt: %w", cerr)
 		}
 	}
 	if q.recordOutboxPublishFailureStmt != nil {
@@ -177,6 +185,7 @@ type Queries struct {
 	markWorkFailureRetryQueuedStmt *sql.Stmt
 	pendingOutboxCountStmt         *sql.Stmt
 	pendingOutboxMessagesStmt      *sql.Stmt
+	pollingStatsStmt               *sql.Stmt
 	recordOutboxPublishFailureStmt *sql.Stmt
 	recordWorkFailureStmt          *sql.Stmt
 	resolveWorkFailureStmt         *sql.Stmt
@@ -196,6 +205,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		markWorkFailureRetryQueuedStmt: q.markWorkFailureRetryQueuedStmt,
 		pendingOutboxCountStmt:         q.pendingOutboxCountStmt,
 		pendingOutboxMessagesStmt:      q.pendingOutboxMessagesStmt,
+		pollingStatsStmt:               q.pollingStatsStmt,
 		recordOutboxPublishFailureStmt: q.recordOutboxPublishFailureStmt,
 		recordWorkFailureStmt:          q.recordWorkFailureStmt,
 		resolveWorkFailureStmt:         q.resolveWorkFailureStmt,

@@ -98,8 +98,20 @@ changing the constituent model or command workflow.
 
 ## Storage and availability
 
-Polling, analysis, ownership, news, forex, and price data remain in separate
-databases. This cleanup does not change their schemas or locations.
+Each SQLite store keeps `sql/schema.sql`, `sql/queries.sql`, and generated
+`dbgen` code under its feature's `store` directory. Setup and sqlc use the
+same schema. Application queries use sqlc. The ownership store keeps its
+variable-size institutional position insert batched in Go.
+
+Use `chop setup` to provision the daemon databases, `chop setup --market`
+for prices, and `chop setup --forex` for exchange rates. Commands that need
+a database stop if it is missing or uninitialized and print the relevant
+setup command. A current schema with zero rows is valid.
+
+Setup records the schema version when it creates the tables. Incompatible
+databases require an explicit reset or replacement and replay of the
+retained inputs. EDGAR recovery also needs to account for JetStream
+consumer progress. `chop doctor repair --dry-run` previews the repairs.
 
 The application remains useful when a future archive service is unavailable:
 source acquisition can continue to fetch filings from SEC EDGAR. Archive

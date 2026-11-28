@@ -173,21 +173,6 @@ func (c *Config) Validate() error {
 	return nil
 }
 
-// Run starts every continuous role, the web application, and the local command
-// transport in one foreground process.
-func ensureParentDirectories(config Config) error {
-	for _, path := range []string{
-		config.PollingDB, config.NewsDB, config.AnalysisDB,
-		config.OwnershipDB,
-	} {
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			return fmt.Errorf("create directory for %s: %w", path, err)
-		}
-	}
-
-	return nil
-}
-
 func environmentValue(name, fallback string) string {
 	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
 		return value

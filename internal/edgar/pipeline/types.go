@@ -49,7 +49,6 @@ type ExtractionConfig struct {
 type OwnershipConfig struct {
 	FilingsDirectory string
 	DatabasePath     string
-	ExistingDatabase bool
 	UserAgent        string
 	BaseURL          string
 	Drain            bool

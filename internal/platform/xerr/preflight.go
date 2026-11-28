@@ -9,7 +9,11 @@ type PreflightError struct {
 	Title    string
 	Problems []string
 	Hints    []string
+	Cause    error
 }
+
+// Unwrap returns the underlying startup failure.
+func (e *PreflightError) Unwrap() error { return e.Cause }
 
 func (e *PreflightError) Error() string {
 	var output strings.Builder

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"wingman.com/chopstick/internal/forex"
 )
 
 func TestForexExportKeepsLegacyOptionsAndDefaults(t *testing.T) {
@@ -39,6 +41,9 @@ func TestForexExportKeepsLegacyOptionsAndDefaults(t *testing.T) {
 
 func TestForexStatusListsStoredPairsAndDateRanges(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "forex.db")
+	if err := forex.Setup(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
 
 	db, err := sql.Open("sqlite3", path)
 	if err != nil {
@@ -47,9 +52,7 @@ func TestForexStatusListsStoredPairsAndDateRanges(t *testing.T) {
 
 	defer func() { _ = db.Close() }()
 
-	if _, err := db.ExecContext(t.Context(), `CREATE TABLE forex_rates (
-		currency TEXT, denomination TEXT, observation_date TEXT, rate REAL);
-		INSERT INTO forex_rates VALUES
+	if _, err := db.ExecContext(t.Context(), `INSERT INTO forex_rates VALUES
 		('USD', 'EUR', '2026-11-19', 1.1), ('USD', 'EUR', '2026-11-20', 1.11),
 		('USD', 'EUR', '2026-11-24', 1.12), ('GBP', 'EUR', '2026-11-23', 0.85)`); err != nil {
 		t.Fatal(err)

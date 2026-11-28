@@ -94,6 +94,19 @@ func Run(ctx context.Context, client *http.Client,
 		return summary, err
 	}
 
+	var store *ownershipstore.Store
+
+	if !config.Noop {
+		var err error
+
+		store, err = ownershipstore.OpenExisting(ctx, config.DatabasePath)
+		if err != nil {
+			return summary, ownershipstore.SetupError(config.DatabasePath, err)
+		}
+
+		defer func() { _ = store.Close() }()
+	}
+
 	file, err := os.Open(config.MasterPath)
 	if err != nil {
 		return summary, fmt.Errorf("open ownership master index: %w", err)
@@ -103,12 +116,6 @@ func Run(ctx context.Context, client *http.Client,
 	if config.Noop {
 		return plan(ctx, file, config)
 	}
-
-	store, err := ownershipstore.Open(ctx, config.DatabasePath)
-	if err != nil {
-		return summary, err
-	}
-	defer func() { _ = store.Close() }()
 
 	downloader, err := sec.NewFilingDownloader(client, config.Download)
 	if err != nil {

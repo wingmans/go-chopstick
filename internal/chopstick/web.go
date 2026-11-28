@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"wingman.com/chopstick/internal/chopstick/web"
-	"wingman.com/chopstick/internal/edgar/news"
+	news "wingman.com/chopstick/internal/edgar/news/store"
 	pipeline "wingman.com/chopstick/internal/edgar/pipeline"
 	"wingman.com/chopstick/internal/platform/appdata"
 )

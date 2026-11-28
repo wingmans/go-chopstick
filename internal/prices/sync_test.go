@@ -294,7 +294,7 @@ func testRepository(
 ) (*pricestore.Store, pricestore.Security, syncConfig, time.Time) {
 	t.Helper()
 
-	store, err := pricestore.Open(
+	store, err := pricestore.Initialize(
 		t.Context(),
 		filepath.Join(t.TempDir(), "market.db"),
 	)

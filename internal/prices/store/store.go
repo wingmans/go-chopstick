@@ -8,13 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/platform/ctxlog"
 	"wingman.com/chopstick/internal/platform/sqlite"
 	"wingman.com/chopstick/internal/prices/store/dbgen"
 )
@@ -94,64 +91,43 @@ type syncState struct {
 	repairThrough          sql.NullString
 }
 
-// Open opens or creates the market-data tables in the given SQLite database.
-func Open(ctx context.Context, path string) (*Store, error) {
-	return open(ctx, path, true)
+// Initialize prepares the market database for use by setup.
+func Initialize(ctx context.Context, path string) (*Store, error) {
+	db, _, err := sqlite.Initialize(ctx, path, "market", marketSchemaVersion, marketSchema)
+	if err != nil {
+		return nil, err
+	}
+
+	return prepare(ctx, db)
 }
 
 // OpenExisting opens a provisioned market database.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
-	return open(ctx, path, false)
-}
-
-func open(ctx context.Context, path string, initialize bool) (*Store, error) {
-	if strings.TrimSpace(path) == "" {
-		return nil, errors.New("market database path is required")
-	}
-
-	if initialize {
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			return nil, fmt.Errorf("create market database directory: %w", err)
-		}
-	}
-
-	const options = "_busy_timeout=5000&_txlock=immediate&_foreign_keys=on"
-
-	dsn := path + "?_journal_mode=WAL&" + options
-	if !initialize {
-		existing, err := sqlite.ExistingDSN(path, options)
-		if err != nil {
-			return nil, fmt.Errorf("open market database: %w", err)
-		}
-
-		dsn = existing
-	}
-
-	db, err := sql.Open("sqlite3", dsn)
+	db, err := sqlite.OpenExisting(ctx, path, marketSchemaVersion)
 	if err != nil {
-		return nil, fmt.Errorf("open market database: %w", err)
-	}
-
-	db.SetMaxOpenConns(1)
-
-	var created bool
-
-	if initialize {
-		created, err = createSchema(ctx, db)
-	} else {
-		err = sqlite.CheckSchema(ctx, db, marketSchemaVersion)
-	}
-
-	if err != nil {
-		_ = db.Close()
-
 		return nil, err
 	}
 
-	if created {
-		ctxlog.FromContext(ctx).Info("database created", "database", "market",
-			"path", path, "schema_version", marketSchemaVersion)
+	return prepare(ctx, db)
+}
+
+// OpenReadOnly opens a provisioned market database for inspection.
+func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
+	db, err := sqlite.OpenReadOnly(ctx, path, marketSchemaVersion)
+	if err != nil {
+		return nil, err
 	}
+
+	return prepare(ctx, db)
+}
+
+// InspectSchema checks the schema of an existing market database.
+func InspectSchema(ctx context.Context, path string) error {
+	return sqlite.InspectSchema(ctx, path, marketSchemaVersion)
+}
+
+func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
+	db.SetMaxOpenConns(1)
 
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {

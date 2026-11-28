@@ -121,168 +121,109 @@ func (store *Store) LoadCompanyOwnership(ctx context.Context,
 	return result, nil
 }
 
-func (store *Store) companyInstitutional(ctx context.Context,
-	issuerID string,
-) ([]InstitutionalCompanyPosition, error) {
-	return queryCompanyRows(ctx, store.db, `SELECT
-		position.accession, filing.form_type, filing.filing_date,
-		filing.source_path, manager.cik, manager.name,
-		position.report_period, security.title, position.cusip,
-		position.reported_value, position.amount, position.amount_type,
-		position.put_call
-	FROM effective_institutional_positions position
-	JOIN ownership_filings filing ON filing.accession = position.accession
-	JOIN ownership_parties manager
-	  ON manager.party_id = position.manager_party_id
-	JOIN ownership_securities security
-	  ON security.security_id = position.security_id
-	WHERE security.issuer_party_id = ?
-	ORDER BY position.report_period DESC, manager.name, position.cusip
-	LIMIT 250`, issuerID, "company institutional positions",
-		func(rows *sql.Rows) (InstitutionalCompanyPosition, error) {
-			var (
-				item       InstitutionalCompanyPosition
-				sourcePath string
-			)
-			if err := rows.Scan(&item.Accession, &item.FormType, &item.FilingDate,
-				&sourcePath, &item.ManagerCIK, &item.ManagerName, &item.Period,
-				&item.Security, &item.CUSIP, &item.Value, &item.Amount,
-				&item.AmountType, &item.PutCall); err != nil {
-				return item, err
-			}
-
-			item.SourceURL = filingSourceURL(sourcePath)
-
-			return item, nil
-		})
-}
-
-func (store *Store) companyBeneficial(ctx context.Context,
-	issuerID string,
-) ([]BeneficialCompanyReport, error) {
-	return queryCompanyRows(ctx, store.db, `SELECT
-		report.accession, report.form_type, report.filing_date,
-		filing.source_path, owner.cik, owner.name, report.event_date,
-		security.title, report.cusip, report.shares, report.percentage
-	FROM latest_beneficial_ownership report
-	JOIN ownership_filings filing ON filing.accession = report.accession
-	JOIN ownership_parties owner ON owner.party_id = report.owner_party_id
-	JOIN ownership_securities security
-	  ON security.security_id = report.security_id
-	WHERE report.issuer_party_id = ?
-	ORDER BY report.event_date DESC, report.filing_date DESC, owner.name
-	LIMIT 250`, issuerID, "company beneficial ownership",
-		func(rows *sql.Rows) (BeneficialCompanyReport, error) {
-			var (
-				item       BeneficialCompanyReport
-				sourcePath string
-			)
-			if err := rows.Scan(&item.Accession, &item.FormType, &item.FilingDate,
-				&sourcePath, &item.OwnerCIK, &item.OwnerName, &item.EventDate,
-				&item.Security, &item.CUSIP, &item.Shares,
-				&item.Percentage); err != nil {
-				return item, err
-			}
-
-			item.SourceURL = filingSourceURL(sourcePath)
-
-			return item, nil
-		})
-}
-
-func (store *Store) companyInsiderHoldings(ctx context.Context,
-	issuerID string,
-) ([]CompanyInsiderHolding, error) {
-	return queryCompanyRows(ctx, store.db, `SELECT
-		holding.accession, filing.form_type, filing.filing_date,
-		filing.source_path, owner.cik, owner.name, holding.as_of_date,
-		security.title, holding.amount, holding.direct_or_indirect,
-		holding.is_derivative
-	FROM latest_insider_holdings holding
-	JOIN ownership_filings filing ON filing.accession = holding.accession
-	JOIN ownership_parties owner ON owner.party_id = holding.owner_party_id
-	JOIN ownership_securities security
-	  ON security.security_id = holding.security_id
-	WHERE holding.issuer_party_id = ?
-	ORDER BY holding.as_of_date DESC, owner.name, security.title
-	LIMIT 250`, issuerID, "company insider holdings",
-		func(rows *sql.Rows) (CompanyInsiderHolding, error) {
-			var (
-				item       CompanyInsiderHolding
-				sourcePath string
-			)
-			if err := rows.Scan(&item.Accession, &item.FormType, &item.FilingDate,
-				&sourcePath, &item.OwnerCIK, &item.OwnerName, &item.AsOfDate,
-				&item.Security, &item.Amount, &item.DirectOrIndirect,
-				&item.Derivative); err != nil {
-				return item, err
-			}
-
-			item.SourceURL = filingSourceURL(sourcePath)
-
-			return item, nil
-		})
-}
-
-func (store *Store) companyInsiderTransactions(ctx context.Context,
-	issuerID string,
-) ([]CompanyInsiderTransaction, error) {
-	return queryCompanyRows(ctx, store.db, `SELECT
-		txn.accession, filing.form_type, filing.filing_date,
-		filing.source_path, owner.cik, owner.name,
-		txn.transaction_date, security.title,
-		txn.transaction_code, txn.acquired_disposed,
-		txn.amount, txn.price, txn.shares_after
-	FROM insider_transactions txn
-	JOIN ownership_filings filing ON filing.accession = txn.accession
-	JOIN ownership_parties owner ON owner.party_id = txn.owner_party_id
-	JOIN ownership_securities security
-	  ON security.security_id = txn.security_id
-	WHERE txn.issuer_party_id = ? AND filing.status = 'processed'
-	ORDER BY txn.transaction_date DESC, filing.filing_date DESC,
-		txn.accession DESC
-	LIMIT 100`, issuerID, "company insider transactions",
-		func(rows *sql.Rows) (CompanyInsiderTransaction, error) {
-			var (
-				item       CompanyInsiderTransaction
-				sourcePath string
-			)
-			if err := rows.Scan(&item.Accession, &item.FormType, &item.FilingDate,
-				&sourcePath, &item.OwnerCIK, &item.OwnerName,
-				&item.TransactionDate, &item.Security, &item.Code,
-				&item.AcquiredDisposed, &item.Amount, &item.Price,
-				&item.SharesAfter); err != nil {
-				return item, err
-			}
-
-			item.SourceURL = filingSourceURL(sourcePath)
-
-			return item, nil
-		})
-}
-
-func queryCompanyRows[T any](ctx context.Context, db *sql.DB, query,
-	issuerID, description string, scan func(*sql.Rows) (T, error),
-) ([]T, error) {
-	rows, err := db.QueryContext(ctx, query, issuerID)
+func (store *Store) companyInstitutional(ctx context.Context, issuerID string) ([]InstitutionalCompanyPosition, error) {
+	rows, err := store.queries.CompanyInstitutional(ctx, sql.NullString{String: issuerID, Valid: true})
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", description, err)
+		return nil, fmt.Errorf("read company institutional positions: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 
-	result := make([]T, 0)
-
-	for rows.Next() {
-		item, err := scan(rows)
-		if err != nil {
-			return nil, fmt.Errorf("scan %s: %w", description, err)
+	result := make([]InstitutionalCompanyPosition, len(rows))
+	for i, row := range rows {
+		result[i] = InstitutionalCompanyPosition{
+			Accession:   row.Accession,
+			FormType:    row.FormType,
+			FilingDate:  row.FilingDate,
+			SourceURL:   filingSourceURL(row.SourcePath),
+			ManagerCIK:  row.CIK,
+			ManagerName: row.Name,
+			Period:      row.ReportPeriod,
+			Security:    row.Title,
+			CUSIP:       row.CUSIP,
+			Value:       row.ReportedValue,
+			Amount:      row.Amount,
+			AmountType:  row.AmountType,
+			PutCall:     row.PutCall,
 		}
-
-		result = append(result, item)
 	}
 
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate %s: %w", description, err)
+	return result, nil
+}
+
+func (store *Store) companyBeneficial(ctx context.Context, issuerID string) ([]BeneficialCompanyReport, error) {
+	rows, err := store.queries.CompanyBeneficial(ctx, issuerID)
+	if err != nil {
+		return nil, fmt.Errorf("read company beneficial ownership: %w", err)
+	}
+
+	result := make([]BeneficialCompanyReport, len(rows))
+	for i, row := range rows {
+		result[i] = BeneficialCompanyReport{
+			Accession:  row.Accession,
+			FormType:   row.FormType,
+			FilingDate: row.FilingDate,
+			SourceURL:  filingSourceURL(row.SourcePath),
+			OwnerCIK:   row.CIK,
+			OwnerName:  row.Name,
+			EventDate:  row.EventDate,
+			Security:   row.Title,
+			CUSIP:      row.CUSIP,
+			Shares:     row.Shares,
+			Percentage: row.Percentage,
+		}
+	}
+
+	return result, nil
+}
+
+func (store *Store) companyInsiderHoldings(ctx context.Context, issuerID string) ([]CompanyInsiderHolding, error) {
+	rows, err := store.queries.CompanyInsiderHoldings(ctx, issuerID)
+	if err != nil {
+		return nil, fmt.Errorf("read company insider holdings: %w", err)
+	}
+
+	result := make([]CompanyInsiderHolding, len(rows))
+	for i, row := range rows {
+		result[i] = CompanyInsiderHolding{
+			Accession:        row.Accession,
+			FormType:         row.FormType,
+			FilingDate:       row.FilingDate,
+			SourceURL:        filingSourceURL(row.SourcePath),
+			OwnerCIK:         row.CIK,
+			OwnerName:        row.Name,
+			AsOfDate:         row.AsOfDate,
+			Security:         row.Title,
+			Amount:           row.Amount,
+			DirectOrIndirect: row.DirectOrIndirect,
+			Derivative:       row.IsDerivative != 0,
+		}
+	}
+
+	return result, nil
+}
+
+func (store *Store) companyInsiderTransactions(ctx context.Context, issuerID string) ([]CompanyInsiderTransaction, error) {
+	rows, err := store.queries.CompanyInsiderTransactions(ctx, issuerID)
+	if err != nil {
+		return nil, fmt.Errorf("read company insider transactions: %w", err)
+	}
+
+	result := make([]CompanyInsiderTransaction, len(rows))
+	for i, row := range rows {
+		result[i] = CompanyInsiderTransaction{
+			Accession:        row.Accession,
+			FormType:         row.FormType,
+			FilingDate:       row.FilingDate,
+			SourceURL:        filingSourceURL(row.SourcePath),
+			OwnerCIK:         row.CIK,
+			OwnerName:        row.Name,
+			TransactionDate:  row.TransactionDate,
+			Security:         row.Title,
+			Code:             row.TransactionCode,
+			AcquiredDisposed: row.AcquiredDisposed,
+			Amount:           row.Amount,
+			Price:            row.Price,
+			SharesAfter:      row.SharesAfter,
+		}
 	}
 
 	return result, nil

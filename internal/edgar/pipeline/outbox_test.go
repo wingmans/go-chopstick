@@ -27,7 +27,7 @@ func (p *recordingPublisher) Publish(_ context.Context, _, _ string,
 func TestPublishFailureLeavesOutboxPending(t *testing.T) {
 	t.Parallel()
 
-	store, err := Open(t.Context(),
+	store, err := Initialize(t.Context(),
 		t.TempDir()+"/polling.db")
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestPublishFailureLeavesOutboxPending(t *testing.T) {
 func TestSaveBatchCreatesOneOutboxMessagePerAccession(t *testing.T) {
 	t.Parallel()
 
-	store, err := Open(t.Context(),
+	store, err := Initialize(t.Context(),
 		t.TempDir()+"/polling.db")
 	if err != nil {
 		t.Fatal(err)

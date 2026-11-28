@@ -88,19 +88,14 @@ func newConfiguredServer(ctx context.Context, parsedDir,
 	databasePath, ownershipPath, setDir, setName string, logger *slog.Logger,
 	existing bool,
 ) (*Server, error) {
-	openAnalysis := filingstore.NewSQLiteStore
-	if existing {
-		openAnalysis = filingstore.OpenSQLiteStore
-	}
-
-	store, err := openAnalysis(ctx, parsedDir, databasePath)
+	store, err := filingstore.OpenSQLiteStore(ctx, parsedDir, databasePath)
 	if err != nil {
 		return nil, err
 	}
 
 	var ownershipStore *ownershipstore.Store
 
-	ownershipStore, err = ownershipstore.OpenExisting(ctx, ownershipPath)
+	ownershipStore, err = ownershipstore.OpenReadOnly(ctx, ownershipPath)
 	if err != nil && (existing || !errors.Is(err, os.ErrNotExist)) {
 		_ = store.Close()
 

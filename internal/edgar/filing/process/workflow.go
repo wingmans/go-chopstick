@@ -26,25 +26,20 @@ func ProcessFilings(ctx context.Context, client *http.Client, master string, dow
 		return summary, errors.New("parsed directory is required")
 	}
 
+	processing.FilingsDirectory, processing.Noop = download.Directory, download.Noop
+
+	batchProcessing, closeStore, err := attachAnalysisStore(ctx, processing)
+	if err != nil {
+		return summary, err
+	}
+	defer closeStore()
+
 	file, err := os.Open(master)
 	if err != nil {
 		return summary, err
 	}
 
 	defer func() { _ = file.Close() }()
-
-	processing.FilingsDirectory, processing.Noop = download.Directory, download.Noop
-
-	var closeStore func()
-	if !processing.Noop {
-		processing, closeStore, err = attachAnalysisStore(ctx, processing)
-		if err != nil {
-			return summary, err
-		}
-		defer closeStore()
-	}
-
-	batchProcessing := processing
 
 	if client == nil {
 		client = outbound.NewClient(30 * time.Second)
@@ -101,23 +96,18 @@ func ProcessLocalFilings(ctx context.Context, master, directory string, processi
 
 	var failed ProcessingResult
 
+	batchProcessing, closeStore, err := attachAnalysisStore(ctx, processing)
+	if err != nil {
+		return summary, err
+	}
+	defer closeStore()
+
 	file, err := os.Open(master)
 	if err != nil {
 		return summary, err
 	}
 
 	defer func() { _ = file.Close() }()
-
-	var closeStore func()
-	if !processing.Noop {
-		processing, closeStore, err = attachAnalysisStore(ctx, processing)
-		if err != nil {
-			return summary, err
-		}
-		defer closeStore()
-	}
-
-	batchProcessing := processing
 
 	reader := sec.NewIndexReader(file, filter)
 

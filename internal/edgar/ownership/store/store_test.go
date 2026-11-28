@@ -12,7 +12,7 @@ import (
 func TestStoreBatchesInstitutionalPositions(t *testing.T) {
 	t.Parallel()
 
-	store, err := Open(t.Context(), filepath.Join(t.TempDir(), "ownership.db"))
+	store, err := Initialize(t.Context(), filepath.Join(t.TempDir(), "ownership.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestStoreBatchesInstitutionalPositions(t *testing.T) {
 func TestStoreSavesFilingIdempotently(t *testing.T) {
 	t.Parallel()
 
-	store, err := Open(t.Context(), filepath.Join(t.TempDir(), "ownership.db"))
+	store, err := Initialize(t.Context(), filepath.Join(t.TempDir(), "ownership.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestStoreSavesFilingIdempotently(t *testing.T) {
 func TestEffective13FRestatementAndAddedHoldings(t *testing.T) {
 	t.Parallel()
 
-	store, err := Open(t.Context(), filepath.Join(t.TempDir(), "ownership.db"))
+	store, err := Initialize(t.Context(), filepath.Join(t.TempDir(), "ownership.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestEffective13FRestatementAndAddedHoldings(t *testing.T) {
 func TestStoreRecordsUnsupportedAndRetriesFailures(t *testing.T) {
 	t.Parallel()
 
-	store, err := Open(t.Context(), filepath.Join(t.TempDir(), "ownership.db"))
+	store, err := Initialize(t.Context(), filepath.Join(t.TempDir(), "ownership.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestOwnershipSchemaVersion(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "ownership.db")
 
-	store, err := Open(t.Context(), path)
+	store, err := Initialize(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

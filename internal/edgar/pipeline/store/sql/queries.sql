@@ -104,3 +104,10 @@ SET attempts = 0,
     last_error = 'retry queued'
 WHERE stage = sqlc.arg(stage)
   AND accession_number = sqlc.arg(accession_number);
+
+-- name: PollingStats :one
+SELECT
+    (SELECT COUNT(*) FROM processed_accessions) AS accessions,
+    (SELECT COUNT(*) FROM polling_outbox WHERE published_at IS NULL) AS outbox_pending,
+    (SELECT COUNT(*) FROM polling_outbox WHERE published_at IS NOT NULL) AS outbox_published,
+    (SELECT COUNT(*) FROM work_failures WHERE resolved_at IS NULL) AS failures;

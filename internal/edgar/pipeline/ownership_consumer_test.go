@@ -34,7 +34,7 @@ func TestProcessOwnershipEventUsesConfiguredCache(t *testing.T) {
 	relative := "edgar/data/100/000000000126000001/" + accession + ".txt"
 	writeOwnershipCacheFile(t, cache, relative, accession)
 
-	store, err := ownershipstore.Open(t.Context(),
+	store, err := ownershipstore.Initialize(t.Context(),
 		filepath.Join(root, "ownership.db"))
 	if err != nil {
 		t.Fatal(err)

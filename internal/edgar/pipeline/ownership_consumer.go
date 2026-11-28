@@ -19,12 +19,7 @@ func RunOwnershipConsumer(ctx context.Context, bus *NATS, cfg OwnershipConfig,
 ) error {
 	timings := &ownershipTimings{}
 
-	open := ownershipstore.Open
-	if cfg.ExistingDatabase {
-		open = ownershipstore.OpenExisting
-	}
-
-	store, err := open(ctx, cfg.DatabasePath)
+	store, err := ownershipstore.OpenExisting(ctx, cfg.DatabasePath)
 	if err != nil {
 		return err
 	}

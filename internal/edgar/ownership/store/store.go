@@ -9,14 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
-
 	"wingman.com/chopstick/internal/edgar/ownership"
-	"wingman.com/chopstick/internal/platform/ctxlog"
+	"wingman.com/chopstick/internal/edgar/ownership/store/dbgen"
 	"wingman.com/chopstick/internal/platform/sqlite"
 )
 
@@ -24,7 +21,8 @@ const institutionalPositionBatchSize = 50
 
 // Store is the SQLite ownership database.
 type Store struct {
-	db *sql.DB
+	db      *sql.DB
+	queries *dbgen.Queries
 }
 
 // Outcome records a filing that did not produce normalized rows.
@@ -74,14 +72,34 @@ type Count struct {
 	Count  int64
 }
 
-// Open opens or creates the ownership database.
-func Open(ctx context.Context, path string) (*Store, error) {
-	return open(ctx, path, true)
+// Initialize prepares the ownership database for use by setup.
+func Initialize(ctx context.Context, path string) (*Store, error) {
+	db, _, err := sqlite.Initialize(ctx, path, "ownership", schemaVersion, schemaSQL)
+	if err != nil {
+		return nil, err
+	}
+
+	return prepare(ctx, db)
 }
 
 // OpenExisting opens a provisioned ownership database.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
-	return open(ctx, path, false)
+	db, err := sqlite.OpenExisting(ctx, path, schemaVersion)
+	if err != nil {
+		return nil, err
+	}
+
+	return prepare(ctx, db)
+}
+
+// OpenReadOnly opens a provisioned ownership database for inspection.
+func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
+	db, err := sqlite.OpenReadOnly(ctx, path, schemaVersion)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Store{db: db, queries: dbgen.New(db)}, nil
 }
 
 // InspectSchema checks the schema of an existing ownership database.
@@ -89,69 +107,28 @@ func InspectSchema(ctx context.Context, path string) error {
 	return sqlite.InspectSchema(ctx, path, schemaVersion)
 }
 
-func open(ctx context.Context, path string, initialize bool) (*Store, error) {
-	if strings.TrimSpace(path) == "" {
-		return nil, errors.New("ownership database path is required")
-	}
-
-	if initialize {
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			return nil, fmt.Errorf("create ownership database directory: %w", err)
-		}
-	}
-
-	const options = "_busy_timeout=5000&_txlock=immediate&_foreign_keys=on"
-
-	dsn := path + "?_journal_mode=WAL&" + options
-	if !initialize {
-		existing, err := sqlite.ExistingDSN(path, options)
-		if err != nil {
-			return nil, fmt.Errorf("open ownership database: %w", err)
-		}
-
-		dsn = existing
-	}
-
-	db, err := sql.Open("sqlite3", dsn)
-	if err != nil {
-		return nil, fmt.Errorf("open ownership database: %w", err)
-	}
-
+func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 	db.SetMaxOpenConns(1)
 
-	var created bool
-
-	if initialize {
-		created, err = createSchema(ctx, db)
-	} else {
-		err = sqlite.CheckSchema(ctx, db, schemaVersion)
-	}
-
-	if err != nil {
-		_ = db.Close()
-
-		return nil, err
-	}
-
-	if created {
-		ctxlog.FromContext(ctx).Info("database created", "database", "ownership",
-			"path", path, "schema_version", schemaVersion)
-	}
-
-	if _, err := db.ExecContext(ctx, `CREATE TEMP TABLE ownership_run_seen (
-		accession TEXT PRIMARY KEY
-	)`); err != nil {
+	if _, err := db.ExecContext(ctx, sessionSchema); err != nil {
 		_ = db.Close()
 
 		return nil, fmt.Errorf("create ownership run deduplication table: %w", err)
 	}
 
-	return &Store{db: db}, nil
+	queries, err := dbgen.Prepare(ctx, db)
+	if err != nil {
+		_ = db.Close()
+
+		return nil, fmt.Errorf("prepare ownership queries: %w", err)
+	}
+
+	return &Store{db: db, queries: queries}, nil
 }
 
 // Close releases the database connection.
 func (store *Store) Close() error {
-	return store.db.Close()
+	return errors.Join(store.queries.Close(), store.db.Close())
 }
 
 // FirstSeen reports whether accession has not previously been observed by
@@ -160,8 +137,7 @@ func (store *Store) Close() error {
 func (store *Store) FirstSeen(ctx context.Context,
 	accession string,
 ) (bool, error) {
-	result, err := store.db.ExecContext(ctx, `INSERT OR IGNORE INTO
-		ownership_run_seen (accession) VALUES (?)`, accession)
+	result, err := store.queries.FirstSeen(ctx, accession)
 	if err != nil {
 		return false, fmt.Errorf("record ownership run accession: %w", err)
 	}
@@ -179,12 +155,7 @@ func (store *Store) FirstSeen(ctx context.Context,
 func (store *Store) NeedsImport(ctx context.Context, accession,
 	parserVersion string,
 ) (bool, error) {
-	var status, version, sourcePath, sourceHash string
-
-	err := store.db.QueryRowContext(ctx, `SELECT
-		status, parser_version, source_path, source_sha256
-		FROM ownership_filings WHERE accession = ?`, accession).Scan(
-		&status, &version, &sourcePath, &sourceHash)
+	state, err := store.queries.FilingState(ctx, accession)
 	if errors.Is(err, sql.ErrNoRows) {
 		return true, nil
 	}
@@ -193,18 +164,15 @@ func (store *Store) NeedsImport(ctx context.Context, accession,
 		return false, fmt.Errorf("read ownership filing state: %w", err)
 	}
 
-	return version != parserVersion || status == "failed" ||
-		(status == "processed" && (sourcePath == "" || sourceHash == "")), nil
+	return state.ParserVersion != parserVersion || state.Status == "failed" ||
+		(state.Status == "processed" && (state.SourcePath == "" || state.SourceSHA256 == "")), nil
 }
 
 // FilingSourcePath returns the retained source submission for one accession.
 func (store *Store) FilingSourcePath(ctx context.Context,
 	accession string,
 ) (string, error) {
-	var sourcePath string
-
-	err := store.db.QueryRowContext(ctx, `SELECT source_path
-		FROM ownership_filings WHERE accession = ?`, accession).Scan(&sourcePath)
+	sourcePath, err := store.queries.FilingSourcePath(ctx, accession)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", os.ErrNotExist
 	}
@@ -224,20 +192,16 @@ func (store *Store) FilingSourcePath(ctx context.Context,
 func (store *Store) Status(ctx context.Context,
 	accession string,
 ) (FilingStatus, error) {
-	var result FilingStatus
-
-	err := store.db.QueryRowContext(ctx, `SELECT
-		accession, form_type, form_family, filing_date,
-		parser_version, status, diagnostic
-		FROM ownership_filings WHERE accession = ?`, accession).Scan(
-		&result.Accession, &result.FormType, &result.Family,
-		&result.FilingDate, &result.ParserVersion, &result.Status,
-		&result.Diagnostic)
+	row, err := store.queries.FilingStatus(ctx, accession)
 	if err != nil {
 		return FilingStatus{}, fmt.Errorf("read ownership filing status: %w", err)
 	}
 
-	return result, nil
+	return FilingStatus{
+		Accession: row.Accession, FormType: row.FormType, Family: row.FormFamily,
+		FilingDate: row.FilingDate, ParserVersion: row.ParserVersion,
+		Status: row.Status, Diagnostic: row.Diagnostic,
+	}, nil
 }
 
 // Save atomically replaces normalized rows for one accession.
@@ -256,45 +220,47 @@ func (store *Store) Save(ctx context.Context, filing ownership.Filing) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	queries := store.queries.WithTx(tx)
+
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	if err := upsertFiling(ctx, tx, filing, "processed", "", now); err != nil {
+	if err := upsertFiling(ctx, queries, filing, "processed", "", now); err != nil {
 		return err
 	}
 
-	if err := deleteFilingRows(ctx, tx, filing.Accession); err != nil {
+	if err := deleteFilingRows(ctx, queries, filing.Accession); err != nil {
 		return err
 	}
 
-	partyIDs, partyOrdinals, err := saveParties(ctx, tx, filing, now)
+	partyIDs, partyOrdinals, err := saveParties(ctx, queries, filing, now)
 	if err != nil {
 		return err
 	}
 
-	securityIDs, err := saveSecurities(ctx, tx, filing, partyIDs, now)
+	securityIDs, err := saveSecurities(ctx, queries, filing, partyIDs, now)
 	if err != nil {
 		return err
 	}
 
-	if err := saveInstitutional(ctx, tx, filing, partyIDs,
+	if err := saveInstitutional(ctx, tx, queries, filing, partyIDs,
 		securityIDs); err != nil {
 		return err
 	}
 
-	if err := saveBeneficial(ctx, tx, filing, partyIDs,
+	if err := saveBeneficial(ctx, queries, filing, partyIDs,
 		securityIDs); err != nil {
 		return err
 	}
 
-	if err := saveInsider(ctx, tx, filing, partyIDs, partyOrdinals,
+	if err := saveInsider(ctx, queries, filing, partyIDs, partyOrdinals,
 		securityIDs); err != nil {
 		return err
 	}
 
-	if err := saveSignatures(ctx, tx, filing); err != nil {
+	if err := saveSignatures(ctx, queries, filing); err != nil {
 		return err
 	}
 
-	if err := saveFootnotes(ctx, tx, filing); err != nil {
+	if err := saveFootnotes(ctx, queries, filing); err != nil {
 		return err
 	}
 
@@ -305,41 +271,11 @@ func (store *Store) Save(ctx context.Context, filing ownership.Filing) error {
 	return nil
 }
 
-func saveParties(ctx context.Context, tx *sql.Tx, filing ownership.Filing,
+func saveParties(ctx context.Context, queries *dbgen.Queries, filing ownership.Filing,
 	now string,
 ) (map[string]string, map[string]int, error) {
 	partyIDs := make(map[string]string, len(filing.Parties))
 	partyOrdinals := make(map[string]int, len(filing.Parties))
-
-	if len(filing.Parties) == 0 {
-		return partyIDs, partyOrdinals, nil
-	}
-
-	partyStatement, err := tx.PrepareContext(ctx, `INSERT INTO ownership_parties (
-		party_id, cik, name, party_type, updated_at
-	) VALUES (?, ?, ?, ?, ?)
-	ON CONFLICT(party_id) DO UPDATE SET
-		cik = CASE WHEN excluded.cik != '' THEN excluded.cik ELSE cik END,
-		name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END,
-		party_type = CASE
-			WHEN excluded.party_type != '' THEN excluded.party_type
-			ELSE party_type
-		END,
-		updated_at = excluded.updated_at`)
-	if err != nil {
-		return nil, nil, fmt.Errorf("prepare ownership party insert: %w", err)
-	}
-	defer func() { _ = partyStatement.Close() }()
-
-	filingPartyStatement, err := tx.PrepareContext(ctx,
-		`INSERT INTO ownership_filing_parties (
-			accession, party_id, role, ordinal, is_director, is_officer,
-			is_ten_percent_owner, is_other, officer_title, member_of_group
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-	if err != nil {
-		return nil, nil, fmt.Errorf("prepare filing party insert: %w", err)
-	}
-	defer func() { _ = filingPartyStatement.Close() }()
 
 	for index, party := range filing.Parties {
 		id, cik, identityErr := partyIdentity(filing.Accession, party)
@@ -350,17 +286,29 @@ func saveParties(ctx context.Context, tx *sql.Tx, filing ownership.Filing,
 		partyIDs[party.Key] = id
 		partyOrdinals[party.Key] = index + 1
 
-		if _, err := partyStatement.ExecContext(ctx, id, cik, party.Name,
-			party.Type, now); err != nil {
+		if err := queries.SaveParty(ctx, dbgen.SavePartyParams{
+			PartyID:   id,
+			CIK:       cik,
+			Name:      party.Name,
+			PartyType: party.Type,
+			UpdatedAt: now,
+		}); err != nil {
 			return nil, nil, fmt.Errorf("save ownership party %s: %w",
 				party.Key, err)
 		}
 
-		if _, err := filingPartyStatement.ExecContext(ctx, filing.Accession, id,
-			party.Role, index+1, boolInt(party.IsDirector),
-			boolInt(party.IsOfficer), boolInt(party.IsTenPercent),
-			boolInt(party.IsOther), party.OfficerTitle,
-			party.MemberOfGroup); err != nil {
+		if err := queries.SaveFilingParty(ctx, dbgen.SaveFilingPartyParams{
+			Accession:         filing.Accession,
+			PartyID:           id,
+			Role:              party.Role,
+			Ordinal:           int64(index + 1),
+			IsDirector:        boolInt(party.IsDirector),
+			IsOfficer:         boolInt(party.IsOfficer),
+			IsTenPercentOwner: boolInt(party.IsTenPercent),
+			IsOther:           boolInt(party.IsOther),
+			OfficerTitle:      party.OfficerTitle,
+			MemberOfGroup:     party.MemberOfGroup,
+		}); err != nil {
 			return nil, nil, fmt.Errorf("save filing party %s: %w", party.Key, err)
 		}
 	}
@@ -368,62 +316,24 @@ func saveParties(ctx context.Context, tx *sql.Tx, filing ownership.Filing,
 	return partyIDs, partyOrdinals, nil
 }
 
-func saveSecurities(ctx context.Context, tx *sql.Tx, filing ownership.Filing,
+func saveSecurities(ctx context.Context, queries *dbgen.Queries, filing ownership.Filing,
 	partyIDs map[string]string, now string,
 ) (map[string]string, error) {
 	securityIDs := make(map[string]string, len(filing.Securities))
-
-	if len(filing.Securities) == 0 {
-		return securityIDs, nil
-	}
-
-	securityStatement, err := tx.PrepareContext(ctx,
-		`INSERT INTO ownership_securities (
-			security_id, issuer_party_id, title, security_class,
-			security_kind, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT(security_id) DO UPDATE SET
-			issuer_party_id = COALESCE(
-				excluded.issuer_party_id, issuer_party_id),
-			title = CASE
-				WHEN excluded.title != '' THEN excluded.title ELSE title
-			END,
-			security_class = CASE
-				WHEN excluded.security_class != ''
-				THEN excluded.security_class ELSE security_class
-			END,
-			security_kind = CASE
-				WHEN excluded.security_kind != ''
-				THEN excluded.security_kind ELSE security_kind
-			END,
-			updated_at = excluded.updated_at`)
-	if err != nil {
-		return nil, fmt.Errorf("prepare ownership security insert: %w", err)
-	}
-	defer func() { _ = securityStatement.Close() }()
-
-	identifierStatement, err := tx.PrepareContext(ctx,
-		`INSERT OR REPLACE INTO ownership_security_identifiers (
-			security_id, identifier_type, identifier_value,
-			source_accession, confidence
-		) VALUES (?, ?, ?, ?, ?)`)
-	if err != nil {
-		return nil, fmt.Errorf("prepare security identifier insert: %w", err)
-	}
-	defer func() { _ = identifierStatement.Close() }()
 
 	for _, security := range filing.Securities {
 		issuerID := partyIDs[security.IssuerKey]
 		id := securityIdentity(issuerID, security)
 		securityIDs[security.Key] = id
 
-		var issuer any
-		if issuerID != "" {
-			issuer = issuerID
-		}
-
-		if _, err := securityStatement.ExecContext(ctx, id, issuer,
-			security.Title, security.Class, security.Kind, now); err != nil {
+		if err := queries.SaveSecurity(ctx, dbgen.SaveSecurityParams{
+			SecurityID:    id,
+			IssuerPartyID: sql.NullString{String: issuerID, Valid: issuerID != ""},
+			Title:         security.Title,
+			SecurityClass: security.Class,
+			SecurityKind:  security.Kind,
+			UpdatedAt:     now,
+		}); err != nil {
 			return nil, fmt.Errorf("save ownership security %s: %w",
 				security.Key, err)
 		}
@@ -445,8 +355,13 @@ func saveSecurities(ctx context.Context, tx *sql.Tx, filing ownership.Filing,
 		}
 
 		for _, identifier := range identifiers {
-			if _, err := identifierStatement.ExecContext(ctx, id, identifier[0],
-				identifier[1], filing.Accession, "reported"); err != nil {
+			if err := queries.SaveSecurityIdentifier(ctx, dbgen.SaveSecurityIdentifierParams{
+				SecurityID:      id,
+				IdentifierType:  identifier[0],
+				IdentifierValue: identifier[1],
+				SourceAccession: filing.Accession,
+				Confidence:      "reported",
+			}); err != nil {
 				return nil, fmt.Errorf("save security identifier: %w", err)
 			}
 		}
@@ -455,24 +370,16 @@ func saveSecurities(ctx context.Context, tx *sql.Tx, filing ownership.Filing,
 	return securityIDs, nil
 }
 
-func saveSignatures(ctx context.Context, tx *sql.Tx,
+func saveSignatures(ctx context.Context, queries *dbgen.Queries,
 	filing ownership.Filing,
 ) error {
-	if len(filing.Signatures) == 0 {
-		return nil
-	}
-
-	statement, err := tx.PrepareContext(ctx, `INSERT INTO ownership_signatures (
-		accession, ordinal, signer_name, signature_date
-	) VALUES (?, ?, ?, ?)`)
-	if err != nil {
-		return fmt.Errorf("prepare ownership signature insert: %w", err)
-	}
-	defer func() { _ = statement.Close() }()
-
 	for index, signature := range filing.Signatures {
-		if _, err := statement.ExecContext(ctx, filing.Accession, index+1,
-			signature.Name, signature.Date); err != nil {
+		if err := queries.SaveSignature(ctx, dbgen.SaveSignatureParams{
+			Accession:     filing.Accession,
+			Ordinal:       int64(index + 1),
+			SignerName:    signature.Name,
+			SignatureDate: signature.Date,
+		}); err != nil {
 			return fmt.Errorf("save ownership signature %d: %w", index+1, err)
 		}
 	}
@@ -480,28 +387,19 @@ func saveSignatures(ctx context.Context, tx *sql.Tx,
 	return nil
 }
 
-func saveFootnotes(ctx context.Context, tx *sql.Tx,
+func saveFootnotes(ctx context.Context, queries *dbgen.Queries,
 	filing ownership.Filing,
 ) error {
-	if len(filing.Footnotes) == 0 {
-		return nil
-	}
-
-	statement, err := tx.PrepareContext(ctx, `INSERT INTO ownership_footnotes (
-		accession, footnote_id, footnote_text
-	) VALUES (?, ?, ?)`)
-	if err != nil {
-		return fmt.Errorf("prepare ownership footnote insert: %w", err)
-	}
-	defer func() { _ = statement.Close() }()
-
 	for _, footnote := range filing.Footnotes {
 		if footnote.ID == "" {
 			continue
 		}
 
-		if _, err := statement.ExecContext(ctx, filing.Accession, footnote.ID,
-			footnote.Text); err != nil {
+		if err := queries.SaveFootnote(ctx, dbgen.SaveFootnoteParams{
+			Accession:    filing.Accession,
+			FootnoteID:   footnote.ID,
+			FootnoteText: footnote.Text,
+		}); err != nil {
 			return fmt.Errorf("save ownership footnote %s: %w", footnote.ID, err)
 		}
 	}
@@ -533,7 +431,8 @@ func (store *Store) RecordOutcome(ctx context.Context, outcome Outcome) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := upsertFiling(ctx, tx, filing, outcome.Status,
+	queries := store.queries.WithTx(tx)
+	if err := upsertFiling(ctx, queries, filing, outcome.Status,
 		truncateDiagnostic(outcome.Diagnostic),
 		time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
 		return err
@@ -546,37 +445,28 @@ func (store *Store) RecordOutcome(ctx context.Context, outcome Outcome) error {
 	return nil
 }
 
-func upsertFiling(ctx context.Context, tx *sql.Tx, filing ownership.Filing,
+func upsertFiling(ctx context.Context, queries *dbgen.Queries, filing ownership.Filing,
 	status, diagnostic, now string,
 ) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO ownership_filings (
-		accession, form_type, form_family, filing_date, report_date,
-		source_path, source_sha256, parser_version, is_amendment,
-		amendment_type, amendment_number, original_submission_date,
-		previous_accession, report_kind, status, diagnostic, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	ON CONFLICT(accession) DO UPDATE SET
-		form_type = excluded.form_type,
-		form_family = excluded.form_family,
-		filing_date = excluded.filing_date,
-		report_date = excluded.report_date,
-		source_path = excluded.source_path,
-		source_sha256 = excluded.source_sha256,
-		parser_version = excluded.parser_version,
-		is_amendment = excluded.is_amendment,
-		amendment_type = excluded.amendment_type,
-		amendment_number = excluded.amendment_number,
-		original_submission_date = excluded.original_submission_date,
-		previous_accession = excluded.previous_accession,
-		report_kind = excluded.report_kind,
-		status = excluded.status,
-		diagnostic = excluded.diagnostic,
-		updated_at = excluded.updated_at`, filing.Accession, filing.FormType,
-		filing.Family, filing.FilingDate, filing.ReportDate,
-		filing.SourcePath, filing.SourceSHA256, filing.ParserVersion,
-		boolInt(filing.Amendment), filing.AmendmentType,
-		filing.AmendmentNumber, filing.OriginalSubmissionDate,
-		filing.PreviousAccession, filing.ReportKind, status, diagnostic, now)
+	err := queries.SaveFiling(ctx, dbgen.SaveFilingParams{
+		Accession:              filing.Accession,
+		FormType:               filing.FormType,
+		FormFamily:             filing.Family,
+		FilingDate:             filing.FilingDate,
+		ReportDate:             filing.ReportDate,
+		SourcePath:             filing.SourcePath,
+		SourceSHA256:           filing.SourceSHA256,
+		ParserVersion:          filing.ParserVersion,
+		IsAmendment:            boolInt(filing.Amendment),
+		AmendmentType:          filing.AmendmentType,
+		AmendmentNumber:        filing.AmendmentNumber,
+		OriginalSubmissionDate: filing.OriginalSubmissionDate,
+		PreviousAccession:      filing.PreviousAccession,
+		ReportKind:             filing.ReportKind,
+		Status:                 status,
+		Diagnostic:             diagnostic,
+		UpdatedAt:              now,
+	})
 	if err != nil {
 		return fmt.Errorf("save ownership filing %s: %w", filing.Accession, err)
 	}
@@ -584,57 +474,42 @@ func upsertFiling(ctx context.Context, tx *sql.Tx, filing ownership.Filing,
 	return nil
 }
 
-func deleteFilingRows(ctx context.Context, tx *sql.Tx,
+func deleteFilingRows(ctx context.Context, queries *dbgen.Queries,
 	accession string,
 ) error {
-	statements := []struct {
-		name  string
-		query string
-	}{
-		{"ownership_security_identifiers", `DELETE FROM
-			ownership_security_identifiers WHERE source_accession = ?`},
-		{"institutional_positions", `DELETE FROM
-			institutional_positions WHERE accession = ?`},
-		{"institutional_summaries", `DELETE FROM
-			institutional_summaries WHERE accession = ?`},
-		{"institutional_notices", `DELETE FROM
-			institutional_notices WHERE accession = ?`},
-		{"beneficial_ownership_reports", `DELETE FROM
-			beneficial_ownership_reports WHERE accession = ?`},
-		{"beneficial_ownership_narratives", `DELETE FROM
-			beneficial_ownership_narratives WHERE accession = ?`},
-		{"insider_holdings", `DELETE FROM
-			insider_holdings WHERE accession = ?`},
-		{"insider_transactions", `DELETE FROM
-			insider_transactions WHERE accession = ?`},
-		{"ownership_footnotes", `DELETE FROM
-			ownership_footnotes WHERE accession = ?`},
-		{"ownership_signatures", `DELETE FROM
-			ownership_signatures WHERE accession = ?`},
-		{"ownership_filing_parties", `DELETE FROM
-			ownership_filing_parties WHERE accession = ?`},
+	deleteRows := []func(context.Context, string) error{
+		queries.DeleteOwnershipSecurityIdentifiers,
+		queries.DeleteInstitutionalPositions,
+		queries.DeleteInstitutionalSummaries,
+		queries.DeleteInstitutionalNotices,
+		queries.DeleteBeneficialOwnershipReports,
+		queries.DeleteBeneficialOwnershipNarratives,
+		queries.DeleteInsiderHoldings,
+		queries.DeleteInsiderTransactions,
+		queries.DeleteOwnershipFootnotes,
+		queries.DeleteOwnershipSignatures,
+		queries.DeleteOwnershipFilingParties,
 	}
-	for _, statement := range statements {
-		if _, err := tx.ExecContext(ctx, statement.query, accession); err != nil {
-			return fmt.Errorf("replace %s rows: %w", statement.name, err)
+	for _, deleteRowsForAccession := range deleteRows {
+		if err := deleteRowsForAccession(ctx, accession); err != nil {
+			return fmt.Errorf("replace ownership rows for %s: %w", accession, err)
 		}
 	}
 
 	return nil
 }
 
-func saveInstitutional(ctx context.Context, tx *sql.Tx,
+func saveInstitutional(ctx context.Context, tx *sql.Tx, queries *dbgen.Queries,
 	filing ownership.Filing, partyIDs, securityIDs map[string]string,
 ) error {
 	if filing.InstitutionalSummary != nil {
-		_, err := tx.ExecContext(ctx, `INSERT INTO institutional_summaries (
-			accession, entry_count, total_value, included_manager_count,
-			confidential_omitted
-		) VALUES (?, ?, ?, ?, ?)`, filing.Accession,
-			filing.InstitutionalSummary.EntryCount,
-			filing.InstitutionalSummary.TotalValue,
-			filing.InstitutionalSummary.IncludedManagerCount,
-			boolInt(filing.InstitutionalSummary.ConfidentialOmitted))
+		err := queries.SaveInstitutionalSummary(ctx, dbgen.SaveInstitutionalSummaryParams{
+			Accession:            filing.Accession,
+			EntryCount:           filing.InstitutionalSummary.EntryCount,
+			TotalValue:           filing.InstitutionalSummary.TotalValue,
+			IncludedManagerCount: filing.InstitutionalSummary.IncludedManagerCount,
+			ConfidentialOmitted:  boolInt(filing.InstitutionalSummary.ConfidentialOmitted),
+		})
 		if err != nil {
 			return fmt.Errorf("save institutional summary: %w", err)
 		}
@@ -645,24 +520,19 @@ func saveInstitutional(ctx context.Context, tx *sql.Tx,
 		return err
 	}
 
-	if len(filing.InstitutionalNotices) > 0 {
-		statement, err := tx.PrepareContext(ctx, `INSERT INTO institutional_notices (
-			accession, row_number, manager_party_id, report_period,
-			notice_kind, reporting_manager_name, reporting_manager_file
-		) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+	for _, notice := range filing.InstitutionalNotices {
+		err := queries.SaveInstitutionalNotice(ctx, dbgen.SaveInstitutionalNoticeParams{
+			Accession:            filing.Accession,
+			RowNumber:            int64(notice.Row),
+			ManagerPartyID:       partyIDs[notice.ManagerKey],
+			ReportPeriod:         notice.ReportPeriod,
+			NoticeKind:           notice.Kind,
+			ReportingManagerName: notice.ReportingManagerName,
+			ReportingManagerFile: notice.ReportingManagerFile,
+		})
 		if err != nil {
-			return fmt.Errorf("prepare institutional notice insert: %w", err)
-		}
-		defer func() { _ = statement.Close() }()
-
-		for _, notice := range filing.InstitutionalNotices {
-			_, err := statement.ExecContext(ctx, filing.Accession, notice.Row,
-				partyIDs[notice.ManagerKey], notice.ReportPeriod, notice.Kind,
-				notice.ReportingManagerName, notice.ReportingManagerFile)
-			if err != nil {
-				return fmt.Errorf("save institutional notice %d: %w",
-					notice.Row, err)
-			}
+			return fmt.Errorf("save institutional notice %d: %w",
+				notice.Row, err)
 		}
 	}
 
@@ -718,130 +588,111 @@ func saveInstitutionalPositions(ctx context.Context, tx *sql.Tx,
 	return nil
 }
 
-func saveBeneficial(ctx context.Context, tx *sql.Tx,
+func saveBeneficial(ctx context.Context, queries *dbgen.Queries,
 	filing ownership.Filing, partyIDs, securityIDs map[string]string,
 ) error {
-	if len(filing.BeneficialReports) > 0 {
-		statement, err := tx.PrepareContext(ctx, `INSERT INTO beneficial_ownership_reports (
-			accession, row_number, issuer_party_id, owner_party_id,
-			security_id, cusip, event_date, shares, percentage,
-			sole_voting_power, shared_voting_power,
-			sole_dispositive_power, shared_dispositive_power,
-			reporting_person_type, filer_category
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	for _, report := range filing.BeneficialReports {
+		err := queries.SaveBeneficialReport(ctx, dbgen.SaveBeneficialReportParams{
+			Accession:              filing.Accession,
+			RowNumber:              int64(report.Row),
+			IssuerPartyID:          partyIDs[report.IssuerKey],
+			OwnerPartyID:           partyIDs[report.OwnerKey],
+			SecurityID:             securityIDs[report.SecurityKey],
+			CUSIP:                  report.CUSIP,
+			EventDate:              report.EventDate,
+			Shares:                 report.Shares,
+			Percentage:             report.Percent,
+			SoleVotingPower:        report.SoleVotingPower,
+			SharedVotingPower:      report.SharedVotingPower,
+			SoleDispositivePower:   report.SoleDispositivePower,
+			SharedDispositivePower: report.SharedDispositivePower,
+			ReportingPersonType:    report.ReportingPersonType,
+			FilerCategory:          report.FilerCategory,
+		})
 		if err != nil {
-			return fmt.Errorf("prepare beneficial ownership insert: %w", err)
-		}
-		defer func() { _ = statement.Close() }()
-
-		for _, report := range filing.BeneficialReports {
-			_, err := statement.ExecContext(ctx,
-				filing.Accession, report.Row, partyIDs[report.IssuerKey],
-				partyIDs[report.OwnerKey], securityIDs[report.SecurityKey],
-				report.CUSIP, report.EventDate, report.Shares, report.Percent,
-				report.SoleVotingPower, report.SharedVotingPower,
-				report.SoleDispositivePower, report.SharedDispositivePower,
-				report.ReportingPersonType, report.FilerCategory)
-			if err != nil {
-				return fmt.Errorf("save beneficial ownership row %d: %w",
-					report.Row, err)
-			}
+			return fmt.Errorf("save beneficial ownership row %d: %w",
+				report.Row, err)
 		}
 	}
 
-	if len(filing.BeneficialNarratives) > 0 {
-		statement, err := tx.PrepareContext(ctx,
-			`INSERT INTO beneficial_ownership_narratives (
-				accession, row_number, item_name, field_name, field_text
-			) VALUES (?, ?, ?, ?, ?)`)
+	for _, narrative := range filing.BeneficialNarratives {
+		err := queries.SaveBeneficialNarrative(ctx, dbgen.SaveBeneficialNarrativeParams{
+			Accession: filing.Accession,
+			RowNumber: int64(narrative.Row),
+			ItemName:  narrative.Item,
+			FieldName: narrative.Field,
+			FieldText: narrative.Text,
+		})
 		if err != nil {
-			return fmt.Errorf("prepare beneficial narrative insert: %w", err)
-		}
-		defer func() { _ = statement.Close() }()
-
-		for _, narrative := range filing.BeneficialNarratives {
-			_, err := statement.ExecContext(ctx, filing.Accession, narrative.Row,
-				narrative.Item, narrative.Field, narrative.Text)
-			if err != nil {
-				return fmt.Errorf("save beneficial narrative %d: %w",
-					narrative.Row, err)
-			}
+			return fmt.Errorf("save beneficial narrative %d: %w",
+				narrative.Row, err)
 		}
 	}
 
 	return nil
 }
 
-func saveInsider(ctx context.Context, tx *sql.Tx,
+func saveInsider(ctx context.Context, queries *dbgen.Queries,
 	filing ownership.Filing, partyIDs map[string]string,
 	partyOrdinals map[string]int, securityIDs map[string]string,
 ) error {
-	if len(filing.InsiderHoldings) > 0 {
-		statement, err := tx.PrepareContext(ctx, `INSERT INTO insider_holdings (
-			accession, row_number, owner_ordinal, issuer_party_id,
-			owner_party_id, security_id, report_date, is_derivative,
-			amount, direct_or_indirect, nature_of_ownership,
-			transaction_form_type, exercise_price, exercise_date,
-			expiration_date, underlying_title, underlying_shares,
-			footnote_refs
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	for _, holding := range filing.InsiderHoldings {
+		err := queries.SaveInsiderHolding(ctx, dbgen.SaveInsiderHoldingParams{
+			Accession:           filing.Accession,
+			RowNumber:           int64(holding.Row),
+			OwnerOrdinal:        int64(partyOrdinals[holding.OwnerKey]),
+			IssuerPartyID:       partyIDs[holding.IssuerKey],
+			OwnerPartyID:        partyIDs[holding.OwnerKey],
+			SecurityID:          securityIDs[holding.SecurityKey],
+			ReportDate:          holding.ReportDate,
+			IsDerivative:        boolInt(holding.Derivative),
+			Amount:              holding.Amount,
+			DirectOrIndirect:    holding.DirectOrIndirect,
+			NatureOfOwnership:   holding.NatureOfOwnership,
+			TransactionFormType: holding.TransactionFormType,
+			ExercisePrice:       holding.ExercisePrice,
+			ExerciseDate:        holding.ExerciseDate,
+			ExpirationDate:      holding.ExpirationDate,
+			UnderlyingTitle:     holding.UnderlyingTitle,
+			UnderlyingShares:    holding.UnderlyingShares,
+			FootnoteRefs:        holding.FootnoteRefs,
+		})
 		if err != nil {
-			return fmt.Errorf("prepare insider holding insert: %w", err)
-		}
-		defer func() { _ = statement.Close() }()
-
-		for _, holding := range filing.InsiderHoldings {
-			_, err := statement.ExecContext(ctx,
-				filing.Accession, holding.Row, partyOrdinals[holding.OwnerKey],
-				partyIDs[holding.IssuerKey], partyIDs[holding.OwnerKey],
-				securityIDs[holding.SecurityKey], holding.ReportDate,
-				boolInt(holding.Derivative), holding.Amount,
-				holding.DirectOrIndirect, holding.NatureOfOwnership,
-				holding.TransactionFormType, holding.ExercisePrice,
-				holding.ExerciseDate, holding.ExpirationDate,
-				holding.UnderlyingTitle, holding.UnderlyingShares,
-				holding.FootnoteRefs)
-			if err != nil {
-				return fmt.Errorf("save insider holding %d: %w", holding.Row, err)
-			}
+			return fmt.Errorf("save insider holding %d: %w", holding.Row, err)
 		}
 	}
 
-	if len(filing.InsiderTransactions) > 0 {
-		statement, err := tx.PrepareContext(ctx, `INSERT INTO insider_transactions (
-			accession, row_number, owner_ordinal, issuer_party_id,
-			owner_party_id, security_id, report_date, is_derivative,
-			transaction_date, execution_date, transaction_form_type,
-			transaction_code, equity_swap_involved, acquired_disposed,
-			amount, price, shares_after, direct_or_indirect,
-			nature_of_ownership, exercise_price, exercise_date,
-			expiration_date, underlying_title, underlying_shares,
-			footnote_refs
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-			?, ?, ?, ?, ?, ?, ?)`)
+	for _, transaction := range filing.InsiderTransactions {
+		err := queries.SaveInsiderTransaction(ctx, dbgen.SaveInsiderTransactionParams{
+			Accession:           filing.Accession,
+			RowNumber:           int64(transaction.Row),
+			OwnerOrdinal:        int64(partyOrdinals[transaction.OwnerKey]),
+			IssuerPartyID:       partyIDs[transaction.IssuerKey],
+			OwnerPartyID:        partyIDs[transaction.OwnerKey],
+			SecurityID:          securityIDs[transaction.SecurityKey],
+			ReportDate:          transaction.ReportDate,
+			IsDerivative:        boolInt(transaction.Derivative),
+			TransactionDate:     transaction.TransactionDate,
+			ExecutionDate:       transaction.ExecutionDate,
+			TransactionFormType: transaction.TransactionFormType,
+			TransactionCode:     transaction.TransactionCode,
+			EquitySwapInvolved:  transaction.EquitySwapInvolved,
+			AcquiredDisposed:    transaction.AcquiredDisposed,
+			Amount:              transaction.Amount,
+			Price:               transaction.Price,
+			SharesAfter:         transaction.SharesAfter,
+			DirectOrIndirect:    transaction.DirectOrIndirect,
+			NatureOfOwnership:   transaction.NatureOfOwnership,
+			ExercisePrice:       transaction.ExercisePrice,
+			ExerciseDate:        transaction.ExerciseDate,
+			ExpirationDate:      transaction.ExpirationDate,
+			UnderlyingTitle:     transaction.UnderlyingTitle,
+			UnderlyingShares:    transaction.UnderlyingShares,
+			FootnoteRefs:        transaction.FootnoteRefs,
+		})
 		if err != nil {
-			return fmt.Errorf("prepare insider transaction insert: %w", err)
-		}
-		defer func() { _ = statement.Close() }()
-
-		for _, transaction := range filing.InsiderTransactions {
-			_, err := statement.ExecContext(ctx, filing.Accession, transaction.Row,
-				partyOrdinals[transaction.OwnerKey],
-				partyIDs[transaction.IssuerKey], partyIDs[transaction.OwnerKey],
-				securityIDs[transaction.SecurityKey], transaction.ReportDate,
-				boolInt(transaction.Derivative), transaction.TransactionDate,
-				transaction.ExecutionDate, transaction.TransactionFormType,
-				transaction.TransactionCode, transaction.EquitySwapInvolved,
-				transaction.AcquiredDisposed, transaction.Amount,
-				transaction.Price, transaction.SharesAfter,
-				transaction.DirectOrIndirect, transaction.NatureOfOwnership,
-				transaction.ExercisePrice, transaction.ExerciseDate,
-				transaction.ExpirationDate, transaction.UnderlyingTitle,
-				transaction.UnderlyingShares, transaction.FootnoteRefs)
-			if err != nil {
-				return fmt.Errorf("save insider transaction %d: %w",
-					transaction.Row, err)
-			}
+			return fmt.Errorf("save insider transaction %d: %w",
+				transaction.Row, err)
 		}
 	}
 
@@ -852,25 +703,19 @@ func saveInsider(ctx context.Context, tx *sql.Tx,
 func (store *Store) SaveCoverage(ctx context.Context,
 	coverage Coverage,
 ) error {
-	_, err := store.db.ExecContext(ctx, `INSERT INTO ownership_coverage (
-		form_family, from_date, through_date, parser_version,
-		expected_count, processed_count, failed_count, unsupported_count,
-		coverage_status, started_at, completed_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	ON CONFLICT(form_family, from_date, through_date, parser_version)
-	DO UPDATE SET
-		expected_count = excluded.expected_count,
-		processed_count = excluded.processed_count,
-		failed_count = excluded.failed_count,
-		unsupported_count = excluded.unsupported_count,
-		coverage_status = excluded.coverage_status,
-		started_at = excluded.started_at,
-		completed_at = excluded.completed_at`, coverage.Family,
-		coverage.FromDate, coverage.ThroughDate, coverage.Version,
-		coverage.Expected, coverage.Processed, coverage.Failed,
-		coverage.Unsupported, coverage.Status,
-		formatOptionalTime(coverage.StartedAt),
-		formatOptionalTime(coverage.CompletedAt))
+	err := store.queries.SaveCoverage(ctx, dbgen.SaveCoverageParams{
+		FormFamily:       coverage.Family,
+		FromDate:         coverage.FromDate,
+		ThroughDate:      coverage.ThroughDate,
+		ParserVersion:    coverage.Version,
+		ExpectedCount:    coverage.Expected,
+		ProcessedCount:   coverage.Processed,
+		FailedCount:      coverage.Failed,
+		UnsupportedCount: coverage.Unsupported,
+		CoverageStatus:   coverage.Status,
+		StartedAt:        formatOptionalTime(coverage.StartedAt),
+		CompletedAt:      formatOptionalTime(coverage.CompletedAt),
+	})
 	if err != nil {
 		return fmt.Errorf("save ownership coverage: %w", err)
 	}
@@ -882,33 +727,16 @@ func (store *Store) SaveCoverage(ctx context.Context,
 func (store *Store) Counts(ctx context.Context, fromDate,
 	throughDate string,
 ) ([]Count, error) {
-	rows, err := store.db.QueryContext(ctx, `SELECT
-		form_family, status, COUNT(*)
-		FROM ownership_filings
-		WHERE (? = '' OR filing_date >= ?)
-		  AND (? = '' OR filing_date <= ?)
-		GROUP BY form_family, status
-		ORDER BY form_family, status`, fromDate, fromDate,
-		throughDate, throughDate)
+	rows, err := store.queries.OutcomeCounts(ctx, dbgen.OutcomeCountsParams{
+		FromDate: fromDate, ThroughDate: throughDate,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("count ownership outcomes: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 
 	var counts []Count
-
-	for rows.Next() {
-		var count Count
-		if err := rows.Scan(&count.Family, &count.Status,
-			&count.Count); err != nil {
-			return nil, fmt.Errorf("scan ownership outcome count: %w", err)
-		}
-
-		counts = append(counts, count)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read ownership outcome counts: %w", err)
+	for _, row := range rows {
+		counts = append(counts, Count{Family: row.FormFamily, Status: row.Status, Count: row.FilingCount})
 	}
 
 	return counts, nil
@@ -919,59 +747,30 @@ func (store *Store) Counts(ctx context.Context, fromDate,
 func (store *Store) LatestCoverage(ctx context.Context,
 	parserVersion string,
 ) ([]Coverage, error) {
-	rows, err := store.db.QueryContext(ctx, `WITH ranked AS (
-		SELECT
-			form_family, from_date, through_date, parser_version,
-			expected_count, processed_count, failed_count,
-			unsupported_count, coverage_status, started_at, completed_at,
-			ROW_NUMBER() OVER (
-				PARTITION BY form_family
-				ORDER BY completed_at DESC, from_date ASC
-			) AS rank_number
-		FROM ownership_coverage
-		WHERE parser_version = ?
-	)
-	SELECT
-		form_family, from_date, through_date, parser_version,
-		expected_count, processed_count, failed_count, unsupported_count,
-		coverage_status, started_at, completed_at
-	FROM ranked
-	WHERE rank_number = 1
-	ORDER BY form_family`, parserVersion)
+	rows, err := store.queries.LatestCoverage(ctx, parserVersion)
 	if err != nil {
 		return nil, fmt.Errorf("read ownership coverage: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 
 	var result []Coverage
 
-	for rows.Next() {
-		var (
-			coverage               Coverage
-			startedAt, completedAt string
-		)
-		if err := rows.Scan(&coverage.Family, &coverage.FromDate,
-			&coverage.ThroughDate, &coverage.Version, &coverage.Expected,
-			&coverage.Processed, &coverage.Failed, &coverage.Unsupported,
-			&coverage.Status, &startedAt, &completedAt); err != nil {
-			return nil, fmt.Errorf("scan ownership coverage: %w", err)
-		}
-
-		coverage.StartedAt, err = parseOptionalTime(startedAt)
+	for _, row := range rows {
+		startedAt, err := parseOptionalTime(row.StartedAt)
 		if err != nil {
 			return nil, err
 		}
 
-		coverage.CompletedAt, err = parseOptionalTime(completedAt)
+		completedAt, err := parseOptionalTime(row.CompletedAt)
 		if err != nil {
 			return nil, err
 		}
 
-		result = append(result, coverage)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("read ownership coverage rows: %w", err)
+		result = append(result, Coverage{
+			Family: row.FormFamily, FromDate: row.FromDate, ThroughDate: row.ThroughDate,
+			Version: row.ParserVersion, Expected: row.ExpectedCount, Processed: row.ProcessedCount,
+			Failed: row.FailedCount, Unsupported: row.UnsupportedCount, Status: row.CoverageStatus,
+			StartedAt: startedAt, CompletedAt: completedAt,
+		})
 	}
 
 	return result, nil
@@ -979,25 +778,13 @@ func (store *Store) LatestCoverage(ctx context.Context,
 
 // RowCount returns the number of rows in a known ownership table or view.
 func (store *Store) RowCount(ctx context.Context, name string) (int64, error) {
-	allowed := map[string]bool{
-		"ownership_filings": true, "institutional_positions": true,
-		"institutional_notices": true, "institutional_summaries": true,
-		"beneficial_ownership_reports":    true,
-		"beneficial_ownership_narratives": true,
-		"insider_holdings":                true, "insider_transactions": true,
-		"ownership_signatures":              true,
-		"effective_institutional_positions": true,
-		"latest_beneficial_ownership":       true,
-		"latest_insider_holdings":           true,
-	}
-	if !allowed[name] {
-		return 0, fmt.Errorf("unknown ownership table %q", name)
+	count, err := store.queries.RowCount(ctx, name)
+	if err != nil {
+		return 0, fmt.Errorf("count %s: %w", name, err)
 	}
 
-	var count int64
-	if err := store.db.QueryRowContext(ctx,
-		"SELECT COUNT(*) FROM "+name).Scan(&count); err != nil {
-		return 0, fmt.Errorf("count %s: %w", name, err)
+	if count < 0 {
+		return 0, fmt.Errorf("unknown ownership table %q", name)
 	}
 
 	return count, nil

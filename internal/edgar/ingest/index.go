@@ -93,6 +93,19 @@ func RunIndex(ctx context.Context, config Config, logger *slog.Logger) error {
 		return err
 	}
 
+	var store *pipeline.Store
+
+	if !config.DryRun {
+		var err error
+
+		store, err = pipeline.OpenExisting(ctx, config.PollingDB)
+		if err != nil {
+			return err
+		}
+
+		defer func() { _ = store.Close() }()
+	}
+
 	files, err := selectFiles(config)
 	if err != nil {
 		return err
@@ -122,12 +135,6 @@ func RunIndex(ctx context.Context, config Config, logger *slog.Logger) error {
 
 		return nil
 	}
-
-	store, err := pipeline.OpenExisting(ctx, config.PollingDB)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = store.Close() }()
 
 	newEvents, err := store.SaveBatchContext(ctx, events)
 	if err != nil {

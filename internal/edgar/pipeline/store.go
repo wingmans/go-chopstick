@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/pipeline/dbgen"
+	"wingman.com/chopstick/internal/edgar/pipeline/store"
+	"wingman.com/chopstick/internal/edgar/pipeline/store/dbgen"
 	"wingman.com/chopstick/internal/platform/ctxlog"
-	"wingman.com/chopstick/internal/platform/sqlite"
 )
 
 // Event represents the unified schema for both master.zip and RSS feeds.
@@ -76,63 +76,32 @@ type Stats struct {
 	Failures        int64 `json:"failures"`
 }
 
-// NewStore opens the work database with a background context.
-func NewStore(dbPath string) (*Store, error) {
-	return Open(context.Background(), dbPath)
-}
+// Initialize prepares the polling database for use by setup.
+func Initialize(ctx context.Context, path string) (*Store, error) {
+	db, err := store.Initialize(ctx, path)
+	if err != nil {
+		return nil, err
+	}
 
-// Open opens the work database and applies its schema.
-func Open(ctx context.Context, dbPath string) (*Store, error) {
-	return open(ctx, dbPath, true)
+	return prepare(ctx, db)
 }
 
 // OpenExisting opens a provisioned polling database.
-func OpenExisting(ctx context.Context, dbPath string) (*Store, error) {
-	return open(ctx, dbPath, false)
+func OpenExisting(ctx context.Context, path string) (*Store, error) {
+	db, err := store.OpenExisting(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+
+	return prepare(ctx, db)
 }
 
 // InspectSchema checks the schema of an existing polling database.
 func InspectSchema(ctx context.Context, path string) error {
-	return sqlite.InspectSchema(ctx, path, pollingSchemaVersion)
+	return store.InspectSchema(ctx, path)
 }
 
-func open(ctx context.Context, dbPath string, initialize bool) (*Store, error) {
-	const options = "_busy_timeout=5000&_txlock=immediate"
-
-	dsn := dbPath + "?_journal_mode=WAL&" + options
-	if !initialize {
-		existing, err := sqlite.ExistingDSN(dbPath, options)
-		if err != nil {
-			return nil, fmt.Errorf("open polling database: %w", err)
-		}
-
-		dsn = existing
-	}
-
-	db, err := sql.Open("sqlite3", dsn)
-	if err != nil {
-		return nil, fmt.Errorf("open polling database: %w", err)
-	}
-
-	var created bool
-
-	if initialize {
-		created, err = createSchema(ctx, db)
-	} else {
-		err = sqlite.CheckSchema(ctx, db, pollingSchemaVersion)
-	}
-
-	if err != nil {
-		_ = db.Close()
-
-		return nil, err
-	}
-
-	if created {
-		ctxlog.FromContext(ctx).Info("database created", "database", "polling",
-			"path", dbPath, "schema_version", pollingSchemaVersion)
-	}
-
+func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {
 		_ = db.Close()
@@ -143,35 +112,14 @@ func open(ctx context.Context, dbPath string, initialize bool) (*Store, error) {
 	return &Store{db: db, queries: queries}, nil
 }
 
-// OpenBackground is retained for callers that do not have a context.
-func OpenBackground(dbPath string) (*Store, error) {
-	return NewStore(dbPath)
-}
-
 // Stats returns the current durable pipeline counts.
 func (s *Store) Stats(ctx context.Context) (Stats, error) {
-	var result Stats
-
-	queries := []struct {
-		value *int64
-		query string
-	}{
-		{&result.Accessions, `SELECT COUNT(*) FROM processed_accessions`},
-		{&result.OutboxPending, `SELECT COUNT(*) FROM polling_outbox
-			WHERE published_at IS NULL`},
-		{&result.OutboxPublished, `SELECT COUNT(*) FROM polling_outbox
-			WHERE published_at IS NOT NULL`},
-		{&result.Failures, `SELECT COUNT(*) FROM work_failures
-			WHERE resolved_at IS NULL`},
+	row, err := s.queries.PollingStats(ctx)
+	if err != nil {
+		return Stats{}, fmt.Errorf("read polling statistics: %w", err)
 	}
 
-	for _, item := range queries {
-		if err := s.db.QueryRowContext(ctx, item.query).Scan(item.value); err != nil {
-			return Stats{}, fmt.Errorf("read polling statistics: %w", err)
-		}
-	}
-
-	return result, nil
+	return Stats(row), nil
 }
 
 // SaveDeadLetter persists a dead letter entry into the database.

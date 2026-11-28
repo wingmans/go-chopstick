@@ -10,14 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	filingview "wingman.com/chopstick/internal/edgar/filing"
 	dividendview "wingman.com/chopstick/internal/edgar/filing/dividend"
 	"wingman.com/chopstick/internal/edgar/filing/store/dbgen"
-	"wingman.com/chopstick/internal/platform/ctxlog"
 	"wingman.com/chopstick/internal/platform/sqlite"
 )
 
@@ -27,14 +25,34 @@ type Store struct {
 	queries *dbgen.Queries
 }
 
-// Open opens or creates the analysis database and applies its schema.
-func Open(ctx context.Context, path string) (*Store, error) {
-	return open(ctx, path, true)
+// Initialize prepares the analysis database for use by setup.
+func Initialize(ctx context.Context, path string) (*Store, error) {
+	db, _, err := sqlite.Initialize(ctx, path, "analysis", analysisSchemaVersion, analysisSchema)
+	if err != nil {
+		return nil, err
+	}
+
+	return prepare(ctx, db)
 }
 
 // OpenExisting opens a provisioned analysis database.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
-	return open(ctx, path, false)
+	db, err := sqlite.OpenExisting(ctx, path, analysisSchemaVersion)
+	if err != nil {
+		return nil, err
+	}
+
+	return prepare(ctx, db)
+}
+
+// OpenReadOnly opens a provisioned analysis database for inspection.
+func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
+	db, err := sqlite.OpenReadOnly(ctx, path, analysisSchemaVersion)
+	if err != nil {
+		return nil, err
+	}
+
+	return prepare(ctx, db)
 }
 
 // InspectSchema checks the schema of an existing analysis database.
@@ -42,54 +60,8 @@ func InspectSchema(ctx context.Context, path string) error {
 	return sqlite.InspectSchema(ctx, path, analysisSchemaVersion)
 }
 
-func open(ctx context.Context, path string, initialize bool) (*Store, error) {
-	if path == "" {
-		return nil, errors.New("analysis database path is required")
-	}
-
-	if initialize {
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			return nil, fmt.Errorf("create analysis database directory: %w", err)
-		}
-	}
-
-	const options = "_busy_timeout=5000&_txlock=immediate"
-
-	dsn := path + "?_journal_mode=WAL&" + options
-	if !initialize {
-		existing, err := sqlite.ExistingDSN(path, options)
-		if err != nil {
-			return nil, fmt.Errorf("open analysis database: %w", err)
-		}
-
-		dsn = existing
-	}
-
-	db, err := sql.Open("sqlite3", dsn)
-	if err != nil {
-		return nil, fmt.Errorf("open analysis database: %w", err)
-	}
-
+func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 	db.SetMaxOpenConns(1)
-
-	var created bool
-
-	if initialize {
-		created, err = createSchema(ctx, db)
-	} else {
-		err = sqlite.CheckSchema(ctx, db, analysisSchemaVersion)
-	}
-
-	if err != nil {
-		_ = db.Close()
-
-		return nil, err
-	}
-
-	if created {
-		ctxlog.FromContext(ctx).Info("database created", "database", "analysis",
-			"path", path, "schema_version", analysisSchemaVersion)
-	}
 
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {

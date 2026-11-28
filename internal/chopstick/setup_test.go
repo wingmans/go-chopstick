@@ -46,7 +46,8 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 
 	err = Run(ctx, config, logger)
 	if err == nil || !strings.Contains(err.Error(), "hint:   ./bin/chop doctor repair --dry-run") ||
-		!strings.Contains(err.Error(), pipeline.StreamName) {
+		!strings.Contains(err.Error(), config.PollingDB) ||
+		!strings.Contains(err.Error(), "./bin/chop setup") {
 		t.Fatalf("startup error = %v", err)
 	}
 

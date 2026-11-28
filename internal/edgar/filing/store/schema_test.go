@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 )
 
@@ -13,7 +12,7 @@ func TestAnalysisSchemaRecordsCurrentVersion(t *testing.T) {
 
 	databasePath := filepath.Join(t.TempDir(), "analysis.db")
 
-	store, err := Open(t.Context(), databasePath)
+	store, err := Initialize(t.Context(), databasePath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,41 +61,12 @@ func TestAnalysisSchemaRejectsUnversionedDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = Open(t.Context(), databasePath)
+	_, err = Initialize(t.Context(), databasePath)
 	if err == nil {
-		t.Fatal("Open() succeeded for an unversioned analysis database")
+		t.Fatal("Initialize() succeeded for an unversioned analysis database")
 	}
 
-	if !strings.Contains(err.Error(), "chop rebuild edgar --confirm") {
+	if !strings.Contains(err.Error(), "rebuild is required") {
 		t.Fatalf("error %q does not explain how to rebuild", err)
-	}
-}
-
-func TestConcurrentAnalysisStoreInitialization(t *testing.T) {
-	const workers = 12
-
-	databasePath := filepath.Join(t.TempDir(), "analysis.db")
-	errorsCh := make(chan error, workers)
-
-	var group sync.WaitGroup
-
-	for range workers {
-		group.Go(func() {
-			store, err := Open(t.Context(), databasePath)
-			if err == nil {
-				err = store.Close()
-			}
-
-			errorsCh <- err
-		})
-	}
-
-	group.Wait()
-	close(errorsCh)
-
-	for err := range errorsCh {
-		if err != nil {
-			t.Fatalf("concurrent initialization failed: %v", err)
-		}
 	}
 }

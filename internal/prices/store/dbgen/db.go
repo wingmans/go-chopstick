@@ -45,6 +45,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.hasPricesStmt, err = db.PrepareContext(ctx, hasPrices); err != nil {
 		return nil, fmt.Errorf("error preparing query HasPrices: %w", err)
 	}
+	if q.inspectPriceDatesStmt, err = db.PrepareContext(ctx, inspectPriceDates); err != nil {
+		return nil, fmt.Errorf("error preparing query InspectPriceDates: %w", err)
+	}
 	if q.loadSyncStateStmt, err = db.PrepareContext(ctx, loadSyncState); err != nil {
 		return nil, fmt.Errorf("error preparing query LoadSyncState: %w", err)
 	}
@@ -107,6 +110,11 @@ func (q *Queries) Close() error {
 	if q.hasPricesStmt != nil {
 		if cerr := q.hasPricesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing hasPricesStmt: %w", cerr)
+		}
+	}
+	if q.inspectPriceDatesStmt != nil {
+		if cerr := q.inspectPriceDatesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing inspectPriceDatesStmt: %w", cerr)
 		}
 	}
 	if q.loadSyncStateStmt != nil {
@@ -195,6 +203,7 @@ type Queries struct {
 	completeRepairStmt         *sql.Stmt
 	deleteActionsStmt          *sql.Stmt
 	hasPricesStmt              *sql.Stmt
+	inspectPriceDatesStmt      *sql.Stmt
 	loadSyncStateStmt          *sql.Stmt
 	marketActionStmt           *sql.Stmt
 	pendingRepairStmt          *sql.Stmt
@@ -216,6 +225,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		completeRepairStmt:         q.completeRepairStmt,
 		deleteActionsStmt:          q.deleteActionsStmt,
 		hasPricesStmt:              q.hasPricesStmt,
+		inspectPriceDatesStmt:      q.inspectPriceDatesStmt,
 		loadSyncStateStmt:          q.loadSyncStateStmt,
 		marketActionStmt:           q.marketActionStmt,
 		pendingRepairStmt:          q.pendingRepairStmt,

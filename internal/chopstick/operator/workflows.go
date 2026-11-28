@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
 	"time"
 
 	"wingman.com/chopstick/internal/chopstick"
@@ -257,13 +256,9 @@ func OwnershipStatus(
 	ctx context.Context,
 	databasePath string,
 ) ([]ownershipstore.Coverage, []ownershipstore.Count, error) {
-	if _, err := os.Stat(databasePath); err != nil {
-		return nil, nil, err
-	}
-
-	store, err := ownershipstore.Open(ctx, databasePath)
+	store, err := ownershipstore.OpenReadOnly(ctx, databasePath)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, ownershipstore.SetupError(databasePath, err)
 	}
 	defer func() { _ = store.Close() }()
 

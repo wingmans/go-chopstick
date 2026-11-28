@@ -163,10 +163,8 @@ EDGAR (test, 2026-QTR4):
 		t.Fatalf("missing market database error = %v", err)
 	}
 
-	if !strings.Contains(output.String(), "Yahoo prices unavailable:") ||
-		!strings.Contains(output.String(), "Master index stale") ||
-		!strings.Contains(output.String(), "2 indexed, 2 downloaded, 0 missing locally") {
-		t.Fatalf("partial report:\n%s", &output)
+	if output.Len() != 0 {
+		t.Fatalf("report ran without market storage:\n%s", &output)
 	}
 
 	if _, err := os.Stat(command.MarketDB); !errors.Is(err, os.ErrNotExist) {
@@ -207,7 +205,7 @@ func seedIngestPrices(t *testing.T, path string, friday time.Time) {
 	t.Helper()
 	ctx := t.Context()
 
-	store, err := pricestore.Open(ctx, path)
+	store, err := pricestore.Initialize(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}

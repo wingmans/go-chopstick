@@ -245,9 +245,9 @@ func TestOpenRejectsUnversionedDatabase(t *testing.T) {
 		t.Fatalf("close old database: %v", err)
 	}
 
-	_, err = Open(t.Context(), path)
+	_, err = Initialize(t.Context(), path)
 	if err == nil {
-		t.Fatal("Open() succeeded for an unversioned market database")
+		t.Fatal("Initialize() succeeded for an unversioned market database")
 	}
 
 	if !strings.Contains(err.Error(), "rebuild is required") {
@@ -260,7 +260,7 @@ func TestMarketSchemaRecordsCurrentVersion(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "market.db")
 
-	store, err := Open(t.Context(), path)
+	store, err := Initialize(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestSaveAllowsMissingPriceOpen(t *testing.T) {
 func testStore(t *testing.T) *Store {
 	t.Helper()
 
-	store, err := Open(
+	store, err := Initialize(
 		context.Background(), filepath.Join(t.TempDir(), "market.db"),
 	)
 	if err != nil {

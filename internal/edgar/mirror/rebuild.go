@@ -27,7 +27,7 @@ func RebuildCatalog(ctx context.Context, path, temporaryDirectory string,
 		}
 	}
 
-	catalog, _, err := OpenCatalog(ctx, temporaryPath)
+	catalog, _, err := initializeCatalog(ctx, temporaryPath)
 	if err != nil {
 		return result, err
 	}

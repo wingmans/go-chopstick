@@ -13,10 +13,11 @@ import (
 	"github.com/nats-io/nats.go"
 
 	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	"wingman.com/chopstick/internal/edgar/news"
+	news "wingman.com/chopstick/internal/edgar/news/store"
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
 	"wingman.com/chopstick/internal/edgar/pipeline"
 	"wingman.com/chopstick/internal/platform/appdata"
+	"wingman.com/chopstick/internal/platform/sqlite"
 	"wingman.com/chopstick/internal/platform/xerr"
 )
 
@@ -50,10 +51,15 @@ func setup(ctx context.Context, config Config, allowNewsReplay bool) error {
 			return report
 		}
 
-		return &xerr.PreflightError{
+		report := &xerr.PreflightError{
 			Title: "Chopstick setup failed", Problems: []string{err.Error()},
 			Hints: []string{"Inspect the configured dependencies:", "  " + doctorCommand(config)},
 		}
+		if sqlite.NeedsReset(err) {
+			report.Hints = append(report.Hints, "After an authorized reset, run:", "  ./bin/chop setup"+infrastructureFlags(config))
+		}
+
+		return report
 	}
 
 	return CheckInfrastructure(ctx, config)
@@ -62,20 +68,32 @@ func setup(ctx context.Context, config Config, allowNewsReplay bool) error {
 func initializeInfrastructure(ctx context.Context, config Config, allowNewsReplay bool) error {
 	// Reset a stale news cursor before creating a replacement projection. If
 	// setup stops between the two operations, a subsequent setup can retry.
-	info, err := os.Stat(config.NewsDB)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("inspect news database at %s: %w", config.NewsDB, err)
+	var missingNews bool
+
+	var pending []database
+
+	for _, database := range databases(config) {
+		err := database.inspect(ctx, database.path)
+		if err == nil {
+			continue
+		}
+
+		if !sqlite.NeedsSetup(err) {
+			return fmt.Errorf("inspect %s database at %s: %w", database.label, database.path, err)
+		}
+
+		if database.label == "news" {
+			missingNews = true
+		}
+
+		pending = append(pending, database)
 	}
 
 	natsCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
-	if err := pipeline.Provision(natsCtx, config.NATSURL, info == nil || info.Size() == 0, allowNewsReplay); err != nil {
+	if err := pipeline.Provision(natsCtx, config.NATSURL, missingNews, allowNewsReplay); err != nil {
 		return fmt.Errorf("provision JetStream at %s: %w", NATSAddress(config.NATSURL), err)
-	}
-
-	if err := ensureParentDirectories(config); err != nil {
-		return err
 	}
 
 	for _, directory := range []string{config.FilingsDirectory, config.ParsedDirectory} {
@@ -84,38 +102,14 @@ func initializeInfrastructure(ctx context.Context, config Config, allowNewsRepla
 		}
 	}
 
-	for _, database := range databases(config) {
-		if database.initialize == nil {
-			continue
-		}
-
-		if !allowNewsReplay {
-			missing, err := needsDatabase(database.path)
-			if err != nil {
-				return err
-			}
-
-			if !missing {
-				continue
-			}
-		}
-
+	for _, database := range pending {
 		if err := openAndClose(ctx, database.path, database.initialize); err != nil {
 			return fmt.Errorf("initialize %s SQLite database at %s: %w",
 				database.label, database.path, err)
 		}
 	}
 
-	if !allowNewsReplay && info != nil && info.Size() > 0 {
-		return nil
-	}
-
-	projection, _, err := news.Open(ctx, config.NewsDB)
-	if err != nil {
-		return fmt.Errorf("initialize news SQLite database at %s: %w", config.NewsDB, err)
-	}
-
-	return projection.Close()
+	return nil
 }
 
 // CheckInfrastructure verifies the local dependencies required for startup.
@@ -127,12 +121,14 @@ func CheckInfrastructure(ctx context.Context, config Config) error {
 	var problems []string
 
 	missingStorage := false
+	resetRequired := false
 
 	for _, database := range databases(config) {
 		if err := openAndClose(ctx, database.path, database.open); err != nil {
 			problems = append(problems, fmt.Sprintf("%s SQLite database at %s: %v",
 				database.label, database.path, err))
-			missingStorage = missingStorage || errors.Is(err, os.ErrNotExist)
+			missingStorage = missingStorage || sqlite.NeedsSetup(err)
+			resetRequired = resetRequired || sqlite.NeedsReset(err)
 		}
 	}
 
@@ -140,10 +136,21 @@ func CheckInfrastructure(ctx context.Context, config Config) error {
 		info, err := os.Stat(directory)
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("data directory %s: %v", directory, err))
-			missingStorage = missingStorage || errors.Is(err, os.ErrNotExist)
+			missingStorage = missingStorage || sqlite.NeedsSetup(err)
 		} else if !info.IsDir() {
 			problems = append(problems, directory+" is not a data directory")
 		}
+	}
+
+	if len(problems) != 0 {
+		report := infrastructureError(config, problems, missingStorage, nil)
+		if resetRequired {
+			report.Hints = append(report.Hints,
+				"After an authorized reset, provision the databases and JetStream:",
+				"  ./bin/chop setup"+infrastructureFlags(config))
+		}
+
+		return report
 	}
 
 	natsErr := checkNATS(ctx, config.NATSURL)
@@ -204,7 +211,9 @@ func infrastructureError(config Config, problems []string, needsSetup bool,
 				"Preview the repairs for the missing resources:",
 				"  ./bin/chop doctor repair --dry-run"+customFlags,
 				"Apply the repairs:",
-				"  ./bin/chop doctor repair"+customFlags)
+				"  ./bin/chop doctor repair"+customFlags,
+				"Or provision the configured infrastructure:",
+				"  ./bin/chop setup"+customFlags)
 		}
 	}
 
@@ -251,11 +260,17 @@ type database struct {
 
 func databases(config Config) []database {
 	return []database{
-		{"polling", config.PollingDB, opener(pipeline.OpenExisting), opener(pipeline.Open), pipeline.InspectSchema},
-		{"news", config.NewsDB, opener(news.OpenExisting), nil, news.InspectSchema},
-		{"analysis", config.AnalysisDB, opener(filingstore.OpenExisting), opener(filingstore.Open), filingstore.InspectSchema},
-		{"ownership", config.OwnershipDB, opener(ownershipstore.OpenExisting), opener(ownershipstore.Open), ownershipstore.InspectSchema},
+		{"polling", config.PollingDB, opener(pipeline.OpenExisting), opener(pipeline.Initialize), pipeline.InspectSchema},
+		{"news", config.NewsDB, opener(news.OpenExisting), initializeNews, news.InspectSchema},
+		{"analysis", config.AnalysisDB, opener(filingstore.OpenExisting), opener(filingstore.Initialize), filingstore.InspectSchema},
+		{"ownership", config.OwnershipDB, opener(ownershipstore.OpenExisting), opener(ownershipstore.Initialize), ownershipstore.InspectSchema},
 	}
+}
+
+func initializeNews(ctx context.Context, path string) (io.Closer, error) {
+	projection, _, err := news.Initialize(ctx, path)
+
+	return projection, err
 }
 
 func opener[T io.Closer](open func(context.Context, string) (T, error)) func(context.Context, string) (io.Closer, error) {

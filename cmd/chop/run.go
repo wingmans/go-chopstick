@@ -15,6 +15,7 @@ import (
 	"wingman.com/chopstick/internal/chopstick"
 	operator "wingman.com/chopstick/internal/chopstick/operator"
 	pipeline "wingman.com/chopstick/internal/edgar/pipeline"
+	"wingman.com/chopstick/internal/forex"
 	"wingman.com/chopstick/internal/ingest/sec"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/transport"
@@ -397,14 +398,28 @@ func (c *doctorRepairCLI) Run(ctx context.Context, doctor *doctorCLI) error {
 }
 
 func (c *setupCLI) Run(ctx context.Context) error {
+	if c.Forex {
+		if err := forex.Setup(ctx, c.databasePath("forex.db")); err != nil {
+			return err
+		}
+
+		fmt.Println("Forex database is ready.")
+
+		return nil
+	}
+
 	if c.Market {
-		if err := prices.Setup(ctx, c.Database, c.BatchDir); err != nil {
+		if err := prices.Setup(ctx, c.databasePath("market.db"), c.BatchDir); err != nil {
 			return err
 		}
 
 		fmt.Println("Market database and batch directory are ready.")
 
 		return nil
+	}
+
+	if c.Database != nil {
+		return errors.New("--database requires --market or --forex")
 	}
 
 	config, err := c.config()
@@ -419,6 +434,14 @@ func (c *setupCLI) Run(ctx context.Context) error {
 	fmt.Println("Chopstick infrastructure is ready. Start it with make run.")
 
 	return nil
+}
+
+func (c *setupCLI) databasePath(name string) string {
+	if c.Database != nil {
+		return *c.Database
+	}
+
+	return appdata.Path(name)
 }
 
 func (options infrastructureOptions) config() (chopstick.Config, error) {

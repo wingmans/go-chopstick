@@ -2,10 +2,11 @@ package prices
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
+	"wingman.com/chopstick/internal/platform/appdata"
+	"wingman.com/chopstick/internal/platform/sqlite"
 	pricestore "wingman.com/chopstick/internal/prices/store"
 )
 
@@ -44,7 +45,7 @@ func InspectFreshness(ctx context.Context, manifestPath, databasePath string, no
 
 	dates, err := pricestore.InspectPriceDates(ctx, databasePath, providerYahoo, result.GapStart, result.Target)
 	if err != nil {
-		return Freshness{}, fmt.Errorf("read market database %s: %w", databasePath, err)
+		return Freshness{}, sqlite.SetupError(err, "Market", databasePath, setupCommand(databasePath, appdata.Path("market", "yahoo", "batches")))
 	}
 
 	for _, member := range manifest.Members {

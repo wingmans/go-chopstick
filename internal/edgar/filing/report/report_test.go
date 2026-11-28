@@ -28,6 +28,15 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 		t.Fatalf("write master: %v", err)
 	}
 
+	analysis, err := filingstore.Initialize(t.Context(), filepath.Join(root, "analysis.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := analysis.Close(); err != nil {
+		t.Fatal(err)
+	}
+
 	report, err := Build(t.Context(), Config{
 		MasterPath: master, IndexesDir: filepath.Join(root, "indexes"),
 		FilingsDir: filepath.Join(root, "filings"), ParsedDir: filepath.Join(root, "parsed"),
@@ -433,7 +442,7 @@ func writeParsedFixture(t *testing.T, root string, testCase expectedCoverageCase
 		t.Fatalf("write filing view: %v", err)
 	}
 
-	analysis, err := filingstore.Open(context.Background(),
+	analysis, err := filingstore.Initialize(context.Background(),
 		filepath.Join(root, "analysis.db"))
 	if err != nil {
 		t.Fatalf("open analysis database: %v", err)

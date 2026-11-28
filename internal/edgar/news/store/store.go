@@ -1,5 +1,5 @@
 // Package news maintains the disposable read model used by the news page.
-package news
+package store
 
 import (
 	"context"
@@ -7,8 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"wingman.com/chopstick/internal/edgar/news/dbgen"
-	"wingman.com/chopstick/internal/platform/ctxlog"
+	"wingman.com/chopstick/internal/edgar/news/store/dbgen"
 	"wingman.com/chopstick/internal/platform/sqlite"
 )
 
@@ -49,16 +48,26 @@ type Store struct {
 	queries *dbgen.Queries
 }
 
-// Open opens the read model. The boolean reports whether it must be replayed.
-func Open(ctx context.Context, path string) (*Store, bool, error) {
-	return open(ctx, path, true)
+// Initialize opens the news projection and reports whether it created its schema.
+func Initialize(ctx context.Context, path string) (*Store, bool, error) {
+	db, created, err := sqlite.Initialize(ctx, path, "news", newsSchemaVersion, newsSchema)
+	if err != nil {
+		return nil, false, err
+	}
+
+	store, err := prepare(ctx, db)
+
+	return store, created, err
 }
 
 // OpenExisting opens a provisioned news database.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
-	store, _, err := open(ctx, path, false)
+	db, err := sqlite.OpenExisting(ctx, path, newsSchemaVersion)
+	if err != nil {
+		return nil, err
+	}
 
-	return store, err
+	return prepare(ctx, db)
 }
 
 // InspectSchema checks the schema of an existing news database.
@@ -66,53 +75,17 @@ func InspectSchema(ctx context.Context, path string) error {
 	return sqlite.InspectSchema(ctx, path, newsSchemaVersion)
 }
 
-func open(ctx context.Context, path string, initialize bool) (*Store, bool, error) {
-	const options = "_busy_timeout=5000&_txlock=immediate"
-
-	dsn := path + "?_journal_mode=WAL&" + options
-	if !initialize {
-		existing, err := sqlite.ExistingDSN(path, options)
-		if err != nil {
-			return nil, false, fmt.Errorf("open news database: %w", err)
-		}
-
-		dsn = existing
-	}
-
-	db, err := sql.Open("sqlite3", dsn)
-	if err != nil {
-		return nil, false, fmt.Errorf("open news database: %w", err)
-	}
-
+func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 	db.SetMaxOpenConns(1)
-
-	var created bool
-
-	if initialize {
-		created, err = createSchema(ctx, db)
-	} else {
-		err = sqlite.CheckSchema(ctx, db, newsSchemaVersion)
-	}
-
-	if err != nil {
-		_ = db.Close()
-
-		return nil, false, err
-	}
-
-	if created {
-		ctxlog.FromContext(ctx).Info("database created", "database", "news",
-			"path", path, "schema_version", newsSchemaVersion)
-	}
 
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {
 		_ = db.Close()
 
-		return nil, false, fmt.Errorf("prepare news queries: %w", err)
+		return nil, fmt.Errorf("prepare news queries: %w", err)
 	}
 
-	return &Store{db: db, queries: queries}, created, nil
+	return &Store{db: db, queries: queries}, nil
 }
 
 // Apply stores an event after it has been durably received from JetStream.

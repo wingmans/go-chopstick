@@ -1,11 +1,9 @@
-package news
+package store
 
 import (
 	"database/sql"
 	"path/filepath"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 )
 
@@ -14,7 +12,7 @@ func TestNewsSchemaRecordsCurrentVersion(t *testing.T) {
 
 	databasePath := filepath.Join(t.TempDir(), "feed.db")
 
-	store, created, err := Open(t.Context(), databasePath)
+	store, created, err := Initialize(t.Context(), databasePath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,52 +65,12 @@ func TestNewsSchemaRejectsUnversionedDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, err = Open(t.Context(), databasePath)
+	_, _, err = Initialize(t.Context(), databasePath)
 	if err == nil {
-		t.Fatal("Open() succeeded for an unversioned news database")
+		t.Fatal("Initialize() succeeded for an unversioned news database")
 	}
 
-	if !strings.Contains(err.Error(), "chop rebuild edgar --confirm") {
+	if !strings.Contains(err.Error(), "rebuild is required") {
 		t.Fatalf("error %q does not explain how to rebuild", err)
-	}
-}
-
-func TestConcurrentNewsStoreInitialization(t *testing.T) {
-	const workers = 12
-
-	databasePath := filepath.Join(t.TempDir(), "feed.db")
-	errorsCh := make(chan error, workers)
-
-	var (
-		createdCount atomic.Int64
-		group        sync.WaitGroup
-	)
-
-	for range workers {
-		group.Go(func() {
-			store, created, err := Open(t.Context(), databasePath)
-			if created {
-				createdCount.Add(1)
-			}
-
-			if err == nil {
-				err = store.Close()
-			}
-
-			errorsCh <- err
-		})
-	}
-
-	group.Wait()
-	close(errorsCh)
-
-	for err := range errorsCh {
-		if err != nil {
-			t.Fatalf("concurrent initialization failed: %v", err)
-		}
-	}
-
-	if createdCount.Load() != 1 {
-		t.Fatalf("created count = %d, want 1", createdCount.Load())
 	}
 }

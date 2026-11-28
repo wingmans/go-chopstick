@@ -250,6 +250,61 @@ func (q *Queries) HasPrices(ctx context.Context, arg HasPricesParams) (bool, err
 	return exists, err
 }
 
+const inspectPriceDates = `-- name: InspectPriceDates :many
+SELECT s.symbol,
+       CAST(COALESCE((SELECT MIN(p.observation_date) FROM market_prices AS p
+                      WHERE p.provider = s.provider AND p.symbol = s.symbol), '') AS TEXT) AS first_date,
+       CAST(COALESCE((SELECT MAX(p.observation_date) FROM market_prices AS p
+                      WHERE p.provider = s.provider AND p.symbol = s.symbol), '') AS TEXT) AS latest_date,
+       (SELECT COUNT(*) FROM market_prices AS p
+        WHERE p.provider = s.provider AND p.symbol = s.symbol
+          AND p.observation_date >= ?1 AND p.observation_date <= ?2
+          AND strftime('%w', p.observation_date) BETWEEN '1' AND '5') AS recent_weekdays
+FROM market_securities AS s
+WHERE s.provider = ?3
+`
+
+type InspectPriceDatesParams struct {
+	FromDate    string
+	ThroughDate string
+	Provider    string
+}
+
+type InspectPriceDatesRow struct {
+	Symbol         string
+	FirstDate      string
+	LatestDate     string
+	RecentWeekdays int64
+}
+
+func (q *Queries) InspectPriceDates(ctx context.Context, arg InspectPriceDatesParams) ([]InspectPriceDatesRow, error) {
+	rows, err := q.query(ctx, q.inspectPriceDatesStmt, inspectPriceDates, arg.FromDate, arg.ThroughDate, arg.Provider)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InspectPriceDatesRow{}
+	for rows.Next() {
+		var i InspectPriceDatesRow
+		if err := rows.Scan(
+			&i.Symbol,
+			&i.FirstDate,
+			&i.LatestDate,
+			&i.RecentWeekdays,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const loadSyncState = `-- name: LoadSyncState :one
 SELECT
     state.bootstrap_complete,

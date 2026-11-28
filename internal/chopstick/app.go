@@ -216,8 +216,7 @@ func runRole(ctx context.Context, role string, config Config,
 		return pipeline.RunOwnershipConsumer(ctx, bus, pipeline.OwnershipConfig{
 			FilingsDirectory: config.FilingsDirectory,
 			DatabasePath:     config.OwnershipDB, UserAgent: config.UserAgent,
-			ExistingDatabase: true,
-			BaseURL:          config.BaseURL, MaxAttempts: config.MaxAttempts,
+			BaseURL: config.BaseURL, MaxAttempts: config.MaxAttempts,
 			Failures: failures, RequestGate: requestGate,
 		}, logger)
 	case "web":

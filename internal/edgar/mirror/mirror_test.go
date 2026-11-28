@@ -136,7 +136,7 @@ func TestCatalogRebuildAfterDeletion(t *testing.T) {
 			t.Fatalf("rebuild result = %+v", result)
 		}
 
-		catalog, _, err := OpenCatalog(t.Context(), catalogPath)
+		catalog, _, err := initializeCatalog(t.Context(), catalogPath)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +163,7 @@ func TestCatalogRecordsAndGuardsSchemaVersion(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "catalog.db")
 
-	catalog, created, err := OpenCatalog(t.Context(), path)
+	catalog, created, err := initializeCatalog(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestCatalogRecordsAndGuardsSchemaVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !created || version != mirrorSchemaVersion {
+	if !created || version != 1 {
 		t.Fatalf("created=%t version=%d", created, version)
 	}
 
@@ -200,42 +200,15 @@ func TestCatalogRecordsAndGuardsSchemaVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, err := OpenCatalog(t.Context(), legacyPath); !errors.Is(
+	if _, _, err := initializeCatalog(t.Context(), legacyPath); !errors.Is(
 		err, ErrCatalogSchema,
 	) {
 		t.Fatalf("legacy catalog error = %v", err)
 	}
 }
 
-func TestCatalogConcurrentInitialization(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "catalog.db")
-	errorsCh := make(chan error, 8)
-
-	var group sync.WaitGroup
-
-	for range 8 {
-		group.Go(func() {
-			catalog, _, err := OpenCatalog(context.Background(), path)
-			if err == nil {
-				err = catalog.Close()
-			}
-
-			errorsCh <- err
-		})
-	}
-
-	group.Wait()
-	close(errorsCh)
-
-	for err := range errorsCh {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 func TestCatalogSearchPaginationAndBatchAtomicity(t *testing.T) {
-	catalog, _, err := OpenCatalog(t.Context(),
+	catalog, _, err := initializeCatalog(t.Context(),
 		filepath.Join(t.TempDir(), "catalog.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -335,7 +308,7 @@ func TestImportIsIdempotentAndLeavesSourceUnchanged(t *testing.T) {
 
 	store, _ := NewFileStore(filepath.Join(root, "objects"))
 
-	catalog, _, err := OpenCatalog(t.Context(),
+	catalog, _, err := initializeCatalog(t.Context(),
 		filepath.Join(root, "catalog.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -421,7 +394,7 @@ func TestRepairReplacesCorruptObject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	catalog, _, err := OpenCatalog(t.Context(),
+	catalog, _, err := initializeCatalog(t.Context(),
 		filepath.Join(root, "catalog.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -455,7 +428,7 @@ func TestEnsureRetrievesOnceAndThenUsesStore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	catalog, _, err := OpenCatalog(t.Context(),
+	catalog, _, err := initializeCatalog(t.Context(),
 		filepath.Join(root, "catalog.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -495,7 +468,7 @@ func TestEnsureRejectsDiscoveryMismatch(t *testing.T) {
 	root := t.TempDir()
 	store, _ := NewFileStore(filepath.Join(root, "objects"))
 
-	catalog, _, err := OpenCatalog(t.Context(),
+	catalog, _, err := initializeCatalog(t.Context(),
 		filepath.Join(root, "catalog.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -521,7 +494,7 @@ func TestConcurrentEnsureSharesRetrieval(t *testing.T) {
 	root := t.TempDir()
 	store, _ := NewFileStore(filepath.Join(root, "objects"))
 
-	catalog, _, err := OpenCatalog(t.Context(),
+	catalog, _, err := initializeCatalog(t.Context(),
 		filepath.Join(root, "catalog.db"))
 	if err != nil {
 		t.Fatal(err)

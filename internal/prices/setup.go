@@ -8,6 +8,7 @@ import (
 
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/outbound"
+	"wingman.com/chopstick/internal/platform/sqlite"
 	"wingman.com/chopstick/internal/platform/xerr"
 	pricestore "wingman.com/chopstick/internal/prices/store"
 )
@@ -23,27 +24,31 @@ func Setup(ctx context.Context, database, directory string) error {
 		return fmt.Errorf("create batch directory %s: %w", batches.root, err)
 	}
 
-	store, err := pricestore.Open(ctx, database)
+	store, err := pricestore.Initialize(ctx, database)
 	if err != nil {
-		return fmt.Errorf("initialize market database at %s: %w", database, err)
+		return sqlite.SetupError(err, "Market", database, setupCommand(database, directory))
 	}
 
 	return store.Close()
 }
 
-func storageError(cfg config, problem string) error {
+func setupCommand(database, batchDir string) string {
 	command := "./bin/chop setup --market"
-	if cfg.databasePath != appdata.Path("market.db") {
-		command += " --database " + xerr.ShellArg(cfg.databasePath)
+	if database != appdata.Path("market.db") {
+		command += " --database " + xerr.ShellArg(database)
 	}
 
-	if cfg.batchDir != appdata.Path("market", "yahoo", "batches") {
-		command += " --batch-dir " + xerr.ShellArg(cfg.batchDir)
+	if batchDir != appdata.Path("market", "yahoo", "batches") {
+		command += " --batch-dir " + xerr.ShellArg(batchDir)
 	}
 
+	return command
+}
+
+func storageError(cfg config, problem string) error {
 	return &xerr.PreflightError{
 		Title: "Market storage is unavailable", Problems: []string{problem},
-		Hints: []string{"Initialize the configured market storage:", "  " + command},
+		Hints: []string{"Initialize the configured market storage:", "  " + setupCommand(cfg.databasePath, cfg.batchDir)},
 	}
 }
 

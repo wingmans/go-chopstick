@@ -17,6 +17,7 @@ import (
 func workflowConfig(t *testing.T) (FilingDownloadConfig, ProcessingConfig) {
 	t.Helper()
 	root := t.TempDir()
+	initializeAnalysis(t, root)
 
 	return FilingDownloadConfig{
 			Directory: filepath.Join(root, "filings"),
@@ -164,6 +165,7 @@ func TestFilingWorkflowContinuesAfterDownloadFailure(t *testing.T) {
 
 func TestProcessLocalFilingsProcessesAvailableUnprocessedRecords(t *testing.T) {
 	root := t.TempDir()
+	initializeAnalysis(t, root)
 	filings := filepath.Join(root, "filings")
 	parsed := filepath.Join(root, "parsed")
 

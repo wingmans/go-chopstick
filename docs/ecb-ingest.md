@@ -12,6 +12,7 @@ JSON, or CSV.
 ## Synchronization and freshness
 
 ```bash
+./bin/chop setup --forex
 make gateway-start
 ./bin/chop forex status
 ./bin/chop forex sync --currency USD
@@ -38,8 +39,14 @@ replay.
 
 `status` lists stored currency pairs, each pair's earliest and latest dates,
 and its observation count. Use `--currency` or `--currency-denom` to filter
-the list. The command reads locally without creating the database or
-contacting ECB.
+the list. `status`, `sync`, and `reprocess` require an initialized database.
+Use `chop setup --forex --database PATH` to initialize a custom path. Setup
+does not contact ECB or use the XML cache.
+
+Databases created before forex schema versioning need a rebuild. Move the
+old database aside after stopping any forex commands, run setup, then run
+`forex reprocess` for each currency pair you want to restore from retained
+XML. Keep the original cache for offline replay.
 
 `sync` and `status` default to a month through the latest publication day
 expected after 16:00 Frankfurt time. Use `--from` and `--to` to override

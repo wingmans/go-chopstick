@@ -22,20 +22,9 @@ var (
 	_ RawStore = (*SQLiteStore)(nil)
 )
 
-// NewSQLiteStore opens the analysis database used by the web application.
-func NewSQLiteStore(ctx context.Context, parsedDir, databasePath string) (*SQLiteStore, error) {
-	return openSQLiteStore(ctx, parsedDir, databasePath, filingstore.Open)
-}
-
-// OpenSQLiteStore opens an already provisioned analysis database.
+// OpenSQLiteStore opens an already provisioned analysis database for viewing.
 func OpenSQLiteStore(ctx context.Context, parsedDir, databasePath string) (*SQLiteStore, error) {
-	return openSQLiteStore(ctx, parsedDir, databasePath, filingstore.OpenExisting)
-}
-
-func openSQLiteStore(ctx context.Context, parsedDir, databasePath string,
-	open func(context.Context, string) (*filingstore.Store, error),
-) (*SQLiteStore, error) {
-	views, err := open(ctx, databasePath)
+	views, err := filingstore.OpenReadOnly(ctx, databasePath)
 	if err != nil {
 		return nil, err
 	}
