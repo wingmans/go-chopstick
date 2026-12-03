@@ -129,12 +129,12 @@ func TestXBRLRejectsMalformedInstances(t *testing.T) {
 
 func TestStrictXBRLRejectsLegacyMalformedFixtures(t *testing.T) {
 	for _, path := range []string{
-		"../../ingest/sec/testdata/malformed-xbrl/missing-lt-semicolon.xml",
-		"../../ingest/sec/testdata/malformed-xbrl/missing-gt-semicolon.xml",
-		"../../ingest/sec/testdata/malformed-xbrl/split-entity-reference.xml",
-		"../../ingest/sec/testdata/malformed-xbrl/split-closing-tag-name.xml",
-		"../../ingest/sec/testdata/malformed-xbrl/split-closing-tag-opener.xml",
-		"../../ingest/sec/testdata/malformed-xbrl/truncated-closing-tag.xml",
+		"testdata/malformed-xbrl/missing-lt-semicolon.xml",
+		"testdata/malformed-xbrl/missing-gt-semicolon.xml",
+		"testdata/malformed-xbrl/split-entity-reference.xml",
+		"testdata/malformed-xbrl/split-closing-tag-name.xml",
+		"testdata/malformed-xbrl/split-closing-tag-opener.xml",
+		"testdata/malformed-xbrl/truncated-closing-tag.xml",
 	} {
 		t.Run(path, func(t *testing.T) {
 			source := openTestFile(t, path)
@@ -154,37 +154,37 @@ func TestSubmissionNormalizesReviewedLegacyMalformedFixtures(t *testing.T) {
 		value string
 	}{
 		{
-			path: "../../ingest/sec/testdata/malformed-xbrl/" +
+			path: "testdata/malformed-xbrl/" +
 				"missing-lt-semicolon.xml",
 			code:  legacyMissingEntitySemicolonCode,
 			value: "A < B",
 		},
 		{
-			path: "../../ingest/sec/testdata/malformed-xbrl/" +
+			path: "testdata/malformed-xbrl/" +
 				"missing-gt-semicolon.xml",
 			code:  legacyMissingEntitySemicolonCode,
 			value: "A > B",
 		},
 		{
-			path: "../../ingest/sec/testdata/malformed-xbrl/" +
+			path: "testdata/malformed-xbrl/" +
 				"split-entity-reference.xml",
 			code:  legacySplitEntityCode,
 			value: "A < B and C > D",
 		},
 		{
-			path: "../../ingest/sec/testdata/malformed-xbrl/" +
+			path: "testdata/malformed-xbrl/" +
 				"split-closing-tag-name.xml",
 			code:  legacySplitClosingTagCode,
 			value: "legacy text",
 		},
 		{
-			path: "../../ingest/sec/testdata/malformed-xbrl/" +
+			path: "testdata/malformed-xbrl/" +
 				"split-closing-tag-opener.xml",
 			code:  legacySplitClosingTagCode,
 			value: "legacy text",
 		},
 		{
-			path: "../../ingest/sec/testdata/malformed-xbrl/" +
+			path: "testdata/malformed-xbrl/" +
 				"truncated-closing-tag.xml",
 			code:  legacyStrayClosingTagCode,
 			value: "legacy text</DescriptionOfDefinedContributionPensionAndO>",

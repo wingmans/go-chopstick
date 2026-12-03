@@ -3,12 +3,12 @@ version: "2"
 sql:
   - name: polling
     engine: sqlite
-    schema: internal/edgar/pipeline/store/sql/schema.sql
-    queries: internal/edgar/pipeline/store/sql/queries.sql
+    schema: internal/ingest/internal/edgar/polling/store/sql/schema.sql
+    queries: internal/ingest/internal/edgar/polling/store/sql/queries.sql
     gen:
       go:
         package: dbgen
-        out: internal/edgar/pipeline/store/dbgen
+        out: internal/ingest/internal/edgar/polling/store/dbgen
         sql_package: database/sql
         emit_empty_slices: true
         emit_prepared_queries: true
@@ -18,12 +18,12 @@ sql:
           feed_url: FeedURL
   - name: market
     engine: sqlite
-    schema: internal/prices/store/sql/schema.sql
-    queries: internal/prices/store/sql/queries.sql
+    schema: internal/ingest/prices/internal/store/sql/schema.sql
+    queries: internal/ingest/prices/internal/store/sql/queries.sql
     gen:
       go:
         package: dbgen
-        out: internal/prices/store/dbgen
+        out: internal/ingest/prices/internal/store/dbgen
         sql_package: database/sql
         emit_empty_slices: true
         emit_prepared_queries: true
@@ -72,12 +72,12 @@ sql:
           cik: CIK
   - name: forex
     engine: sqlite
-    schema: internal/forex/store/sql/schema.sql
-    queries: internal/forex/store/sql/queries.sql
+    schema: internal/ingest/forex/internal/store/sql/schema.sql
+    queries: internal/ingest/forex/internal/store/sql/queries.sql
     gen:
       go:
         package: dbgen
-        out: internal/forex/store/dbgen
+        out: internal/ingest/forex/internal/store/dbgen
         sql_package: database/sql
         emit_empty_slices: true
         emit_prepared_queries: true

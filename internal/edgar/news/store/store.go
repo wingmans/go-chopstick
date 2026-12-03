@@ -70,6 +70,16 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 	return prepare(ctx, db)
 }
 
+// OpenReadOnly opens a provisioned projection for HTTP and operator lookups.
+func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
+	db, err := sqlite.OpenReadOnly(ctx, path, newsSchemaVersion)
+	if err != nil {
+		return nil, err
+	}
+
+	return prepare(ctx, db)
+}
+
 // InspectSchema checks the schema of an existing news database.
 func InspectSchema(ctx context.Context, path string) error {
 	return sqlite.InspectSchema(ctx, path, newsSchemaVersion)

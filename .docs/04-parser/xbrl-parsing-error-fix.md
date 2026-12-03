@@ -165,7 +165,7 @@ parser-only normalized copy of the affected XML, with the original bytes,
 normalization rules, and diagnostics retained for lineage.
 
 Tiny malformed fixtures now live in
-`internal/ingest/sec/testdata/malformed-xbrl/`. They preserve the failure
+`internal/edgar/parser/testdata/malformed-xbrl/`. They preserve the failure
 patterns
 without copying full SEC filings into the test suite. Tests assert both sides:
 the strict XML reader rejects the malformed bytes, while submission parsing can

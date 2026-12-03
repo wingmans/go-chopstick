@@ -29,3 +29,29 @@ func TestAcquireLockRejectsSecondOwner(t *testing.T) {
 	}
 	defer func() { _ = second.Close() }()
 }
+
+func TestServiceLocksShareMaintenanceGuard(t *testing.T) {
+	t.Setenv(EnvName, t.TempDir())
+
+	ingest, err := AcquireService("chop-ingest")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = ingest() })
+
+	process, err := AcquireService("chop-process")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = process() })
+
+	if _, err := AcquireService("chop-ingest"); !errors.Is(err, ErrLocked) {
+		t.Fatalf("duplicate service lock: %v", err)
+	}
+
+	if _, err := AcquireLock(Path(MaintenanceLock)); !errors.Is(err, ErrLocked) {
+		t.Fatalf("exclusive maintenance during live service: %v", err)
+	}
+}

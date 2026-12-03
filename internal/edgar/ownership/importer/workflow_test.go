@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
-	"wingman.com/chopstick/internal/ingest/sec"
+	"wingman.com/chopstick/internal/edgar/sec"
 )
 
 type rejectingTransport struct {

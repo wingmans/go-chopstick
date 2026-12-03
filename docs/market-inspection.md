@@ -31,9 +31,9 @@ successful exit. Schedule the next invocation externally to resume pending
 work.
 
 Run `chop ingest status` for a read-only overview of Yahoo price freshness and
-current-quarter EDGAR filing coverage. It works from local data with `chopd`,
-NATS, and the gateway stopped. The price section estimates missing symbol-days
-over the latest 10 weekdays. Exchange holidays and security-specific closures
+current-quarter EDGAR filing coverage. It works from local data with the
+services, NATS, and the gateway stopped. The price section estimates missing
+symbol-days over the latest 10 weekdays. Exchange holidays and closures
 can appear as gaps. Use `chop --log debug prices sync` for per-ticker logs.
 
 Downloaded price series fail closed when Yahoo returns duplicate, unordered,

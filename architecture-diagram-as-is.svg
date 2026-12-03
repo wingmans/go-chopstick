@@ -1,0 +1,293 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1130" viewBox="0 0 1600 1130" role="img" aria-labelledby="diagram-title diagram-desc">
+<title id="diagram-title">Chopstick architecture and data flow</title>
+<desc id="diagram-desc">SEC EDGAR, Yahoo Finance, and ECB data enter through the outbound gateway. Index preparation retains ZIPs and builds quarterly and combined TSVs. The chopd process discovers filings, publishes via a durable outbox to separate NATS JetStream, processes filings and ownership, projects news, and serves the browser. Filing artifacts and all SQLite databases are outside the process boundary. Standalone jobs land Yahoo CSV batches and retain ECB XML. Wikipedia and planned MSCI are membership references.</desc>
+<defs>
+  <marker id="data-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#087878"/></marker>
+  <marker id="http-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#265bac"/></marker>
+  <marker id="event-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#85439b"/></marker>
+  <marker id="control-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#364b64"/></marker>
+<style>
+  text { fill: #172c43; font-family: -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Arial, sans-serif; }
+  .canvas { fill: #f8fafc; }
+  .title { font-size: 40px; font-weight: 720; letter-spacing: -.9px; }
+  .subtitle { font-size: 19px; fill: #44576b; }
+  .rule { stroke: #c6d2de; }
+  .section { font-size: 15px; font-weight: 750; letter-spacing: .7px; }
+  .detail { font-size: 14px; fill: #4b5e72; }
+  .panel { fill: #f1f5f9; stroke: #cad6e2; stroke-width: 1.3; }
+  .gateway { fill: #e9f0fc; stroke: #b6c9e9; stroke-width: 1.3; }
+  .gateway-border { fill: none; stroke: #7292c9; stroke-width: 2; }
+  .event-rail { stroke: #85439b; stroke-width: 3; }
+  .event-panel { fill: #f7eff9; stroke: #dbc4e4; stroke-width: 1.3; }
+  .shape { fill: #fff; stroke: #adbdcc; stroke-width: 1.3; }
+  .source .shape, .client .shape { fill: #edf3fd; stroke: #99b0d4; }
+  .event-node .shape { fill: #fff8ff; stroke: #c5a3d4; }
+  .file .shape { fill: #e9f8f4; stroke: #77a9a1; }
+  .fold, .rim { fill: none; stroke: #77a9a1; stroke-width: 1.1; }
+  .database .shape { fill: #dcf1ed; stroke: #77a9a1; }
+  .reference .shape { fill: #f1f5f9; stroke: #cad6e2; }
+  .node-title { font-size: 16px; font-weight: 690; }
+  .node-detail { font-size: 13px; fill: #40556b; }
+  .path { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+  .edge, .bridge { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .edge { stroke-width: 1.9; }
+  .bridge { stroke: #f1f5f9; stroke-width: 7; }
+  .edge-label { font-size: 13px; font-weight: 620; paint-order: stroke;
+    stroke: #f8fafc; stroke-width: 5; stroke-linejoin: round; }
+  .edge.data { stroke: #087878; }
+  .join.data, .data-label { fill: #087878; }
+  .edge.http { stroke: #265bac; }
+  .join.http, .http-label { fill: #265bac; }
+  .edge.event { stroke: #85439b; }
+  .join.event, .event-label { fill: #85439b; }
+  .edge.control { stroke: #364b64; }
+  .join.control, .control-label { fill: #364b64; }
+</style>
+</defs>
+<g id="layout">
+  <rect width="1600" height="1130" class="canvas"/>
+  <text x="36" y="61" class="title">Chopstick architecture</text>
+  <text x="36" y="89" class="subtitle">Data sources, processing, storage, and web delivery</text>
+  <text x="1555" y="60" class="detail" text-anchor="end">Storage paths are relative to ./data by default</text>
+  <path class="rule" d="M36 151H1555"/>
+  <text x="36" y="187" class="section">DATA SOURCES</text>
+  <text x="266" y="184" class="section" text-anchor="middle">OUTBOUND</text>
+  <text x="266" y="202" class="section" text-anchor="middle">GATEWAY</text>
+  <rect x="239" y="214" width="54" height="880" rx="12" class="gateway"/>
+  <path class="gateway-border" d="M266 215 V1093"/>
+  <rect x="337" y="173" width="629" height="104" rx="16" class="panel"/>
+  <text x="357" y="200" class="section">INDEX PREPARATION</text>
+  <rect x="603" y="331" width="363" height="522" rx="16" class="panel"/>
+  <text x="623" y="358" class="section">chopd</text>
+  <text x="1000" y="354" class="section">FILES ON DISK</text>
+  <text x="1325" y="354" class="section">SQLITE DATABASES</text>
+  <rect x="330" y="367" width="220" height="88" rx="16" class="event-panel"/>
+  <text x="350" y="394" class="section">NATS JETSTREAM</text>
+  <text x="350" y="414" class="detail">EDGAR_EVENTS</text>
+  <text x="350" y="435" class="detail">Durable filing events</text>
+  <path class="rule" d="M329 897H1555"/>
+  <text x="347" y="920" class="section">STANDALONE DATA JOBS</text>
+</g>
+<g id="connections">
+  <path class="edge http" d="M37 122 h38" marker-end="url(#http-arrow)"/>
+  <path class="edge event" d="M262 122 h38" marker-end="url(#event-arrow)"/>
+  <path class="edge data" d="M445 122 h38" marker-end="url(#data-arrow)"/>
+  <path class="edge control" d="M650 122 h38" marker-end="url(#control-arrow)"/>
+  <path class="edge data" d="M505 238 H559" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M720 238 H775" marker-end="url(#data-arrow)"/>
+  <path class="edge http" d="M203 238 H355" marker-end="url(#http-arrow)"/>
+  <path class="edge http" d="M313 238 V304 H662 V331" marker-end="url(#http-arrow)"/>
+  <circle cx="313" cy="238" r="3.4" class="join http"/>
+  <path class="edge data" d="M860 277 V373" marker-end="url(#data-arrow)"/>
+  <path class="edge event-rail" d="M521 455 V805"/>
+  <path class="edge event" d="M627 404 H550" marker-end="url(#event-arrow)"/>
+  <path class="edge event" d="M521 519 H627" marker-start="url(#event-arrow)" marker-end="url(#event-arrow)"/>
+  <circle cx="521" cy="519" r="3.4" class="join event"/>
+  <path class="edge event" d="M521 622 H627" marker-end="url(#event-arrow)"/>
+  <circle cx="521" cy="622" r="3.4" class="join event"/>
+  <path class="edge event" d="M521 719 H627" marker-end="url(#event-arrow)"/>
+  <circle cx="521" cy="719" r="3.4" class="join event"/>
+  <path class="edge event" d="M627 805 H521" marker-end="url(#event-arrow)"/>
+  <circle cx="521" cy="805" r="3.4" class="join event"/>
+  <path class="edge data" d="M906 404 H1325" marker-start="url(#data-arrow)" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M906 520 H1325" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M906 622 H1325" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M906 719 H1325" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M906 501 H947 V472 H1000" marker-start="url(#data-arrow)" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M906 540 H945 V562 H1000" marker-end="url(#data-arrow)"/>
+  <path class="bridge" d="M906 607 H927 V486 H1000"/>
+  <path class="edge data" d="M906 607 H927 V486 H1000" marker-start="url(#data-arrow)" marker-end="url(#data-arrow)"/>
+  <path class="bridge" d="M1000 492 H975 V814 H906"/>
+  <path class="edge data" d="M1000 492 H975 V814 H906" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M1000 586 H975"/>
+  <circle cx="975" cy="586" r="3.4" class="join data"/>
+  <path class="edge data" d="M906 787 H951 V768 H1000" marker-start="url(#data-arrow)" marker-end="url(#data-arrow)"/>
+  <path class="edge control" d="M906 827 H1325" marker-start="url(#control-arrow)" marker-end="url(#control-arrow)"/>
+  <path class="edge data" d="M1555 520 H1574"/>
+  <path class="edge data" d="M1555 622 H1574"/>
+  <path class="edge data" d="M1555 719 H1574"/>
+  <path class="edge data" d="M1574 520 V875 H818 V837" marker-end="url(#data-arrow)"/>
+  <circle cx="1574" cy="622" r="3.4" class="join data"/>
+  <circle cx="1574" cy="719" r="3.4" class="join data"/>
+  <path class="edge control" d="M516 846 H603" marker-end="url(#control-arrow)"/>
+  <path class="edge http" d="M203 966 H627" marker-end="url(#http-arrow)"/>
+  <path class="edge http" d="M203 1054 H627" marker-end="url(#http-arrow)"/>
+  <path class="edge data" d="M906 966 H1000" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M1255 966 H1325" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M906 1054 H1000" marker-start="url(#data-arrow)" marker-end="url(#data-arrow)"/>
+  <path class="edge data" d="M821 1085 V1106 H1439 V1085" marker-end="url(#data-arrow)"/>
+</g>
+<g id="components">
+  <g class="node file" id="index-zips">
+  <path class="shape" d="M355 215 H491 L505 229 V260 H355 Z"/>
+  <path class="fold" d="M491 215 V229 H505"/>
+  <text x="368" y="242.5" class="node-title">Retained ZIPs</text>
+  </g>
+  <g class="node file" id="quarterly-indexes">
+  <path class="shape" d="M559 215 H706 L720 229 V260 H559 Z"/>
+  <path class="fold" d="M706 215 V229 H720"/>
+  <text x="572" y="242.5" class="node-title">Quarterly TSVs</text>
+  </g>
+  <g class="node file" id="master-index">
+  <path class="shape" d="M775 215 H932 L946 229 V260 H775 Z"/>
+  <path class="fold" d="M932 215 V229 H946"/>
+  <text x="788" y="242.5" class="node-title">Master TSV</text>
+  </g>
+  <g class="node source" id="sec-edgar">
+  <rect x="36" y="210" width="167" height="62" rx="9" class="shape"/>
+  <text x="49" y="235.5" class="node-title">SEC EDGAR</text>
+  <text x="49" y="254.5" class="node-detail">Filings and indexes</text>
+  </g>
+  <g class="node reference" id="membership-sources">
+  <rect x="36" y="322" width="167" height="75" rx="9" class="shape"/>
+  <text x="49" y="346" class="node-title">Index membership</text>
+  <text x="49" y="365" class="node-detail">Wikipedia</text>
+  <text x="49" y="384" class="node-detail">MSCI · planned</text>
+  </g>
+  <g class="node process" id="filing-discovery">
+  <rect x="627" y="373" width="279" height="64" rx="9" class="shape"/>
+  <text x="640" y="399.5" class="node-title">Filing discovery</text>
+  <text x="640" y="418.5" class="node-detail">Atom and local indexes</text>
+  </g>
+  <g class="node process" id="financial-processing">
+  <rect x="627" y="488" width="279" height="64" rx="9" class="shape"/>
+  <text x="640" y="514.5" class="node-title">Financial filing processing</text>
+  <text x="640" y="533.5" class="node-detail">Select, download, and extract</text>
+  </g>
+  <g class="node process" id="ownership-processing">
+  <rect x="627" y="590" width="279" height="64" rx="9" class="shape"/>
+  <text x="640" y="616.5" class="node-title">Ownership processing</text>
+  <text x="640" y="635.5" class="node-detail">Download and extract ownership filings</text>
+  </g>
+  <g class="node process" id="news-projection">
+  <rect x="627" y="687" width="279" height="64" rx="9" class="shape"/>
+  <text x="640" y="713.5" class="node-title">News projection</text>
+  <text x="640" y="732.5" class="node-detail">Build the filing news feed</text>
+  </g>
+  <g class="node process" id="web-server">
+  <rect x="627" y="773" width="279" height="64" rx="9" class="shape"/>
+  <text x="640" y="799.5" class="node-title">Web server</text>
+  <text x="640" y="818.5" class="node-detail">Go HTTP · Templ and HTMX</text>
+  </g>
+  <g class="node database" id="polling-store">
+  <path class="shape" d="M1325 381 Q1440.0 365 1555 381 V429 Q1440.0 445 1325 429 Z"/>
+  <path class="rim" d="M1325 381 Q1440.0 396 1555 381"/>
+  <text x="1338" y="399.5" class="node-title path">polling.db</text>
+  <text x="1338" y="418.5" class="node-detail">Discoveries and durable outbox</text>
+  </g>
+  <g class="node database" id="analysis-store">
+  <path class="shape" d="M1325 497 Q1440.0 481 1555 497 V545 Q1440.0 561 1325 545 Z"/>
+  <path class="rim" d="M1325 497 Q1440.0 512 1555 497"/>
+  <text x="1338" y="515.5" class="node-title path">analysis.db</text>
+  <text x="1338" y="534.5" class="node-detail">Financial filings and dividends</text>
+  </g>
+  <g class="node database" id="ownership-store">
+  <path class="shape" d="M1325 598 Q1440.0 582 1555 598 V646 Q1440.0 662 1325 646 Z"/>
+  <path class="rim" d="M1325 598 Q1440.0 613 1555 598"/>
+  <text x="1338" y="616.5" class="node-title path">ownership.db</text>
+  <text x="1338" y="635.5" class="node-detail">Insider and beneficial ownership</text>
+  </g>
+  <g class="node database" id="feed-store">
+  <path class="shape" d="M1325 695 Q1440.0 679 1555 695 V743 Q1440.0 759 1325 743 Z"/>
+  <path class="rim" d="M1325 695 Q1440.0 710 1555 695"/>
+  <text x="1338" y="713.5" class="node-title path">feed.db</text>
+  <text x="1338" y="732.5" class="node-detail">Filing news</text>
+  </g>
+  <g class="node file" id="raw-filings">
+  <path class="shape" d="M1000 450 H1241 L1255 464 V503 H1000 Z"/>
+  <path class="fold" d="M1241 450 V464 H1255"/>
+  <text x="1013" y="471.0" class="node-title">Shared raw filings</text>
+  <text x="1013" y="490.0" class="node-detail path">cache/filings/</text>
+  </g>
+  <g class="node file" id="parsed-filings">
+  <path class="shape" d="M1000 542 H1241 L1255 556 V600 H1000 Z"/>
+  <path class="fold" d="M1241 542 V556 H1255"/>
+  <text x="1013" y="565.5" class="node-title">Parsed filing JSON</text>
+  <text x="1013" y="584.5" class="node-detail path">parsed/</text>
+  </g>
+  <g class="node file" id="viewer-bundles">
+  <path class="shape" d="M1000 747 H1241 L1255 761 V803 H1000 Z"/>
+  <path class="fold" d="M1241 747 V761 H1255"/>
+  <text x="1013" y="769.5" class="node-title">Viewer bundles</text>
+  <text x="1013" y="788.5" class="node-detail path">tmp/artifacts/</text>
+  </g>
+  <g class="node client" id="frontend">
+  <rect x="1325" y="795" width="230" height="57" rx="9" class="shape"/>
+  <text x="1338" y="818.0" class="node-title">Browser frontend</text>
+  <text x="1338" y="837.0" class="node-detail">Filings · Ownership · News · Status</text>
+  </g>
+  <g class="node client" id="operator-cli">
+  <rect x="347" y="823" width="169" height="47" rx="9" class="shape"/>
+  <text x="360" y="851.5" class="node-title">chop operator CLI</text>
+  </g>
+  <g class="node source" id="yahoo">
+  <rect x="36" y="935" width="167" height="62" rx="9" class="shape"/>
+  <text x="49" y="960.5" class="node-title">Yahoo Finance</text>
+  <text x="49" y="979.5" class="node-detail">Prices, splits, dividends</text>
+  </g>
+  <g class="node source" id="ecb">
+  <rect x="36" y="1023" width="167" height="62" rx="9" class="shape"/>
+  <text x="49" y="1048.5" class="node-title">ECB Data API</text>
+  <text x="49" y="1067.5" class="node-detail">Daily exchange rates</text>
+  </g>
+  <g class="node process" id="market-sync">
+  <rect x="627" y="935" width="279" height="62" rx="9" class="shape"/>
+  <text x="640" y="960.5" class="node-title">Market sync</text>
+  <text x="640" y="979.5" class="node-detail">Fetch and validate Yahoo prices</text>
+  </g>
+  <g class="node process" id="forex-sync">
+  <rect x="627" y="1023" width="279" height="62" rx="9" class="shape"/>
+  <text x="640" y="1048.5" class="node-title">Forex sync</text>
+  <text x="640" y="1067.5" class="node-detail">Fetch and validate ECB rates</text>
+  </g>
+  <g class="node file" id="market-batches">
+  <path class="shape" d="M1000 939 H1241 L1255 953 V993 H1000 Z"/>
+  <path class="fold" d="M1241 939 V953 H1255"/>
+  <text x="1013" y="960.5" class="node-title">Yahoo CSV batches</text>
+  <text x="1013" y="979.5" class="node-detail path">market/yahoo/batches/</text>
+  </g>
+  <g class="node file" id="forex-xml">
+  <path class="shape" d="M1000 1027 H1241 L1255 1041 V1081 H1000 Z"/>
+  <path class="fold" d="M1241 1027 V1041 H1255"/>
+  <text x="1013" y="1048.5" class="node-title">Retained SDMX XML</text>
+  <text x="1013" y="1067.5" class="node-detail path">cache/forex/ecb/</text>
+  </g>
+  <g class="node database" id="market-store">
+  <path class="shape" d="M1325 943 Q1440.0 927 1555 943 V989 Q1440.0 1005 1325 989 Z"/>
+  <path class="rim" d="M1325 943 Q1440.0 958 1555 943"/>
+  <text x="1338" y="960.5" class="node-title path">market.db</text>
+  <text x="1338" y="979.5" class="node-detail">Prices and corporate actions</text>
+  </g>
+  <g class="node database" id="forex-store">
+  <path class="shape" d="M1325 1031 Q1440.0 1015 1555 1031 V1077 Q1440.0 1093 1325 1077 Z"/>
+  <path class="rim" d="M1325 1031 Q1440.0 1046 1555 1031"/>
+  <text x="1338" y="1048.5" class="node-title path">forex.db</text>
+  <text x="1338" y="1067.5" class="node-detail">Validated exchange rates</text>
+  </g>
+</g>
+<g id="connection-labels">
+  <text x="86" y="127" class="detail">External data over HTTP</text>
+  <text x="311" y="127" class="detail">JetStream events</text>
+  <text x="494" y="127" class="detail">File or database I/O</text>
+  <text x="699" y="127" class="detail">Browser or operator traffic</text>
+  <text x="532" y="228" class="edge-label data-label" text-anchor="middle">extract</text>
+  <text x="748" y="228" class="edge-label data-label" text-anchor="middle">stitch</text>
+  <text x="482" y="296" class="edge-label http-label" text-anchor="middle">Atom feed and filing submissions</text>
+  <text x="870" y="315" class="edge-label data-label">local indexes</text>
+  <text x="589" y="395" class="edge-label event-label" text-anchor="middle">publish</text>
+  <text x="574" y="510" class="edge-label event-label" text-anchor="middle">filing events</text>
+  <text x="574" y="613" class="edge-label event-label" text-anchor="middle">discoveries</text>
+  <text x="574" y="710" class="edge-label event-label" text-anchor="middle">selections</text>
+  <text x="574" y="796" class="edge-label event-label" text-anchor="middle">on demand</text>
+  <text x="1108" y="395" class="edge-label data-label" text-anchor="middle">discoveries and outbox</text>
+  <text x="988" y="673" class="edge-label data-label">raw inspection</text>
+  <text x="1126" y="819" class="edge-label control-label" text-anchor="middle">HTTP</text>
+  <text x="1128" y="867" class="edge-label data-label" text-anchor="middle">read financial filings, ownership, and news</text>
+  <text x="560" y="837" class="edge-label control-label" text-anchor="middle">local TCP</text>
+  <text x="953" y="958" class="edge-label data-label" text-anchor="middle">land</text>
+  <text x="1290" y="958" class="edge-label data-label" text-anchor="middle">import</text>
+  <text x="953" y="1046" class="edge-label data-label" text-anchor="middle">retain / replay</text>
+  <text x="1130" y="1098" class="edge-label data-label" text-anchor="middle">commit rates</text>
+</g>
+</svg>

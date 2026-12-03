@@ -1,0 +1,317 @@
+package maintenance
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"wingman.com/chopstick/internal/edgar/events"
+	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
+	news "wingman.com/chopstick/internal/edgar/news/store"
+	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
+	"wingman.com/chopstick/internal/edgar/sec"
+	"wingman.com/chopstick/internal/ingest"
+	"wingman.com/chopstick/internal/platform/appdata"
+	"wingman.com/chopstick/internal/platform/outbound"
+	"wingman.com/chopstick/internal/process"
+	"wingman.com/chopstick/internal/web"
+)
+
+func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
+	t.Setenv(appdata.EnvName, t.TempDir())
+	t.Setenv("EDGAR_SET", "")
+	t.Setenv("EDGAR_NATS_URL", startTestJetStream(t))
+
+	cfg, err := ConfigFromEnvironment()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg.SetName, cfg.CIKs = "fixture", []string{"0000789019"}
+	cfg.CommandAddress, cfg.HTTPAddress = availableAddress(t), availableAddress(t)
+	cfg.Interval = time.Hour
+
+	const (
+		financial   = "0001193125-26-191457"
+		owner       = "0000000001-26-000001"
+		failedOwner = "0000000001-26-000002"
+	)
+
+	sample, err := os.ReadFile("../../../../golden/formtypes/sample_8-K.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch filepath.Base(r.URL.Path) {
+		case financial + ".txt":
+			_, _ = w.Write(sample)
+		case owner + ".txt":
+			_, _ = fmt.Fprintf(w, ownershipSubmission, owner, owner)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(gateway.Close)
+	t.Setenv(outbound.GatewayURLEnv, gateway.URL)
+	t.Setenv(outbound.GatewayUserEnv, "user")
+	t.Setenv(outbound.GatewayPassEnv, "pass")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+
+	if err := Setup(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(cfg.MasterPath), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(cfg.MasterPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	bus, err := events.Inspect(ctx, cfg.NATSURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.CloseImmediately()
+
+	stopIngest := runTestService(t, ctx, cfg, ingest.Run)
+
+	fixtures := []events.Event{
+		{AccessionNumber: financial, CIK: "0000789019", FormType: "8-K", FilingDate: "2026-04-29"},
+		{AccessionNumber: owner, CIK: "0000000100", FormType: "4", FilingDate: "2026-02-15"},
+		{AccessionNumber: failedOwner, CIK: "0000000100", FormType: "4", FilingDate: "2026-02-15"},
+	}
+	for index := range fixtures {
+		event := &fixtures[index]
+		event.EventID = "filing.discovered:" + event.AccessionNumber
+		event.FilingPath = "edgar/data/" + strings.TrimLeft(event.CIK, "0") + "/" + event.AccessionNumber + ".txt"
+		event.SourceFeed = "ATOM"
+
+		body, err := json.Marshal(event)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := bus.Publish(ctx, events.SubjectFor(events.DiscoverySubject, event.FormType), event.EventID, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	waitForService(t, ctx, "acquisition backlog", func() bool {
+		financialWork, err := bus.JetStream().ConsumerInfo(events.StreamName, events.ExtractionDurable)
+		if err != nil || financialWork.NumPending != 1 {
+			return false
+		}
+
+		ownershipWork, err := bus.JetStream().ConsumerInfo(events.StreamName, events.OwnershipProcessDurable)
+
+		return err == nil && ownershipWork.NumPending == 2
+	})
+
+	for _, event := range fixtures[:2] {
+		path, err := sec.LocalFilingPath(cfg.FilingsDirectory, event.FilingPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	stopIngest()
+	gateway.Close()
+
+	stopProcess := runTestService(t, ctx, cfg, process.Run)
+
+	analysis, err := filingstore.OpenReadOnly(ctx, cfg.AnalysisDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = analysis.Close() }()
+
+	ownership, err := ownershipstore.OpenReadOnly(ctx, cfg.OwnershipDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ownership.Close() }()
+
+	feed, err := news.OpenReadOnly(ctx, cfg.NewsDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = feed.Close() }()
+
+	waitForService(t, ctx, "financial, ownership, and news projections", func() bool {
+		if _, err := analysis.LoadFilingView(ctx, fixtures[0].CIK, financial); err != nil {
+			return false
+		}
+
+		completed, err := ownership.Status(ctx, owner)
+		if err != nil || completed.Status != "processed" {
+			return false
+		}
+
+		failed, err := ownership.Status(ctx, failedOwner)
+		if err != nil || failed.Status != "failed" {
+			return false
+		}
+
+		selected, err := feed.Get(ctx, financial)
+		if err != nil || !selected.Selected {
+			return false
+		}
+
+		skipped, err := feed.Get(ctx, owner)
+
+		return err == nil && !skipped.Selected
+	})
+	stopProcess()
+
+	webConfig := web.Defaults()
+	webConfig.HTTPAddress = cfg.HTTPAddress
+	webConfig.CommandAddress = cfg.CommandAddress
+
+	stopWeb := runTestService(t, ctx, webConfig, web.Run)
+	defer stopWeb()
+
+	url := "http://" + webConfig.HTTPAddress
+
+	waitForService(t, ctx, "web news page", func() bool {
+		return requestStatus(ctx, http.MethodGet, url+"/news") == http.StatusOK
+	})
+
+	action := url + "/news/actions/download/" + financial
+	if status := requestStatus(ctx, http.MethodPost, action); status != http.StatusServiceUnavailable {
+		t.Fatalf("request download with ingest stopped: status=%d", status)
+	}
+
+	restartIngest := runTestService(t, ctx, cfg, ingest.Run)
+	defer restartIngest()
+
+	waitForService(t, ctx, "on-demand download through ingest", func() bool {
+		return requestStatus(ctx, http.MethodPost, action) == http.StatusOK
+	})
+}
+
+func availableAddress(t *testing.T) string {
+	t.Helper()
+
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = listener.Close() }()
+
+	return listener.Addr().String()
+}
+
+func runTestService[T any](t *testing.T, parent context.Context, cfg T,
+	run func(context.Context, T, *slog.Logger) error,
+) func() {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(parent)
+	done := make(chan struct{})
+
+	var err error
+
+	go func() {
+		defer close(done)
+
+		err = run(ctx, cfg, slog.New(slog.DiscardHandler))
+	}()
+
+	stop := func() {
+		cancel()
+
+		select {
+		case <-done:
+			if err != nil && !errors.Is(err, context.Canceled) {
+				t.Errorf("service exit: %v", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("service did not stop")
+		}
+	}
+	t.Cleanup(stop)
+
+	return stop
+}
+
+func waitForService(t *testing.T, ctx context.Context, operation string, ready func() bool) {
+	t.Helper()
+
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+
+	for !ready() {
+		select {
+		case <-ctx.Done():
+			t.Fatalf("waiting for %s: %v", operation, ctx.Err())
+		case <-ticker.C:
+		}
+	}
+}
+
+func requestStatus(ctx context.Context, method, url string) int {
+	request, err := http.NewRequestWithContext(ctx, method, url, nil)
+	if err != nil {
+		return 0
+	}
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return 0
+	}
+	defer func() { _ = response.Body.Close() }()
+
+	return response.StatusCode
+}
+
+const ownershipSubmission = `<SEC-DOCUMENT>%s.txt
+<SEC-HEADER>header
+ACCESSION NUMBER: %s
+CONFORMED SUBMISSION TYPE: 4
+CENTRAL INDEX KEY: 0000000100
+FILED AS OF DATE: 20260215
+CONFORMED PERIOD OF REPORT: 20260210
+PUBLIC DOCUMENT COUNT: 1
+</SEC-HEADER>
+<DOCUMENT>
+<TYPE>4
+<SEQUENCE>1
+<FILENAME>form4.xml
+<TEXT>
+<XML>
+<ownershipDocument>
+<documentType>4</documentType>
+<periodOfReport>2026-02-10</periodOfReport>
+<issuer><issuerCik>0000000100</issuerCik><issuerName>Example Inc</issuerName>
+<issuerTradingSymbol>EXM</issuerTradingSymbol></issuer>
+<reportingOwner><reportingOwnerId><rptOwnerCik>0000000200</rptOwnerCik>
+<rptOwnerName>Owner One</rptOwnerName></reportingOwnerId>
+<reportingOwnerRelationship><isDirector>1</isDirector></reportingOwnerRelationship>
+</reportingOwner>
+</ownershipDocument>
+</XML>
+</TEXT>
+</DOCUMENT>
+</SEC-DOCUMENT>
+`

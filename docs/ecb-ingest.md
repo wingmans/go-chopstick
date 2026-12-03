@@ -267,10 +267,12 @@ Run the Chop application in the foreground during development:
 
 ```bash
 make setup
-make run
+./bin/chop-ingest
+./bin/chop-process
+./bin/chop-web
 ```
 
-The separate control CLI communicates with the running application over NATS:
+The control CLI sends live commands to ingest over local TCP:
 
 ```bash
 go run ./cmd/chop status

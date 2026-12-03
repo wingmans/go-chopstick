@@ -9,13 +9,12 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"wingman.com/chopstick/internal/edgar/ownership"
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
-	"wingman.com/chopstick/internal/ingest/sec"
+	"wingman.com/chopstick/internal/edgar/sec"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 )
 
@@ -178,7 +177,7 @@ func Run(ctx context.Context, client *http.Client,
 func process(ctx context.Context, store *ownershipstore.Store,
 	downloader *sec.FilingDownloader, config Config, record sec.EdgarIndex,
 ) (Decision, error) {
-	accession, err := accessionFromPath(record.FilingPath)
+	accession, err := ownership.AccessionFromPath(record.FilingPath)
 	if err != nil {
 		return DecisionFailed, err
 	}
@@ -214,39 +213,13 @@ func ProcessOneMeasured(ctx context.Context, store *ownershipstore.Store,
 ) (Decision, Timings, error) {
 	var timings Timings
 
-	form := ownership.NormalizeFormType(record.FormType)
-	if !ownership.RecognizesForm(form) {
-		return DecisionFailed, timings, fmt.Errorf(
-			"form %q is not a recognized ownership form", record.FormType)
-	}
-
-	accession, err := accessionFromPath(record.FilingPath)
+	outcome, needed, err := prepareOutcome(ctx, store, record, config.Reprocess, &timings)
 	if err != nil {
 		return DecisionFailed, timings, err
 	}
 
-	family, _ := ownership.Family(form)
-
-	outcome := ownershipstore.Outcome{
-		Accession: accession, FormType: form, Family: family,
-		FilingDate:    record.DateFiled.Format("2006-01-02"),
-		SourcePath:    record.FilingPath,
-		ParserVersion: ownership.ParserVersion,
-	}
-
-	if !config.Reprocess {
-		started := time.Now()
-		needsImport, err := store.NeedsImport(ctx, accession,
-			ownership.ParserVersion)
-
-		timings.Lookup = time.Since(started)
-		if err != nil {
-			return DecisionFailed, timings, err
-		}
-
-		if !needsImport {
-			return DecisionReused, timings, nil
-		}
+	if !needed {
+		return DecisionReused, timings, nil
 	}
 
 	started := time.Now()
@@ -262,7 +235,90 @@ func ProcessOneMeasured(ctx context.Context, store *ownershipstore.Store,
 
 	timings.Download = time.Since(started)
 
-	path, err := sec.LocalFilingPath(config.Download.Directory,
+	return parseAndSave(ctx, store, config.Download.Directory, record, outcome, timings)
+}
+
+// ProcessRetained applies an acquisition outcome using the local filing cache.
+func ProcessRetained(ctx context.Context, store *ownershipstore.Store, directory string,
+	record sec.EdgarIndex, acquisitionError string,
+) (Decision, Timings, error) {
+	var timings Timings
+
+	outcome, needed, err := prepareOutcome(ctx, store, record, false, &timings)
+	if err != nil {
+		return DecisionFailed, timings, err
+	}
+
+	if !needed {
+		return DecisionReused, timings, nil
+	}
+
+	if acquisitionError != "" {
+		started := time.Now()
+		err := recordFailure(ctx, store, record, outcome, errors.New(acquisitionError))
+		timings.Store = time.Since(started)
+
+		return DecisionFailed, timings, err
+	}
+
+	path, err := sec.LocalFilingPath(directory, record.FilingPath)
+	if err != nil {
+		return DecisionFailed, timings, err
+	}
+
+	if _, err := os.Stat(path); err != nil {
+		return DecisionFailed, timings, fmt.Errorf("read retained ownership filing: %w", err)
+	}
+
+	return parseAndSave(ctx, store, directory, record, outcome, timings)
+}
+
+func prepareOutcome(ctx context.Context, store *ownershipstore.Store,
+	record sec.EdgarIndex, reprocess bool, timings *Timings,
+) (ownershipstore.Outcome, bool, error) {
+	form := ownership.NormalizeFormType(record.FormType)
+	if !ownership.RecognizesForm(form) {
+		return ownershipstore.Outcome{}, false, fmt.Errorf(
+			"form %q is not a recognized ownership form", record.FormType)
+	}
+
+	accession, err := ownership.AccessionFromPath(record.FilingPath)
+	if err != nil {
+		return ownershipstore.Outcome{}, false, err
+	}
+
+	family, _ := ownership.Family(form)
+
+	outcome := ownershipstore.Outcome{
+		Accession: accession, FormType: form, Family: family,
+		FilingDate:    record.DateFiled.Format("2006-01-02"),
+		SourcePath:    record.FilingPath,
+		ParserVersion: ownership.ParserVersion,
+	}
+
+	if !reprocess {
+		started := time.Now()
+		needsImport, err := store.NeedsImport(ctx, accession,
+			ownership.ParserVersion)
+
+		timings.Lookup = time.Since(started)
+
+		if err != nil {
+			return ownershipstore.Outcome{}, false, err
+		}
+
+		if !needsImport {
+			return outcome, false, nil
+		}
+	}
+
+	return outcome, true, nil
+}
+
+func parseAndSave(ctx context.Context, store *ownershipstore.Store, directory string,
+	record sec.EdgarIndex, outcome ownershipstore.Outcome, timings Timings,
+) (Decision, Timings, error) {
+	path, err := sec.LocalFilingPath(directory,
 		record.FilingPath)
 	if err != nil {
 		return DecisionFailed, timings, err
@@ -270,7 +326,7 @@ func ProcessOneMeasured(ctx context.Context, store *ownershipstore.Store,
 
 	outcome.SourcePath = path
 
-	started = time.Now()
+	started := time.Now()
 	filing, err := ownership.Parse(ctx, path)
 	timings.Parse = time.Since(started)
 	outcome.SourceSHA256 = filing.SourceSHA256
@@ -295,10 +351,10 @@ func ProcessOneMeasured(ctx context.Context, store *ownershipstore.Store,
 		return DecisionFailed, timings, failureErr
 	}
 
-	if filing.Accession != accession || filing.FormType != form {
+	if filing.Accession != outcome.Accession || filing.FormType != outcome.FormType {
 		err := fmt.Errorf(
 			"index identity %s %s does not match submission %s %s",
-			accession, form, filing.Accession, filing.FormType)
+			outcome.Accession, outcome.FormType, filing.Accession, filing.FormType)
 
 		started = time.Now()
 		failureErr := recordFailure(ctx, store, record, outcome, err)
@@ -387,7 +443,7 @@ func plan(ctx context.Context, source io.Reader,
 
 		summary.Selected++
 
-		accession, err := accessionFromPath(record.FilingPath)
+		accession, err := ownership.AccessionFromPath(record.FilingPath)
 		if err != nil {
 			return summary, err
 		}
@@ -432,24 +488,6 @@ func validateConfig(config Config) error {
 	}
 
 	return nil
-}
-
-func accessionFromPath(path string) (string, error) {
-	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-
-	parts := strings.Split(base, "-")
-	if len(parts) != 3 || len(parts[0]) != 10 || len(parts[1]) != 2 ||
-		len(parts[2]) != 6 {
-		return "", fmt.Errorf("invalid accession path %q", path)
-	}
-
-	for _, part := range parts {
-		if strings.Trim(part, "0123456789") != "" {
-			return "", fmt.Errorf("invalid accession path %q", path)
-		}
-	}
-
-	return base, nil
 }
 
 func enabledForms(forms []string) map[string]bool {

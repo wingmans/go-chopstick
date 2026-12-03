@@ -7,18 +7,14 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
-	"time"
 
-	"wingman.com/chopstick/internal/constituents"
-	"wingman.com/chopstick/internal/ingest/sec"
-	"wingman.com/chopstick/internal/ingest/wikipedia"
+	"wingman.com/chopstick/internal/edgar/sec"
+	"wingman.com/chopstick/internal/ingest/constituents"
 	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/outbound"
 )
 
 const (
-	defaultWikipediaURL = wikipedia.DefaultURL
+	defaultWikipediaURL = constituents.DefaultWikipediaURL
 	defaultTickerURL    = sec.DefaultCompanyTickersURL
 	userAgent           = "wingman paul@wingmen.io"
 )
@@ -63,86 +59,16 @@ func run(args []string) error {
 		return err
 	}
 
-	client := outbound.NewClient(30 * time.Second)
-	ctx := context.Background()
-
-	companies, err := sec.FetchCompaniesByCIK(
-		ctx, client, tickerURL, userAgent,
-	)
+	count, err := constituents.WriteSP500(context.Background(), output, wikipediaURL, tickerURL, userAgent)
 	if err != nil {
 		return err
 	}
 
-	members, err := wikipedia.FetchMembership(
-		ctx, client, wikipediaURL, userAgent,
-	)
-	if err != nil {
-		return err
-	}
-
-	set := constituents.Set{
-		Name:    "sp500",
-		AsOf:    time.Now().UTC().Format("2006-01-02"),
-		Source:  wikipediaURL,
-		Members: make([]constituents.Member, 0, len(members)),
-	}
-	for _, member := range members {
-		var company sec.Company
-
-		for _, candidate := range companies[member.CIK] {
-			if constituents.NormalizeTicker(candidate.Ticker) == member.Ticker {
-				company = candidate
-
-				break
-			}
-		}
-
-		if company.CIK == "" {
-			return fmt.Errorf(
-				"wikipedia identity %s %s was not found in SEC company data",
-				member.Ticker, member.CIK,
-			)
-		}
-
-		set.Members = append(set.Members, constituents.Member{
-			CIK: member.CIK, Ticker: member.Ticker,
-			Name: company.Title,
-		})
-	}
-
-	if err := os.MkdirAll(filepathDir(output), 0o750); err != nil {
-		return fmt.Errorf("create output directory: %w", err)
-	}
-
-	file, err := os.Create(output)
-	if err != nil {
-		return fmt.Errorf("create output: %w", err)
-	}
-
-	defer func() { _ = file.Close() }()
-
-	if err := set.WriteJSON(file); err != nil {
-		return err
-	}
-
-	fmt.Printf("wrote %d current constituents to %s\n", len(set.Members), output)
+	fmt.Printf("wrote %d current constituents to %s\n", count, output)
 
 	return nil
 }
 
 func defaultConstituentOutput() string {
 	return appdata.Path("sets", "sp500.json")
-}
-
-func filepathDir(path string) string {
-	index := strings.LastIndexAny(path, "/\\")
-	if index < 0 {
-		return "."
-	}
-
-	if index == 0 {
-		return path[:1]
-	}
-
-	return path[:index]
 }

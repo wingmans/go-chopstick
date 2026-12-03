@@ -1,17 +1,13 @@
 # Chopstick
 
-The repository builds two Chopstick executables for SEC EDGAR data:
+The repository builds three independently started EDGAR services and an
+operator CLI:
 
-- `chopd` is the long-running application. It runs every continuous role and
-  the HTTP application in one foreground process.
-- `chop` is the operator and offline-data command-line interface.
+- `chop-ingest` discovers, selects, and downloads filings.
+- `chop-process` consumes filing and selection events and builds SQLite views.
+- `chop-web` serves those views and local filing artifacts.
+- `chop` runs operator commands and one-shot data workflows.
 
-`cmd/chop` contains the Kong command hierarchy and adapts parsed options to
-typed use cases. `internal/chopstick/operator` contains command workflows and
-operator rendering, but no command-line parser. See the
-[architecture guide](architecture.md) for the package boundaries.
-The current index-first daemon work is described in the
-[daemon pipeline plan](daemon-pipeline-plan.md).
 Future options for accelerating large index scans are recorded in the
 [master index performance note](master-index-performance.md).
 All external HTTP requests use the mandatory local
@@ -21,18 +17,25 @@ Package ownership and dependency direction are described in the
 documented in the [ECB ingest guide](ecb-ingest.md).
 
 NATS remains a separate local service and carries durable filing events. Live
-control requests use the local TCP transport between `chop` and `chopd`.
+control requests use the local TCP transport between `chop` and `chop-ingest`.
 NATS disconnects and reconnects are logged. Outbox publication uses a bounded
 acknowledgement wait; a timeout fails the current stage and leaves unpublished
 rows pending for the next run.
 
 ## Development
 
-Provision the local dependencies, then run `chopd` in the foreground:
+Provision the local dependencies:
 
 ```bash
 make setup
-make run
+```
+
+Start each service in its own terminal:
+
+```bash
+./bin/chop-ingest
+./bin/chop-process
+./bin/chop-web
 ```
 
 Use `make nats-status`, `make nats-stop`, and `make nats-reset` to inspect or
@@ -44,9 +47,9 @@ application databases and JetStream resources, and tries to start the
 outbound gateway. Repeat setup after a local reset. With externally managed
 NATS, run `./bin/chop setup` against the configured server.
 
-`make run` requires SQLite and JetStream. A gateway failure produces a
-warning, and the viewers can still start. `./bin/chop doctor` reports local
-infrastructure and gateway health separately.
+Ingest and processing require JetStream and the provisioned SQLite stores.
+Web reads its provisioned stores independently. `./bin/chop doctor` reports
+local infrastructure and gateway health separately.
 
 For an existing installation, preview the repair before applying it.
 
@@ -61,23 +64,11 @@ missing databases, directories, and JetStream resources. It reports
 incompatible resources for manual action and preserves existing events and
 consumer progress.
 
-The default instance runs the complete local monolith:
-
-- Atom ingestion and durable publication.
-- Filing selection.
-- Filing download.
-- Filing parsing and analysis-database updates.
-- Ownership processing.
-- News projection and the HTTP application.
-- Missing-index bootstrap and startup reconciliation from the local master
-  index.
-
 The default automatic financial scope is `10-K`, `10-K/A`, `10-Q`,
-`10-Q/A`, `8-K`, and `8-K/A` for the configured constituent set. Ownership
-processing is also issuer-scoped to the configured set. It automatically
-handles Form 4/4A and structured `SCHEDULE 13D/G` submissions. Forms 3/5,
-13F, and legacy HTML `SC 13D/G` submissions are deferred. `S-1` and `S-1/A`
-remain on-demand inputs rather than automatic pipeline work.
+`10-Q/A`, `8-K`, and `8-K/A` for the configured constituent set. Startup
+index reconciliation includes Form 4/4A and structured `SCHEDULE 13D/G`
+for that set. Live ownership acquisition retains its existing recognized
+form rules. `S-1` and `S-1/A` are available through on-demand download.
 
 Use another terminal for application commands:
 
@@ -89,8 +80,8 @@ go run ./cmd/chop failures retry --stage download
 go run ./cmd/chop failures retry --stage ownership
 ```
 
-Historical backfill and rebuild are offline operations. They acquire the same
-data-root lock as `chopd` and refuse to run while the application is active:
+Historical backfill and rebuild acquire exclusive access to the data root.
+Stop the live services before running either command:
 
 ```bash
 go run ./cmd/chop backfill
@@ -104,12 +95,12 @@ is process-local progress reporting, not a persistent job or scheduler model.
 The rebuild preserves downloaded filings, quarterly indexes, index ZIP files,
 constituent sets, ownership data, and market data. It removes rebuildable
 filing-analysis state, resets the EDGAR JetStream stream, and runs a finite
-backfill. NATS must be running, but `chopd` must be stopped. Run
+backfill. Keep NATS running and stop the live services. Run
 `./bin/chop setup` after the rebuild to prepare the news projection.
 
 Atom and quarterly-index ingestion are application operations. The continuous
-Atom poller belongs to `chopd`. A quarterly-index import is submitted to the
-running daemon through the control CLI:
+Atom poller belongs to `chop-ingest`. Submit a quarterly-index import to
+ingest through the control CLI:
 
 ```bash
 go run ./cmd/chop index import --latest --dry-run
@@ -117,8 +108,7 @@ go run ./cmd/chop index import --year 2025
 go run ./cmd/chop index status
 ```
 
-The command returns after `chopd` accepts the import. Import, deduplication,
-outbox publication, and workflow logs remain in the daemon. Use `chop status`
+The command returns after ingest accepts the import. Use `chop status`
 to inspect the active import and pipeline backlog. `--latest` selects the
 latest local quarterly file; it does not fetch from SEC.
 
@@ -148,29 +138,29 @@ Year selectors bound source history. `EDGAR_SET` and `EDGAR_FORM_TYPES` remain
 downstream selection policy, so changing a constituent set does not require
 downloading the source indexes again.
 
-`Ctrl-C` stops `chopd` cleanly. Development does not require systemd or a
-daemon mode. A future systemd unit will run the same foreground executable.
+Use `Ctrl-C` to stop each foreground service.
 
 ## Boundaries
 
 The control CLI does not mutate a running application's SQLite files. Live
 status and failure operations use the local TCP connection in
-`internal/platform/transport` and are handled by `chopd`. The default command
-address is `127.0.0.1:8084` and can be changed with
+`internal/platform/transport` and are handled by `chop-ingest`. The default
+command address is `127.0.0.1:8084` and can be changed with
 `CHOP_COMMAND_ADDRESS` or `--command-address`.
 
 NATS remains separate and carries pipeline events. It is not the CLI command
 transport.
 
 `doctor` performs direct dependency checks so it remains useful when NATS or
-`chopd` is unavailable. Backfill and rebuild remain offline operations and
-require the application lock instead of contacting `chopd`. Index import uses
-the local command transport and daemon-owned storage paths. Index status uses
+`chop-ingest` is unavailable. Backfill and rebuild remain offline operations and
+require the application lock instead of contacting ingest. Index import uses
+the local command transport and ingest-owned storage paths. Index status uses
 the same transport and does not inspect daemon storage from the CLI process.
 
-The application remains a monolith. Its Atom, selection, download, processing,
-ownership, news, and web roles share one process while retaining their NATS
-handoffs and separate databases.
+JetStream retains selection decisions and acquisition outcomes for
+processing. Processing reads raw filings from disk and builds the SQLite
+views served by web. The news download action uses the local ingest command
+endpoint.
 
 Make targets cover source-code lifecycle operations and the local NATS and
 outbound-gateway infrastructure. Application administration and data

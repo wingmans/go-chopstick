@@ -1,5 +1,5 @@
 // Package transport provides the local command connection between chop and
-// chopd.
+// chop-ingest.
 package transport
 
 import (
@@ -9,11 +9,12 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync"
 	"time"
 )
 
 const (
-	// DefaultAddress is the local chopd command address.
+	// DefaultAddress is the local chop-ingest command address.
 	DefaultAddress = "127.0.0.1:8084"
 	requestTimeout = 5 * time.Second
 
@@ -22,17 +23,19 @@ const (
 	CommandRetryFailures = "failures.retry"
 	CommandImportIndex   = "index.import"
 	CommandIndexStatus   = "index.status"
+	CommandDownload      = "filing.download"
 )
 
-// Request is one command sent from chop to chopd.
+// Request is one command sent to chop-ingest.
 type Request struct {
 	Command     string              `json:"command"`
 	Stage       string              `json:"stage,omitempty"`
 	Limit       int                 `json:"limit,omitempty"`
 	IndexImport *IndexImportRequest `json:"index_import,omitempty"`
+	Accession   string              `json:"accession,omitempty"`
 }
 
-// Response is one command result returned by chopd.
+// Response is one command result returned by chop-ingest.
 type Response struct {
 	Status      *Status              `json:"status,omitempty"`
 	IndexImport *IndexImportResponse `json:"index_import,omitempty"`
@@ -107,7 +110,7 @@ type IndexImportStatus struct {
 	Duplicates int       `json:"duplicates"`
 }
 
-// Status is the live state reported by chopd.
+// Status is the live state reported by chop-ingest.
 type Status struct {
 	StartedAt      time.Time          `json:"started_at"`
 	HTTPAddress    string             `json:"http_address"`
@@ -150,6 +153,9 @@ func (s *Server) Start(
 
 	s.listener = listener
 
+	var handlers sync.WaitGroup
+	defer handlers.Wait()
+
 	go func() {
 		<-ctx.Done()
 
@@ -166,12 +172,16 @@ func (s *Server) Start(
 			continue
 		}
 
-		go handleConnection(connection, handler)
+		handlers.Go(func() { handleConnection(connection, handler) })
 	}
 }
 
 func handleConnection(connection net.Conn, handler func([]byte) []byte) {
 	defer func() { _ = connection.Close() }()
+
+	if err := connection.SetDeadline(time.Now().Add(15 * time.Second)); err != nil {
+		return
+	}
 
 	request, err := io.ReadAll(io.LimitReader(connection, 64*1024))
 	if err != nil {
@@ -181,7 +191,7 @@ func handleConnection(connection net.Conn, handler func([]byte) []byte) {
 	_, _ = connection.Write(handler(request))
 }
 
-// Send sends one command to chopd and waits for its response.
+// Send sends one command to chop-ingest and waits for its response.
 func Send(
 	ctx context.Context,
 	address string,
@@ -201,7 +211,7 @@ func Send(
 
 	connection, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
 	if err != nil {
-		return Response{}, fmt.Errorf("connect to chopd: %w", err)
+		return Response{}, fmt.Errorf("connect to chop-ingest: %w", err)
 	}
 	defer func() { _ = connection.Close() }()
 

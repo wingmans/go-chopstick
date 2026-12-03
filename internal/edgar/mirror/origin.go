@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/sec"
+	"wingman.com/chopstick/internal/edgar/sec"
 	"wingman.com/chopstick/internal/platform/outbound"
 )
 

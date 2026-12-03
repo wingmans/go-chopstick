@@ -1,0 +1,225 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="766"
+  viewBox="0 0 1600 766" role="img" aria-labelledby="title description">
+  <title id="title">Proposed Chopstick architecture</title>
+  <desc id="description">
+    Read the EDGAR flow from left to right. Chop-ingest stores raw filings
+    on disk. Chop-process polls JetStream, reads the retained files, and
+    writes the SQLite databases that chop-web reads. One-shot market and
+    forex jobs and their retained files are shown above the EDGAR flow.
+    The operator CLI and browser are next to each other at the bottom.
+  </desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9"
+      markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#24384a"/>
+    </marker>
+    <marker id="event-arrow" viewBox="0 0 10 10" refX="9" refY="5"
+      markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse"
+      orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#70438a"/>
+    </marker>
+    <style>
+      text {
+        fill: #172a3b;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial,
+          sans-serif;
+      }
+      .title { font-size: 37px; font-weight: 700; }
+      .subtitle { font-size: 17px; fill: #43576a; }
+      .heading { font-size: 19px; font-weight: 700; }
+      .label { font-size: 16px; font-weight: 650; }
+      .detail { font-size: 14px; fill: #354b5e; }
+      .small { font-size: 13px; fill: #354b5e; }
+      .file-name {
+        font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+      }
+      .small.file-name { font-size: 12px; }
+      .rule { fill: none; stroke: #ccd5de; }
+      .boundary { fill: #f4f7fa; stroke: #a9b8c5; }
+      .handover { fill: #fff; stroke: #a9b8c5; }
+      .gateway { fill: #e1e8ef; stroke: #a9b8c5; }
+      .node { fill: #fff; stroke: #a9b8c5; }
+      .file { fill: #f0f7f6; stroke: #89a9a4; }
+      .db { fill: #edf5ef; stroke: #89a597; }
+      .broker { fill: #f4eef8; stroke: #a993b7; }
+      .flow, .event, .control {
+        fill: none;
+        stroke: #24384a;
+        stroke-linejoin: round;
+      }
+      .flow { stroke-width: 2; }
+      .event { stroke: #70438a; stroke-width: 1.8; }
+      .event-text { fill: #70438a; }
+      .control { stroke-width: 1.5; stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="766" fill="#fff"/>
+  <text x="36" y="57" class="title">Chopstick architecture · proposed</text>
+  <text x="36" y="84" class="subtitle">EDGAR ingest, file handover, processing, and web</text>
+  <text x="1564" y="82" class="small" text-anchor="end">Paths are relative to ./data by default</text>
+  <path class="rule" d="M36 108H1564"/>
+
+  <g id="responsibility-areas">
+    <text x="36" y="156" class="label">Data sources</text>
+    <text x="201" y="146" class="small" text-anchor="middle">Outbound</text>
+    <text x="201" y="163" class="small" text-anchor="middle">gateway</text>
+    <rect x="190" y="178" width="22" height="310" class="gateway"/>
+
+    <rect x="238" y="130" width="258" height="474" rx="8" class="boundary"/>
+    <text x="256" y="159" class="heading">chop-ingest</text>
+    <rect x="538" y="130" width="198" height="432" rx="8" class="handover"/>
+    <text x="554" y="153" class="heading">Files on disk</text>
+    <text x="554" y="171" class="small">Handover area</text>
+    <text x="786" y="159" class="label">Ingest databases</text>
+
+    <rect x="768" y="334" width="454" height="270" rx="8" class="boundary"/>
+    <text x="786" y="364" class="heading">chop-process</text>
+    <text x="1020" y="387" class="label">SQLite databases</text>
+
+    <rect x="1264" y="334" width="300" height="270" rx="8" class="boundary"/>
+    <text x="1282" y="364" class="heading">chop-web</text>
+    <path class="rule" d="M238 319H1222"/>
+  </g>
+
+  <g id="one-shot-ingest">
+    <g id="yahoo-source">
+      <rect x="36" y="179" width="132" height="48" rx="5" class="node"/>
+      <text x="48" y="209" class="label">Yahoo Finance</text>
+    </g>
+    <g id="ecb-source">
+      <rect x="36" y="249" width="132" height="48" rx="5" class="node"/>
+      <text x="48" y="279" class="label">ECB Data API</text>
+    </g>
+    <g id="market-sync">
+      <rect x="256" y="179" width="224" height="48" rx="5" class="node"/>
+      <text x="270" y="199" class="label">Market sync</text>
+      <text x="270" y="217" class="small">One-shot ingest job</text>
+    </g>
+    <g id="forex-sync">
+      <rect x="256" y="249" width="224" height="48" rx="5" class="node"/>
+      <text x="270" y="269" class="label">Forex sync</text>
+      <text x="270" y="287" class="small">One-shot ingest job</text>
+    </g>
+    <g id="market-batches">
+      <rect x="554" y="179" width="175" height="48" rx="5" class="file"/>
+      <text x="567" y="199" class="label">Yahoo CSV batches</text>
+      <text x="567" y="217" class="small file-name">market/yahoo/batches/</text>
+    </g>
+    <g id="forex-xml">
+      <rect x="554" y="249" width="166" height="48" rx="5" class="file"/>
+      <text x="567" y="269" class="label">Retained ECB XML</text>
+      <text x="567" y="287" class="small file-name">cache/forex/ecb/</text>
+    </g>
+    <g id="market-store">
+      <rect x="786" y="179" width="188" height="48" rx="5" class="db"/>
+      <text x="799" y="209" class="label file-name">market.db</text>
+    </g>
+    <g id="forex-store">
+      <rect x="786" y="249" width="188" height="48" rx="5" class="db"/>
+      <text x="799" y="269" class="label file-name">forex.db</text>
+      <text x="799" y="287" class="small">Written by forex sync</text>
+    </g>
+    <path class="flow" d="M168 203H256" marker-end="url(#arrow)"/>
+    <path class="flow" d="M480 203H554" marker-end="url(#arrow)"/>
+    <path class="flow" d="M729 203H786" marker-end="url(#arrow)"/>
+    <path class="flow" d="M168 273H256" marker-end="url(#arrow)"/>
+    <path class="flow" d="M480 273H554" marker-end="url(#arrow)"/>
+  </g>
+
+  <g id="edgar-flow">
+    <g id="sec-edgar">
+      <rect x="36" y="401" width="132" height="86" rx="5" class="node"/>
+      <text x="48" y="438" class="label">SEC EDGAR</text>
+      <text x="48" y="459" class="small">Filings and indexes</text>
+    </g>
+    <g id="edgar-ingest">
+      <rect x="256" y="401" width="224" height="86" rx="5" class="node"/>
+      <text x="270" y="426" class="label">EDGAR ingest</text>
+      <text x="270" y="447" class="small">ZIP → quarterly TSVs → master</text>
+      <text x="270" y="469" class="small">Atom · selection · download</text>
+    </g>
+    <g id="raw-filings">
+      <rect x="554" y="401" width="166" height="86" rx="5" class="file"/>
+      <text x="567" y="437" class="label">Raw SEC filings</text>
+      <text x="567" y="459" class="small file-name">cache/filings/</text>
+    </g>
+    <g id="processing">
+      <rect x="786" y="401" width="198" height="86" rx="5" class="node"/>
+      <text x="799" y="426" class="label">Parse and project</text>
+      <text x="799" y="447" class="detail">Financial and ownership</text>
+      <text x="799" y="469" class="detail">Filing news</text>
+    </g>
+    <g id="publication-databases">
+      <rect x="1020" y="401" width="186" height="86" rx="5" class="db"/>
+      <path class="rule" d="M1020 430H1206 M1020 458H1206"/>
+      <text x="1033" y="421" class="label file-name">analysis.db</text>
+      <text x="1033" y="449" class="label file-name">ownership.db</text>
+      <text x="1033" y="478" class="label file-name">feed.db</text>
+    </g>
+    <g id="web-server">
+      <rect x="1282" y="401" width="264" height="86" rx="5" class="node"/>
+      <text x="1297" y="426" class="label">Web server</text>
+      <text x="1297" y="447" class="detail">Filings · Ownership · News · Status</text>
+      <text x="1297" y="469" class="detail">Read-only SQLite and local files</text>
+    </g>
+
+    <path class="flow" d="M168 444H256" marker-end="url(#arrow)"/>
+    <path class="flow" d="M480 444H554" marker-end="url(#arrow)"/>
+    <path class="flow" d="M720 444H786" marker-end="url(#arrow)"/>
+    <path class="flow" d="M984 444H1020" marker-end="url(#arrow)"/>
+    <path class="flow" d="M1206 444H1282" marker-end="url(#arrow)"/>
+
+    <g id="polling-store">
+      <rect x="256" y="509" width="224" height="40" rx="5" class="db"/>
+      <text x="270" y="525" class="label file-name">polling.db</text>
+      <text x="270" y="542" class="small">Deduplication and outbox</text>
+    </g>
+    <path class="flow" d="M368 487V509" marker-end="url(#arrow)"/>
+
+    <g id="parsed-filings">
+      <rect x="554" y="509" width="166" height="40" rx="5" class="file"/>
+      <text x="567" y="525" class="label">Parsed JSON</text>
+      <text x="567" y="542" class="small file-name">parsed/</text>
+    </g>
+    <path class="flow" d="M826 487V529H720" marker-end="url(#arrow)"/>
+
+    <g id="jetstream">
+      <rect x="256" y="558" width="224" height="40" rx="5" class="broker"/>
+      <text x="270" y="574" class="label">NATS JetStream</text>
+      <text x="270" y="591" class="small">Separate service · ingest events</text>
+    </g>
+    <path class="event" d="M480 578H887V487" marker-end="url(#event-arrow)"/>
+    <text x="520" y="597" class="small event-text">
+      Poll selection and acquisition events
+    </text>
+
+    <g id="viewer-bundles">
+      <rect x="1282" y="509" width="264" height="40" rx="5" class="file"/>
+      <text x="1297" y="525" class="label">Viewer bundles</text>
+      <text x="1297" y="542" class="small file-name">tmp/artifacts/</text>
+    </g>
+  </g>
+
+  <g id="clients">
+    <path class="control" d="M1264 577H1243V639H369V604"
+      marker-end="url(#arrow)"/>
+    <path class="control" d="M1185 682V639"/>
+    <circle cx="1185" cy="639" r="3" fill="#24384a"/>
+    <text x="788" y="629" class="small" text-anchor="middle">
+      Local TCP · operator commands and download requests
+    </text>
+    <path class="flow" d="M1433 604V682" marker-start="url(#arrow)"
+      marker-end="url(#arrow)"/>
+    <text x="1445" y="650" class="small">HTTP</text>
+
+    <g id="operator-cli">
+      <rect x="1082" y="682" width="206" height="48" rx="5" class="node"/>
+      <text x="1096" y="712" class="label">chop operator CLI</text>
+    </g>
+    <g id="frontend">
+      <rect x="1306" y="682" width="240" height="48" rx="5" class="node"/>
+      <text x="1320" y="712" class="label">Browser frontend</text>
+    </g>
+  </g>
+</svg>

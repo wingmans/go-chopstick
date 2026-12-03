@@ -1,4 +1,4 @@
-.PHONY: help deps generate build setup run test lint \
+.PHONY: help deps generate build setup test lint \
 	docs-pdf clean nats-start nats-stop nats-status nats-reset \
 	gateway-start gateway-stop gateway-status gateway-reset
 
@@ -18,7 +18,6 @@ help:
 		'  generate                Generate checked-in database code' \
 		'  build                   Build all command binaries' \
 		'  setup                   Start local dependencies and initialize Chopstick' \
-		'  run                     Run chopd in the foreground' \
 		'  test                    Run the Go test suite' \
 		'  lint                    Run golangci-lint with auto-fixes' \
 		'  docs-pdf                Build the documentation PDF' \
@@ -48,13 +47,15 @@ generate:
 	@command -v "$(SQLC)" >/dev/null 2>&1 || { \
 		echo 'sqlc is unavailable; run make deps' >&2; exit 1; \
 	}
-	$(TEMPL) generate ./internal/chopstick/web
+	$(TEMPL) generate ./internal/web
 	$(SQLC) generate
 
 build: generate
 	mkdir -p $(BIN_DIR)
 	go build -o $(BIN_DIR)/chop ./cmd/chop
-	go build -o $(BIN_DIR)/chopd ./cmd/chopd
+	go build -o $(BIN_DIR)/chop-ingest ./cmd/chop-ingest
+	go build -o $(BIN_DIR)/chop-process ./cmd/chop-process
+	go build -o $(BIN_DIR)/chop-web ./cmd/chop-web
 	go build -o $(BIN_DIR)/constituents ./cmd/ingest/constituents
 
 setup: build
@@ -62,9 +63,6 @@ setup: build
 	./$(BIN_DIR)/chop setup
 	@$(MAKE) gateway-start || printf '%s\n' \
 		'warning: Viewers can run. For downloads, retry with: make gateway-start'
-
-run: generate
-	go run ./cmd/chopd
 
 lint: generate
 	golangci-lint run --fix ./cmd/... ./internal/...
@@ -77,7 +75,7 @@ test: generate
 
 clean:
 	rm -rf $(BIN_DIR) dist
-	find internal/chopstick/web -type f -name '*_templ.go' -delete
+	find internal/web -type f -name '*_templ.go' -delete
 
 nats-start:
 	bash scripts/nats-dev.sh start
