@@ -33,6 +33,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.observationDatesStmt, err = db.PrepareContext(ctx, observationDates); err != nil {
 		return nil, fmt.Errorf("error preparing query ObservationDates: %w", err)
 	}
+	if q.readObservationsStmt, err = db.PrepareContext(ctx, readObservations); err != nil {
+		return nil, fmt.Errorf("error preparing query ReadObservations: %w", err)
+	}
 	if q.saveObservationStmt, err = db.PrepareContext(ctx, saveObservation); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveObservation: %w", err)
 	}
@@ -54,6 +57,11 @@ func (q *Queries) Close() error {
 	if q.observationDatesStmt != nil {
 		if cerr := q.observationDatesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing observationDatesStmt: %w", cerr)
+		}
+	}
+	if q.readObservationsStmt != nil {
+		if cerr := q.readObservationsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing readObservationsStmt: %w", cerr)
 		}
 	}
 	if q.saveObservationStmt != nil {
@@ -103,6 +111,7 @@ type Queries struct {
 	latestObservationStmt *sql.Stmt
 	listSeriesStmt        *sql.Stmt
 	observationDatesStmt  *sql.Stmt
+	readObservationsStmt  *sql.Stmt
 	saveObservationStmt   *sql.Stmt
 }
 
@@ -113,6 +122,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		latestObservationStmt: q.latestObservationStmt,
 		listSeriesStmt:        q.listSeriesStmt,
 		observationDatesStmt:  q.observationDatesStmt,
+		readObservationsStmt:  q.readObservationsStmt,
 		saveObservationStmt:   q.saveObservationStmt,
 	}
 }

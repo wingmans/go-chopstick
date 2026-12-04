@@ -17,6 +17,12 @@ FROM forex_rates
 GROUP BY currency, denomination
 ORDER BY currency, denomination;
 
+-- name: ReadObservations :many
+SELECT observation_date, rate
+FROM forex_rates
+WHERE currency = ? AND denomination = ?
+ORDER BY observation_date;
+
 -- name: SaveObservation :exec
 INSERT INTO forex_rates (currency, denomination, observation_date, rate)
 VALUES (?, ?, ?, ?)

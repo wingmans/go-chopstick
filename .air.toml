@@ -1,17 +1,17 @@
 root = "."
-tmp_dir = "tmp"
+tmp_dir = ".tools/air"
 
 [build]
-cmd = "go build -o ./tmp/chopd-air ./cmd/chopd"
-full_bin = "LOGLEVEL=debug ./tmp/chopd-air"
+cmd = ".tools/bin/templ generate ./internal/web && go build -o ./.tools/air/chop-web ./cmd/chop-web"
+entrypoint = ["./.tools/air/chop-web"]
 delay = 1000
 stop_on_error = true
 send_interrupt = true
 kill_delay = "500ms"
-include_dir = ["cmd", "internal"]
-include_ext = ["go", "html", "css", "svg"]
-exclude_dir = ["bin", "data", "dist", "golden", "tmp"]
-exclude_regex = ["_test\\.go"]
+include_dir = ["cmd/chop-web", "internal"]
+include_ext = ["go", "templ", "html", "css", "js", "svg"]
+exclude_dir = [".tools", "bin", "data", "dist", "golden"]
+exclude_regex = ["_test\\.go$", "_test\\.js$", "_templ\\.go$"]
 
 [log]
 time = true

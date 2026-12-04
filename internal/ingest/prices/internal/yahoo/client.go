@@ -27,6 +27,9 @@ const (
 type Price struct {
 	Date     time.Time
 	Open     *float64
+	High     *float64
+	Low      *float64
+	Volume   *int64
 	Close    float64
 	AdjClose float64
 }
@@ -246,28 +249,33 @@ func responseExcerpt(raw []byte) string {
 
 type chartResponse struct {
 	Chart struct {
-		Result []struct {
-			Meta struct {
-				Currency string `json:"currency"`
-				Symbol   string `json:"symbol"`
-			} `json:"meta"`
-			Timestamp  []int64 `json:"timestamp"`
-			Indicators struct {
-				Quote []struct {
-					Open  []*float64 `json:"open"`
-					Close []*float64 `json:"close"`
-				} `json:"quote"`
-				AdjClose []struct {
-					Values []*float64 `json:"adjclose"`
-				} `json:"adjclose"`
-			} `json:"indicators"`
-			Events chartEvents `json:"events"`
-		} `json:"result"`
-		Error *struct {
+		Result []chartResult `json:"result"`
+		Error  *struct {
 			Code        string `json:"code"`
 			Description string `json:"description"`
 		} `json:"error"`
 	} `json:"chart"`
+}
+
+type chartResult struct {
+	Meta struct {
+		Currency string `json:"currency"`
+		Symbol   string `json:"symbol"`
+	} `json:"meta"`
+	Timestamp  []int64 `json:"timestamp"`
+	Indicators struct {
+		Quote []struct {
+			Open   []*float64 `json:"open"`
+			High   []*float64 `json:"high"`
+			Low    []*float64 `json:"low"`
+			Close  []*float64 `json:"close"`
+			Volume []*int64   `json:"volume"`
+		} `json:"quote"`
+		AdjClose []struct {
+			Values []*float64 `json:"adjclose"`
+		} `json:"adjclose"`
+	} `json:"indicators"`
+	Events chartEvents `json:"events"`
 }
 
 func parseYahooResponse(
@@ -312,39 +320,50 @@ func parseYahooResponse(
 		)
 	}
 
+	prices, err := parseYahooPrices(ticker, result, from, to)
+	if err != nil {
+		return Result{}, err
+	}
+
+	actions, err := parseYahooActions(result.Events, from, to)
+	if err != nil {
+		return Result{}, fmt.Errorf("validate Yahoo actions for %s: %w", ticker, err)
+	}
+
+	return Result{Prices: prices, Actions: actions}, nil
+}
+
+func parseYahooPrices(ticker string, result chartResult, from, to time.Time) ([]Price, error) {
 	want := len(result.Timestamp)
 	if want == 0 {
 		if len(result.Indicators.Quote) == 0 &&
 			len(result.Indicators.AdjClose) == 0 {
-			actions, err := parseYahooActions(result.Events, from, to)
-
-			return Result{Actions: actions}, err
+			return nil, nil
 		}
 
 		if len(result.Indicators.Quote) == 1 &&
 			len(result.Indicators.AdjClose) == 1 &&
-			len(result.Indicators.Quote[0].Open) == 0 &&
-			len(result.Indicators.Quote[0].Close) == 0 &&
 			len(result.Indicators.AdjClose[0].Values) == 0 {
-			actions, err := parseYahooActions(result.Events, from, to)
-
-			return Result{Actions: actions}, err
+			quote := result.Indicators.Quote[0]
+			if len(quote.Open)+len(quote.Close)+len(quote.High)+len(quote.Low)+len(quote.Volume) == 0 {
+				return nil, nil
+			}
 		}
 
-		return Result{}, fmt.Errorf(
+		return nil, fmt.Errorf(
 			"yahoo returned values without timestamps for %s", ticker,
 		)
 	}
 
 	if len(result.Indicators.Quote) != 1 {
-		return Result{}, fmt.Errorf(
+		return nil, fmt.Errorf(
 			"yahoo returned %d quote series for %s, expected one",
 			len(result.Indicators.Quote), ticker,
 		)
 	}
 
 	if len(result.Indicators.AdjClose) != 1 {
-		return Result{}, fmt.Errorf(
+		return nil, fmt.Errorf(
 			"yahoo returned %d adjusted-close series for %s, expected one",
 			len(result.Indicators.AdjClose), ticker,
 		)
@@ -355,11 +374,17 @@ func parseYahooResponse(
 
 	if len(quote.Open) != want || len(quote.Close) != want ||
 		len(adjusted) != want {
-		return Result{}, fmt.Errorf(
+		return nil, fmt.Errorf(
 			"yahoo series length mismatch for %s: timestamps=%d open=%d "+
 				"close=%d adjusted_close=%d",
 			ticker, want, len(quote.Open), len(quote.Close), len(adjusted),
 		)
+	}
+
+	if !optionalSeriesLength(len(quote.High), want) || !optionalSeriesLength(len(quote.Low), want) ||
+		!optionalSeriesLength(len(quote.Volume), want) {
+		return nil, fmt.Errorf("yahoo bar series length mismatch for %s: timestamps=%d high=%d low=%d volume=%d",
+			ticker, want, len(quote.High), len(quote.Low), len(quote.Volume))
 	}
 
 	prices := make([]Price, 0, want)
@@ -369,7 +394,7 @@ func parseYahooResponse(
 	for index, timestamp := range result.Timestamp {
 		date := time.Unix(timestamp, 0).UTC()
 		if !date.Before(to.AddDate(0, 0, 1)) {
-			return Result{}, fmt.Errorf(
+			return nil, fmt.Errorf(
 				"yahoo date %s for %s is after the requested range",
 				date.Format(time.RFC3339), ticker,
 			)
@@ -377,7 +402,7 @@ func parseYahooResponse(
 
 		observationDate := date.Format(dateLayout)
 		if previousDate != "" && observationDate <= previousDate {
-			return Result{}, fmt.Errorf(
+			return nil, fmt.Errorf(
 				"yahoo dates for %s are duplicate or unordered at %s",
 				ticker, date.Format(time.RFC3339),
 			)
@@ -385,15 +410,19 @@ func parseYahooResponse(
 
 		previousDate = observationDate
 
+		high := optionalValue(quote.High, index)
+		low := optionalValue(quote.Low, index)
+
+		volume := optionalValue(quote.Volume, index)
 		if quote.Open[index] == nil && quote.Close[index] == nil &&
-			adjusted[index] == nil {
+			adjusted[index] == nil && high == nil && low == nil && volume == nil {
 			continue
 		}
 
 		if err := validatePriceValues(
 			ticker, date, quote.Open[index], quote.Close[index], adjusted[index],
 		); err != nil {
-			return Result{}, err
+			return nil, err
 		}
 
 		if date.Before(from) {
@@ -403,19 +432,27 @@ func parseYahooResponse(
 		prices = append(prices, Price{
 			Date:     date,
 			Open:     quote.Open[index],
+			High:     high,
+			Low:      low,
+			Volume:   volume,
 			Close:    *quote.Close[index],
 			AdjClose: *adjusted[index],
 		})
 	}
 
-	actions, err := parseYahooActions(result.Events, from, to)
-	if err != nil {
-		return Result{}, fmt.Errorf(
-			"validate Yahoo actions for %s: %w", ticker, err,
-		)
+	return prices, nil
+}
+
+func optionalSeriesLength(length, want int) bool {
+	return length == 0 || length == want
+}
+
+func optionalValue[T any](values []*T, index int) *T {
+	if len(values) == 0 {
+		return nil
 	}
 
-	return Result{Prices: prices, Actions: actions}, nil
+	return values[index]
 }
 
 func parseYahooActions(

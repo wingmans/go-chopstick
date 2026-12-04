@@ -53,6 +53,28 @@ func Inventory(ctx context.Context, path string) ([]store.Series, error) {
 	return db.Inventory(ctx)
 }
 
+// ReferencePairs lists pairs from the local reference rate store.
+func ReferencePairs(ctx context.Context, path string) ([]store.Series, error) {
+	db, err := store.OpenReferenceRates(ctx, path)
+	if err != nil {
+		return nil, databaseError(path, err)
+	}
+	defer func() { _ = db.Close() }()
+
+	return db.Inventory(ctx)
+}
+
+// ReadObservations reads a stored currency series without contacting ECB.
+func ReadObservations(ctx context.Context, path, currency, denomination string) ([]store.Observation, error) {
+	db, err := store.OpenReferenceRates(ctx, path)
+	if err != nil {
+		return nil, databaseError(path, err)
+	}
+	defer func() { _ = db.Close() }()
+
+	return db.ReadObservations(ctx, store.Pair{Currency: currency, Denomination: denomination})
+}
+
 // Status reads the database without creating it or contacting ECB.
 func Status(ctx context.Context, path string, config ecb.Config) (Coverage, error) {
 	db, err := store.OpenReadOnly(ctx, path)

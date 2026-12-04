@@ -11,6 +11,48 @@ ON CONFLICT(provider, symbol) DO UPDATE SET
     name = excluded.name,
     updated_at = excluded.updated_at;
 
+-- name: SearchSecurities :many
+SELECT symbol, name, cik
+FROM market_securities
+WHERE provider = sqlc.arg(provider)
+  AND (instr(lower(symbol), sqlc.arg(term)) > 0
+       OR instr(lower(name), sqlc.arg(term)) > 0)
+ORDER BY symbol
+LIMIT 20;
+
+-- name: ListDailyPrices :many
+SELECT observation_date, currency, open, close, adjusted_close
+FROM market_prices
+WHERE provider = sqlc.arg(provider)
+  AND symbol = sqlc.arg(symbol)
+  AND observation_date >= sqlc.arg(from_date)
+  AND observation_date <= sqlc.arg(through_date)
+ORDER BY observation_date DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: ListDailyBars :many
+SELECT p.observation_date, p.currency, p.open, p.close, p.adjusted_close,
+       d.high, d.low, d.volume
+FROM market_prices p
+LEFT JOIN market_bar_details d
+  ON d.provider = p.provider AND d.symbol = p.symbol
+  AND d.observation_date = p.observation_date
+WHERE p.provider = sqlc.arg(provider)
+  AND p.symbol = sqlc.arg(symbol)
+  AND p.observation_date >= sqlc.arg(from_date)
+  AND p.observation_date <= sqlc.arg(through_date)
+ORDER BY p.observation_date DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: ListChartActions :many
+SELECT action_date, action_type, amount, numerator, denominator
+FROM market_corporate_actions
+WHERE provider = sqlc.arg(provider)
+  AND symbol = sqlc.arg(symbol)
+  AND action_date >= sqlc.arg(from_date)
+  AND action_date <= sqlc.arg(through_date)
+ORDER BY action_date, source_id;
+
 -- name: ClaimWork :execresult
 INSERT INTO market_sync_state (
     provider,
@@ -55,6 +97,18 @@ ON CONFLICT(provider, symbol, observation_date) DO UPDATE SET
     close = excluded.close,
     adjusted_close = excluded.adjusted_close,
     updated_at = excluded.updated_at;
+
+-- name: UpsertBarDetails :exec
+INSERT INTO market_bar_details (
+    provider, symbol, observation_date, high, low, volume
+) VALUES (
+    sqlc.arg(provider), sqlc.arg(symbol), sqlc.arg(observation_date),
+    sqlc.narg(high), sqlc.narg(low), sqlc.narg(volume)
+)
+ON CONFLICT(provider, symbol, observation_date) DO UPDATE SET
+    high = COALESCE(excluded.high, market_bar_details.high),
+    low = COALESCE(excluded.low, market_bar_details.low),
+    volume = COALESCE(excluded.volume, market_bar_details.volume);
 
 -- name: DeleteActions :exec
 DELETE FROM market_corporate_actions

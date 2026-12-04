@@ -168,6 +168,44 @@ main {
   margin: 0 auto;
 }
 
+.application-shell:has(> .charts-workspace) {
+  min-height: calc(100dvh - 34px);
+}
+
+.charts-workspace,
+.charts-workspace > .module-content,
+#chart-panel,
+#chart-panel > price-chart {
+  display: flex;
+  flex-direction: column;
+}
+
+.charts-workspace > .module-content,
+#chart-panel > price-chart {
+  flex: 1;
+}
+
+.charts-workspace > .module-content {
+  --chart-min-plot-height: 11rem;
+  max-width: none;
+  padding-inline: 12px;
+}
+
+/* Share the available plot height with the space below the card. */
+.charts-workspace > .module-content::after {
+  content: "";
+  flex: 1 1 var(--chart-min-plot-height);
+}
+
+#chart-panel {
+  flex: 1 0 auto;
+}
+
+#chart-panel > price-chart > canvas {
+  flex: 1 0 var(--chart-min-plot-height);
+  height: 0;
+}
+
 a {
   color: #2563eb;
   font-weight: 600;
@@ -245,6 +283,39 @@ td.num {
 .trail a:hover {
   border-color: #93c5fd;
   color: #2563eb;
+}
+
+.chart-series :is(nav, form) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chart-series form {
+  flex: 0 1 auto;
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+
+.chart-compare-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chart-compare-controls button {
+  flex: none;
+}
+
+.chart-series :is(input, button) {
+  padding: 3px 8px;
+}
+
+.chart-series input[name="compare"] {
+  min-width: 0;
+  flex: 0 1 7rem;
 }
 
 .recent {
@@ -691,6 +762,10 @@ body.ownership-page td {
 
   .application-shell {
     grid-template-columns: 1fr;
+  }
+
+  .application-shell:has(> .charts-workspace) {
+    grid-template-rows: auto 1fr;
   }
 
   .module-sidebar {

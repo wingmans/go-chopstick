@@ -46,6 +46,23 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	return prepare(ctx, db)
 }
 
+// OpenReferenceRates accepts the compatible rate table predating versioning.
+func OpenReferenceRates(ctx context.Context, path string) (*Store, error) {
+	current, err := OpenReadOnly(ctx, path)
+
+	version, mismatch := errors.AsType[*sqlite.SchemaVersionError](err)
+	if !mismatch || version.Found != 0 {
+		return current, err
+	}
+
+	db, err := sqlite.OpenReadOnly(ctx, path, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	return prepare(ctx, db)
+}
+
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 	db.SetMaxOpenConns(1)
 
@@ -74,6 +91,23 @@ type Pair struct {
 type Observation struct {
 	Date  string
 	Value float64
+}
+
+// ReadObservations returns all the pair's rates in publication date order.
+func (s *Store) ReadObservations(ctx context.Context, pair Pair) ([]Observation, error) {
+	rows, err := s.queries.ReadObservations(ctx, dbgen.ReadObservationsParams{
+		Currency: pair.Currency, Denomination: pair.Denomination,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	observations := make([]Observation, 0, len(rows))
+	for _, row := range rows {
+		observations = append(observations, Observation{Date: row.ObservationDate, Value: row.Rate})
+	}
+
+	return observations, nil
 }
 
 // Coverage describes the latest stored date and dates within a requested range.

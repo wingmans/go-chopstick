@@ -28,6 +28,9 @@ func TestCSVBatchStoreRoundTrip(t *testing.T) {
 		{
 			Date:          mustDate(t, "2024-01-02"),
 			Open:          new(10.25),
+			High:          new(12.0),
+			Low:           new(10.0),
+			Volume:        new(int64(0)),
 			Close:         11.5,
 			AdjustedClose: 9.75,
 		},
@@ -87,6 +90,33 @@ func TestCSVBatchStoreRoundTrip(t *testing.T) {
 	if len(gotActions) != 2 || gotActions[0] != actions[0] ||
 		gotActions[1] != actions[1] {
 		t.Fatalf("round-trip actions = %+v", gotActions)
+	}
+}
+
+func TestReadsRetainedPriceBatchWithoutBarDetails(t *testing.T) {
+	store, err := newCSVBatchStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(store.root, "old.csv")
+	if err := os.WriteFile(path, []byte(
+		"record_type,symbol,date,currency,open,close,adjusted_close,action_type,amount,numerator,denominator,source_id\n"+
+			"price,MSFT,2024-01-02,USD,10.25,11.5,9.75,,,,,\n",
+	), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	item := pricestore.WorkItem{Security: pricestore.Security{Symbol: "MSFT"}}
+
+	rows, _, err := store.Read(t.Context(), item, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(rows) != 1 || rows[0].Close != 11.5 ||
+		rows[0].High != nil || rows[0].Low != nil || rows[0].Volume != nil {
+		t.Fatalf("unexpected legacy prices: %+v", rows)
 	}
 }
 

@@ -17,10 +17,8 @@ templ Sidebar(renderCtx context.Context, activeSection string) {
 				activeSection)
 			@sidebarLink(renderCtx, "status", "Status", "Application availability", "/status",
 				activeSection)
-			<div class="module-link unavailable" aria-disabled="true">
-				<span>Prices</span>
-				<small>Web view not available yet</small>
-			</div>
+			@sidebarLink(renderCtx, "charts", "Charts", "Stored stock prices and exchange rates",
+				"/charts", activeSection)
 		</nav>
 	</aside>
 }

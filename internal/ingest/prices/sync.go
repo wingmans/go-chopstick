@@ -380,6 +380,12 @@ func validateFetchedPrices(item pricestore.WorkItem, prices []pricestore.Price) 
 	from := calendarDate(item.From)
 	through := calendarDate(item.Through)
 
+	for _, price := range prices {
+		if !price.Valid() {
+			return fmt.Errorf("%s returned an invalid daily bar on %s", item.Security.Symbol, price.Date.Format(time.DateOnly))
+		}
+	}
+
 	if len(prices) == 0 {
 		if through.Sub(from) > maxPriceGap {
 			return fmt.Errorf(
@@ -581,6 +587,9 @@ func marketPrices(prices []sourceyahoo.Price) []pricestore.Price {
 		result = append(result, pricestore.Price{
 			Date:          price.Date,
 			Open:          price.Open,
+			High:          price.High,
+			Low:           price.Low,
+			Volume:        price.Volume,
 			Close:         price.Close,
 			AdjustedClose: price.AdjClose,
 		})

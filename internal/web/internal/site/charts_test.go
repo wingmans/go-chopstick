@@ -1,0 +1,228 @@
+package site
+
+import (
+	"database/sql"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"wingman.com/chopstick/internal/ingest/forex"
+	"wingman.com/chopstick/internal/ingest/prices"
+	"wingman.com/chopstick/internal/platform/appdata"
+	"wingman.com/chopstick/internal/web/chart"
+)
+
+func TestChartsReadStoredDailyPrices(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(appdata.EnvName, root)
+
+	path := filepath.Join(root, "market.db")
+	if err := prices.Setup(t.Context(), path, filepath.Join(root, "batches")); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO market_securities (provider, symbol, cik, name, updated_at)
+		VALUES ('yahoo', 'AAPL', '0000320193', 'Apple Inc.', ''),
+		       ('yahoo', 'MSFT', '0000789019', 'Microsoft Corporation', ''),
+		       ('other', 'AAPL', '0000320193', 'Other Apple series', '');
+		INSERT INTO market_prices (provider, symbol, observation_date, currency, close, adjusted_close, updated_at)
+		VALUES ('yahoo', 'AAPL', '2025-02-27', 'USD', 81, 78, ''),
+		       ('yahoo', 'AAPL', '2025-02-28', 'USD', 82, 79, ''),
+		       ('yahoo', 'AAPL', '2025-03-24', 'USD', 90, 88, ''),
+		       ('yahoo', 'AAPL', '2025-03-25', 'USD', 95, 93, ''),
+		       ('yahoo', 'AAPL', '2025-03-26', 'USD', 98, 96, ''),
+		       ('yahoo', 'AAPL', '2025-03-28', 'USD', 100, 98, ''),
+		       ('yahoo', 'AAPL', '2025-03-31', 'USD', 110, 108, ''),
+		       ('yahoo', 'MSFT', '2025-03-25', 'USD', 200, 100, ''),
+		       ('yahoo', 'MSFT', '2025-03-27', 'USD', 195, 96, ''),
+		       ('yahoo', 'MSFT', '2025-03-28', 'USD', 190, 95, ''),
+		       ('yahoo', 'MSFT', '2025-03-31', 'USD', 220, 120, ''),
+		       ('other', 'AAPL', '2099-01-01', 'USD', 999, 999, '');
+		UPDATE market_prices SET open = 108
+		WHERE provider = 'yahoo' AND symbol = 'AAPL' AND observation_date = '2025-03-31';
+		INSERT INTO market_bar_details (provider, symbol, observation_date, high, low, volume)
+		VALUES ('yahoo', 'AAPL', '2025-03-31', 112, 107, 1000000);
+		INSERT INTO market_corporate_actions (provider, symbol, source_id, action_date, action_type, amount, updated_at)
+		VALUES ('yahoo', 'AAPL', 'dividend:1', '2025-03-26', 'dividend', 0.25, '');
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	server := newEmptyTestServer(t)
+
+	search := requestServer(t, server, "/charts?q=miCro")
+	requireResponse(t, search, "Microsoft Corporation", `href="/charts?symbol=MSFT"`)
+
+	cases := []struct {
+		query string
+		start string
+		count int
+		close float64
+	}{
+		{"range=5D", "2025-03-24", 5, 110},
+		{"range=1M&price=adjusted", "2025-02-28", 6, 108},
+		{"range=MAX", "2025-02-27", 7, 110},
+	}
+	for _, test := range cases {
+		t.Run(test.query, func(t *testing.T) {
+			recorder := requestServer(t, server, "/charts/plot?symbol=AAPL&"+test.query)
+			requireResponse(t, recorder, "2025-03-31", "110.00 USD", "+10.00 (+10.00%)")
+
+			points := readChartPoints[chart.Price](t, recorder.Body.String())
+			if len(points) != test.count || points[0].Date != test.start || points[len(points)-1].Value != test.close {
+				t.Fatalf("unexpected stored prices: %v", points)
+			}
+		})
+	}
+
+	candles := requestServer(t, server, "/charts/plot?symbol=AAPL&range=5D&price=candles")
+	requireResponse(t, candles)
+
+	bars := readChartPoints[chart.Candle](t, candles.Body.String())
+	if len(bars) != 5 || bars[0].High != nil || bars[0].Volume != nil ||
+		bars[4].High == nil || *bars[4].High != 112 || bars[4].Volume == nil || *bars[4].Volume != 1_000_000 {
+		t.Fatalf("unexpected chart candles: %+v", bars)
+	}
+
+	_, events, _ := strings.Cut(candles.Body.String(), "data-chart-events>")
+	events, _, _ = strings.Cut(events, "</script>")
+
+	var markers []chart.Event
+	if err := json.Unmarshal([]byte(events), &markers); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(markers) != 1 || markers[0] != (chart.Event{Date: "2025-03-26", Marker: "D", Label: "Dividend 0.25 USD"}) {
+		t.Fatalf("unexpected chart markers: %+v", markers)
+	}
+
+	t.Run("aligned adjusted comparison", func(t *testing.T) {
+		path := "/charts/plot?symbol=AAPL&range=5D&price=adjusted&compare=msft"
+		comparison := requestServer(t, server, path)
+		requireResponse(t, comparison)
+
+		points := readChartPoints[chart.ComparisonPoint](t, comparison.Body.String())
+
+		want := []chart.ComparisonPoint{
+			{Date: "2025-03-25", Primary: 100, Reference: 100},
+			{Date: "2025-03-28", Primary: 100 * 98.0 / 93, Reference: 95},
+			{Date: "2025-03-31", Primary: 100 * 108.0 / 93, Reference: 120},
+		}
+		if len(points) != len(want) {
+			t.Fatalf("comparison dates = %+v, want %+v", points, want)
+		}
+
+		for i, point := range points {
+			if point.Date != want[i].Date || math.Abs(point.Primary-want[i].Primary) > 1e-9 ||
+				math.Abs(point.Reference-want[i].Reference) > 1e-9 {
+				t.Fatalf("comparison point = %+v, want %+v", point, want[i])
+			}
+		}
+	})
+
+	t.Run("adjusted averages use earlier closes", func(t *testing.T) {
+		path := "/charts/plot?symbol=AAPL&range=5D&price=adjusted&sma=2,3,200"
+		response := requestServer(t, server, path)
+		requireResponse(t, response)
+
+		_, data, _ := strings.Cut(response.Body.String(), "data-chart-averages>")
+		data, _, _ = strings.Cut(data, "</script>")
+
+		var averages []chart.MovingAverage
+		if err := json.Unmarshal([]byte(data), &averages); err != nil {
+			t.Fatal(err)
+		}
+
+		if len(averages) != 3 || averages[0].Offset != 0 || len(averages[0].Values) != 5 || averages[0].Values[0] != 83.5 ||
+			averages[1].Offset != 0 || len(averages[1].Values) != 5 || math.Abs(averages[1].Values[0]-245.0/3) > 1e-9 ||
+			averages[2].Period != 200 || len(averages[2].Values) != 0 {
+			t.Fatalf("unexpected adjusted averages: %+v", averages)
+		}
+
+		reloadURL := response.Header().Get("Hx-Replace-Url")
+		if reloadURL == "" {
+			t.Fatal("chart fragment did not save the active URL")
+		}
+
+		reloaded := requestServer(t, server, reloadURL)
+		requireResponse(t, reloaded, `data-chart-averages>`+data+`</script>`)
+	})
+}
+
+func TestChartsWithNoMarketDatabase(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(appdata.EnvName, root)
+
+	server := newEmptyTestServer(t)
+	page := requestServer(t, server, "/charts")
+	requireResponse(t, page, "Set up the market database")
+
+	if _, err := os.Stat(filepath.Join(root, "market.db")); !os.IsNotExist(err) {
+		t.Fatalf("missing market database was touched: %v", err)
+	}
+}
+
+func TestChartsReadLocalReferenceRates(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(appdata.EnvName, root)
+
+	path := filepath.Join(root, "forex.db")
+	if err := forex.Setup(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO forex_rates (currency, denomination, observation_date, rate)
+		VALUES ('USD', 'EUR', '2026-11-16', 1.20),
+		       ('USD', 'EUR', '2026-11-13', 1.10);
+		PRAGMA user_version = 0;
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	server := newEmptyTestServer(t)
+	fragment := requestServer(t, server, "/charts/plot?symbol=EUR%2FUSD&range=5D")
+	requireResponse(t, fragment)
+
+	rates := readChartPoints[chart.Rate](t, fragment.Body.String())
+	if len(rates) != 2 || rates[0].Date != "2026-11-13" || rates[1].Value != 1.20 {
+		t.Fatalf("unexpected ECB observations: %v", rates)
+	}
+
+	var version int
+	if err := db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 0 {
+		t.Fatalf("legacy database schema version = %d, error = %v", version, err)
+	}
+}
+
+func readChartPoints[T any](t *testing.T, html string) []T {
+	t.Helper()
+
+	_, script, _ := strings.Cut(html, "data-chart-points>")
+	payload, _, _ := strings.Cut(script, "</script>")
+
+	var data []T
+	if err := json.Unmarshal([]byte(payload), &data); err != nil {
+		t.Fatal(err)
+	}
+
+	return data
+}

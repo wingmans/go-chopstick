@@ -162,6 +162,17 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 		t.Fatalf("inspect retained CSV batch: %v", err)
 	}
 
+	rows, err := store.DailyPrices(t.Context(), providerYahoo, security.Symbol, "", "", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(rows) != 1 || rows[0].High == nil || *rows[0].High != 27 ||
+		rows[0].Low == nil || *rows[0].Low != 24 ||
+		rows[0].Volume == nil || *rows[0].Volume != 1_000_000 {
+		t.Fatalf("daily bar after fetch, CSV replay, and SQLite save = %+v", rows)
+	}
+
 	pending, err := store.PendingWork(
 		t.Context(), providerYahoo, []pricestore.Security{security},
 		cfg.from, cfg.to,
@@ -220,12 +231,18 @@ func TestExecuteSyncReportsTickerFailureAndSucceeds(t *testing.T) {
 
 func yahooFixture(timestamps []int64) string {
 	opens := make([]string, len(timestamps))
+	highs := make([]string, len(timestamps))
+	lows := make([]string, len(timestamps))
+	volumes := make([]string, len(timestamps))
 	closes := make([]string, len(timestamps))
 	adjusted := make([]string, len(timestamps))
 	formattedTimestamps := make([]string, len(timestamps))
 
 	for index, timestamp := range timestamps {
 		opens[index] = strconv.Itoa(25 + index)
+		highs[index] = strconv.Itoa(27 + index)
+		lows[index] = strconv.Itoa(24 + index)
+		volumes[index] = strconv.Itoa(1_000_000 + index)
 		closes[index] = strconv.Itoa(26 + index)
 		adjusted[index] = fmt.Sprintf("0.%02d", 6+index)
 		formattedTimestamps[index] = strconv.FormatInt(timestamp, 10)
@@ -237,7 +254,7 @@ func yahooFixture(timestamps []int64) string {
       "meta": {"currency": "USD", "symbol": "MSFT"},
       "timestamp": [%s],
       "indicators": {
-        "quote": [{"open": [%s], "close": [%s]}],
+        "quote": [{"open": [%s], "close": [%s], "high": [%s], "low": [%s], "volume": [%s]}],
         "adjclose": [{"adjclose": [%s]}]
       }
     }],
@@ -247,6 +264,9 @@ func yahooFixture(timestamps []int64) string {
 		strings.Join(formattedTimestamps, ","),
 		strings.Join(opens, ","),
 		strings.Join(closes, ","),
+		strings.Join(highs, ","),
+		strings.Join(lows, ","),
+		strings.Join(volumes, ","),
 		strings.Join(adjusted, ","),
 	)
 }

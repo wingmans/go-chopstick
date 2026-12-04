@@ -1,0 +1,82 @@
+<price-chart>
+	{{if or .Ranges .Mode}}
+	<div class="price-chart-toolbar">
+		{{if .Ranges}}
+		<nav class="price-chart-ranges" aria-label="Chart range">
+			{{range .Ranges}}
+				{{if .Selected}}<span aria-current="true">{{.Label}}</span>
+				{{else}}<a href="{{.Href}}"{{if .Fragment}} hx-get="{{.Fragment}}"{{end}}>{{.Label}}</a>{{end}}
+			{{end}}
+		</nav>
+		{{end}}
+		{{if .Mode}}
+		<div class="price-chart-controls" data-chart-controls role="group" aria-label="Chart navigation" hidden>
+			<span data-chart-pan-hint hidden>Drag to pan</span>
+			<button type="button" data-chart-zoom-in aria-label="Zoom in">+</button>
+			<button type="button" data-chart-zoom-out aria-label="Zoom out">−</button>
+			<button type="button" data-chart-reset>Reset view</button>
+		</div>
+		{{end}}
+	</div>
+	{{end}}
+	{{if .Mode}}
+	{{with .AverageForm}}
+	<form class="price-chart-average-form" method="get" action="{{.Action}}"{{if .Fragment}} hx-get="{{.Fragment}}"{{end}}>
+		{{range $name, $values := .Params}}{{range $values}}<input type="hidden" name="{{$name}}" value="{{.}}">{{end}}{{end}}
+		<label>Moving averages <input type="text" name="sma" value="{{.Value}}"
+			placeholder="Periods" maxlength="40" autocomplete="off"></label>
+		<button type="submit">Apply</button>
+		{{if .Toggle.Href}}
+		<a class="price-chart-average-toggle" href="{{.Toggle.Href}}"{{if .Toggle.Fragment}} hx-get="{{.Toggle.Fragment}}"{{end}}>{{.Toggle.Label}}</a>
+		{{end}}
+	</form>
+	{{if .Notice}}<p class="price-chart-average-notice" role="status">{{.Notice}}</p>{{end}}
+	{{end}}
+	<div class="price-chart-readout">
+		{{if eq .Mode "comparison"}}
+			<time data-readout="timestamp" datetime="{{.Comparison.Date}}">{{.Comparison.Date}}</time>
+			<dl class="price-chart-comparison">
+				<div><dt>{{.Comparison.PrimaryLabel}}</dt><dd data-readout="primary">{{.Comparison.PrimaryReturn}}</dd></div>
+				<div><dt>{{.Comparison.ReferenceLabel}}</dt><dd data-readout="reference">{{.Comparison.ReferenceReturn}}</dd></div>
+			</dl>
+			<span class="price-chart-base">Base 100 on <time datetime="{{.Comparison.BaseDate}}">{{.Comparison.BaseDate}}</time></span>
+		{{else if .Daily.Key}}
+			<time data-readout="timestamp" datetime="{{.Daily.Date}}">{{.Daily.Date}}</time>
+			<dl><div><dt>{{.Daily.Label}}{{if .Daily.Units}} ({{.Daily.Units}}){{end}}</dt><dd data-readout="{{.Daily.Key}}">{{number .Daily.Value .Daily.Digits}}</dd></div></dl>
+		{{else if eq .Mode "candles"}}
+			<time data-readout="timestamp" datetime="{{.Candle.Date}}">{{.Candle.Date}}</time>
+			<dl>
+				<div><dt>Open</dt><dd data-readout="open">{{optionalPrice .Candle.Open}}</dd></div>
+				<div><dt>High</dt><dd data-readout="high">{{optionalPrice .Candle.High}}</dd></div>
+				<div><dt>Low</dt><dd data-readout="low">{{optionalPrice .Candle.Low}}</dd></div>
+				<div><dt>Close</dt><dd data-readout="close">{{number .Candle.Close 2}}</dd></div>
+				<div><dt>Volume</dt><dd data-readout="volume">{{optionalVolume .Candle.Volume}}</dd></div>
+			</dl>
+		{{else}}
+			<time data-readout="timestamp" datetime="{{.Bar.At.UTC.Format "2006-01-02T15:04:05Z"}}">{{.Bar.At.UTC.Format "2006-01-02 15:04 UTC"}}</time>
+			<dl>
+				<div><dt>Open</dt><dd data-readout="open">{{number .Bar.Open 2}}</dd></div>
+				<div><dt>High</dt><dd data-readout="high">{{number .Bar.High 2}}</dd></div>
+				<div><dt>Low</dt><dd data-readout="low">{{number .Bar.Low 2}}</dd></div>
+				<div><dt>Close</dt><dd data-readout="close">{{number .Bar.Close 2}}</dd></div>
+				<div><dt>Volume</dt><dd data-readout="volume">{{volume .Bar.Volume}}</dd></div>
+			</dl>
+		{{end}}
+		{{if .AverageReads}}
+		<dl class="price-chart-averages">
+			{{range .AverageReads}}<div>
+				<dt>SMA {{.Period}}</dt><dd data-readout="sma-{{.Period}}"
+					title="Requires {{.Period}} stored observations">{{optionalPrice .Latest}}</dd>
+			</div>{{end}}
+		</dl>
+		{{end}}
+		{{if .EventsJSON}}<span data-readout="events" hidden></span>{{end}}
+	</div>
+	<canvas data-chart="{{.Mode}}" role="img"
+		aria-label="{{if eq .Mode "comparison"}}Indexed price comparison{{else if eq .Mode "forex"}}Daily reference rates{{else if eq .Mode "candles"}}Daily candles and volume{{else}}Historical closing prices{{end}}"></canvas>
+	{{if .Message}}<p role="status">{{.Message}}</p>{{end}}
+	<script type="application/json" data-chart-points>{{.JSON}}</script>
+	{{if .AveragesJSON}}<script type="application/json" data-chart-averages>{{.AveragesJSON}}</script>{{end}}
+	{{if .EventsJSON}}<script type="application/json" data-chart-events>{{.EventsJSON}}</script>{{end}}
+	{{else}}<p role="status">{{.Message}}</p>{{end}}
+</price-chart>

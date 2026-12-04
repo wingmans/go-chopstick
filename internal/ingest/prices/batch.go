@@ -128,6 +128,9 @@ func writeBatchRows(ctx context.Context, writer *csv.Writer, item pricestore.Wor
 			"",
 			"",
 			"",
+			formatOptionalPriceFloat(price.High),
+			formatOptionalPriceFloat(price.Low),
+			formatOptionalVolume(price.Volume),
 		}
 
 		if err := writer.Write(record); err != nil {
@@ -153,6 +156,7 @@ func writeBatchRows(ctx context.Context, writer *csv.Writer, item pricestore.Wor
 			formatOptionalFloat(action.Numerator),
 			formatOptionalFloat(action.Denominator),
 			action.SourceID,
+			"", "", "",
 		}
 
 		if err := writer.Write(record); err != nil {
@@ -174,14 +178,13 @@ func (store *csvBatchStore) Read(ctx context.Context, item pricestore.WorkItem, 
 
 	reader := csv.NewReader(file)
 	expectedHeader := batchCSVHeader()
-	reader.FieldsPerRecord = len(expectedHeader)
 
 	header, err := reader.Read()
 	if err != nil {
 		return nil, nil, fmt.Errorf("read Yahoo CSV batch header: %w", err)
 	}
 
-	if !equalStrings(header, expectedHeader) {
+	if !equalStrings(header, expectedHeader) && !equalStrings(header, expectedHeader[:legacyBatchFields]) {
 		return nil, nil, errors.New("unexpected Yahoo CSV batch header")
 	}
 
@@ -461,16 +464,6 @@ func parseBatchPrice(record []string, date time.Time) (pricestore.Price, error) 
 		return pricestore.Price{}, errors.New("price has action values")
 	}
 
-	openValue, openValid, err := parseOptionalPriceFloat("open", record[4])
-	if err != nil {
-		return pricestore.Price{}, err
-	}
-
-	var open *float64
-	if openValid {
-		open = &openValue
-	}
-
 	closeValue, err := parseRequiredFloat("close", record[5])
 	if err != nil {
 		return pricestore.Price{}, err
@@ -481,12 +474,37 @@ func parseBatchPrice(record []string, date time.Time) (pricestore.Price, error) 
 		return pricestore.Price{}, err
 	}
 
-	return pricestore.Price{
+	price := pricestore.Price{
 		Date:          date,
-		Open:          open,
 		Close:         closeValue,
 		AdjustedClose: adjustedClose,
-	}, nil
+	}
+	if err := parseOptionalPriceFloat("open", record[4], &price.Open); err != nil {
+		return pricestore.Price{}, err
+	}
+
+	if len(record) == legacyBatchFields {
+		return price, nil
+	}
+
+	if err := parseOptionalPriceFloat("high", record[legacyBatchFields], &price.High); err != nil {
+		return pricestore.Price{}, err
+	}
+
+	if err := parseOptionalPriceFloat("low", record[legacyBatchFields+1], &price.Low); err != nil {
+		return pricestore.Price{}, err
+	}
+
+	if field := record[legacyBatchFields+2]; field != "" {
+		value, err := strconv.ParseInt(field, 10, 64)
+		if err != nil {
+			return pricestore.Price{}, fmt.Errorf("parse volume: %w", err)
+		}
+
+		price.Volume = &value
+	}
+
+	return price, nil
 }
 
 func parseBatchAction(record []string, date time.Time) (pricestore.CorporateAction, error) {
@@ -494,6 +512,12 @@ func parseBatchAction(record []string, date time.Time) (pricestore.CorporateActi
 		return pricestore.CorporateAction{}, errors.New(
 			"corporate action has price values",
 		)
+	}
+
+	for _, value := range record[legacyBatchFields:] {
+		if value != "" {
+			return pricestore.CorporateAction{}, errors.New("corporate action has bar values")
+		}
 	}
 
 	if record[11] == "" {
@@ -553,18 +577,22 @@ func parseRequiredFloat(name, value string) (float64, error) {
 	return parsed, nil
 }
 
-func parseOptionalPriceFloat(name, value string) (float64, bool, error) {
+func parseOptionalPriceFloat(name, value string, target **float64) error {
 	if value == "" {
-		return 0, false, nil
+		return nil
 	}
 
 	parsed, err := parseRequiredFloat(name, value)
 	if err != nil {
-		return 0, false, err
+		return err
 	}
 
-	return parsed, true, nil
+	*target = &parsed
+
+	return nil
 }
+
+const legacyBatchFields = 12
 
 func batchCSVHeader() []string {
 	return []string{
@@ -580,7 +608,18 @@ func batchCSVHeader() []string {
 		"numerator",
 		"denominator",
 		"source_id",
+		"high",
+		"low",
+		"volume",
 	}
+}
+
+func formatOptionalVolume(value *int64) string {
+	if value == nil {
+		return ""
+	}
+
+	return strconv.FormatInt(*value, 10)
 }
 
 func batchFilename(item pricestore.WorkItem) string {

@@ -1,0 +1,64 @@
+package chart
+
+import (
+	"fmt"
+	"io"
+	"math"
+)
+
+// ComparisonPoint holds the two values observed on the same ISO date.
+type ComparisonPoint struct {
+	Date      string  `json:"date"`
+	Primary   float64 `json:"primary"`
+	Reference float64 `json:"reference"`
+}
+
+type comparisonReadout struct {
+	Date            string
+	BaseDate        string
+	PrimaryLabel    string
+	ReferenceLabel  string
+	PrimaryReturn   string
+	ReferenceReturn string
+}
+
+// Compare rebases two aligned series to 100 on their first date. Points must
+// have positive finite values and be in increasing date order.
+func (r *Renderer) Compare(w io.Writer, points []ComparisonPoint, primary, reference string, opts Options) error {
+	if len(points) == 0 {
+		return r.Empty(w, "", opts.Ranges...)
+	}
+
+	base := points[0]
+	indexed := make([]ComparisonPoint, 0, len(points))
+
+	for _, point := range points {
+		if !positiveFinite(point.Primary) || !positiveFinite(point.Reference) {
+			return fmt.Errorf("invalid comparison values on %s", point.Date)
+		}
+
+		indexed = append(indexed, ComparisonPoint{
+			Date: point.Date, Primary: 100 * (point.Primary / base.Primary), Reference: 100 * (point.Reference / base.Reference),
+		})
+	}
+
+	latest := indexed[len(indexed)-1]
+
+	return r.render(w, plot{Mode: "comparison", Options: opts, Comparison: comparisonReadout{
+		Date: latest.Date, BaseDate: base.Date, PrimaryLabel: primary, ReferenceLabel: reference,
+		PrimaryReturn: comparisonPercent(latest.Primary), ReferenceReturn: comparisonPercent(latest.Reference),
+	}}, indexed)
+}
+
+func positiveFinite(value float64) bool {
+	return value > 0 && !math.IsInf(value, 0)
+}
+
+func comparisonPercent(index float64) string {
+	value := fmt.Sprintf("%+.2f", index-100)
+	if value == "+0.00" || value == "-0.00" {
+		value = "0.00"
+	}
+
+	return value + "%"
+}

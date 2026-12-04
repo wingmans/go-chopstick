@@ -116,6 +116,46 @@ func (q *Queries) ObservationDates(ctx context.Context, arg ObservationDatesPara
 	return items, nil
 }
 
+const readObservations = `-- name: ReadObservations :many
+SELECT observation_date, rate
+FROM forex_rates
+WHERE currency = ? AND denomination = ?
+ORDER BY observation_date
+`
+
+type ReadObservationsParams struct {
+	Currency     string
+	Denomination string
+}
+
+type ReadObservationsRow struct {
+	ObservationDate string
+	Rate            float64
+}
+
+func (q *Queries) ReadObservations(ctx context.Context, arg ReadObservationsParams) ([]ReadObservationsRow, error) {
+	rows, err := q.query(ctx, q.readObservationsStmt, readObservations, arg.Currency, arg.Denomination)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReadObservationsRow{}
+	for rows.Next() {
+		var i ReadObservationsRow
+		if err := rows.Scan(&i.ObservationDate, &i.Rate); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveObservation = `-- name: SaveObservation :exec
 INSERT INTO forex_rates (currency, denomination, observation_date, rate)
 VALUES (?, ?, ?, ?)

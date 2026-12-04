@@ -305,6 +305,199 @@ func (q *Queries) InspectPriceDates(ctx context.Context, arg InspectPriceDatesPa
 	return items, nil
 }
 
+const listChartActions = `-- name: ListChartActions :many
+SELECT action_date, action_type, amount, numerator, denominator
+FROM market_corporate_actions
+WHERE provider = ?1
+  AND symbol = ?2
+  AND action_date >= ?3
+  AND action_date <= ?4
+ORDER BY action_date, source_id
+`
+
+type ListChartActionsParams struct {
+	Provider    string
+	Symbol      string
+	FromDate    string
+	ThroughDate string
+}
+
+type ListChartActionsRow struct {
+	ActionDate  string
+	ActionType  string
+	Amount      sql.NullFloat64
+	Numerator   sql.NullFloat64
+	Denominator sql.NullFloat64
+}
+
+func (q *Queries) ListChartActions(ctx context.Context, arg ListChartActionsParams) ([]ListChartActionsRow, error) {
+	rows, err := q.query(ctx, q.listChartActionsStmt, listChartActions,
+		arg.Provider,
+		arg.Symbol,
+		arg.FromDate,
+		arg.ThroughDate,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChartActionsRow{}
+	for rows.Next() {
+		var i ListChartActionsRow
+		if err := rows.Scan(
+			&i.ActionDate,
+			&i.ActionType,
+			&i.Amount,
+			&i.Numerator,
+			&i.Denominator,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDailyBars = `-- name: ListDailyBars :many
+SELECT p.observation_date, p.currency, p.open, p.close, p.adjusted_close,
+       d.high, d.low, d.volume
+FROM market_prices p
+LEFT JOIN market_bar_details d
+  ON d.provider = p.provider AND d.symbol = p.symbol
+  AND d.observation_date = p.observation_date
+WHERE p.provider = ?1
+  AND p.symbol = ?2
+  AND p.observation_date >= ?3
+  AND p.observation_date <= ?4
+ORDER BY p.observation_date DESC
+LIMIT ?5
+`
+
+type ListDailyBarsParams struct {
+	Provider    string
+	Symbol      string
+	FromDate    string
+	ThroughDate string
+	RowLimit    int64
+}
+
+type ListDailyBarsRow struct {
+	ObservationDate string
+	Currency        string
+	Open            sql.NullFloat64
+	Close           float64
+	AdjustedClose   float64
+	High            sql.NullFloat64
+	Low             sql.NullFloat64
+	Volume          sql.NullInt64
+}
+
+func (q *Queries) ListDailyBars(ctx context.Context, arg ListDailyBarsParams) ([]ListDailyBarsRow, error) {
+	rows, err := q.query(ctx, q.listDailyBarsStmt, listDailyBars,
+		arg.Provider,
+		arg.Symbol,
+		arg.FromDate,
+		arg.ThroughDate,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDailyBarsRow{}
+	for rows.Next() {
+		var i ListDailyBarsRow
+		if err := rows.Scan(
+			&i.ObservationDate,
+			&i.Currency,
+			&i.Open,
+			&i.Close,
+			&i.AdjustedClose,
+			&i.High,
+			&i.Low,
+			&i.Volume,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDailyPrices = `-- name: ListDailyPrices :many
+SELECT observation_date, currency, open, close, adjusted_close
+FROM market_prices
+WHERE provider = ?1
+  AND symbol = ?2
+  AND observation_date >= ?3
+  AND observation_date <= ?4
+ORDER BY observation_date DESC
+LIMIT ?5
+`
+
+type ListDailyPricesParams struct {
+	Provider    string
+	Symbol      string
+	FromDate    string
+	ThroughDate string
+	RowLimit    int64
+}
+
+type ListDailyPricesRow struct {
+	ObservationDate string
+	Currency        string
+	Open            sql.NullFloat64
+	Close           float64
+	AdjustedClose   float64
+}
+
+func (q *Queries) ListDailyPrices(ctx context.Context, arg ListDailyPricesParams) ([]ListDailyPricesRow, error) {
+	rows, err := q.query(ctx, q.listDailyPricesStmt, listDailyPrices,
+		arg.Provider,
+		arg.Symbol,
+		arg.FromDate,
+		arg.ThroughDate,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDailyPricesRow{}
+	for rows.Next() {
+		var i ListDailyPricesRow
+		if err := rows.Scan(
+			&i.ObservationDate,
+			&i.Currency,
+			&i.Open,
+			&i.Close,
+			&i.AdjustedClose,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const loadSyncState = `-- name: LoadSyncState :one
 SELECT
     state.bootstrap_complete,
@@ -519,6 +712,50 @@ func (q *Queries) RegisterSecurity(ctx context.Context, arg RegisterSecurityPara
 	return err
 }
 
+const searchSecurities = `-- name: SearchSecurities :many
+SELECT symbol, name, cik
+FROM market_securities
+WHERE provider = ?1
+  AND (instr(lower(symbol), ?2) > 0
+       OR instr(lower(name), ?2) > 0)
+ORDER BY symbol
+LIMIT 20
+`
+
+type SearchSecuritiesParams struct {
+	Provider string
+	Term     string
+}
+
+type SearchSecuritiesRow struct {
+	Symbol string
+	Name   string
+	Cik    string
+}
+
+func (q *Queries) SearchSecurities(ctx context.Context, arg SearchSecuritiesParams) ([]SearchSecuritiesRow, error) {
+	rows, err := q.query(ctx, q.searchSecuritiesStmt, searchSecurities, arg.Provider, arg.Term)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchSecuritiesRow{}
+	for rows.Next() {
+		var i SearchSecuritiesRow
+		if err := rows.Scan(&i.Symbol, &i.Name, &i.Cik); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertAction = `-- name: UpsertAction :exec
 INSERT INTO market_corporate_actions (
     provider,
@@ -588,6 +825,40 @@ func (q *Queries) UpsertAction(ctx context.Context, arg UpsertActionParams) erro
 		arg.Denominator,
 		arg.ReconciledAt,
 		arg.UpdatedAt,
+	)
+	return err
+}
+
+const upsertBarDetails = `-- name: UpsertBarDetails :exec
+INSERT INTO market_bar_details (
+    provider, symbol, observation_date, high, low, volume
+) VALUES (
+    ?1, ?2, ?3,
+    ?4, ?5, ?6
+)
+ON CONFLICT(provider, symbol, observation_date) DO UPDATE SET
+    high = COALESCE(excluded.high, market_bar_details.high),
+    low = COALESCE(excluded.low, market_bar_details.low),
+    volume = COALESCE(excluded.volume, market_bar_details.volume)
+`
+
+type UpsertBarDetailsParams struct {
+	Provider        string
+	Symbol          string
+	ObservationDate string
+	High            sql.NullFloat64
+	Low             sql.NullFloat64
+	Volume          sql.NullInt64
+}
+
+func (q *Queries) UpsertBarDetails(ctx context.Context, arg UpsertBarDetailsParams) error {
+	_, err := q.exec(ctx, q.upsertBarDetailsStmt, upsertBarDetails,
+		arg.Provider,
+		arg.Symbol,
+		arg.ObservationDate,
+		arg.High,
+		arg.Low,
+		arg.Volume,
 	)
 	return err
 }

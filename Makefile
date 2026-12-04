@@ -1,4 +1,4 @@
-.PHONY: help deps generate build setup test lint \
+.PHONY: help deps generate build serve-dev setup test lint \
 	docs-pdf clean nats-start nats-stop nats-status nats-reset \
 	gateway-start gateway-stop gateway-status gateway-reset
 
@@ -7,6 +7,7 @@
 BIN_DIR := bin
 SQLC ?= .tools/bin/sqlc
 TEMPL ?= .tools/bin/templ
+AIR ?= air
 
 help:
 	@printf '%s\n' \
@@ -17,6 +18,7 @@ help:
 		'  deps                    Prepare the development environment' \
 		'  generate                Generate checked-in database code' \
 		'  build                   Build all command binaries' \
+		'  serve-dev               Run chop-web with Air live reload' \
 		'  setup                   Start local dependencies and initialize Chopstick' \
 		'  test                    Run the Go test suite' \
 		'  lint                    Run golangci-lint with auto-fixes' \
@@ -57,6 +59,9 @@ build: generate
 	go build -o $(BIN_DIR)/chop-process ./cmd/chop-process
 	go build -o $(BIN_DIR)/chop-web ./cmd/chop-web
 	go build -o $(BIN_DIR)/constituents ./cmd/ingest/constituents
+
+serve-dev:
+	$(AIR) -c .air.toml
 
 setup: build
 	$(MAKE) nats-start

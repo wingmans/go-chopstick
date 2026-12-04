@@ -277,7 +277,6 @@ func TestIndexPageIncludesSearchBreadcrumb(t *testing.T) {
 		"href=\"/ownership\"",
 		"href=\"/news\"",
 		"href=\"/status\"",
-		"Web view not available yet",
 		"id=\"search-breadcrumb\"",
 		"aria-label=\"Search breadcrumb\"",
 		"All filings",

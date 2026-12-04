@@ -43,6 +43,9 @@ type Security struct {
 type Price struct {
 	Date          time.Time
 	Open          *float64
+	High          *float64
+	Low           *float64
+	Volume        *int64
 	Close         float64
 	AdjustedClose float64
 }
@@ -72,8 +75,9 @@ type WorkItem struct {
 
 // Store is an unpartitioned SQLite market-data store.
 type Store struct {
-	db      *sql.DB
-	queries *dbgen.Queries
+	db         *sql.DB
+	queries    *dbgen.Queries
+	barDetails bool
 }
 
 // syncState represents the synchronization state of a security with a provider.
@@ -93,12 +97,12 @@ type syncState struct {
 
 // Initialize prepares the market database for use by setup.
 func Initialize(ctx context.Context, path string) (*Store, error) {
-	db, _, err := sqlite.Initialize(ctx, path, "market", marketSchemaVersion, marketSchema)
+	db, _, err := sqlite.Initialize(ctx, path, "market", marketSchemaVersion, marketSchema+"\n"+barDetailsSchema)
 	if err != nil {
 		return nil, err
 	}
 
-	return prepare(ctx, db)
+	return prepareWritable(ctx, db)
 }
 
 // OpenExisting opens a provisioned market database.
@@ -108,7 +112,7 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 
-	return prepare(ctx, db)
+	return prepareWritable(ctx, db)
 }
 
 // OpenReadOnly opens a provisioned market database for inspection.
@@ -118,12 +122,37 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 
+	var details bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'market_bar_details'
+	)`).Scan(&details); err != nil {
+		_ = db.Close()
+
+		return nil, fmt.Errorf("inspect market bar storage: %w", err)
+	}
+
+	if !details {
+		db.SetMaxOpenConns(1)
+
+		return &Store{db: db, queries: dbgen.New(db)}, nil
+	}
+
 	return prepare(ctx, db)
 }
 
 // InspectSchema checks the schema of an existing market database.
 func InspectSchema(ctx context.Context, path string) error {
 	return sqlite.InspectSchema(ctx, path, marketSchemaVersion)
+}
+
+func prepareWritable(ctx context.Context, db *sql.DB) (*Store, error) {
+	if _, err := db.ExecContext(ctx, barDetailsSchema); err != nil {
+		_ = db.Close()
+
+		return nil, fmt.Errorf("create market bar storage: %w", err)
+	}
+
+	return prepare(ctx, db)
 }
 
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
@@ -136,7 +165,7 @@ func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 		return nil, fmt.Errorf("prepare market queries: %w", err)
 	}
 
-	return &Store{db: db, queries: queries}, nil
+	return &Store{db: db, queries: queries, barDetails: true}, nil
 }
 
 // Close releases the database connection.
@@ -327,17 +356,8 @@ func (store *Store) Save(ctx context.Context, item WorkItem, prices []Price, act
 	queries := store.queries.WithTx(tx)
 
 	for _, price := range prices {
-		if err := queries.UpsertPrice(ctx, dbgen.UpsertPriceParams{
-			Provider:        item.Provider,
-			Symbol:          item.Security.Symbol,
-			ObservationDate: formatDate(price.Date),
-			Open:            nullablePrice(price.Open),
-			Close:           price.Close,
-			AdjustedClose:   price.AdjustedClose,
-			UpdatedAt:       formatTime(now),
-		}); err != nil {
-			return false, fmt.Errorf("upsert price for %s: %w",
-				item.Security.Symbol, err)
+		if err := savePrice(ctx, queries, item, price, now); err != nil {
+			return false, fmt.Errorf("upsert price for %s: %w", item.Security.Symbol, err)
 		}
 	}
 
@@ -413,6 +433,31 @@ func (store *Store) Save(ctx context.Context, item WorkItem, prices []Price, act
 	}
 
 	return actionsChanged, nil
+}
+
+func savePrice(ctx context.Context, queries *dbgen.Queries, item WorkItem, price Price, now time.Time) error {
+	date := formatDate(price.Date)
+	if err := queries.UpsertPrice(ctx, dbgen.UpsertPriceParams{
+		Provider: item.Provider, Symbol: item.Security.Symbol, ObservationDate: date,
+		Open: nullablePrice(price.Open), Close: price.Close, AdjustedClose: price.AdjustedClose,
+		UpdatedAt: formatTime(now),
+	}); err != nil {
+		return err
+	}
+
+	if price.High == nil && price.Low == nil && price.Volume == nil {
+		return nil
+	}
+
+	var volume sql.NullInt64
+	if price.Volume != nil {
+		volume = sql.NullInt64{Int64: *price.Volume, Valid: true}
+	}
+
+	return queries.UpsertBarDetails(ctx, dbgen.UpsertBarDetailsParams{
+		Provider: item.Provider, Symbol: item.Security.Symbol, ObservationDate: date,
+		High: nullablePrice(price.High), Low: nullablePrice(price.Low), Volume: volume,
+	})
 }
 
 func saveActions(
@@ -641,9 +686,7 @@ func validateBatch(item WorkItem, prices []Price, actions []CorporateAction) err
 				priceDate)
 		}
 
-		if (price.Open != nil && !positiveFinite(*price.Open)) ||
-			!positiveFinite(price.Close) ||
-			!positiveFinite(price.AdjustedClose) {
+		if !price.Valid() {
 			return fmt.Errorf("invalid price on %s", formatDate(price.Date))
 		}
 	}
@@ -675,6 +718,22 @@ func validateBatch(item WorkItem, prices []Price, actions []CorporateAction) err
 	}
 
 	return nil
+}
+
+// Valid checks the available fields of a daily observation.
+func (price Price) Valid() bool {
+	if !positiveFinite(price.Close) || !positiveFinite(price.AdjustedClose) ||
+		price.Open != nil && !positiveFinite(*price.Open) || price.Volume != nil && *price.Volume < 0 {
+		return false
+	}
+
+	low, high := price.Close, price.Close
+	if price.Open != nil {
+		low, high = min(low, *price.Open), max(high, *price.Open)
+	}
+
+	return (price.Low == nil || positiveFinite(*price.Low) && *price.Low <= low) &&
+		(price.High == nil || positiveFinite(*price.High) && *price.High >= high)
 }
 
 func positiveFinite(value float64) bool {

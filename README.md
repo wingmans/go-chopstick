@@ -5,9 +5,11 @@ application. It keeps source acquisition, durable pipeline work, domain
 transformation, and HTTP presentation in one repository with explicit package
 boundaries.
 
-The repository builds two primary executables:
+The repository builds three independent services and an operator CLI:
 
-- `chopd` runs ingestion, processing, and the web application.
+- `chop-ingest` discovers and downloads SEC filings and handles live commands.
+- `chop-process` consumes filing events and maintains the SQLite views.
+- `chop-web` serves the SQLite views and filing artifacts over HTTP.
 - `chop` is the operator and local-data command-line interface.
 
 `chop forex` handles ECB exchange rates, and `chop prices` handles Yahoo
@@ -22,17 +24,24 @@ Install the pinned development tools and create the local environment file:
 make deps
 ```
 
-Provision the local dependencies, then run the application:
+Provision the local dependencies:
 
 ```bash
 make setup
-make run
 ```
 
 `make setup` starts NATS and initializes the application databases and
 JetStream resources. It also tries to start the outbound gateway.
-`make run` requires the databases and JetStream. The viewers can run while
-the gateway or an upstream provider is unavailable.
+Start these foreground services in separate terminals:
+
+```bash
+./bin/chop-ingest
+./bin/chop-process
+./bin/chop-web
+```
+
+Ingest and processing use JetStream. The web service reads the provisioned
+views while the other services, NATS, and the gateway are stopped.
 
 Use another terminal for operator commands:
 
@@ -58,15 +67,17 @@ All runtime databases, retained inputs, caches, and generated data live below
 
 The main ownership rules are:
 
-- `cmd` parses process input and adapts it to typed operations.
-- `internal/ingest` owns external source protocols and decoding.
-- `internal/edgar` owns filing discovery, parsing, processing, and archive
-  behavior.
-- `internal/forex` owns exchange-rate sync, replay, and storage.
-- `internal/prices` owns prices and corporate actions.
+- `cmd` contains the executable entry points. Each application has a home
+  under `internal`, with implementation packages nested under its own
+  `internal` directory where Go should restrict imports to that application.
+- `internal/ingest` owns source adapters, discovery, and acquisition.
+- `internal/process` owns the financial, ownership, and news workers.
+- `internal/edgar` owns shared filing models, parsing, and JetStream events.
+- `internal/ingest/forex` owns exchange-rate sync, replay, and storage.
+- `internal/ingest/prices` owns prices and corporate actions.
 - `internal/constituents` owns the shared constituent model.
-- `internal/chopstick` composes and supervises the application.
-- `internal/chopstick/web` owns HTTP handlers, templates, assets, and viewers.
+- `internal/operator` owns the operator CLI and maintenance workflows.
+- `internal/web` owns HTTP configuration, handlers, templates, and assets.
 - `internal/platform` owns technical support; its `outbound` package is the
   only production external HTTP-client factory.
 

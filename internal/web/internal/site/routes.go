@@ -2,6 +2,8 @@ package site
 
 import (
 	"net/http"
+
+	"wingman.com/chopstick/internal/platform/appdata"
 )
 
 const (
@@ -17,6 +19,7 @@ func publicModuleRoutes() []string {
 		ownershipRoute,
 		newsRoute,
 		statusRoute,
+		chartsRoute,
 	}
 }
 
@@ -29,6 +32,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc(newsRoute, s.serveNews)
 	mux.HandleFunc(newsRoute+"/", s.serveNews)
 	mux.HandleFunc(statusRoute, s.status)
+	mountCharts(mux, appdata.Path("market.db"), appdata.Path("forex.db"), s.logger)
 
 	// Contextual pages are reached from their parent module.
 	mux.HandleFunc("/companies/{cik}", s.company)

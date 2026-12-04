@@ -1,0 +1,176 @@
+price-chart {
+  --price-chart-primary: #087e71;
+  --price-chart-reference: #7c3f98;
+  --price-chart-average-1: #255fbb;
+  --price-chart-average-2: #ae5b12;
+  --price-chart-average-3: #7950a1;
+  --price-chart-average-4: #bb3d68;
+  display: block;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.price-chart-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-block: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.price-chart-ranges :is(a, span) {
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  color: #334155;
+  text-decoration: none;
+}
+
+.price-chart-ranges :is(a:hover, a:focus-visible, [aria-current]) {
+  background: #e2e8f0;
+}
+
+.price-chart-controls:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+  padding-block: 0.35rem;
+}
+
+.price-chart-controls span {
+  margin-inline-end: 0.25rem;
+  color: #526775;
+  font-size: 0.85rem;
+}
+
+.price-chart-controls button {
+  min-width: 2rem;
+  min-height: 1.75rem;
+  padding-inline: 0.45rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.price-chart-controls button[aria-disabled="true"] {
+  color: #64748b;
+  border-color: #e2e8f0;
+}
+
+.price-chart-controls button[aria-disabled="false"]:hover {
+  background: #e2e8f0;
+  cursor: pointer;
+}
+
+.price-chart-readout {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  padding-block: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.price-chart-average-form,
+.price-chart-average-form label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  font-size: 0.85rem;
+}
+
+.price-chart-average-form {
+  flex: none;
+}
+
+.price-chart-average-form input[name="sma"] {
+  width: 9rem;
+  min-width: 0;
+}
+
+.price-chart-average-toggle {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.25rem;
+  color: #334155;
+  text-decoration: none;
+}
+
+.price-chart-average-toggle:is(:hover, :focus-visible) {
+  background: #e2e8f0;
+}
+
+.price-chart-average-notice {
+  margin: 0.35rem 0;
+  color: #a61b1b;
+  font-size: 0.85rem;
+}
+
+.price-chart-readout dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  margin: 0;
+}
+
+.price-chart-readout dl div {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.price-chart-readout dt,
+.price-chart-readout time,
+.price-chart-base {
+  color: #526775;
+}
+
+.price-chart-readout dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+:is(.price-chart-comparison, .price-chart-averages) dt::before {
+  display: inline-block;
+  width: 0.75rem;
+  margin-inline-end: 0.25rem;
+  border-top: 2px solid var(--price-chart-primary);
+  vertical-align: middle;
+  content: "";
+}
+
+.price-chart-comparison > :last-child dt::before {
+  border-top: 2px dashed var(--price-chart-reference);
+}
+
+.price-chart-averages > :nth-child(1) dt::before { border-color: var(--price-chart-average-1); }
+.price-chart-averages > :nth-child(2) dt::before { border-color: var(--price-chart-average-2); }
+.price-chart-averages > :nth-child(3) dt::before { border-color: var(--price-chart-average-3); }
+.price-chart-averages > :nth-child(4) dt::before { border-color: var(--price-chart-average-4); }
+
+price-chart canvas {
+  display: block;
+  width: 100%;
+  height: var(--price-chart-height, clamp(15rem, 50dvh, 38rem));
+  cursor: crosshair;
+}
+
+price-chart canvas[data-chart-pannable] {
+  touch-action: pan-y pinch-zoom;
+}
+
+price-chart canvas[data-chart-panning] {
+  cursor: grabbing;
+}

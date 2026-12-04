@@ -41,9 +41,23 @@ stale, or suspiciously discontinuous observations. Failed coverage validation
 does not advance the synchronization watermark; the work remains pending for
 retry and inspection with `chop prices status`.
 
+A missing close on the final observation for the latest market date
+is logged as a warning and counted as awaiting a close. That work remains
+pending until Yahoo supplies the value and a later run retries it.
+
 CSV batches contain two record types. All `price` rows are written first,
 followed by `action` rows for dividends and splits. Inspect the first column
 before interpreting adjacent dates as price continuity.
+
+New price batches retain daily high, low, and volume when Yahoo provides
+them. The Charts page draws candles and volume for dates with those fields
+and can show the stored close for older observations. To fill in a specific
+range, queue a repair for the symbol and then sync it:
+
+```bash
+chop prices repair --ticker AAPL --from 2026-11-02 --to 2026-11-25
+chop prices sync --ticker AAPL
+```
 
 Yahoo series are identified by provider and symbol. CIK and company name are
 current manifest metadata, so an issuer transition updates them without

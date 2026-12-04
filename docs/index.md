@@ -38,6 +38,11 @@ Start each service in its own terminal:
 ./bin/chop-web
 ```
 
+For web development, install Air and run `make serve-dev` in place of
+`./bin/chop-web`. Air regenerates Templ output and restarts the site when
+Go, template, or asset files change. Open `http://127.0.0.1:8083/` with the
+default web settings.
+
 Use `make nats-status`, `make nats-stop`, and `make nats-reset` to inspect or
 manage the project-local development instance. Reset requires NATS to be
 stopped.
@@ -139,6 +144,60 @@ downstream selection policy, so changing a constituent set does not require
 downloading the source indexes again.
 
 Use `Ctrl-C` to stop each foreground service.
+
+## Charts
+
+In `chop-web`, select **Charts** in the sidebar. Search the local
+`market.db` by ticker or company name, then select a range and choose
+**Close**, **Adjusted close**, or **Candles**. Candles shows available OHLCV
+and draws volume below the price plot. Sessions with open and close prices
+but missing highs or lows use a left tick for the open and a right tick for
+the close. Hover over a dividend or split marker for its details. The header
+shows the latest stored close and its
+change from the previous observation. The **5D** range shows the
+latest five stored observations. Use the currency selector to plot daily
+ECB rates from `forex.db`.
+
+Enter a ticker in **Compare** to plot it alongside the selected stock.
+Any benchmark with daily prices in `market.db` can be used by ticker. Both
+series start at 100 on the first shared trading date in the selected
+range. Hover to see each return since that date. Choose **Adjusted close**
+to use adjusted prices for both series. **Clear comparison** returns to
+one series, and **Candles** switches to the selected stock's candles.
+
+On a single-stock chart, click **Apply** under **Moving averages** to plot
+the prefilled 20-, 50-, and 200-session averages. You can enter up to four
+comma-separated periods. Periods count stored trading sessions. The
+chart uses earlier closes when available and displays a value once the
+full period is available. **Adjusted close** uses adjusted prices for the
+averages. Use **Hide averages** and **Show averages** to toggle the
+lines while keeping their periods. Changing the range or reloading the
+page keeps the selected averages. **Apply** plots the entered periods.
+Apply an empty field to clear them.
+
+Use **+** and **−** to zoom within the selected range, then drag the plot
+sideways to pan. Hold Alt (Option on Mac) while scrolling over the plot to
+zoom around the pointer. With the plot focused, use the arrow keys to pan,
+**+** or **−** to zoom, and **Home** to reset. **Reset view** fits the full
+selected range. After zooming or panning, the readout returns to the latest
+visible bar when you move the pointer away.
+
+The plot uses half the height available below the chart controls and
+keeps its zoom and pan when the window changes size. On short screens the
+page scrolls so the plot stays readable.
+
+See the [market data guide](market-inspection.md) for setup and sync.
+The reusable control in `internal/web/chart` accepts ordered OHLCV bars,
+daily prices, daily rates, or a pair of aligned series for comparison. It
+renders the time-range picker from the ranges and URLs supplied by the host
+page. Each `<price-chart>` element initializes when added to the page and
+cleans up when removed.
+
+Run the chart interaction test with Chrome or Chromium installed locally:
+
+```bash
+CHOP_CHART_BROWSER=1 go test ./internal/web/chart -run TestChartInBrowser
+```
 
 ## Boundaries
 
