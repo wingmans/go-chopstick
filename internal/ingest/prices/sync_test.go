@@ -10,11 +10,13 @@ import (
 	"time"
 
 	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
+	sourceyahoo "wingman.com/chopstick/internal/ingest/prices/internal/yahoo"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 )
 
 type testFetcher struct {
 	result fetchResult
+	err    error
 	calls  int
 }
 
@@ -26,7 +28,7 @@ func (fetcher *testFetcher) Fetch(
 ) (fetchResult, error) {
 	fetcher.calls++
 
-	return fetcher.result, nil
+	return fetcher.result, fetcher.err
 }
 
 type testBatches struct {
@@ -130,6 +132,60 @@ func TestSyncReturnsWithFailedWorkPending(t *testing.T) {
 
 	if fetcher.calls != 1 || summary.Failed != 1 || summary.Pending != 1 {
 		t.Fatalf("fetch calls=%d summary=%+v", fetcher.calls, summary)
+	}
+}
+
+func TestSyncRetriesUnpublishedLatestClose(t *testing.T) {
+	var logs bytes.Buffer
+
+	ctx := ctxlog.WithLogger(t.Context(), slog.New(slog.NewTextHandler(&logs, nil)))
+	store, security, cfg, _ := testRepository(t)
+	now := cfg.Through.Add(26 * time.Hour)
+	previous := cfg.Through.AddDate(0, 0, -3)
+	bootstrap := pricestore.WorkItem{
+		Provider: cfg.Provider, Security: security, Kind: pricestore.WorkBootstrap,
+		From: cfg.BootstrapFrom, Through: previous,
+	}
+
+	if _, err := store.Save(ctx, bootstrap, []pricestore.Price{testPrice(previous)}, nil, now); err != nil {
+		t.Fatal(err)
+	}
+
+	fetcher := &testFetcher{err: &sourceyahoo.MissingCloseError{
+		Ticker: security.Symbol, Date: cfg.Through.Add(14 * time.Hour), Field: "close", AtTarget: true,
+	}}
+	runner := syncRunner{Store: store, Fetcher: fetcher, Batches: &testBatches{}, Now: func() time.Time { return now }}
+
+	summary, err := runner.Sync(ctx, cfg)
+	if err != nil || summary.AwaitingClose != 1 || summary.Failed != 0 || summary.Pending != 1 || fetcher.calls != 1 {
+		t.Fatalf("pending close: summary=%+v calls=%d error=%v", summary, fetcher.calls, err)
+	}
+
+	if !strings.Contains(logs.String(), "level=WARN") || strings.Contains(logs.String(), "level=ERROR") {
+		t.Fatalf("expected a warning for the missing close: %s", &logs)
+	}
+
+	summary, err = runner.Sync(ctx, cfg)
+	if err != nil || summary.Pending != 1 || fetcher.calls != 1 {
+		t.Fatalf("backoff: summary=%+v calls=%d error=%v", summary, fetcher.calls, err)
+	}
+
+	now = now.Add(time.Minute)
+	fetcher.err = nil
+	fetcher.result.Prices = []pricestore.Price{testPrice(cfg.Through)}
+
+	summary, err = runner.Sync(ctx, cfg)
+	if err != nil || summary.Completed != 1 || summary.Pending != 0 || fetcher.calls != 2 {
+		t.Fatalf("retry: summary=%+v calls=%d error=%v", summary, fetcher.calls, err)
+	}
+}
+
+func TestAwaitingLatestCloseRejectsHistoricalTarget(t *testing.T) {
+	now := time.Date(2026, 12, 4, 2, 30, 0, 0, time.UTC)
+	historical := &sourceyahoo.MissingCloseError{Date: now.AddDate(0, 0, -7), AtTarget: true}
+
+	if awaitingLatestClose(historical, now) {
+		t.Fatal("a missing historical close should remain an error")
 	}
 }
 

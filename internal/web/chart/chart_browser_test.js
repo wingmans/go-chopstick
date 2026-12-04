@@ -177,14 +177,15 @@
     const canvas = chart.querySelector("canvas");
     assert(countColor(canvas, 8, 126, 113) > 100, "primary line did not draw");
     assert(countColor(canvas, 124, 63, 152) > 100, "reference line did not draw");
-    readout(chart, { timestamp: "2026-11-16", primary: "+20.00%", reference: "-15.00%" });
+    assert(countColor(canvas, 37, 95, 187) > 100, "primary moving average did not draw");
+    readout(chart, { timestamp: "2026-11-16", primary: "+20.00%", reference: "-15.00%", "sma-2": "+7.50%" });
     hover(canvas, 0.01);
-    readout(chart, { timestamp: "2026-11-10", primary: "0.00%", reference: "0.00%" });
+    readout(chart, { timestamp: "2026-11-10", primary: "0.00%", reference: "0.00%", "sma-2": "—" });
     hover(canvas, 0.5);
-    readout(chart, { timestamp: "2026-11-12", primary: "+10.00%", reference: "-5.00%" });
+    readout(chart, { timestamp: "2026-11-12", primary: "+10.00%", reference: "-5.00%", "sma-2": "+7.50%" });
     chart.querySelector("[data-chart-zoom-in]").click();
     hover(canvas, 0.01);
-    readout(chart, { timestamp: "2026-11-11", primary: "+5.00%", reference: "-10.00%" });
+    readout(chart, { timestamp: "2026-11-11", primary: "+5.00%", reference: "-10.00%", "sma-2": "+2.50%" });
     canvas.dispatchEvent(new PointerEvent("pointerleave"));
     readout(chart, { timestamp: "2026-11-13", primary: "-5.00%", reference: "+5.00%" });
   }

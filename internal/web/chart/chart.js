@@ -4,6 +4,7 @@
   const percent = new Intl.NumberFormat("en-US", {
     style: "percent", signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2,
   });
+  const returnPercent = (indexValue) => percent.format(indexValue / 100 - 1);
   const hasCandle = (point) => Number.isFinite(point.open) && Number.isFinite(point.high) && Number.isFinite(point.low);
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
@@ -18,6 +19,7 @@
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     });
+    const formatAverage = comparison ? returnPercent : (value) => price.format(value);
     const context = canvas.getContext("2d");
     if (!context) return;
     let points;
@@ -105,7 +107,7 @@
       fields.timestamp.dateTime = stamp;
       for (const average of averages) {
         const averageValue = average.valueAt(index);
-        average.readout.textContent = Number.isFinite(averageValue) ? price.format(averageValue) : "—";
+        average.readout.textContent = Number.isFinite(averageValue) ? formatAverage(averageValue) : "—";
       }
       if (fields.events) {
         const events = markers.get(index);
@@ -114,8 +116,8 @@
       }
       if (comparison) {
         fields.timestamp.textContent = stamp;
-        fields.primary.textContent = percent.format(value(bar) / 100 - 1);
-        fields.reference.textContent = percent.format(reference(bar) / 100 - 1);
+        fields.primary.textContent = returnPercent(value(bar));
+        fields.reference.textContent = returnPercent(reference(bar));
         return;
       }
       if (dailyField) {

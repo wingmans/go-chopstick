@@ -50,6 +50,19 @@ type Result struct {
 	Actions []CorporateAction
 }
 
+// MissingCloseError identifies a null close or adjusted close. AtTarget is
+// true when it occurred on the final observation at the requested end date.
+type MissingCloseError struct {
+	Ticker   string
+	Field    string
+	Date     time.Time
+	AtTarget bool
+}
+
+func (err *MissingCloseError) Error() string {
+	return fmt.Sprintf("yahoo %s is null for %s on %s", err.Field, err.Ticker, err.Date.Format(dateLayout))
+}
+
 type chartEvents struct {
 	Dividends map[string]struct {
 		Amount float64 `json:"amount"`
@@ -422,6 +435,10 @@ func parseYahooPrices(ticker string, result chartResult, from, to time.Time) ([]
 		if err := validatePriceValues(
 			ticker, date, quote.Open[index], quote.Close[index], adjusted[index],
 		); err != nil {
+			if missing, ok := errors.AsType[*MissingCloseError](err); ok {
+				missing.AtTarget = index == want-1 && observationDate == to.Format(dateLayout)
+			}
+
 			return nil, err
 		}
 
@@ -530,10 +547,7 @@ func validatePriceValues(ticker string, date time.Time, open, closeValue, adjust
 				continue
 			}
 
-			return fmt.Errorf(
-				"yahoo %s is null for %s on %s",
-				item.name, ticker, date.Format(dateLayout),
-			)
+			return &MissingCloseError{Ticker: ticker, Field: item.name, Date: date}
 		}
 
 		if *item.value <= 0 || math.IsNaN(*item.value) ||

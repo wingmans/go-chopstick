@@ -89,6 +89,7 @@ type Renderer struct {
 
 func New() *Renderer {
 	funcs := template.FuncMap{
+		"comparisonPercent": comparisonPercent,
 		"number": func(value float64, digits int) string {
 			return groupDigits(strconv.FormatFloat(value, 'f', digits, 64))
 		},

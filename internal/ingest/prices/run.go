@@ -169,12 +169,13 @@ func executeFetch(
 
 	fmt.Fprintf(
 		output,
-		"attempted %d Yahoo requests: completed %d, recovered %d, failed %d, "+
+		"attempted %d Yahoo requests: completed %d, recovered %d, failed %d, awaiting close %d, "+
 			"stored %d prices and %d corporate actions in %s; CSV batches in %s\n",
 		summary.Attempted,
 		summary.Completed,
 		summary.Recovered,
 		summary.Failed,
+		summary.AwaitingClose,
 		summary.Prices,
 		summary.Actions,
 		cfg.databasePath,
@@ -336,12 +337,13 @@ func writeSyncSummary(
 	fmt.Fprintf(
 		output,
 		"synchronization attempted %d Yahoo requests: completed %d, "+
-			"recovered %d, failed %d, stored %d prices and %d corporate "+
+			"recovered %d, failed %d, awaiting close %d, stored %d prices and %d corporate "+
 			"actions; %d symbols remain through %s\n",
 		summary.Attempted,
 		summary.Completed,
 		summary.Recovered,
 		summary.Failed,
+		summary.AwaitingClose,
 		summary.Prices,
 		summary.Actions,
 		summary.Pending,

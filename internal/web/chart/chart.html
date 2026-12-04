@@ -63,10 +63,12 @@
 			</dl>
 		{{end}}
 		{{if .AverageReads}}
+		{{$comparison := eq .Mode "comparison"}}
+		{{$primary := .Comparison.PrimaryLabel}}
 		<dl class="price-chart-averages">
 			{{range .AverageReads}}<div>
-				<dt>SMA {{.Period}}</dt><dd data-readout="sma-{{.Period}}"
-					title="Requires {{.Period}} stored observations">{{optionalPrice .Latest}}</dd>
+				<dt>{{if $comparison}}{{$primary}} {{end}}SMA {{.Period}}</dt><dd data-readout="sma-{{.Period}}"
+					title="Requires {{.Period}} stored observations">{{if and $comparison .Latest}}{{comparisonPercent .Latest}}{{else}}{{optionalPrice .Latest}}{{end}}</dd>
 			</div>{{end}}
 		</dl>
 		{{end}}

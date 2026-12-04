@@ -150,7 +150,11 @@ func writeBrowserFixture(t *testing.T) string {
 		{Date: "2026-11-13", Primary: 38, Reference: 210},
 		{Date: "2026-11-16", Primary: 48, Reference: 170},
 	}
-	if err := renderer.Compare(&page, comparison, "AAPL", "MSFT", Options{}); err != nil {
+	comparisonOptions := Options{Averages: []MovingAverage{
+		{Period: 2, Offset: 1, Values: []float64{41, 43, 41, 43}},
+	}}
+
+	if err := renderer.Compare(&page, comparison, "AAPL", "MSFT", comparisonOptions); err != nil {
 		t.Fatal(err)
 	}
 

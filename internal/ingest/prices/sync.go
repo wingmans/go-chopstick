@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
@@ -68,15 +69,16 @@ type syncConfig struct {
 
 // syncSummary reports the work performed by one bounded run.
 type syncSummary struct {
-	Pending      int
-	Attempted    int
-	Completed    int
-	Failed       int
-	Recovered    int
-	Prices       int
-	Actions      int
-	Deferred     int
-	NextEligible time.Time
+	Pending       int
+	Attempted     int
+	Completed     int
+	Failed        int
+	AwaitingClose int
+	Recovered     int
+	Prices        int
+	Actions       int
+	Deferred      int
+	NextEligible  time.Time
 }
 
 // syncRunner coordinates provider fetches, CSV batches, and durable work state.
@@ -237,8 +239,7 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 		}
 
 		if fetchErr != nil {
-			summary.Failed++
-			if err := runner.fail(ctx, item, fetchErr); err != nil {
+			if err := runner.fail(ctx, item, fetchErr, &summary); err != nil {
 				return summary, errors.Join(fetchErr, err)
 			}
 
@@ -264,8 +265,7 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 		}
 
 		if batchErr != nil {
-			summary.Failed++
-			if err := runner.fail(ctx, item, batchErr); err != nil {
+			if err := runner.fail(ctx, item, batchErr, &summary); err != nil {
 				return summary, errors.Join(batchErr, err)
 			}
 
@@ -280,8 +280,7 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 			runner.now(),
 		)
 		if saveErr != nil {
-			summary.Failed++
-			if err := runner.fail(ctx, item, saveErr); err != nil {
+			if err := runner.fail(ctx, item, saveErr, &summary); err != nil {
 				return summary, errors.Join(saveErr, err)
 			}
 
@@ -483,40 +482,36 @@ func (runner syncRunner) fetch(ctx context.Context, item pricestore.WorkItem) (f
 		"to", item.Through.Format(time.DateOnly),
 	)
 
-	result, err := runner.Fetcher.Fetch(
+	return runner.Fetcher.Fetch(
 		ctx,
 		item.Security.Symbol,
 		item.From,
 		item.Through,
 	)
-	if err != nil {
-		ctxlog.FromContext(ctx).Error(
-			"Yahoo market-data work failed",
-			"ticker", item.Security.Symbol,
-			"work_type", item.Kind,
-			"error", err,
-		)
-	}
-
-	return result, err
 }
 
 func (runner syncRunner) fail(
 	ctx context.Context,
 	item pricestore.WorkItem,
 	workErr error,
+	summary *syncSummary,
 ) error {
-	if err := runner.Store.Fail(
-		ctx,
-		item,
-		workErr,
-		runner.now(),
-	); err != nil {
+	now := runner.now()
+	level, message := slog.LevelError, "Yahoo market-data work remains pending"
+
+	if awaitingLatestClose(workErr, now) {
+		summary.AwaitingClose++
+		level, message = slog.LevelWarn, "Retry scheduled for incomplete Yahoo daily close"
+	} else {
+		summary.Failed++
+	}
+
+	if err := runner.Store.Fail(ctx, item, workErr, now); err != nil {
 		return err
 	}
 
-	ctxlog.FromContext(ctx).Error(
-		"Yahoo market-data work remains pending",
+	ctxlog.FromContext(ctx).Log(
+		ctx, level, message,
 		"ticker", item.Security.Symbol,
 		"work_type", item.Kind,
 		"error", workErr,
@@ -525,10 +520,17 @@ func (runner syncRunner) fail(
 	return nil
 }
 
+func awaitingLatestClose(err error, now time.Time) bool {
+	missing, ok := errors.AsType[*sourceyahoo.MissingCloseError](err)
+
+	return ok && missing.AtTarget && calendarDate(missing.Date).Equal(DefaultTargetDate(now))
+}
+
 func addSummary(total *syncSummary, next syncSummary) {
 	total.Attempted += next.Attempted
 	total.Completed += next.Completed
 	total.Failed += next.Failed
+	total.AwaitingClose += next.AwaitingClose
 	total.Recovered += next.Recovered
 	total.Prices += next.Prices
 	total.Actions += next.Actions

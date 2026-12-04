@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"math"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +17,9 @@ import (
 	"wingman.com/chopstick/internal/web/chart"
 )
 
-func TestChartsReadStoredDailyPrices(t *testing.T) {
+func chartMarketFixture(t *testing.T) string {
+	t.Helper()
+
 	root := t.TempDir()
 	t.Setenv(appdata.EnvName, root)
 
@@ -58,6 +62,12 @@ func TestChartsReadStoredDailyPrices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	return path
+}
+
+func TestChartsReadStoredDailyPrices(t *testing.T) {
+	chartMarketFixture(t)
 
 	server := newEmptyTestServer(t)
 
@@ -106,58 +116,107 @@ func TestChartsReadStoredDailyPrices(t *testing.T) {
 	if len(markers) != 1 || markers[0] != (chart.Event{Date: "2025-03-26", Marker: "D", Label: "Dividend 0.25 USD"}) {
 		t.Fatalf("unexpected chart markers: %+v", markers)
 	}
+}
 
-	t.Run("aligned adjusted comparison", func(t *testing.T) {
-		path := "/charts/plot?symbol=AAPL&range=5D&price=adjusted&compare=msft"
-		comparison := requestServer(t, server, path)
-		requireResponse(t, comparison)
+func TestChartsAlignComparisonAndPrimaryAverage(t *testing.T) {
+	chartMarketFixture(t)
 
-		points := readChartPoints[chart.ComparisonPoint](t, comparison.Body.String())
+	server := newEmptyTestServer(t)
 
-		want := []chart.ComparisonPoint{
-			{Date: "2025-03-25", Primary: 100, Reference: 100},
-			{Date: "2025-03-28", Primary: 100 * 98.0 / 93, Reference: 95},
-			{Date: "2025-03-31", Primary: 100 * 108.0 / 93, Reference: 120},
+	path := "/charts/plot?symbol=AAPL&range=5D&price=adjusted&compare=msft&sma=2"
+	comparison := requestServer(t, server, path)
+	requireResponse(t, comparison)
+
+	points := readChartPoints[chart.ComparisonPoint](t, comparison.Body.String())
+
+	want := []chart.ComparisonPoint{
+		{Date: "2025-03-25", Primary: 100, Reference: 100},
+		{Date: "2025-03-28", Primary: 100 * 98.0 / 93, Reference: 95},
+		{Date: "2025-03-31", Primary: 100 * 108.0 / 93, Reference: 120},
+	}
+	if len(points) != len(want) {
+		t.Fatalf("comparison dates = %+v, want %+v", points, want)
+	}
+
+	for i, point := range points {
+		if point.Date != want[i].Date || math.Abs(point.Primary-want[i].Primary) > 1e-9 ||
+			math.Abs(point.Reference-want[i].Reference) > 1e-9 {
+			t.Fatalf("comparison point = %+v, want %+v", point, want[i])
 		}
-		if len(points) != len(want) {
-			t.Fatalf("comparison dates = %+v, want %+v", points, want)
+	}
+
+	averages, _ := readChartAverages(t, comparison.Body.String())
+	if len(averages) != 1 || averages[0].Offset != 0 || len(averages[0].Values) != len(points) {
+		t.Fatalf("unexpected comparison averages: %+v", averages)
+	}
+
+	for i, adjustedAverage := range []float64{90.5, 97, 103} {
+		if want := 100 * adjustedAverage / 93; math.Abs(averages[0].Values[i]-want) > 1e-9 {
+			t.Errorf("comparison SMA at %s = %v, want %v", points[i].Date, averages[0].Values[i], want)
 		}
+	}
+}
 
-		for i, point := range points {
-			if point.Date != want[i].Date || math.Abs(point.Primary-want[i].Primary) > 1e-9 ||
-				math.Abs(point.Reference-want[i].Reference) > 1e-9 {
-				t.Fatalf("comparison point = %+v, want %+v", point, want[i])
-			}
-		}
-	})
+func TestChartsRestoreCandlesAndAveragesAfterComparison(t *testing.T) {
+	path := chartMarketFixture(t)
+	server := newEmptyTestServer(t)
 
-	t.Run("adjusted averages use earlier closes", func(t *testing.T) {
-		path := "/charts/plot?symbol=AAPL&range=5D&price=adjusted&sma=2,3,200"
-		response := requestServer(t, server, path)
-		requireResponse(t, response)
+	page := chartPage{renderer: chart.New(), marketDB: path}
+	query := url.Values{"symbol": {"AAPL"}, "range": {"5D"}, "price": {"candles"}, "compare": {"MSFT"}, "sma": {"2"}}
 
-		_, data, _ := strings.Cut(response.Body.String(), "data-chart-averages>")
-		data, _, _ = strings.Cut(data, "</script>")
+	view, status := page.load(t.Context(), query)
+	if status != http.StatusOK || len(view.Bases) != 2 {
+		t.Fatalf("comparison price choices: status=%d choices=%+v", status, view.Bases)
+	}
 
-		var averages []chart.MovingAverage
-		if err := json.Unmarshal([]byte(data), &averages); err != nil {
-			t.Fatal(err)
-		}
+	adjusted, err := url.Parse(view.Bases[1].Fragment)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-		if len(averages) != 3 || averages[0].Offset != 0 || len(averages[0].Values) != 5 || averages[0].Values[0] != 83.5 ||
-			averages[1].Offset != 0 || len(averages[1].Values) != 5 || math.Abs(averages[1].Values[0]-245.0/3) > 1e-9 ||
-			averages[2].Period != 200 || len(averages[2].Values) != 0 {
-			t.Fatalf("unexpected adjusted averages: %+v", averages)
-		}
+	view, status = page.load(t.Context(), adjusted.Query())
+	if status != http.StatusOK || view.Basis != "adjusted" || view.ClearComparison.Fragment == "" {
+		t.Fatalf("adjusted comparison missing clear link: %d %+v", status, view.ClearComparison)
+	}
 
-		reloadURL := response.Header().Get("Hx-Replace-Url")
-		if reloadURL == "" {
-			t.Fatal("chart fragment did not save the active URL")
-		}
+	restored := requestServer(t, server, view.ClearComparison.Fragment)
+	requireResponse(t, restored)
 
-		reloaded := requestServer(t, server, reloadURL)
-		requireResponse(t, reloaded, `data-chart-averages>`+data+`</script>`)
-	})
+	bars := readChartPoints[chart.Candle](t, restored.Body.String())
+	if len(bars) != 5 || bars[4].High == nil || *bars[4].High != 112 {
+		t.Fatalf("candles were not restored: %+v", bars)
+	}
+
+	averages, _ := readChartAverages(t, restored.Body.String())
+	if len(averages) != 1 || len(averages[0].Values) != 5 || averages[0].Values[4] != 105 {
+		t.Fatalf("closing-price SMA was not restored: %+v", averages)
+	}
+}
+
+func TestChartsAdjustedAveragesUseEarlierCloses(t *testing.T) {
+	chartMarketFixture(t)
+
+	server := newEmptyTestServer(t)
+
+	path := "/charts/plot?symbol=AAPL&range=5D&price=adjusted&sma=2,3,200"
+	response := requestServer(t, server, path)
+	requireResponse(t, response)
+
+	averages, data := readChartAverages(t, response.Body.String())
+
+	if len(averages) != 3 || averages[0].Offset != 0 || len(averages[0].Values) != 5 || averages[0].Values[0] != 83.5 ||
+		averages[1].Offset != 0 || len(averages[1].Values) != 5 || math.Abs(averages[1].Values[0]-245.0/3) > 1e-9 ||
+		averages[2].Period != 200 || len(averages[2].Values) != 0 {
+		t.Fatalf("unexpected adjusted averages: %+v", averages)
+	}
+
+	reloadURL := response.Header().Get("Hx-Replace-Url")
+	if reloadURL == "" {
+		t.Fatal("chart fragment did not save the active URL")
+	}
+
+	reloaded := requestServer(t, server, reloadURL)
+	requireResponse(t, reloaded, `data-chart-averages>`+data+`</script>`)
 }
 
 func TestChartsWithNoMarketDatabase(t *testing.T) {
@@ -166,11 +225,32 @@ func TestChartsWithNoMarketDatabase(t *testing.T) {
 
 	server := newEmptyTestServer(t)
 	page := requestServer(t, server, "/charts")
-	requireResponse(t, page, "Set up the market database")
+	requireResponse(t, page, "Choose a stock or currency pair.")
+
+	if strings.Contains(page.Body.String(), "data-chart-points") {
+		t.Fatal("empty chart displayed data without a selected symbol")
+	}
+
+	stock := requestServer(t, server, "/charts?symbol=AAPL")
+	requireResponse(t, stock, "Set up the market database")
 
 	if _, err := os.Stat(filepath.Join(root, "market.db")); !os.IsNotExist(err) {
 		t.Fatalf("missing market database was touched: %v", err)
 	}
+}
+
+func readChartAverages(t *testing.T, html string) ([]chart.MovingAverage, string) {
+	t.Helper()
+
+	_, data, _ := strings.Cut(html, "data-chart-averages>")
+	data, _, _ = strings.Cut(data, "</script>")
+
+	var averages []chart.MovingAverage
+	if err := json.Unmarshal([]byte(data), &averages); err != nil {
+		t.Fatal(err)
+	}
+
+	return averages, data
 }
 
 func TestChartsReadLocalReferenceRates(t *testing.T) {

@@ -2,6 +2,7 @@ package yahoo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -256,6 +257,32 @@ func TestParseYahooResponseRejectsInvalidData(t *testing.T) {
 				"MSFT", []byte(test.raw), from, from,
 			); err == nil {
 				t.Fatal("expected validation error")
+			}
+		})
+	}
+}
+
+func TestMissingYahooCloseIdentifiesFinalTargetObservation(t *testing.T) {
+	from := mustDate(t, "2026-12-02")
+	target := from.AddDate(0, 0, 1)
+	raw := yahooFixture([]int64{from.Add(14 * time.Hour).Unix(), target.Add(14 * time.Hour).Unix()})
+
+	for _, test := range []struct {
+		name     string
+		closes   string
+		date     time.Time
+		atTarget bool
+	}{
+		{name: "historical hole", closes: "[null, 27]", date: from},
+		{name: "latest close missing", closes: "[26, null]", date: target, atTarget: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			body := strings.Replace(raw, `"close": [26,27]`, `"close": `+test.closes, 1)
+			_, err := parseYahooResponse("MSFT", []byte(body), from, target)
+
+			missing, ok := errors.AsType[*MissingCloseError](err)
+			if !ok || missing.AtTarget != test.atTarget || !missing.Date.Equal(test.date.Add(14*time.Hour)) {
+				t.Fatalf("unexpected error for %s: %#v", test.name, err)
 			}
 		})
 	}

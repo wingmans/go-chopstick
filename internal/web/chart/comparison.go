@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 )
 
 // ComparisonPoint holds the two values observed on the same ISO date.
@@ -23,7 +24,8 @@ type comparisonReadout struct {
 }
 
 // Compare rebases two aligned series to 100 on their first date. Points must
-// have positive finite values and be in increasing date order.
+// have positive finite values and be in increasing date order. Average
+// overlays are aligned with the points and use the primary series' units.
 func (r *Renderer) Compare(w io.Writer, points []ComparisonPoint, primary, reference string, opts Options) error {
 	if len(points) == 0 {
 		return r.Empty(w, "", opts.Ranges...)
@@ -43,11 +45,26 @@ func (r *Renderer) Compare(w io.Writer, points []ComparisonPoint, primary, refer
 	}
 
 	latest := indexed[len(indexed)-1]
+	opts.Averages = indexAverages(opts.Averages, base.Primary)
 
 	return r.render(w, plot{Mode: "comparison", Options: opts, Comparison: comparisonReadout{
 		Date: latest.Date, BaseDate: base.Date, PrimaryLabel: primary, ReferenceLabel: reference,
 		PrimaryReturn: comparisonPercent(latest.Primary), ReferenceReturn: comparisonPercent(latest.Reference),
 	}}, indexed)
+}
+
+func indexAverages(averages []MovingAverage, base float64) []MovingAverage {
+	indexed := slices.Clone(averages)
+	for i, average := range indexed {
+		values := slices.Clone(average.Values)
+		for j, value := range values {
+			values[j] = 100 * (value / base)
+		}
+
+		indexed[i].Values = values
+	}
+
+	return indexed
 }
 
 func positiveFinite(value float64) bool {

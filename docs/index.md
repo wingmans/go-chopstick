@@ -147,9 +147,10 @@ Use `Ctrl-C` to stop each foreground service.
 
 ## Charts
 
-In `chop-web`, select **Charts** in the sidebar. Search the local
-`market.db` by ticker or company name, then select a range and choose
-**Close**, **Adjusted close**, or **Candles**. Candles shows available OHLCV
+In `chop-web`, select **Charts** in the sidebar. Choose a stock or currency
+pair to populate the chart. Search the local `market.db` by ticker or
+company name, then select a range and choose **Close**, **Adjusted close**,
+or **Candles**. Candles shows available OHLCV
 and draws volume below the price plot. Sessions with open and close prices
 but missing highs or lows use a left tick for the open and a right tick for
 the close. Hover over a dividend or split marker for its details. The header
@@ -162,18 +163,19 @@ Enter a ticker in **Compare** to plot it alongside the selected stock.
 Any benchmark with daily prices in `market.db` can be used by ticker. Both
 series start at 100 on the first shared trading date in the selected
 range. Hover to see each return since that date. Choose **Adjusted close**
-to use adjusted prices for both series. **Clear comparison** returns to
-one series, and **Candles** switches to the selected stock's candles.
+to use adjusted prices for both series. Comparisons use lines.
+**Clear comparison** returns to one series and restores **Candles** if
+that was the prior view.
 
-On a single-stock chart, click **Apply** under **Moving averages** to plot
-the prefilled 20-, 50-, and 200-session averages. You can enter up to four
-comma-separated periods. Periods count stored trading sessions. The
-chart uses earlier closes when available and displays a value once the
-full period is available. **Adjusted close** uses adjusted prices for the
-averages. Use **Hide averages** and **Show averages** to toggle the
-lines while keeping their periods. Changing the range or reloading the
-page keeps the selected averages. **Apply** plots the entered periods.
-Apply an empty field to clear them.
+Click **Apply** under **Moving averages** to plot the prefilled 20-, 50-,
+and 200-session averages. You can enter up to four comma-separated
+periods. Periods count stored trading sessions. The chart uses earlier
+closes when available and displays a value once the full period is
+available. **Adjusted close** uses adjusted prices for the averages.
+When comparing, the primary stock's averages use the same baseline as
+its indexed price line. **Hide averages** and **Show averages** keep
+the periods while toggling the lines. Changing the range or reloading
+the page keeps the selected averages. Apply an empty field to clear them.
 
 Use **+** and **−** to zoom within the selected range, then drag the plot
 sideways to pan. Hold Alt (Option on Mac) while scrolling over the plot to

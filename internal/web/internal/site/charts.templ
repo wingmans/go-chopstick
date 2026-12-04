@@ -3,6 +3,7 @@ package site
 import (
 	"context"
 	"net/url"
+	"slices"
 
 	"wingman.com/chopstick/internal/web/chart"
 )
@@ -26,7 +27,8 @@ templ chartsBody(ctx context.Context, view chartView, search chartSearch, pairs 
 			</form>
 			if len(pairs) > 0 {
 				<form method="get" action={ chartsRoute }>
-					<select name="symbol" aria-label="Currency pair">
+					<select name="symbol" aria-label="Currency pair" required>
+						<option value="" disabled selected?={ !slices.Contains(pairs, view.Symbol) }>Choose a currency pair</option>
 						for _, pair := range pairs {
 							<option value={ pair } selected?={ view.Symbol == pair }>{ pair }</option>
 						}
@@ -85,6 +87,9 @@ templ chartPanel(ctx context.Context, view chartView) {
 				<input type="hidden" name="symbol" value={ view.Symbol }/>
 				<input type="hidden" name="range" value={ view.Window }/>
 				<input type="hidden" name="price" value={ view.Basis }/>
+				if view.ResumeCandles {
+					<input type="hidden" name="resume" value="candles"/>
+				}
 				if view.Averages != nil {
 					<input type="hidden" name="sma" value={ *view.Averages }/>
 				}
