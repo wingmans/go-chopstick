@@ -9,10 +9,11 @@ import (
 	"net/http"
 	"time"
 
-	news "wingman.com/chopstick/internal/edgar/news/store"
+	newsstore "wingman.com/chopstick/internal/edgar/news/store"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/transport"
-	"wingman.com/chopstick/internal/web/internal/site"
+	"wingman.com/chopstick/internal/web/site"
+	"wingman.com/chopstick/internal/web/site/news"
 )
 
 // Run serves the provisioned SQLite views and local filing artifacts.
@@ -23,21 +24,25 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 	}
 	defer func() { _ = unlock() }()
 
-	store, err := news.OpenReadOnly(ctx, cfg.NewsDB)
+	store, err := newsstore.OpenReadOnly(ctx, cfg.NewsDB)
 	if err != nil {
 		return fmt.Errorf("open news database %s: %w", cfg.NewsDB, err)
 	}
 	defer func() { _ = store.Close() }()
 
-	application, err := site.OpenConfiguredServer(ctx,
-		cfg.ParsedDirectory, cfg.AnalysisDB, cfg.OwnershipDB,
-		appdata.Path("sets"), cfg.SetName, logger)
+	newsPage := news.NewHandler(store, downloadRequester{address: cfg.CommandAddress}, logger)
+
+	application, err := site.Open(ctx, site.Config{
+		DataDir: appdata.Root(), ParsedDir: cfg.ParsedDirectory,
+		AnalysisDB: cfg.AnalysisDB, OwnershipDB: cfg.OwnershipDB,
+		SetDir: appdata.Path("sets"), SetName: cfg.SetName,
+	}, newsPage, logger)
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = application.Close() }()
 
-	application.MountNews(site.NewNewsServer(store, downloadRequester{address: cfg.CommandAddress}, logger))
 	server := &http.Server{
 		Addr: cfg.HTTPAddress, Handler: application, ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -72,7 +77,7 @@ type downloadRequester struct {
 	address string
 }
 
-func (r downloadRequester) RequestDownload(ctx context.Context, item news.Item) error {
+func (r downloadRequester) RequestDownload(ctx context.Context, item newsstore.Item) error {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 

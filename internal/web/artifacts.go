@@ -3,7 +3,7 @@ package web
 import (
 	"net/http"
 
-	"wingman.com/chopstick/internal/web/internal/site/artifactviewer"
+	"wingman.com/chopstick/internal/web/site/artifactviewer"
 )
 
 // ArtifactHandler serves an extracted filing bundle for the operator CLI.

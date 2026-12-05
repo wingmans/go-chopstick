@@ -33,9 +33,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.companyInsiderTransactionsStmt, err = db.PrepareContext(ctx, companyInsiderTransactions); err != nil {
 		return nil, fmt.Errorf("error preparing query CompanyInsiderTransactions: %w", err)
 	}
-	if q.companyInstitutionalStmt, err = db.PrepareContext(ctx, companyInstitutional); err != nil {
-		return nil, fmt.Errorf("error preparing query CompanyInstitutional: %w", err)
-	}
 	if q.deleteBeneficialOwnershipNarrativesStmt, err = db.PrepareContext(ctx, deleteBeneficialOwnershipNarratives); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteBeneficialOwnershipNarratives: %w", err)
 	}
@@ -150,11 +147,6 @@ func (q *Queries) Close() error {
 	if q.companyInsiderTransactionsStmt != nil {
 		if cerr := q.companyInsiderTransactionsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing companyInsiderTransactionsStmt: %w", cerr)
-		}
-	}
-	if q.companyInstitutionalStmt != nil {
-		if cerr := q.companyInstitutionalStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing companyInstitutionalStmt: %w", cerr)
 		}
 	}
 	if q.deleteBeneficialOwnershipNarrativesStmt != nil {
@@ -359,7 +351,6 @@ type Queries struct {
 	companyBeneficialStmt                   *sql.Stmt
 	companyInsiderHoldingsStmt              *sql.Stmt
 	companyInsiderTransactionsStmt          *sql.Stmt
-	companyInstitutionalStmt                *sql.Stmt
 	deleteBeneficialOwnershipNarrativesStmt *sql.Stmt
 	deleteBeneficialOwnershipReportsStmt    *sql.Stmt
 	deleteInsiderHoldingsStmt               *sql.Stmt
@@ -401,7 +392,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		companyBeneficialStmt:                   q.companyBeneficialStmt,
 		companyInsiderHoldingsStmt:              q.companyInsiderHoldingsStmt,
 		companyInsiderTransactionsStmt:          q.companyInsiderTransactionsStmt,
-		companyInstitutionalStmt:                q.companyInstitutionalStmt,
 		deleteBeneficialOwnershipNarrativesStmt: q.deleteBeneficialOwnershipNarrativesStmt,
 		deleteBeneficialOwnershipReportsStmt:    q.deleteBeneficialOwnershipReportsStmt,
 		deleteInsiderHoldingsStmt:               q.deleteInsiderHoldingsStmt,

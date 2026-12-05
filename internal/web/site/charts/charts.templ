@@ -1,0 +1,135 @@
+package charts
+
+import (
+	"context"
+	"net/url"
+	"slices"
+
+	"wingman.com/chopstick/internal/web/chart"
+	"wingman.com/chopstick/internal/web/ui"
+)
+
+templ page(ctx context.Context, view pageView, search searchResults, pairs []string) {
+	@ui.IndexPage(ui.Page{
+		Title: "Charts · Chopstick", ActivePath: ui.ChartsPath, UseHTMX: true,
+		ComponentCSS: chart.Stylesheet,
+	}, workspace(ctx, view, search, pairs))
+}
+
+templ workspace(ctx context.Context, view pageView, search searchResults, pairs []string) {
+	@ui.Workspace("", "charts-workspace") {
+		@ui.ModuleHeader() {
+			<strong>Charts</strong>
+			<form class="filter-form" role="search" method="get" action={ ui.ChartsPath }>
+				<input type="hidden" name="symbol" value={ view.Symbol }/>
+				<input
+					type="search"
+					name="q"
+					value={ search.Query }
+					aria-label="Symbol or company"
+					placeholder="Symbol or company"
+					required
+				/>
+				@ui.SearchButton("Search")
+			</form>
+			if len(pairs) > 0 {
+				<form class="filter-form" method="get" action={ ui.ChartsPath }>
+					<select name="symbol" aria-label="Currency pair" required>
+						<option value="" disabled selected?={ !slices.Contains(pairs, view.Symbol) }>Choose a currency pair</option>
+						for _, pair := range pairs {
+							<option value={ pair } selected?={ view.Symbol == pair }>{ pair }</option>
+						}
+					</select>
+					<button type="submit">Show forex</button>
+				</form>
+			}
+		}
+		<main class="module-content">
+			if search.Notice != "" {
+				<p role="status">{ search.Notice }</p>
+			}
+			if len(search.Matches) > 0 {
+				<nav class="trail" aria-label="Matching securities">
+					for _, match := range search.Matches {
+						<a href={ templ.URL(ui.ChartsPath + "?symbol=" + url.QueryEscape(match.Symbol)) }>
+							{ match.Symbol } · { match.Name }
+						</a>
+					}
+				</nav>
+			}
+			<section
+				id="chart-panel"
+				class="card"
+				aria-label="Price chart"
+				hx-target:inherited="#chart-panel"
+				hx-swap:inherited="innerHTML"
+				hx-sync:inherited="#chart-panel:replace"
+			>
+				@panel(ctx, view)
+			</section>
+		</main>
+		<script src={ chart.Script } defer></script>
+	}
+}
+
+templ panel(ctx context.Context, view pageView) {
+	if view.Quote != nil {
+		<div class="context">
+			<strong>{ view.Symbol } · { view.Quote.Close }</strong>
+			<span>
+				Stored close · <time datetime={ view.Quote.Date }>{ view.Quote.Date }</time>
+				if view.Quote.Change != "" {
+					· { view.Quote.Change }
+				}
+			</span>
+		</div>
+	}
+	if len(view.Bases) > 0 {
+		<div class="trail chart-series">
+			<nav aria-label="Price series">
+				for _, choice := range view.Bases {
+					if choice.Selected {
+						<span data-chip aria-current="true">{ choice.Label }</span>
+					} else {
+						<a href={ templ.URL(choice.Href) } hx-get={ choice.Fragment }>{ choice.Label }</a>
+					}
+				}
+			</nav>
+			<form class="filter-form" method="get" action={ ui.ChartsPath } hx-get={ plotRoute } aria-label="Compare tickers">
+				<input type="hidden" name="symbol" value={ view.Symbol }/>
+				<input type="hidden" name="range" value={ view.Window }/>
+				<input type="hidden" name="price" value={ view.Basis }/>
+				if view.ResumeCandles {
+					<input type="hidden" name="resume" value="candles"/>
+				}
+				if view.Averages != nil {
+					<input type="hidden" name="sma" value={ *view.Averages }/>
+				}
+				if view.HideAverages {
+					<input type="hidden" name="sma_hidden" value="1"/>
+				}
+				<div class="chart-compare-controls">
+					<input
+						type="text"
+						name="compare"
+						value={ view.Comparison }
+						aria-label="Comparison ticker"
+						placeholder="Ticker"
+						size="8"
+						autocapitalize="characters"
+						spellcheck="false"
+						required
+					/>
+					<button type="submit">Compare</button>
+				</div>
+				if view.Comparison != "" {
+					<a
+						href={ templ.URL(view.ClearComparison.Href) }
+						hx-get={ view.ClearComparison.Fragment }
+					>{ view.ClearComparison.Label }</a>
+				}
+			</form>
+		</div>
+	}
+	@view.Chart
+}

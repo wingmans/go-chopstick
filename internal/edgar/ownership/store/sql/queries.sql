@@ -226,23 +226,6 @@ WITH ranked AS (
     WHERE rank_number = 1
     ORDER BY form_family;
 
--- name: CompanyInstitutional :many
-SELECT
-        position.accession, filing.form_type, filing.filing_date,
-        filing.source_path, manager.cik, manager.name,
-        position.report_period, security.title, position.cusip,
-        position.reported_value, position.amount, position.amount_type,
-        position.put_call
-    FROM effective_institutional_positions position
-    JOIN ownership_filings filing ON filing.accession = position.accession
-    JOIN ownership_parties manager
-      ON manager.party_id = position.manager_party_id
-    JOIN ownership_securities security
-      ON security.security_id = position.security_id
-    WHERE security.issuer_party_id = ?
-    ORDER BY position.report_period DESC, manager.name, position.cusip
-    LIMIT 250;
-
 -- name: CompanyBeneficial :many
 SELECT
         report.accession, report.form_type, report.filing_date,

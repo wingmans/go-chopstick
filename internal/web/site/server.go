@@ -1,0 +1,80 @@
+// Package site assembles the local Chopstick web application.
+package site
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"path/filepath"
+
+	"wingman.com/chopstick/internal/constituents"
+	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
+	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
+	"wingman.com/chopstick/internal/web/site/news"
+)
+
+// Config selects the read models and company set served by the site.
+type Config struct {
+	DataDir     string
+	ParsedDir   string
+	AnalysisDB  string
+	OwnershipDB string
+	SetDir      string
+	SetName     string
+}
+
+// Server owns the router and read-only databases used by the site.
+type Server struct {
+	analysis  *filingstore.Store
+	ownership *ownershipstore.Store
+	logger    *slog.Logger
+	mux       *http.ServeMux
+}
+
+// Open assembles the local site from provisioned databases.
+func Open(ctx context.Context, cfg Config, newsPage *news.Handler, logger *slog.Logger) (*Server, error) {
+	var set constituents.Set
+
+	if cfg.SetName != "" {
+		if filepath.Base(cfg.SetName) != cfg.SetName || filepath.Ext(cfg.SetName) != "" {
+			return nil, errors.New("constituent set must be a name, not a path")
+		}
+
+		loaded, err := constituents.LoadJSON(filepath.Join(cfg.SetDir, cfg.SetName+".json"))
+		if err != nil {
+			return nil, err
+		}
+
+		set = *loaded
+		set.Name = cfg.SetName
+	}
+
+	analysis, err := filingstore.OpenReadOnly(ctx, cfg.AnalysisDB)
+	if err != nil {
+		return nil, err
+	}
+
+	server := &Server{analysis: analysis, logger: logger}
+	if cfg.OwnershipDB != "" {
+		server.ownership, err = ownershipstore.OpenReadOnly(ctx, cfg.OwnershipDB)
+		if err != nil {
+			_ = analysis.Close()
+
+			return nil, err
+		}
+	}
+
+	server.mux = server.routes(cfg, set, newsPage)
+
+	return server, nil
+}
+
+// Close releases the read-only databases.
+func (s *Server) Close() error {
+	if s.ownership == nil {
+		return s.analysis.Close()
+	}
+
+	return errors.Join(s.analysis.Close(), s.ownership.Close())
+}

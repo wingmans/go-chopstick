@@ -1,0 +1,126 @@
+package filings
+
+import (
+	"context"
+	"fmt"
+	templpkg "github.com/a-h/templ"
+	"wingman.com/chopstick/internal/web/ui"
+)
+
+templ DashboardPage(renderCtx context.Context, data DashboardView) {
+	@ui.IndexPage(data.Page, dashboardWorkspace(renderCtx, data))
+}
+
+templ dashboardWorkspace(renderCtx context.Context, data DashboardView) {
+	@ui.Workspace("workspace", "filings-dashboard") {
+		@ui.ModuleHeader() {
+			<strong>EDGAR / local filings</strong>
+			<form
+				class="filter-form"
+				id="search"
+				role="search"
+				method="get"
+				action="/"
+				hx-get="/"
+				hx-target="#dashboard"
+				hx-swap="outerHTML"
+				hx-sync="this:replace"
+				hx-push-url="true"
+			>
+				<input
+					id="query"
+					name="q"
+					value={ data.Query }
+					aria-label="Ticker, company, or CIK"
+					placeholder="Search ticker, company, or CIK"
+				/>
+				<select id="form-type" name="form_type" aria-label="Form type">
+					<option value="">All forms</option>
+					<option value="10-K" selected?={ data.FormType == "10-K" }>10-K</option>
+					<option value="10-Q" selected?={ data.FormType == "10-Q" }>10-Q</option>
+					<option value="8-K" selected?={ data.FormType == "8-K" }>8-K</option>
+				</select>
+				<input
+					id="year"
+					name="year"
+					value={ data.Year }
+					inputmode="numeric"
+					maxlength="4"
+					placeholder="Year"
+					aria-label="Filing year"
+				/>
+				@ui.SearchButton("Search")
+			</form>
+		}
+		<main class="module-content">
+			@DashboardResults(renderCtx, data)
+		</main>
+		<script type="module" src={ dashboardScriptPath }></script>
+	}
+}
+
+templ DashboardResults(renderCtx context.Context, data DashboardView) {
+	<div id="dashboard">
+		<div class="context" id="dataset-context">
+			<span>Local parsed filings</span>
+			<span id="set-context">
+				if data.SetName != "" {
+					Lookup set: { data.SetName } (as of { data.SetAsOf })
+				} else {
+					Ticker lookup unavailable; search by CIK
+				}
+			</span>
+		</div>
+		<nav class="trail" id="search-breadcrumb" aria-label="Search breadcrumb">
+			<strong>Search</strong>
+			<span id="search-breadcrumb-items"><span data-chip>All filings</span></span>
+		</nav>
+		<nav class="recent" id="recent-filings" aria-label="Recent filings">
+			<span>Recent filings</span><span id="recent-links"></span>
+			<button id="clear-recent" type="button">Clear</button>
+		</nav>
+		<section class="summary">
+			@ui.SummaryCard("Company", "company", valueOrAll(data.Company))
+			@ui.SummaryCard("CIK", "selected-cik", valueOrAll(data.CIK))
+			@ui.SummaryCard("Form", "selected-form", valueOrAll(data.FormType))
+			@ui.SummaryCard("Filings", "count", fmt.Sprint(data.FilingCount))
+			@ui.SummaryCard("Source", "", "Local")
+		</section>
+		<section class="panel">
+			@ui.DataTable(ui.TableOptions{BodyID: "filings"}, ui.TableColumns("Ticker", "Company", "Form", "Accession", "Filed", "Report period", "Status", "Facts")) {
+				if len(data.Filings) == 0 {
+					<tr>
+						<td colspan="8" class="empty">
+							if data.HasFilters {
+								No matching parsed filings found.
+							} else {
+								Enter a ticker, company, CIK, form, or year to search.
+							}
+						</td>
+					</tr>
+				}
+				for _, filing := range data.Filings {
+					<tr>
+						<td>{ ui.DashIfEmpty(filing.Ticker) }</td>
+						<td>
+							<a href={ templpkg.SafeURL("/companies/" + filing.CIK) }>
+								{ ui.DashIfEmpty(filing.Company) }
+							</a>
+						</td>
+						<td>
+							<a
+								data-ticker={ filing.Ticker }
+								href={ filingDetailURL(filing, data.ReturnTo) }
+							>{ filing.FormType }</a>
+						</td>
+						<td>{ filing.Accession }</td>
+						<td>{ filing.FilingDate }</td>
+						<td>{ filing.ReportDate }</td>
+						<td class={ statusClass(filing.Status) }>{ filing.Status }</td>
+						<td class="num">{ fmt.Sprint(filing.Facts) }</td>
+					</tr>
+				}
+			}
+		</section>
+	</div>
+}

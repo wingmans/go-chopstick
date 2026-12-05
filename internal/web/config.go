@@ -22,8 +22,7 @@ type Config struct {
 // Defaults resolves the web service's environment settings and local paths.
 func Defaults() Config {
 	return Config{
-		HTTPAddress: value("127.0.0.1:8083",
-			"EDGAR_HTTP_ADDRESS", "EDGAR_FILINGS_ADDRESS", "EDGAR_NEWS_ADDRESS"),
+		HTTPAddress:     value("127.0.0.1:8083", "EDGAR_HTTP_ADDRESS", "EDGAR_FILINGS_ADDRESS", "EDGAR_NEWS_ADDRESS"),
 		CommandAddress:  value(transport.DefaultAddress, "CHOP_COMMAND_ADDRESS"),
 		NewsDB:          appdata.Path("feed.db"),
 		AnalysisDB:      appdata.Path("analysis.db"),

@@ -2,38 +2,18 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 
 	"wingman.com/chopstick/internal/constituents"
 )
 
-// CompanyOwnership is the ownership information currently known for an
-// issuer. The slices are deliberately bounded for the local viewer.
+// CompanyOwnership contains the bounded beneficial and insider ownership
+// reports shown for an issuer.
 type CompanyOwnership struct {
-	Institutional       []InstitutionalCompanyPosition
 	Beneficial          []BeneficialCompanyReport
 	InsiderHoldings     []CompanyInsiderHolding
 	InsiderTransactions []CompanyInsiderTransaction
-}
-
-// InstitutionalCompanyPosition is an effective Form 13F position that has an
-// explicit security-to-issuer mapping from another ownership filing.
-type InstitutionalCompanyPosition struct {
-	Accession   string
-	FormType    string
-	FilingDate  string
-	SourceURL   string
-	ManagerCIK  string
-	ManagerName string
-	Period      string
-	Security    string
-	CUSIP       string
-	Value       string
-	Amount      string
-	AmountType  string
-	PutCall     string
 }
 
 // BeneficialCompanyReport is the latest Schedule 13D/G state for an owner and
@@ -85,7 +65,7 @@ type CompanyInsiderTransaction struct {
 	SharesAfter      string
 }
 
-// LoadCompanyOwnership returns ownership data tied to the supplied issuer CIK.
+// LoadCompanyOwnership returns beneficial and insider ownership for an issuer CIK.
 func (store *Store) LoadCompanyOwnership(ctx context.Context,
 	cik string,
 ) (CompanyOwnership, error) {
@@ -97,11 +77,6 @@ func (store *Store) LoadCompanyOwnership(ctx context.Context,
 	issuerID := "cik:" + normalized
 
 	var result CompanyOwnership
-
-	if result.Institutional, err = store.companyInstitutional(
-		ctx, issuerID); err != nil {
-		return CompanyOwnership{}, err
-	}
 
 	if result.Beneficial, err = store.companyBeneficial(
 		ctx, issuerID); err != nil {
@@ -116,34 +91,6 @@ func (store *Store) LoadCompanyOwnership(ctx context.Context,
 	if result.InsiderTransactions, err = store.companyInsiderTransactions(
 		ctx, issuerID); err != nil {
 		return CompanyOwnership{}, err
-	}
-
-	return result, nil
-}
-
-func (store *Store) companyInstitutional(ctx context.Context, issuerID string) ([]InstitutionalCompanyPosition, error) {
-	rows, err := store.queries.CompanyInstitutional(ctx, sql.NullString{String: issuerID, Valid: true})
-	if err != nil {
-		return nil, fmt.Errorf("read company institutional positions: %w", err)
-	}
-
-	result := make([]InstitutionalCompanyPosition, len(rows))
-	for i, row := range rows {
-		result[i] = InstitutionalCompanyPosition{
-			Accession:   row.Accession,
-			FormType:    row.FormType,
-			FilingDate:  row.FilingDate,
-			SourceURL:   filingSourceURL(row.SourcePath),
-			ManagerCIK:  row.CIK,
-			ManagerName: row.Name,
-			Period:      row.ReportPeriod,
-			Security:    row.Title,
-			CUSIP:       row.CUSIP,
-			Value:       row.ReportedValue,
-			Amount:      row.Amount,
-			AmountType:  row.AmountType,
-			PutCall:     row.PutCall,
-		}
 	}
 
 	return result, nil

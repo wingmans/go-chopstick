@@ -1,0 +1,25 @@
+package ui
+
+templ sidebar(activePath string) {
+	<aside class="module-sidebar" aria-label="Web modules">
+		<div class="module-sidebar-heading">
+			<strong>Applications</strong>
+			<span>Select a local view</span>
+		</div>
+		<nav>
+			for _, module := range moduleLinks() {
+				<a
+					class="module-link"
+					href={ templ.URL(module.path) }
+					if module.path == activePath {
+						aria-current="page"
+					}
+				>
+					<span>{ module.label }</span>
+					<small>{ module.description }</small>
+				</a>
+			}
+		</nav>
+	</aside>
+}
+

@@ -1,0 +1,33 @@
+package status
+
+import "wingman.com/chopstick/internal/web/ui"
+
+templ page(newsAvailable bool) {
+	@ui.IndexPage(ui.Page{Title: "EDGAR status", ActivePath: ui.StatusPath}, workspace(newsAvailable))
+}
+
+templ workspace(newsAvailable bool) {
+	@ui.Workspace("workspace", "") {
+		@ui.ModuleHeader() {
+			<strong>EDGAR / status</strong>
+		}
+		<main class="module-content">
+			<section class="heading">
+				<h1>Operational status</h1>
+				<div class="subtitle">Local web application modules</div>
+			</section>
+			<section class="panel">
+				<div class="panel-heading"><h2>Web</h2></div>
+				<p>Filings and ownership are available.</p>
+				<p>
+					News is
+					if newsAvailable {
+						available.
+					} else {
+						not configured.
+					}
+				</p>
+			</section>
+		</main>
+	}
+}

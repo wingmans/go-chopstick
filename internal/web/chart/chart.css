@@ -165,14 +165,25 @@ price-chart {
   content: "";
 }
 
-.price-chart-comparison > :last-child dt::before {
+.price-chart-comparison> :last-child dt::before {
   border-top: 2px dashed var(--price-chart-reference);
 }
 
-.price-chart-averages > :nth-child(1) dt::before { border-color: var(--price-chart-average-1); }
-.price-chart-averages > :nth-child(2) dt::before { border-color: var(--price-chart-average-2); }
-.price-chart-averages > :nth-child(3) dt::before { border-color: var(--price-chart-average-3); }
-.price-chart-averages > :nth-child(4) dt::before { border-color: var(--price-chart-average-4); }
+.price-chart-averages> :nth-child(1) dt::before {
+  border-color: var(--price-chart-average-1);
+}
+
+.price-chart-averages> :nth-child(2) dt::before {
+  border-color: var(--price-chart-average-2);
+}
+
+.price-chart-averages> :nth-child(3) dt::before {
+  border-color: var(--price-chart-average-3);
+}
+
+.price-chart-averages> :nth-child(4) dt::before {
+  border-color: var(--price-chart-average-4);
+}
 
 price-chart canvas {
   display: block;

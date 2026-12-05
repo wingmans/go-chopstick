@@ -1,0 +1,244 @@
+package ownership
+
+import (
+	"context"
+	"fmt"
+	templpkg "github.com/a-h/templ"
+	"wingman.com/chopstick/internal/web/site/artifactviewer"
+	"wingman.com/chopstick/internal/web/ui"
+)
+
+templ DirectoryPage(renderCtx context.Context, data DirectoryView) {
+	@ui.IndexPage(data.Page, directoryWorkspace(renderCtx, data))
+}
+
+templ directoryWorkspace(renderCtx context.Context, data DirectoryView) {
+	@ui.Workspace("workspace", "ownership-workspace") {
+		@ui.ModuleHeader() {
+			<strong>Company ownership</strong>
+			if data.SetName != "" {
+				<form class="filter-form" method="get" action="/ownership">
+					<input
+						name="q"
+						value={ data.Query }
+						placeholder="Search ticker, company, or CIK"
+					/>@ui.SearchButton("Search")
+				</form>
+			}
+		}
+		<main>
+			<section class="heading">
+				<h1>Company ownership</h1>
+				if data.SetName != "" {
+					<div class="subtitle">{ data.SetName } company directory · set as of { data.SetAsOf }</div>
+				} else {
+					<div class="subtitle">Choose the companies shown in this directory.</div>
+				}
+			</section>
+			if data.SetName == "" {
+				<section class="notice">
+					Start <code>edgar serve</code> with
+					<code>--set sp500</code> or <code>--set us-gaap</code>.
+				</section>
+			} else {
+				if !data.Available {
+					<section class="notice warning">
+						The ownership database is not available.
+						Run <code>chop ownership backfill</code> or pass
+						<code>--ownership-db</code> to use
+						another dataui.
+					</section>
+				}
+				<section class="panel">
+					<div class="panel-heading">
+						<h2>Companies</h2>
+						<span class="muted">{ fmt.Sprint(len(data.Members)) } shown</span>
+					</div>
+					<div class="table-wrap">
+						@ui.DataTable(ui.TableOptions{}, ui.TableColumns("Ticker", "Company", "CIK")) {
+							if len(data.Members) == 0 {
+								<tr><td class="empty" colspan="3">No companies match.</td></tr>
+							}
+							for _, member := range data.Members {
+								<tr>
+									<td>
+										<a href={ templpkg.SafeURL("/ownership/companies/" + member.CIK) }>
+											{ member.Ticker }
+										</a>
+									</td>
+									<td>{ member.Name }</td>
+									<td>{ member.CIK }</td>
+								</tr>
+							}
+						}
+					</div>
+				</section>
+			}
+		</main>
+	}
+}
+
+templ CompanyPage(renderCtx context.Context, data CompanyView) {
+	@ui.IndexPage(data.Page, companyWorkspace(renderCtx, data))
+}
+
+templ companyWorkspace(renderCtx context.Context, data CompanyView) {
+	@ui.Workspace("workspace", "ownership-workspace") {
+		@ui.ModuleHeader() {
+			<a class="back" href="/ownership">← Company ownership</a>
+			<a href={ templpkg.SafeURL("/companies/" + data.Member.CIK) }>Financial history</a>
+		}
+		<main>
+			<section class="heading">
+				<h1>{ data.Member.Ticker } - { data.Member.Name }</h1>
+				<div class="subtitle">CIK { data.Member.CIK }</div>
+			</section>
+			<section class="notice">
+				Reported ownership is not real-time. Automatic processing
+				covers Form 4 and structured Schedule 13D/G filings for this company set.
+			</section>
+			if !data.Available {
+				<section class="notice warning">
+					The ownership database is not available. Run the
+					<code>chop ownership backfill</code> or pass
+					<code>--ownership-db</code> to use another dataui.
+				</section>
+			} else {
+				<section class="ownership-section">
+					<div class="panel-heading">
+						<h2>Schedule 13D/G beneficial ownership</h2><span class="muted">latest reported state</span>
+					</div>
+					<div class="panel table-wrap">
+						@ui.DataTable(ui.TableOptions{}, ui.TableColumns("Owner", "Event date", "Security", "CUSIP", "Shares", "Percent", "Filing")) {
+							if len(data.Data.Beneficial) == 0 {
+								<tr><td class="empty" colspan="7">No mapped Schedule 13D/G reports.</td></tr>
+							}
+							for _, item := range data.Data.Beneficial {
+								<tr>
+									<td>{ item.OwnerName }</td>
+									<td>{ item.EventDate }</td>
+									<td>{ item.Security }</td>
+									<td>{ item.CUSIP }</td>
+									<td class="num">{ item.Shares }</td>
+									<td class="num">{ item.Percentage }</td>
+									<td>
+										@ownershipFilingLink(renderCtx, data.Member.CIK, item.SourceURL, item.FormType,
+											item.Accession, item.FilingDate)
+									</td>
+								</tr>
+							}
+						}
+					</div>
+				</section>
+				<section class="ownership-section">
+					<div class="panel-heading">
+						<h2>Insider holdings</h2>
+						<span class="muted">latest reported state</span>
+					</div>
+					<div class="panel table-wrap">
+						@ui.DataTable(ui.TableOptions{}, ui.TableColumns("Owner", "As of", "Security", "Amount", "Ownership", "Filing")) {
+							if len(data.Data.InsiderHoldings) == 0 {
+								<tr><td class="empty" colspan="6">No insider holdings.</td></tr>
+							}
+							for _, item := range data.Data.InsiderHoldings {
+								<tr>
+									<td>{ item.OwnerName }</td>
+									<td>{ item.AsOfDate }</td>
+									<td>
+										{ item.Security }
+										if item.Derivative {
+											(derivative)
+										}
+									</td>
+									<td class="num">{ item.Amount }</td>
+									<td>{ item.DirectOrIndirect }</td>
+									<td>
+										@ownershipFilingLink(renderCtx, data.Member.CIK, item.SourceURL, item.FormType,
+											item.Accession, item.FilingDate)
+									</td>
+								</tr>
+							}
+						}
+					</div>
+				</section>
+				<section class="ownership-section">
+					<div class="panel-heading">
+						<h2>Recent insider transactions</h2>
+						<span class="muted">up to 100 rows</span>
+					</div>
+					<div class="panel table-wrap">
+						@ui.DataTable(ui.TableOptions{}, ui.TableColumns("Owner", "Date", "Security", "Code", "A/D", "Amount", "Price", "After", "Filing")) {
+							if len(data.Data.InsiderTransactions) == 0 {
+								<tr><td class="empty" colspan="9">No insider transactions.</td></tr>
+							}
+							for _, item := range data.Data.InsiderTransactions {
+								<tr>
+									<td>{ item.OwnerName }</td>
+									<td>{ item.TransactionDate }</td>
+									<td>{ item.Security }</td>
+									<td>{ item.Code }</td>
+									<td>{ item.AcquiredDisposed }</td>
+									<td class="num">{ item.Amount }</td>
+									<td class="num">{ item.Price }</td>
+									<td class="num">{ item.SharesAfter }</td>
+									<td>
+										@ownershipFilingLink(renderCtx, data.Member.CIK, item.SourceURL, item.FormType,
+											item.Accession, item.FilingDate)
+									</td>
+								</tr>
+							}
+						}
+					</div>
+				</section>
+				<section class="ownership-section">
+					<div class="panel-heading">
+						<h2>Import coverage</h2>
+						<span class="muted">latest interval by family</span>
+					</div>
+					<div class="panel table-wrap">
+						@ui.DataTable(ui.TableOptions{}, ui.TableColumns("Family", "From", "Through", "Status", "Processed", "Failed", "Unsupported")) {
+							if len(data.Coverage) == 0 {
+								<tr><td class="empty" colspan="7">No completion run has recorded coverage yet.</td></tr>
+							}
+							for _, item := range data.Coverage {
+								<tr>
+									<td>{ item.Family }</td>
+									<td>{ item.FromDate }</td>
+									<td>{ item.ThroughDate }</td>
+									<td>{ item.Status }</td>
+									<td class="num">
+										{ fmt.Sprint(item.Processed) } /
+										{ fmt.Sprint(item.Expected) }
+									</td>
+									<td class="num">{ fmt.Sprint(item.Failed) }</td>
+									<td class="num">{ fmt.Sprint(item.Unsupported) }</td>
+								</tr>
+							}
+						}
+					</div>
+				</section>
+			}
+		</main>
+	}
+}
+
+templ ownershipFilingLink(renderCtx context.Context, cik string, sourceURL string, formType string,
+	accession string, filingDate string) {
+	if sourceURL != "" {
+		<a
+			href={ templpkg.SafeURL(sourceURL) }
+			target="_blank"
+			rel="noopener"
+			title="Open the filing on SEC.gov"
+		>{ formType } { ui.ShortAccession(accession) }</a>
+	} else {
+		{ formType } { ui.ShortAccession(accession) }
+	}
+	<a
+		class="viewer-button"
+		href={ templpkg.SafeURL(artifactviewer.URL(cik, accession)) }
+		target="_blank"
+		rel="noopener"
+	>Viewer</a>
+	<span class="source">filed { filingDate }</span>
+}
