@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "entities": [
+    {
+      "id": "alphabet",
+      "name": "Alphabet Inc.",
+      "source": "https://lei.bloomberg.com/leis/view/5493006MHB84DD0ZWV18",
+      "lei": "5493006MHB84DD0ZWV18"
+    },
+    {
+      "id": "tsmc",
+      "name": "Taiwan Semiconductor Manufacturing Company Limited",
+      "source": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/tsm-20251231.htm"
+    },
+    {
+      "id": "magnum",
+      "name": "The Magnum Ice Cream Company N.V.",
+      "source": "https://www.sec.gov/Archives/edgar/data/2071668/000110465926029805/micc-20251231x20f.htm"
+    },
+    {
+      "id": "nestle",
+      "name": "Nestlé S.A.",
+      "source": "https://www.six-group.com/en/market-data/shares/share-explorer/share-details.CH0038863350CHF4.html"
+    }
+  ],
+  "securities": [
+    {
+      "id": "alphabet-a",
+      "isin": "US02079K3059",
+      "kind": "common stock",
+      "first_seen": "2026-12-04",
+      "source": "https://www.sec.gov/comments/s7-2024-05/s7202405-532555-1528522.pdf#page=16",
+      "cusip": "02079K305",
+      "figi": "BBG000BQ2C28",
+      "share_class": "Class A"
+    },
+    {
+      "id": "alphabet-c",
+      "isin": "US02079K1079",
+      "kind": "common stock",
+      "first_seen": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/24238/000003540226003406/xslFormNPORT-P_X01/primary_doc.xml",
+      "cusip": "02079K107",
+      "share_class": "Class C"
+    },
+    {
+      "id": "tsmc-ordinary",
+      "isin": "TW0002330008",
+      "kind": "ordinary shares",
+      "first_seen": "1994-09-05",
+      "source": "https://isin.twse.com.tw/isin/e_C_public.jsp?strMode=2"
+    },
+    {
+      "id": "tsmc-ads",
+      "isin": "US8740391003",
+      "kind": "American depositary shares",
+      "first_seen": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/tsm-20251231.htm",
+      "cusip": "874039100",
+      "underlying": {
+        "security_id": "tsmc-ordinary",
+        "underlying_units": 5,
+        "depositary_units": 1,
+        "source": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/exhibit21.htm"
+      }
+    },
+    {
+      "id": "magnum-ordinary",
+      "isin": "NL0015002MS2",
+      "kind": "ordinary shares",
+      "first_seen": "2025-12-06",
+      "source": "https://www.sec.gov/Archives/edgar/data/2071668/000117184325007832/f6k_120925.htm"
+    },
+    {
+      "id": "nestle-ordinary",
+      "isin": "CH0038863350",
+      "kind": "ordinary shares",
+      "first_seen": "2026-12-04",
+      "source": "https://www.six-group.com/en/market-data/shares/share-explorer/share-details.CH0038863350CHF4.html"
+    }
+  ],
+  "listings": [
+    {
+      "id": "googl-xnas",
+      "security_id": "alphabet-a",
+      "ticker": "GOOGL",
+      "mic": "XNAS",
+      "from": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
+    },
+    {
+      "id": "goog-xnas",
+      "security_id": "alphabet-c",
+      "ticker": "GOOG",
+      "mic": "XNAS",
+      "from": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
+    },
+    {
+      "id": "2330-xtai",
+      "security_id": "tsmc-ordinary",
+      "ticker": "2330",
+      "mic": "XTAI",
+      "from": "1994-09-05",
+      "source": "https://isin.twse.com.tw/isin/e_C_public.jsp?strMode=2"
+    },
+    {
+      "id": "tsm-xnys",
+      "security_id": "tsmc-ads",
+      "ticker": "TSM",
+      "mic": "XNYS",
+      "from": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/exhibit21.htm"
+    },
+    {
+      "id": "micc-xams",
+      "security_id": "magnum-ordinary",
+      "ticker": "MICC",
+      "mic": "XAMS",
+      "from": "2025-12-08",
+      "source": "https://www.sec.gov/Archives/edgar/data/2071668/000117184325007787/f6k_120825.htm"
+    },
+    {
+      "id": "micc-xlon",
+      "security_id": "magnum-ordinary",
+      "ticker": "MICC",
+      "mic": "XLON",
+      "from": "2025-12-08",
+      "source": "https://www.sec.gov/Archives/edgar/data/2071668/000117184325007787/f6k_120825.htm"
+    },
+    {
+      "id": "micc-xnys",
+      "security_id": "magnum-ordinary",
+      "ticker": "MICC",
+      "mic": "XNYS",
+      "from": "2025-12-08",
+      "source": "https://www.sec.gov/Archives/edgar/data/2071668/000117184325007787/f6k_120825.htm"
+    },
+    {
+      "id": "nesn-xswx",
+      "security_id": "nestle-ordinary",
+      "ticker": "NESN",
+      "mic": "XSWX",
+      "from": "2026-12-04",
+      "source": "https://www.six-group.com/en/market-data/shares/share-explorer/share-details.CH0038863350CHF4.html"
+    }
+  ],
+  "associations": [
+    {
+      "id": "alphabet-a-issuer",
+      "security_id": "alphabet-a",
+      "entity_id": "alphabet",
+      "role": "issuer",
+      "status": "confirmed",
+      "from": "2026-12-04",
+      "verified_on": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+      "cik": "0001652044"
+    },
+    {
+      "id": "alphabet-c-issuer",
+      "security_id": "alphabet-c",
+      "entity_id": "alphabet",
+      "role": "issuer",
+      "status": "confirmed",
+      "from": "2026-12-04",
+      "verified_on": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+      "cik": "0001652044"
+    },
+    {
+      "id": "tsmc-ordinary-issuer",
+      "security_id": "tsmc-ordinary",
+      "entity_id": "tsmc",
+      "role": "issuer",
+      "status": "confirmed",
+      "from": "2026-12-04",
+      "verified_on": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/tsm-20251231.htm",
+      "cik": "0001046179"
+    },
+    {
+      "id": "tsmc-ads-operating",
+      "security_id": "tsmc-ads",
+      "entity_id": "tsmc",
+      "role": "operating_issuer",
+      "status": "confirmed",
+      "from": "2026-12-04",
+      "verified_on": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/exhibit21.htm",
+      "cik": "0001046179"
+    },
+    {
+      "id": "magnum-ordinary-issuer",
+      "security_id": "magnum-ordinary",
+      "entity_id": "magnum",
+      "role": "issuer",
+      "status": "confirmed",
+      "from": "2025-12-06",
+      "verified_on": "2026-12-04",
+      "source": "https://www.sec.gov/Archives/edgar/data/2071668/000110465926029805/micc-20251231x20f.htm",
+      "cik": "0002071668"
+    },
+    {
+      "id": "nestle-ordinary-issuer",
+      "security_id": "nestle-ordinary",
+      "entity_id": "nestle",
+      "role": "issuer",
+      "status": "confirmed",
+      "from": "2026-12-04",
+      "verified_on": "2026-12-04",
+      "source": "https://www.six-group.com/en/market-data/shares/share-explorer/share-details.CH0038863350CHF4.html"
+    }
+  ]
+}

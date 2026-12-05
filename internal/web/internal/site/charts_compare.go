@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"sort"
 
+	chartpages "wingman.com/chopstick/internal/web/internal/site/templates/pages/charts"
+
 	"wingman.com/chopstick/internal/ingest/prices"
 	"wingman.com/chopstick/internal/web/chart"
 )
@@ -13,10 +15,10 @@ import (
 func (d chartPage) comparePrices(
 	ctx context.Context,
 	market *prices.HistoryReader,
-	view chartView,
+	view chartpages.View,
 	history []prices.DailyPrice,
 	options chart.Options,
-) (chartView, int) {
+) (chartpages.View, int) {
 	reference, err := market.DailyPrices(ctx, view.Comparison, history[0].Date, history[len(history)-1].Date, 0)
 	if err != nil {
 		return d.marketFailure(ctx, view, err)

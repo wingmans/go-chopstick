@@ -34,11 +34,12 @@ func TestServerRendersHTMX(t *testing.T) {
 	fullPage := uitest.NewHarness(t, server).GetPage("/?q=MSFT").AssertStatus(http.StatusOK).Lint(cfg)
 
 	for _, test := range []struct {
-		name, target string
-		fullPage     bool
+		name, target, marker string
+		fullPage             bool
 	}{
-		{"dashboard", "div#dashboard", false},
-		{"body", "body", true},
+		{"dashboard", "div#dashboard", `id="dashboard"`, false},
+		{"workspace", "workspace", `<section id="workspace" class="workspace">`, false},
+		{"body", "body", `class="dashboard-page"`, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			record := httptest.NewRecorder()
@@ -50,7 +51,7 @@ func TestServerRendersHTMX(t *testing.T) {
 			page := uitest.ParsePage(t, record.Code, record.Header(), record.Body.String()).Lint(cfg)
 
 			if test.fullPage {
-				requireResponse(t, record, "<!doctype html>", "class=\"dashboard-page\"")
+				requireResponse(t, record, "<!doctype html>", test.marker)
 
 				return
 			}
@@ -59,7 +60,7 @@ func TestServerRendersHTMX(t *testing.T) {
 				t.Fatalf("unexpected dashboard fragment: status=%d body=%s", record.Code, record.Body.String())
 			}
 
-			requireResponse(t, record, "id=\"dashboard\"", "0001193125-26-027207")
+			requireResponse(t, record, test.marker, "0001193125-26-027207")
 			page.AssertOOBTargetsExistOnFullPage(fullPage)
 		})
 	}

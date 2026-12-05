@@ -19,14 +19,19 @@ templ Sidebar(renderCtx context.Context, activeSection string) {
 				activeSection)
 			@sidebarLink(renderCtx, "charts", "Charts", "Stored stock prices and exchange rates",
 				"/charts", activeSection)
+			@sidebarLink(renderCtx, "register", "Register", "Securities and issuer identifiers",
+				"/register", activeSection)
 		</nav>
 	</aside>
 }
 
 templ sidebarLink(renderCtx context.Context, section string, label string, description string, href string,
 	activeSection string) {
-	<a class={ sidebarLinkClass(section, activeSection) }
-		href={ href } aria-current={ ariaCurrent(section, activeSection) }>
+	<a
+		class={ sidebarLinkClass(section, activeSection) }
+		href={ href }
+		aria-current={ ariaCurrent(section, activeSection) }
+	>
 		<span>{ label }</span>
 		<small>{ description }</small>
 	</a>

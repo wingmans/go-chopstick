@@ -20,7 +20,7 @@ import (
 	filingstore "wingman.com/chopstick/internal/web/internal/site/store"
 )
 
-//go:embed static/assets/* static/css/* static/script/*
+//go:embed static/assets/* static/script/*
 var staticFiles embed.FS
 
 type Server struct {

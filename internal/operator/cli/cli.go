@@ -17,6 +17,7 @@ type cli struct {
 	Artifacts artifactsCLI `cmd:"" group:"data"   help:"Inspect filing artifacts."`
 	Taxonomy  taxonomyCLI  `cmd:"" group:"data"   help:"Inspect taxonomy coverage."`
 	Prices    pricesCLI    `cmd:"" group:"market" help:"Manage Yahoo market prices."`
+	Register  registerCLI  `cmd:"" group:"market" help:"Manage the securities register."`
 	Forex     forexCLI     `cmd:"" group:"market" help:"Manage ECB exchange rates."`
 
 	Doctor   doctorCLI   `cmd:"" group:"operations" help:"Validate local dependencies."`
@@ -226,6 +227,7 @@ type setupCLI struct {
 
 	Market   bool    `help:"Initialize only the market database and batch directory." xor:"setup-target"`
 	Forex    bool    `help:"Initialize only the forex database."                      xor:"setup-target"`
+	Register bool    `help:"Initialize only the securities register."                 xor:"setup-target"`
 	Database *string `help:"SQLite database path for --market or --forex."            placeholder:"path"`
 	BatchDir string  `default:"${market_batch_dir}"                                   help:"Market CSV batch directory." placeholder:"path"`
 }

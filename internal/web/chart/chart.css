@@ -5,6 +5,20 @@ price-chart {
   --price-chart-average-2: #ae5b12;
   --price-chart-average-3: #7950a1;
   --price-chart-average-4: #bb3d68;
+  --price-chart-muted: #526775;
+  --price-chart-incomplete: #8ba5a4;
+  --price-chart-grid: #e2eae9;
+  --price-chart-no-open: #778e9a;
+  --price-chart-loss: #bf515a;
+  --price-chart-marker: #425d6b;
+  --price-chart-marker-text: #fff;
+  --price-chart-crosshair: #577577;
+  --price-chart-control-text: #334155;
+  --price-chart-control-muted: #64748b;
+  --price-chart-control-border: #cbd5e1;
+  --price-chart-control-highlight: #e2e8f0;
+  --price-chart-error: #a61b1b;
+
   display: block;
   min-width: 0;
   font-variant-numeric: tabular-nums;
@@ -28,12 +42,12 @@ price-chart {
 .price-chart-ranges :is(a, span) {
   padding: 0.25rem 0.5rem;
   border-radius: 0.25rem;
-  color: #334155;
+  color: var(--price-chart-control-text);
   text-decoration: none;
 }
 
 .price-chart-ranges :is(a:hover, a:focus-visible, [aria-current]) {
-  background: #e2e8f0;
+  background: var(--price-chart-control-highlight);
 }
 
 .price-chart-controls:not([hidden]) {
@@ -48,7 +62,7 @@ price-chart {
 
 .price-chart-controls span {
   margin-inline-end: 0.25rem;
-  color: #526775;
+  color: var(--price-chart-muted);
   font-size: 0.85rem;
 }
 
@@ -56,21 +70,21 @@ price-chart {
   min-width: 2rem;
   min-height: 1.75rem;
   padding-inline: 0.45rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--price-chart-control-border);
   border-radius: 0.25rem;
   background: transparent;
-  color: #334155;
+  color: var(--price-chart-control-text);
   font: inherit;
   font-size: 0.85rem;
 }
 
 .price-chart-controls button[aria-disabled="true"] {
-  color: #64748b;
-  border-color: #e2e8f0;
+  color: var(--price-chart-control-muted);
+  border-color: var(--price-chart-control-highlight);
 }
 
 .price-chart-controls button[aria-disabled="false"]:hover {
-  background: #e2e8f0;
+  background: var(--price-chart-control-highlight);
   cursor: pointer;
 }
 
@@ -103,19 +117,19 @@ price-chart {
 
 .price-chart-average-toggle {
   padding: 0.4rem 0.6rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--price-chart-control-border);
   border-radius: 0.25rem;
-  color: #334155;
+  color: var(--price-chart-control-text);
   text-decoration: none;
 }
 
 .price-chart-average-toggle:is(:hover, :focus-visible) {
-  background: #e2e8f0;
+  background: var(--price-chart-control-highlight);
 }
 
 .price-chart-average-notice {
   margin: 0.35rem 0;
-  color: #a61b1b;
+  color: var(--price-chart-error);
   font-size: 0.85rem;
 }
 
@@ -134,7 +148,7 @@ price-chart {
 .price-chart-readout dt,
 .price-chart-readout time,
 .price-chart-base {
-  color: #526775;
+  color: var(--price-chart-muted);
 }
 
 .price-chart-readout dd {

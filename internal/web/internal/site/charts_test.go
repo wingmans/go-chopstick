@@ -72,7 +72,15 @@ func TestChartsReadStoredDailyPrices(t *testing.T) {
 	server := newEmptyTestServer(t)
 
 	search := requestServer(t, server, "/charts?q=miCro")
-	requireResponse(t, search, "Microsoft Corporation", `href="/charts?symbol=MSFT"`)
+	requireResponse(t, search, "Microsoft Corporation", `href="/charts?symbol=MSFT"`,
+		`rel="stylesheet" href="/assets/chopstick.css"`, `rel="stylesheet" href="`+chart.Stylesheet+`"`)
+
+	stylesheet := requestServer(t, server, chart.Stylesheet)
+	requireResponse(t, stylesheet, "--price-chart-primary:", ".price-chart-toolbar")
+
+	if strings.Contains(stylesheet.Body.String(), ".application-shell") {
+		t.Fatal("chart stylesheet includes the host application's layout")
+	}
 
 	cases := []struct {
 		query string

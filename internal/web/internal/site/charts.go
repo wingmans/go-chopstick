@@ -15,17 +15,14 @@ import (
 	"strings"
 	"time"
 
+	chartpages "wingman.com/chopstick/internal/web/internal/site/templates/pages/charts"
+
 	"github.com/a-h/templ"
 
 	"wingman.com/chopstick/internal/ingest/forex"
 	"wingman.com/chopstick/internal/ingest/prices"
 	"wingman.com/chopstick/internal/platform/sqlite"
 	"wingman.com/chopstick/internal/web/chart"
-)
-
-const (
-	chartsRoute    = "/charts"
-	chartPlotRoute = "/charts/plot"
 )
 
 type chartPage struct {
@@ -35,43 +32,10 @@ type chartPage struct {
 	logger   *slog.Logger
 }
 
-type chartSelection struct {
-	Symbol        string
-	Window        string
-	Basis         string
-	Comparison    string
-	ResumeCandles bool
-	Averages      *string
-	HideAverages  bool
-}
-
-type chartView struct {
-	chartSelection
-
-	Ranges          []chart.Range
-	Bases           []chart.Range
-	ClearComparison chart.Range
-	Quote           *storedQuote
-	Chart           templ.ComponentFunc
-	Notice          string
-}
-
-type storedQuote struct {
-	Date   string
-	Close  string
-	Change string
-}
-
-type chartSearch struct {
-	Query   string
-	Matches []prices.Security
-	Notice  string
-}
-
 func mountCharts(mux *http.ServeMux, marketDB, forexDB string, logger *slog.Logger) {
 	page := chartPage{renderer: chart.New(), marketDB: marketDB, forexDB: forexDB, logger: logger}
-	mux.HandleFunc("GET "+chartsRoute, page.page)
-	mux.HandleFunc("GET "+chartPlotRoute, page.fragment)
+	mux.HandleFunc("GET "+chartpages.Route, page.page)
+	mux.HandleFunc("GET "+chartpages.PlotRoute, page.fragment)
 	chart.RegisterAssets(mux)
 }
 
@@ -90,7 +54,7 @@ func (d chartPage) page(w http.ResponseWriter, r *http.Request) {
 		symbols = append(symbols, pair.Denomination+"/"+pair.Currency)
 	}
 
-	d.render(ctx, w, status, chartsPage(ctx, view, search, symbols))
+	d.render(ctx, w, status, chartpages.Page(ctx, view, search, symbols))
 }
 
 func (d chartPage) fragment(w http.ResponseWriter, r *http.Request) {
@@ -98,22 +62,22 @@ func (d chartPage) fragment(w http.ResponseWriter, r *http.Request) {
 
 	view, status := d.load(ctx, r.URL.Query())
 	if status == http.StatusOK && view.Symbol != "" {
-		params := view.params()
+		Params := view.Params()
 
-		if current, err := url.Parse(r.Header.Get("Hx-Current-Url")); err == nil && current.Path == chartsRoute {
+		if current, err := url.Parse(r.Header.Get("Hx-Current-Url")); err == nil && current.Path == chartpages.Route {
 			if search := current.Query().Get("q"); search != "" {
-				params.Set("q", search)
+				Params.Set("q", search)
 			}
 		}
 
-		w.Header().Set("Hx-Replace-Url", chartsRoute+"?"+params.Encode())
+		w.Header().Set("Hx-Replace-Url", chartpages.Route+"?"+Params.Encode())
 	}
 
-	d.render(ctx, w, status, chartPanel(ctx, view))
+	d.render(ctx, w, status, chartpages.Panel(ctx, view))
 }
 
-func (d chartPage) search(ctx context.Context, raw string) chartSearch {
-	search := chartSearch{Query: strings.TrimSpace(raw)}
+func (d chartPage) search(ctx context.Context, raw string) chartpages.Search {
+	search := chartpages.Search{Query: strings.TrimSpace(raw)}
 	if search.Query == "" {
 		return search
 	}
@@ -137,7 +101,7 @@ func (d chartPage) search(ctx context.Context, raw string) chartSearch {
 	return search
 }
 
-func (d chartPage) load(ctx context.Context, query url.Values) (chartView, int) {
+func (d chartPage) load(ctx context.Context, query url.Values) (chartpages.View, int) {
 	view, status := d.loadSeries(ctx, query)
 	if view.Chart == nil {
 		message, ranges := view.Notice, view.Ranges
@@ -149,19 +113,19 @@ func (d chartPage) load(ctx context.Context, query url.Values) (chartView, int) 
 	return view, status
 }
 
-func (d chartPage) loadSeries(ctx context.Context, query url.Values) (chartView, int) {
+func (d chartPage) loadSeries(ctx context.Context, query url.Values) (chartpages.View, int) {
 	selection := chartSelectionFromQuery(query)
 	if selection.Symbol == "" {
-		return chartView{Notice: "Choose a stock or currency pair."}, http.StatusOK
+		return chartpages.View{Notice: "Choose a stock or currency pair."}, http.StatusOK
 	}
 
-	view := chartView{chartSelection: selection}
+	view := chartpages.View{Selection: selection}
 	ranges := []string{"5D", "1M", "6M", "YTD", "1Y", "5Y", "MAX"}
 
 	for _, label := range ranges {
 		target := selection
 		target.Window = label
-		view.Ranges = append(view.Ranges, target.link(label, label == selection.Window))
+		view.Ranges = append(view.Ranges, target.Link(label, label == selection.Window))
 	}
 
 	if !slices.Contains(ranges, selection.Window) {
@@ -185,7 +149,7 @@ func (d chartPage) loadSeries(ctx context.Context, query url.Values) (chartView,
 		return view, http.StatusOK
 	}
 
-	view.setPriceLinks()
+	view.SetPriceLinks()
 
 	if selection.Basis != "close" && selection.Basis != "adjusted" && selection.Basis != "candles" {
 		view.Notice = "Choose Close, Adjusted close, or Candles."
@@ -202,8 +166,8 @@ func (d chartPage) loadSeries(ctx context.Context, query url.Values) (chartView,
 	return d.loadPrices(ctx, view)
 }
 
-func chartSelectionFromQuery(query url.Values) chartSelection {
-	selection := chartSelection{
+func chartSelectionFromQuery(query url.Values) chartpages.Selection {
+	selection := chartpages.Selection{
 		Symbol: strings.ToUpper(strings.TrimSpace(query.Get("symbol"))),
 		Window: strings.ToUpper(strings.TrimSpace(query.Get("range"))),
 	}
@@ -231,63 +195,7 @@ func chartSelectionFromQuery(query url.Values) chartSelection {
 	return selection
 }
 
-func (view *chartView) setPriceLinks() {
-	target := view.chartSelection
-	target.Basis = "close"
-	view.Bases = append(view.Bases, target.link("Close", view.Basis == target.Basis))
-
-	target.Basis = "adjusted"
-	view.Bases = append(view.Bases, target.link("Adjusted close", view.Basis == target.Basis))
-
-	if view.Comparison == "" {
-		target.Basis = "candles"
-		view.Bases = append(view.Bases, target.link("Candles", view.Basis == target.Basis))
-
-		return
-	}
-
-	target = view.chartSelection
-	target.Comparison = ""
-
-	if view.ResumeCandles {
-		target.Basis = "candles"
-	}
-
-	view.ClearComparison = target.link("Clear comparison", false)
-}
-
-func (selection chartSelection) link(label string, selected bool) chart.Range {
-	query := "?" + selection.params().Encode()
-
-	return chart.Range{Label: label, Href: chartsRoute + query, Fragment: chartPlotRoute + query, Selected: selected}
-}
-
-func (selection chartSelection) params() url.Values {
-	params := url.Values{"symbol": {selection.Symbol}, "range": {selection.Window}}
-	if selection.Basis != "" {
-		params.Set("price", selection.Basis)
-	}
-
-	if selection.Comparison != "" {
-		params.Set("compare", selection.Comparison)
-
-		if selection.ResumeCandles {
-			params.Set("resume", "candles")
-		}
-	}
-
-	if selection.Averages != nil {
-		params.Set("sma", *selection.Averages)
-
-		if selection.HideAverages {
-			params.Set("sma_hidden", "1")
-		}
-	}
-
-	return params
-}
-
-func (d chartPage) loadPrices(ctx context.Context, view chartView) (chartView, int) {
+func (d chartPage) loadPrices(ctx context.Context, view chartpages.View) (chartpages.View, int) {
 	market, err := prices.OpenHistory(ctx, d.marketDB, prices.Provider)
 	if err != nil {
 		return d.marketFailure(ctx, view, err)
@@ -329,7 +237,7 @@ func (d chartPage) loadPrices(ctx context.Context, view chartView) (chartView, i
 	view.Quote = closingQuote(history, recent)
 
 	options := chart.Options{Ranges: view.Ranges}
-	if err := view.configureAverages(ctx, market, history, &options); err != nil {
+	if err := configureAverages(ctx, view.Selection, market, history, &options); err != nil {
 		return d.marketFailure(ctx, view, err)
 	}
 
@@ -400,9 +308,9 @@ func chartEvents(actions []prices.DatedAction, currency string) []chart.Event {
 	return events
 }
 
-func closingQuote(history, recent []prices.DailyPrice) *storedQuote {
+func closingQuote(history, recent []prices.DailyPrice) *chartpages.Quote {
 	latest := history[len(history)-1]
-	quote := &storedQuote{Date: latest.Date, Close: fmt.Sprintf("%.2f %s", latest.Close, latest.Currency)}
+	quote := &chartpages.Quote{Date: latest.Date, Close: fmt.Sprintf("%.2f %s", latest.Close, latest.Currency)}
 
 	var previous float64
 
@@ -421,7 +329,7 @@ func closingQuote(history, recent []prices.DailyPrice) *storedQuote {
 	return quote
 }
 
-func (d chartPage) marketFailure(ctx context.Context, view chartView, err error) (chartView, int) {
+func (d chartPage) marketFailure(ctx context.Context, view chartpages.View, err error) (chartpages.View, int) {
 	var status int
 
 	view.Notice, status = d.marketError(ctx, err)

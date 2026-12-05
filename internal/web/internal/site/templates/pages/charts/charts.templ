@@ -1,4 +1,4 @@
-package site
+package charts
 
 import (
 	"context"
@@ -6,27 +6,35 @@ import (
 	"slices"
 
 	"wingman.com/chopstick/internal/web/chart"
+	"wingman.com/chopstick/internal/web/internal/site/templates/base"
+	"wingman.com/chopstick/internal/web/internal/site/templates/partials"
 )
 
-templ chartsPage(ctx context.Context, view chartView, search chartSearch, pairs []string) {
-	@pageLayout(ctx, pageChrome{
+templ Page(ctx context.Context, view View, search Search, pairs []string) {
+	@base.IndexPage(ctx, base.Page{
 		Title: "Charts · Chopstick", ActiveSection: "charts", UseHTMX: true,
-		Styles: []string{chart.Stylesheet},
-	}, chartsBody(ctx, view, search, pairs))
+		ComponentCSS: chart.Stylesheet,
+	}, workspace(ctx, view, search, pairs))
 }
 
-templ chartsBody(ctx context.Context, view chartView, search chartSearch, pairs []string) {
-	<section class="workspace charts-workspace">
-		<header class="module-header">
+templ workspace(ctx context.Context, view View, search Search, pairs []string) {
+	@base.Workspace("", "charts-workspace") {
+		@partials.ModuleHeader() {
 			<strong>Charts</strong>
-			<form method="get" action={ chartsRoute }>
+			<form method="get" action={ Route }>
 				<input type="hidden" name="symbol" value={ view.Symbol }/>
-				<input type="search" name="q" value={ search.Query } aria-label="Symbol or company"
-					placeholder="Symbol or company" required/>
-				<button type="submit">Search</button>
+				<input
+					type="search"
+					name="q"
+					value={ search.Query }
+					aria-label="Symbol or company"
+					placeholder="Symbol or company"
+					required
+				/>
+				@partials.SearchButton("Search")
 			</form>
 			if len(pairs) > 0 {
-				<form method="get" action={ chartsRoute }>
+				<form method="get" action={ Route }>
 					<select name="symbol" aria-label="Currency pair" required>
 						<option value="" disabled selected?={ !slices.Contains(pairs, view.Symbol) }>Choose a currency pair</option>
 						for _, pair := range pairs {
@@ -36,7 +44,7 @@ templ chartsBody(ctx context.Context, view chartView, search chartSearch, pairs 
 					<button type="submit">Show forex</button>
 				</form>
 			}
-		</header>
+		}
 		<main class="module-content">
 			if search.Notice != "" {
 				<p role="status">{ search.Notice }</p>
@@ -44,23 +52,28 @@ templ chartsBody(ctx context.Context, view chartView, search chartSearch, pairs 
 			if len(search.Matches) > 0 {
 				<nav class="trail" aria-label="Matching securities">
 					for _, match := range search.Matches {
-						<a href={ templ.URL(chartsRoute + "?symbol=" + url.QueryEscape(match.Symbol)) }>
+						<a href={ templ.URL(Route + "?symbol=" + url.QueryEscape(match.Symbol)) }>
 							{ match.Symbol } · { match.Name }
 						</a>
 					}
 				</nav>
 			}
-			<section id="chart-panel" class="card" aria-label="Price chart"
-				hx-target:inherited="#chart-panel" hx-swap:inherited="innerHTML"
-				hx-sync:inherited="#chart-panel:replace">
-				@chartPanel(ctx, view)
+			<section
+				id="chart-panel"
+				class="card"
+				aria-label="Price chart"
+				hx-target:inherited="#chart-panel"
+				hx-swap:inherited="innerHTML"
+				hx-sync:inherited="#chart-panel:replace"
+			>
+				@Panel(ctx, view)
 			</section>
 		</main>
 		<script src={ chart.Script } defer></script>
-	</section>
+	}
 }
 
-templ chartPanel(ctx context.Context, view chartView) {
+templ Panel(ctx context.Context, view View) {
 	if view.Quote != nil {
 		<div class="context">
 			<strong>{ view.Symbol } · { view.Quote.Close }</strong>
@@ -83,7 +96,7 @@ templ chartPanel(ctx context.Context, view chartView) {
 					}
 				}
 			</nav>
-			<form method="get" action={ chartsRoute } hx-get={ chartPlotRoute } aria-label="Compare tickers">
+			<form method="get" action={ Route } hx-get={ PlotRoute } aria-label="Compare tickers">
 				<input type="hidden" name="symbol" value={ view.Symbol }/>
 				<input type="hidden" name="range" value={ view.Window }/>
 				<input type="hidden" name="price" value={ view.Basis }/>
@@ -97,13 +110,24 @@ templ chartPanel(ctx context.Context, view chartView) {
 					<input type="hidden" name="sma_hidden" value="1"/>
 				}
 				<div class="chart-compare-controls">
-					<input type="text" name="compare" value={ view.Comparison } aria-label="Comparison ticker"
-						placeholder="Ticker" size="8" autocapitalize="characters" spellcheck="false" required/>
+					<input
+						type="text"
+						name="compare"
+						value={ view.Comparison }
+						aria-label="Comparison ticker"
+						placeholder="Ticker"
+						size="8"
+						autocapitalize="characters"
+						spellcheck="false"
+						required
+					/>
 					<button type="submit">Compare</button>
 				</div>
 				if view.Comparison != "" {
-					<a href={ templ.URL(view.ClearComparison.Href) }
-						hx-get={ view.ClearComparison.Fragment }>{ view.ClearComparison.Label }</a>
+					<a
+						href={ templ.URL(view.ClearComparison.Href) }
+						hx-get={ view.ClearComparison.Fragment }
+					>{ view.ClearComparison.Label }</a>
 				}
 			</form>
 		</div>

@@ -4,28 +4,28 @@ import (
 	"context"
 
 	templpkg "github.com/a-h/templ"
+	"wingman.com/chopstick/internal/web/styles"
 )
 
 type Page struct {
 	Title         string
-	Theme         string
 	BodyClass     string
 	ActiveSection string
+	ComponentCSS  string
 	UseHTMX       bool
-	Styles        []string
 }
 
 templ IndexPage(renderCtx context.Context, page Page, workspace templpkg.Component) {
 	<!DOCTYPE html>
-	<html lang="en" data-theme={ page.Theme }>
+	<html lang="en" class="app-page" data-theme="light">
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ page.Title }</title>
 			<link rel="icon" href="/assets/chopstick.svg" type="image/svg+xml"/>
-			<link rel="stylesheet" href="/assets/filingweb.css"/>
-			for _, stylesheet := range page.Styles {
-				<link rel="stylesheet" href={ stylesheet }/>
+			<link rel="stylesheet" href={ styles.URL }/>
+			if page.ComponentCSS != "" {
+				<link rel="stylesheet" href={ page.ComponentCSS }/>
 			}
 			if page.UseHTMX {
 				<script src="/assets/htmx.min.js"></script>
@@ -42,4 +42,15 @@ templ IndexPage(renderCtx context.Context, page Page, workspace templpkg.Compone
 			</div>
 		</body>
 	</html>
+}
+
+templ Workspace(id string, extraClass string) {
+	<section
+		if id != "" {
+			id={ id }
+		}
+		class={ "workspace", templpkg.KV(extraClass, extraClass != "") }
+	>
+		{ children... }
+	</section>
 }

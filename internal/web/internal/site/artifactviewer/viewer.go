@@ -19,6 +19,8 @@ import (
 	"wingman.com/chopstick/internal/edgar/artifacts"
 )
 
+const viewerAssets = "/viewer-assets/"
+
 //go:embed viewer/index.html viewer/viewer.css viewer/viewer.js
 var viewerFiles embed.FS
 
@@ -104,7 +106,7 @@ func Viewer(directory, cik, accession string) (http.Handler, error) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		files.ServeHTTP(w, r)
 	}))
-	mux.Handle("/viewer-assets/", http.StripPrefix("/viewer-assets/",
+	mux.Handle(viewerAssets, http.StripPrefix(viewerAssets,
 		http.FileServer(http.FS(assets))))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {

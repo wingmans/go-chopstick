@@ -398,6 +398,20 @@ func (c *doctorRepairCLI) Run(ctx context.Context, doctor *doctorCLI) error {
 }
 
 func (c *setupCLI) Run(ctx context.Context) error {
+	if c.Register {
+		if c.Database != nil {
+			return errors.New("--database requires --market or --forex")
+		}
+
+		if err := localRegister().Setup(ctx); err != nil {
+			return err
+		}
+
+		fmt.Println("Securities register is ready.")
+
+		return nil
+	}
+
 	if c.Forex {
 		if err := forex.Setup(ctx, c.databasePath("forex.db")); err != nil {
 			return err
@@ -429,6 +443,10 @@ func (c *setupCLI) Run(ctx context.Context) error {
 
 	if err := operator.Setup(ctx, config); err != nil {
 		return err
+	}
+
+	if err := localRegister().Setup(ctx); err != nil {
+		return fmt.Errorf("set up securities register: %w", err)
 	}
 
 	fmt.Println("Chopstick infrastructure is ready. Start chop-ingest, chop-process, and chop-web.")

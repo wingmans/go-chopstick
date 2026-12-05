@@ -145,6 +145,30 @@ downloading the source indexes again.
 
 Use `Ctrl-C` to stop each foreground service.
 
+## Securities register
+
+`chop setup` provisions the register. To set up only the register and import
+the reviewed pilot without running the other services:
+
+```sh
+./bin/chop setup --register
+./bin/chop register import golden/register.json
+./bin/chop register report
+./bin/chop register lookup --cik 1652044 --as-of 2026-12-04
+```
+
+Use **Register** in the `chop-web` sidebar for the same lookups. The pilot is
+a version 1 JSON import example with stable IDs, dated listing and issuer
+associations, and source references. Later batches can add new records that
+reference existing IDs. A `closures` entry names an existing `listing` or
+`association` by `id` and supplies an exclusive `to` date and a `source`.
+
+Raw batches are retained under `register/raw` in the application data root.
+`chop register status` shows their outcomes. Use `chop register refresh` to
+retry interrupted work and `chop register replay` to rebuild the SQLite
+projection from accepted files. Keep the raw archive when backing up the
+register. Submit a new file to correct a rejected batch.
+
 ## Charts
 
 In `chop-web`, select **Charts** in the sidebar. Choose a stock or currency

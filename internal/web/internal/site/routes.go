@@ -3,7 +3,12 @@ package site
 import (
 	"net/http"
 
+	chartpages "wingman.com/chopstick/internal/web/internal/site/templates/pages/charts"
+	registerpages "wingman.com/chopstick/internal/web/internal/site/templates/pages/register"
+	"wingman.com/chopstick/internal/web/internal/site/templates/partials"
+
 	"wingman.com/chopstick/internal/platform/appdata"
+	"wingman.com/chopstick/internal/web/styles"
 )
 
 const (
@@ -19,7 +24,8 @@ func publicModuleRoutes() []string {
 		ownershipRoute,
 		newsRoute,
 		statusRoute,
-		chartsRoute,
+		chartpages.Route,
+		registerpages.Route,
 	}
 }
 
@@ -33,12 +39,13 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc(newsRoute+"/", s.serveNews)
 	mux.HandleFunc(statusRoute, s.status)
 	mountCharts(mux, appdata.Path("market.db"), appdata.Path("forex.db"), s.logger)
+	mux.HandleFunc("GET "+registerpages.Route, registerPage{store: localRegister(), logger: s.logger}.serve)
 
 	// Contextual pages are reached from their parent module.
 	mux.HandleFunc("/companies/{cik}", s.company)
 	mux.HandleFunc("/filings/{cik}/{accession}", s.detail)
 	mux.HandleFunc("/ownership/companies/{cik}", s.ownershipCompany)
-	mux.HandleFunc("/viewer/", s.artifactViewer)
+	mux.HandleFunc(partials.ArtifactViewerRoute, s.artifactViewer)
 	mux.HandleFunc("/debug/raw/filings/{cik}/{accession}", s.rawInspector)
 
 	// APIs, actions, raw documents, and assets are intentionally absent from
@@ -55,16 +62,12 @@ func (s *Server) routes() *http.ServeMux {
 	) {
 		s.asset(w, r, "static/assets/chopstick.svg", "image/svg+xml")
 	})
-	mux.HandleFunc("/assets/filingweb.css", func(w http.ResponseWriter,
-		r *http.Request,
-	) {
-		s.asset(w, r, "static/css/filingweb.css", "text/css")
-	})
-	mux.HandleFunc("/assets/news.css", func(w http.ResponseWriter,
-		r *http.Request,
-	) {
-		s.asset(w, r, "static/css/news.css", "text/css")
-	})
+	mux.HandleFunc("GET "+styles.URL, styles.ServeCSS)
+
+	for _, oldURL := range []string{"/assets/filingweb.css", "/assets/news.css"} {
+		mux.Handle("GET "+oldURL, http.RedirectHandler(styles.URL, http.StatusTemporaryRedirect))
+	}
+
 	mux.HandleFunc("/assets/htmx.min.js", func(w http.ResponseWriter,
 		r *http.Request,
 	) {

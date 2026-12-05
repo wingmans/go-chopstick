@@ -1,0 +1,37 @@
+package status
+
+import (
+	"context"
+	"wingman.com/chopstick/internal/web/internal/site/templates/base"
+	"wingman.com/chopstick/internal/web/internal/site/templates/partials"
+)
+
+templ Page(renderCtx context.Context, page base.Page, newsAvailable bool) {
+	@base.IndexPage(renderCtx, page, Workspace(renderCtx, newsAvailable))
+}
+
+templ Workspace(renderCtx context.Context, newsAvailable bool) {
+	@base.Workspace("workspace", "") {
+		@partials.ModuleHeader() {
+			<strong>EDGAR / status</strong>
+		}
+		<main class="module-content">
+			<section class="heading">
+				<h1>Operational status</h1>
+				<div class="subtitle">Local web application modules</div>
+			</section>
+			<section class="panel">
+				<div class="panel-heading"><h2>Web</h2></div>
+				<p>Filings and ownership are available.</p>
+				<p>
+					News is
+					if newsAvailable {
+						available.
+					} else {
+						not configured.
+					}
+				</p>
+			</section>
+		</main>
+	}
+}

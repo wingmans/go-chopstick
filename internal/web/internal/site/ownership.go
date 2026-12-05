@@ -5,13 +5,16 @@ import (
 	"sort"
 	"strings"
 
+	"wingman.com/chopstick/internal/web/internal/site/templates/base"
+	ownershippages "wingman.com/chopstick/internal/web/internal/site/templates/pages/ownership"
+
 	"wingman.com/chopstick/internal/edgar/ownership"
 )
 
 func (s *Server) ownershipDirectory(w http.ResponseWriter, r *http.Request) {
 	query := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
-	data := ownershipDirectoryData{
-		Page: pageChrome{
+	data := ownershippages.DirectoryView{
+		Page: base.Page{
 			Title:         "Company ownership",
 			BodyClass:     "ownership-page",
 			ActiveSection: "ownership",
@@ -30,7 +33,7 @@ func (s *Server) ownershipDirectory(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		data.Members = append(data.Members, ownershipDirectoryMember{
+		data.Members = append(data.Members, ownershippages.Member{
 			CIK: member.CIK, Ticker: member.Ticker, Name: member.Name,
 		})
 	}
@@ -43,9 +46,9 @@ func (s *Server) ownershipDirectory(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	component := ownershipDirectoryPage(ctx, data)
+	component := ownershippages.DirectoryPage(ctx, data)
 	if isWorkspaceRequest(r) {
-		component = ownershipDirectoryBody(ctx, data)
+		component = ownershippages.DirectoryWorkspace(ctx, data)
 	}
 
 	if err := component.Render(ctx, w); err != nil {
@@ -70,14 +73,14 @@ func (s *Server) ownershipCompany(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := ownershipCompanyData{
-		Page: pageChrome{
+	data := ownershippages.CompanyView{
+		Page: base.Page{
 			Title:         member.Name + " ownership",
 			BodyClass:     "ownership-page",
 			ActiveSection: "ownership",
 			UseHTMX:       true,
 		},
-		Member: ownershipDirectoryMember{
+		Member: ownershippages.Member{
 			CIK: member.CIK, Ticker: member.Ticker, Name: member.Name,
 		},
 		Available: s.ownership != nil,
@@ -106,9 +109,9 @@ func (s *Server) ownershipCompany(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	component := ownershipCompanyPage(ctx, data)
+	component := ownershippages.CompanyPage(ctx, data)
 	if isWorkspaceRequest(r) {
-		component = ownershipCompanyBody(ctx, data)
+		component = ownershippages.CompanyWorkspace(ctx, data)
 	}
 
 	if err := component.Render(ctx, w); err != nil {

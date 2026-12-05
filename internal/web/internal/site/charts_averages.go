@@ -5,18 +5,21 @@ import (
 	"slices"
 	"time"
 
+	chartpages "wingman.com/chopstick/internal/web/internal/site/templates/pages/charts"
+
 	"wingman.com/chopstick/internal/ingest/prices"
 	"wingman.com/chopstick/internal/web/chart"
 )
 
-func (selection chartSelection) configureAverages(
-	ctx context.Context, market *prices.HistoryReader, history []prices.DailyPrice, options *chart.Options,
+func configureAverages(
+	ctx context.Context, selection chartpages.Selection,
+	market *prices.HistoryReader, history []prices.DailyPrice, options *chart.Options,
 ) error {
-	params := selection.params()
-	params.Del("sma")
-	params.Del("sma_hidden")
+	Params := selection.Params()
+	Params.Del("sma")
+	Params.Del("sma_hidden")
 	options.AverageForm = &chart.AverageForm{
-		Action: chartsRoute, Fragment: chartPlotRoute, Params: params, Value: "20, 50, 200",
+		Action: chartpages.Route, Fragment: chartpages.PlotRoute, Params: Params, Value: "20, 50, 200",
 	}
 
 	if selection.Averages == nil {
@@ -38,12 +41,12 @@ func (selection chartSelection) configureAverages(
 	toggle.HideAverages = !selection.HideAverages
 
 	if selection.HideAverages {
-		options.AverageForm.Toggle = toggle.link("Show averages", false)
+		options.AverageForm.Toggle = toggle.Link("Show averages", false)
 
 		return nil
 	}
 
-	options.AverageForm.Toggle = toggle.link("Hide averages", false)
+	options.AverageForm.Toggle = toggle.Link("Hide averages", false)
 
 	first, err := time.Parse(time.DateOnly, history[0].Date)
 	if err != nil {

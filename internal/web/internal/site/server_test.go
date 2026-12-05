@@ -150,7 +150,7 @@ func TestGoldenDetailPagePreservesSummaryValues(t *testing.T) {
 	body := record.Body.String()
 	requireMarkers(t, body,
 		"<title>10-K 0001193125-26-323660</title>",
-		"<th>Line item</th>",
+		"<th scope=\"col\">Line item</th>",
 		"data-statement=\"Income statement\"",
 		"data-statement=\"Balance sheet\"",
 		"data-statement=\"Cash flow\"",
@@ -162,7 +162,7 @@ func TestGoldenDetailPagePreservesSummaryValues(t *testing.T) {
 		"id=\"dividend-register\"",
 		"data-dividend-id=\"test-dividend\"",
 		"USD 0.83",
-		"<link rel=\"stylesheet\" href=\"/assets/filingweb.css\">",
+		"<link rel=\"stylesheet\" href=\"/assets/chopstick.css\">",
 		"<link rel=\"icon\" href=\"/assets/chopstick.svg\" type=\"image/svg+xml\">",
 		"href=\"/?q=MSFT\"",
 		"hx-get=\"/?q=MSFT\"",
@@ -195,8 +195,8 @@ func TestGoldenDetailPagePreservesSummaryValues(t *testing.T) {
 		"data-statement=\"Income statement\"",
 		"data-statement=\"Balance sheet\"",
 		"data-statement=\"Cash flow\"",
-		"class=\"history-table\"",
-		"--history-width:",
+		"class=\"data-table history-table\"",
+		"--value-column-count:",
 	)
 }
 
@@ -282,14 +282,21 @@ func TestIndexPageIncludesSearchBreadcrumb(t *testing.T) {
 		"All filings",
 		"hx-get=\"/\"",
 		"hx-target=\"#dashboard\"",
+		"class=\"search-button\" type=\"submit\"",
+		"<table class=\"data-table\">",
+		"<th scope=\"col\">Ticker</th>",
 		"<link rel=\"icon\" href=\"/assets/chopstick.svg\" type=\"image/svg+xml\">",
-		"<link rel=\"stylesheet\" href=\"/assets/filingweb.css\">",
+		"<link rel=\"stylesheet\" href=\"/assets/chopstick.css\">",
 		"<script src=\"/assets/htmx.min.js\"></script>",
 		"<script src=\"/assets/dashboard.js\"></script>",
 	} {
 		if !strings.Contains(body, marker) {
 			t.Errorf("index page is missing %q", marker)
 		}
+	}
+
+	if count := strings.Count(body, `rel="stylesheet"`); count != 1 {
+		t.Errorf("index stylesheets = %d, want 1", count)
 	}
 }
 
@@ -410,10 +417,15 @@ func TestNewsPageUsesConsolidatedRoutes(t *testing.T) {
 
 	requireMarkers(t, record.Body.String(),
 		"action=\"/news\"", "href=\"/ownership\"",
-		"href=\"/status\"", "/assets/news.css",
+		"href=\"/status\"", "/assets/chopstick.css",
 		`href="https://www.sec.gov/Archives/test.txt"`,
 		`href="/viewer/0000789019/0001193125-26-027207/"`,
 		`class="viewer-button"`)
+
+	if count := strings.Count(record.Body.String(), `rel="stylesheet"`); count != 1 {
+		t.Errorf("news stylesheets = %d, want 1", count)
+	}
+
 	uitest.ParsePage(t, record.Code, record.Header(), record.Body.String()).Lint(uitest.DefaultLintConfig())
 }
 
@@ -647,7 +659,7 @@ func TestServerServesAssets(t *testing.T) {
 			"/assets/dashboard.js", "text/javascript",
 			`const searchTrailKey = "edgar.search-trail.v1"`,
 		},
-		{"/assets/filingweb.css", "text/css", "body.detail-page"},
+		{"/assets/chopstick.css", "text/css", "body.detail-page"},
 		{"/assets/chopstick.svg", "image/svg+xml", "<svg"},
 	} {
 		t.Run(test.path, func(t *testing.T) {

@@ -1,4 +1,4 @@
-package site
+package filings
 
 import (
 	"math/big"

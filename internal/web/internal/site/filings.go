@@ -6,6 +6,9 @@ import (
 	"os"
 	"strings"
 
+	"wingman.com/chopstick/internal/web/internal/site/templates/base"
+	filingpages "wingman.com/chopstick/internal/web/internal/site/templates/pages/filings"
+
 	filingview "wingman.com/chopstick/internal/edgar/filing"
 	"wingman.com/chopstick/internal/edgar/parser"
 )
@@ -20,12 +23,12 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	component := dashboardPage(ctx, data)
+	component := filingpages.DashboardPage(ctx, data)
 	if isWorkspaceRequest(r) {
-		component = dashboardPageBody(ctx, data)
+		component = filingpages.DashboardWorkspace(ctx, data)
 	} else if r.Header.Get("Hx-Request") == "true" &&
 		strings.Contains(r.Header.Get("Hx-Target"), "#dashboard") {
-		component = dashboardFragment(ctx, data)
+		component = filingpages.DashboardResults(ctx, data)
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -78,15 +81,15 @@ func (s *Server) company(w http.ResponseWriter, r *http.Request) {
 		title = member.Ticker + " - " + title
 	}
 
-	data := companyPageData{
-		Page: pageChrome{
+	data := filingpages.CompanyView{
+		Page: base.Page{
 			Title: title, BodyClass: "company-page",
 			ActiveSection: "filings", UseHTMX: true,
 		},
 		History:       history,
 		Ticker:        member.Ticker,
 		Dividends:     dividends,
-		DividendTable: buildCompanyDividendTable(dividends, history.Years),
+		DividendTable: filingpages.BuildDividendTable(dividends, history.Years),
 		HasDividends:  len(dividends.Events) > 0 || len(dividends.Observations) > 0,
 	}
 
@@ -94,9 +97,9 @@ func (s *Server) company(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	component := companyPage(ctx, data)
+	component := filingpages.CompanyPage(ctx, data)
 	if isWorkspaceRequest(r) {
-		component = companyPageBody(ctx, data)
+		component = filingpages.CompanyWorkspace(ctx, data)
 	}
 
 	if err := component.Render(ctx, w); err != nil {
@@ -159,8 +162,8 @@ func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
 		Diagnostics: []parser.ParseDiagnostic{}, Status: view.Counts.Status,
 	}
 
-	data := detailData{
-		Page: pageChrome{
+	data := filingpages.DetailView{
+		Page: base.Page{
 			Title:     view.Metadata.FormType + " " + view.Metadata.Accession,
 			BodyClass: "detail-page", ActiveSection: "filings",
 			UseHTMX: true,
@@ -187,9 +190,9 @@ func (s *Server) detail(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	component := detailPage(ctx, data)
+	component := filingpages.DetailPage(ctx, data)
 	if isWorkspaceRequest(r) {
-		component = detailPageBody(ctx, data)
+		component = filingpages.DetailWorkspace(ctx, data)
 	}
 
 	if err := component.Render(ctx, w); err != nil {

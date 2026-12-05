@@ -8,6 +8,9 @@ import (
 	"net/http"
 	"strings"
 
+	"wingman.com/chopstick/internal/web/internal/site/templates/base"
+	newspages "wingman.com/chopstick/internal/web/internal/site/templates/pages/news"
+
 	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
 	news "wingman.com/chopstick/internal/edgar/news/store"
 )
@@ -70,11 +73,10 @@ func (s *NewsServer) index(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := newsPageData{
-		Page: pageChrome{
+	data := newspages.View{
+		Page: base.Page{
 			Title: "EDGAR news", BodyClass: "news-page",
 			ActiveSection: "news", UseHTMX: true,
-			Styles: []string{"/assets/news.css"},
 		},
 		Items: items, Filter: filter,
 		SupportedForms: filingforms.SupportedFormTypes(),
@@ -82,11 +84,11 @@ func (s *NewsServer) index(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	component := newsPage(ctx, data)
+	component := newspages.Page(ctx, data)
 	if isWorkspaceRequest(r) {
-		component = newsPageBody(ctx, data)
+		component = newspages.Workspace(ctx, data)
 	} else if strings.EqualFold(r.Header.Get("Hx-Request"), "true") {
-		component = newsFeed(ctx, data)
+		component = newspages.Feed(ctx, data)
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -142,12 +144,4 @@ func (s *NewsServer) requestDownload(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte("<span class=\"selection selected\">queued</span>"))
-}
-
-func shortAccession(accession string) string {
-	if len(accession) <= 10 {
-		return accession
-	}
-
-	return accession[len(accession)-10:]
 }

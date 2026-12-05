@@ -1,0 +1,210 @@
+package filings
+
+import (
+	"context"
+	"fmt"
+	templpkg "github.com/a-h/templ"
+	filingview "wingman.com/chopstick/internal/edgar/filing"
+	"wingman.com/chopstick/internal/web/internal/site/templates/base"
+	"wingman.com/chopstick/internal/web/internal/site/templates/partials"
+)
+
+templ DetailPage(renderCtx context.Context, data DetailView) {
+	@base.IndexPage(renderCtx, data.Page, DetailWorkspace(renderCtx, data))
+}
+
+templ DetailWorkspace(renderCtx context.Context, data DetailView) {
+	@base.Workspace("workspace", "") {
+		@partials.ModuleHeader() {
+			<a
+				class="back"
+				href={ templpkg.SafeURL(data.BackURL) }
+				hx-get={ data.BackURL }
+				hx-target="#workspace"
+				hx-swap="outerHTML"
+				hx-select="#workspace"
+				hx-push-url="true"
+			>← All filings</a>
+		}
+		<main
+			id="filing-detail"
+			data-cik={ data.Filing.Metadata.CIK }
+			data-accession={ data.Filing.Metadata.Accession }
+		>
+			<section class="heading">
+				<h1 id="filing-company">{ filingCompany(data.Filing.Metadata.Filers) }</h1>
+				<div class="subtitle" id="filing-identity">
+					{ data.Filing.Metadata.FormType } ·
+					{ data.Filing.Metadata.Accession } · compact local view
+				</div>
+			</section>
+			<section class="summary" id="filing-summary-cards">
+				@partials.SummaryCard("CIK", "filing-cik", data.Filing.Metadata.CIK)
+				@partials.SummaryCard("Filed", "filing-date", data.Filing.Metadata.FilingDate)
+				@partials.SummaryCard("Report date", "report-date", data.Filing.Metadata.ReportDate)
+				@partials.SummaryCard("Documents", "document-count", fmt.Sprint(data.DocumentCount))
+				@partials.SummaryCard("XBRL facts", "fact-count", fmt.Sprint(data.Facts))
+			</section>
+			<section id="financial-summary" aria-label="Financial statements">
+				for _, statement := range data.Statements {
+					@detailStatement(renderCtx, statement)
+				}
+			</section>
+			<section class="panel" id="key-ratios">
+				<div class="panel-heading">
+					<h2>Key ratios</h2>
+					<span class="muted">Derived from aligned statement values</span>
+				</div>
+				<div class="table-wrap">
+					@partials.DataTable(partials.TableOptions{Class: "summary-table"}, partials.TableColumns("Ratio", "Values")) {
+						for _, ratio := range data.Ratios {
+							<tr data-ratio={ ratio.Key }>
+								<td>
+									{ ratio.Label }
+									<span class="concept">{ ratio.Formula }</span>
+								</td>
+								<td class="num">
+									for period, value := range ratio.Values {
+										<span data-period={ period }>{ period }: { value }</span>{ " " }
+									}
+								</td>
+							</tr>
+						}
+					}
+				</div>
+			</section>
+			if data.HasDividends {
+				@detailDividends(renderCtx, data)
+			}
+			@detailDocuments(renderCtx, data)
+			<section class="panel" id="parsed-summary">
+				<div class="panel-heading">
+					<h2>Parsed structure</h2>
+					<span class="muted">Compact view metadata</span>
+				</div>
+				<div class="summary summary-in-panel">
+					@partials.SummaryCard("XBRL instances", "instance-count", fmt.Sprint(data.InstanceCount))
+					@partials.SummaryCard("Contexts", "context-count", fmt.Sprint(data.ContextCount))
+					@partials.SummaryCard("Diagnostics", "diagnostic-count", fmt.Sprint(data.Diagnostics))
+					@partials.SummaryCard("Parser version", "parser-version", data.Filing.ParserVersion)
+					@partials.SummaryCard("Status", "filing-status", data.Filing.Status)
+				</div>
+			</section>
+		</main>
+	}
+}
+
+templ detailStatement(renderCtx context.Context, statement filingview.StatementView) {
+	<section class="panel statement" data-statement={ statement.Title }>
+		<div class="panel-heading">
+			<h2>{ statement.Title }</h2>
+			<span class="muted">Default-context facts by period</span>
+		</div>
+		for _, group := range statement.Groups {
+			<div class="table-wrap" data-summary-group={ group.Title }>
+				@partials.DataTable(partials.TableOptions{Class: "summary-table statement-table", FixedColumns: true}, partials.PeriodColumns(group.Periods, true)) {
+					for _, series := range group.Rows {
+						<tr data-concept={ series.Concept }>
+							<td>
+								<span class="line-label" title={ series.Concept }>{ series.Label }</span>
+							</td>
+							for _, period := range group.Periods {
+								<td
+									class="num"
+									data-testid={ "metric-" + series.Concept + "-" + period }
+									data-period={ period }
+								>
+									if value, ok := series.Values[period]; ok && !value.Nil {
+										<span title={ value.Value }>{ formatFactValue(value, series.Unit) }</span>
+									} else {
+										-
+									}
+								</td>
+							}
+						</tr>
+					}
+				}
+			</div>
+		}
+	</section>
+}
+
+templ detailDividends(renderCtx context.Context, data DetailView) {
+	<section class="panel" id="dividend-register">
+		<div class="panel-heading">
+			<h2>Dividends</h2>
+			<span class="muted">Company register from local filings</span>
+		</div>
+		if len(data.Dividends.Events) > 0 {
+			<div class="table-wrap">
+				@partials.DataTable(partials.TableOptions{Class: "summary-table"}, partials.TableColumns("Declared", "Ex-dividend", "Record", "Payable", "Amount/share", "Status")) {
+					for _, event := range data.Dividends.Events {
+						<tr data-dividend-id={ event.ID }>
+							<td>{ event.DeclarationDate }</td>
+							<td>{ event.ExDate }</td>
+							<td>{ event.RecordDate }</td>
+							<td>{ event.PayableDate }</td>
+							<td class="num">{ event.Currency } { event.AmountPerShare }</td>
+							<td>{ event.Status }</td>
+						</tr>
+					}
+				}
+			</div>
+		}
+		if len(data.Dividends.Observations) > 0 {
+			<details class="dividend-observations">
+				<summary>Reconciliation observations</summary>
+				<div class="table-wrap">
+					@partials.DataTable(partials.TableOptions{Class: "summary-table"}, partials.TableColumns("Kind", "Period", "Value", "Form", "Filing date")) {
+						for _, observation := range data.Dividends.Observations {
+							<tr>
+								<td>{ observation.Kind }</td>
+								<td>{ observation.Period }</td>
+								<td class="num">{ observation.Value }</td>
+								<td>{ observation.FormType }</td>
+								<td>{ observation.FilingDate }</td>
+							</tr>
+						}
+					}
+				</div>
+			</details>
+		}
+	</section>
+}
+
+templ detailDocuments(renderCtx context.Context, data DetailView) {
+	<section class="panel" id="filing-documents">
+		<div class="panel-heading">
+			<h2>Filing documents</h2>
+			<span class="muted">Optional raw filing inspector</span>
+		</div>
+		<p>
+			<a
+				href={ rawInspectorURL(data.Filing.Metadata.CIK,
+			data.Filing.Metadata.Accession) }
+				target="_blank"
+				rel="noopener"
+			>
+				Raw Filing Inspector
+			</a>
+		</p>
+		<div class="documents">
+			for index, document := range data.Filing.Documents {
+				<div>
+					<a
+						href={ rawDocumentURL(data.Filing.Metadata.CIK,
+					data.Filing.Metadata.Accession, index) }
+						target="_blank"
+						rel="noopener"
+					>{ document.Filename }</a>
+					<div class="document-meta">
+						{ document.Type }
+						if document.Description != "" {
+							· { document.Description }
+						}
+					</div>
+				</div>
+			}
+		</div>
+	</section>
+}

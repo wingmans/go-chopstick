@@ -39,12 +39,13 @@
     const primaryAt = (index) => value(points[index]);
     const referenceAt = (index) => reference(points[index]);
     const colors = getComputedStyle(panel);
-    const primaryColor = colors.getPropertyValue("--price-chart-primary").trim() || "#087e71";
-    const referenceColor = colors.getPropertyValue("--price-chart-reference").trim() || "#7c3f98";
+    const chartColor = (role) => colors.getPropertyValue("--price-chart-" + role).trim() || colors.color;
+    const primaryColor = chartColor("primary");
+    const referenceColor = chartColor("reference");
     const averageData = panel.querySelector("script[data-chart-averages]");
     const averages = (averageData ? JSON.parse(averageData.textContent) : []).map((series, index) => ({
       offset: series.offset,
-      color: colors.getPropertyValue(`--price-chart-average-${index + 1}`).trim(),
+      color: chartColor(`average-${index + 1}`),
       readout: fields[`sma-${series.period}`],
       valueAt: (i) => series.values?.[i - series.offset],
     }));
@@ -155,15 +156,15 @@
 
     function drawCandles(x, y) {
       const { incomplete, maxVolume } = scale;
-      if (incomplete) drawSeries(x, y, "#8ba5a4");
+      if (incomplete) drawSeries(x, y, chartColor("incomplete"));
       const { left, right, bottom, volumeBottom } = plot;
       const width = clamp((right - left) * 0.72 / (last - first + 1), 1, 12);
       const volumeHeight = volumeBottom - bottom - 10;
       if (maxVolume !== null) {
-        context.strokeStyle = "#e2eae9";
+        context.strokeStyle = chartColor("grid");
         context.lineWidth = 1;
         line(left, bottom + 10, right, bottom + 10);
-        context.fillStyle = "#526775";
+        context.fillStyle = chartColor("muted");
         context.textAlign = "left";
         context.fillText(compact.format(maxVolume), right + 7, bottom + 20);
       }
@@ -171,7 +172,7 @@
       for (let index = first; index <= last; index++) {
         const point = points[index];
         const column = x(index);
-        const color = !Number.isFinite(point.open) ? "#778e9a" : point.close >= point.open ? "#087e71" : "#bf515a";
+        const color = !Number.isFinite(point.open) ? chartColor("no-open") : point.close >= point.open ? primaryColor : chartColor("loss");
         context.strokeStyle = color;
         context.lineWidth = 1;
         if (hasCandle(point)) {
@@ -211,8 +212,8 @@
       const y = (value) => bottom - (value - low) * (bottom - top) / (high - low);
       context.clearRect(0, 0, width, height);
       context.font = "11px system-ui, sans-serif";
-      context.fillStyle = "#526775";
-      context.strokeStyle = "#e2eae9";
+      context.fillStyle = chartColor("muted");
+      context.strokeStyle = chartColor("grid");
       context.lineWidth = 1;
       context.textAlign = "left";
       for (let tick = 0; tick <= 4; tick++) {
@@ -239,9 +240,9 @@
         const row = volumeBottom + 11;
         context.beginPath();
         context.arc(x(index), row, 7, 0, Math.PI * 2);
-        context.fillStyle = "#425d6b";
+        context.fillStyle = chartColor("marker");
         context.fill();
-        context.fillStyle = "#fff";
+        context.fillStyle = chartColor("marker-text");
         context.fillText(events.length === 1 ? events[0].marker : "+", x(index), row + 4);
       }
 
@@ -249,7 +250,7 @@
         const cursor = pointer ?? { index: first };
         const column = x(cursor.index);
         if (pointer) {
-          context.strokeStyle = "#577577";
+          context.strokeStyle = chartColor("crosshair");
           context.lineWidth = 1;
           context.setLineDash([4, 4]);
           line(column, top, column, volumeBottom);

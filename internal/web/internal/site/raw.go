@@ -12,6 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"wingman.com/chopstick/internal/web/internal/site/templates/base"
+	filingpages "wingman.com/chopstick/internal/web/internal/site/templates/pages/filings"
+
 	"wingman.com/chopstick/internal/edgar/parser"
 )
 
@@ -63,8 +66,8 @@ func (s *Server) rawInspector(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := rawInspectorData{
-		Page: pageChrome{
+	data := filingpages.RawInspectorView{
+		Page: base.Page{
 			Title: "Raw Filing Inspector", BodyClass: "raw-page",
 			ActiveSection: "filings", UseHTMX: true,
 		},
@@ -75,9 +78,9 @@ func (s *Server) rawInspector(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	component := rawInspectorPage(ctx, data)
+	component := filingpages.RawInspectorPage(ctx, data)
 	if isWorkspaceRequest(r) {
-		component = rawInspectorPageBody(ctx, data)
+		component = filingpages.RawInspectorWorkspace(ctx, data)
 	}
 
 	if err := component.Render(ctx, w); err != nil {

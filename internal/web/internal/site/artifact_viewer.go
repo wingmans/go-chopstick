@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"wingman.com/chopstick/internal/web/internal/site/templates/partials"
+
 	"wingman.com/chopstick/internal/edgar/artifacts"
 	"wingman.com/chopstick/internal/web/internal/site/artifactviewer"
 )
-
-const artifactViewerRoute = "/viewer/"
 
 // artifactViewer extracts one retained compound filing into its disposable
 // artifact bundle and serves the existing document viewer from that bundle.
@@ -97,7 +97,7 @@ func (s *Server) artifactViewer(w http.ResponseWriter, r *http.Request) {
 }
 
 func artifactViewerTarget(path string) (string, string, string, bool) {
-	parts := strings.SplitN(strings.TrimPrefix(path, artifactViewerRoute), "/", 3)
+	parts := strings.SplitN(strings.TrimPrefix(path, partials.ArtifactViewerRoute), "/", 3)
 	if len(parts) < 2 {
 		return "", "", "", false
 	}
@@ -110,7 +110,7 @@ func artifactViewerTarget(path string) (string, string, string, bool) {
 		return "", "", "", false
 	}
 
-	basePath := artifactViewerRoute + cik + "/" + accession + "/"
+	basePath := partials.ArtifactViewerRoute + cik + "/" + accession + "/"
 
 	return cik, accession, basePath, true
 }
