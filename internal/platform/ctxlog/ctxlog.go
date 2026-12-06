@@ -42,16 +42,16 @@ func New(opts ...Option) *slog.Logger {
 	return slog.New(tint.NewTextHandler(o.output, tintOptions(level)))
 }
 
-func NewLoggerFromEnv() *slog.Logger {
-	raw := logLevelEnvironment()
+// func NewLoggerFromEnv() *slog.Logger {
+// 	raw := logLevelEnvironment()
 
-	level := slog.LevelInfo
-	if raw != "" {
-		level = parseLogLevel(raw)
-	}
+// 	level := slog.LevelInfo
+// 	if raw != "" {
+// 		level = parseLogLevel(raw)
+// 	}
 
-	return slog.New(tint.NewTextHandler(os.Stdout, tintOptions(level)))
-}
+// 	return slog.New(tint.NewTextHandler(os.Stdout, tintOptions(level)))
+// }
 
 func logLevelEnvironment() string {
 	if raw := os.Getenv("LOG_LEVEL"); raw != "" {
@@ -80,11 +80,11 @@ func tintOptions(level slog.Level) *tint.Options {
 	}
 }
 
-func WithLevelOverride(lvl string) Option {
-	return func(o *options) {
-		o.levelOverride = &lvl
-	}
-}
+// func WithLevelOverride(lvl string) Option {
+// 	return func(o *options) {
+// 		o.levelOverride = &lvl
+// 	}
+// }
 
 // WithOutput sends logs to the given writer instead of stdout.
 func WithOutput(output io.Writer) Option {
@@ -112,24 +112,24 @@ func FromContext(ctx context.Context) *slog.Logger {
 	return slog.Default()
 }
 
-// WithFields adds a field to the context.Context.
-func WithFields(ctx context.Context, attrs ...any) context.Context {
-	log := FromContext(ctx)
-	log = log.With(attrs...)
+// // WithFields adds a field to the context.Context.
+// func WithFields(ctx context.Context, attrs ...any) context.Context {
+// 	log := FromContext(ctx)
+// 	log = log.With(attrs...)
 
-	return context.WithValue(ctx, LoggerKey(), log)
-}
+// 	return context.WithValue(ctx, LoggerKey(), log)
+// }
 
-// MustFromContext generates a panic when the logger is missing:
-// panic: ctxlog: logger missing from context.
-func MustFromContext(ctx context.Context) *slog.Logger {
-	log := FromContext(ctx)
-	if log == slog.Default() {
-		panic("ctxlog: logger missing from context")
-	}
+// // MustFromContext generates a panic when the logger is missing:
+// // panic: ctxlog: logger missing from context.
+// func MustFromContext(ctx context.Context) *slog.Logger {
+// 	log := FromContext(ctx)
+// 	if log == slog.Default() {
+// 		panic("ctxlog: logger missing from context")
+// 	}
 
-	return log
-}
+// 	return log
+// }
 
 // ParseLogLevel maps string config values to slog.Level. default vakue is INFO.
 func parseLogLevel(raw string) slog.Level {

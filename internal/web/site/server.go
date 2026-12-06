@@ -11,7 +11,7 @@ import (
 	"wingman.com/chopstick/internal/constituents"
 	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
-	"wingman.com/chopstick/internal/web/site/news"
+	"wingman.com/chopstick/internal/web/handlers/news"
 )
 
 // Config selects the read models and company set served by the site.

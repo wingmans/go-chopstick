@@ -1,0 +1,60 @@
+package filings
+
+import (
+	"context"
+	"wingman.com/chopstick/internal/web/templates/base"
+	"wingman.com/chopstick/internal/web/templates/partials"
+)
+
+templ DashboardPage(renderCtx context.Context, data DashboardView) {
+	@base.Shell(base.Page{Title: "EDGAR local filings", ActivePath: base.FilingsPath, BodyClass: "dashboard-page"}) {
+		<section id="workspace" class="workspace filings-dashboard">
+			<header class="module-header">
+				<h1>EDGAR / local filings</h1>
+				<form
+					class="filter-form"
+					id="search"
+					role="search"
+					method="get"
+					action="/"
+					hx-get="/"
+					hx-target="#dashboard"
+					hx-swap="outerHTML"
+					hx-sync="this:replace"
+					hx-push-url="true"
+				>
+					<input
+						type="search"
+						class="filter-query"
+						id="query"
+						name="q"
+						value={ data.Query }
+						aria-label="Ticker, company, or CIK"
+						placeholder="Search ticker, company, or CIK"
+					/>
+					<select id="form-type" name="form_type" aria-label="Form type">
+						<option value="">All forms</option>
+						<option value="10-K" selected?={ data.FormType == "10-K" }>10-K</option>
+						<option value="10-Q" selected?={ data.FormType == "10-Q" }>10-Q</option>
+						<option value="8-K" selected?={ data.FormType == "8-K" }>8-K</option>
+					</select>
+					<input
+						class="filter-year"
+						id="year"
+						name="year"
+						value={ data.Year }
+						inputmode="numeric"
+						maxlength="4"
+						placeholder="Year"
+						aria-label="Filing year"
+					/>
+					@partials.Submit("Search")
+				</form>
+			</header>
+			<main class="module-content">
+				@DashboardResults(renderCtx, data)
+			</main>
+		</section>
+		<script type="module" src="/assets/js/dashboard.js"></script>
+	}
+}

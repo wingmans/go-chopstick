@@ -1,0 +1,85 @@
+package news
+
+import (
+	"context"
+	templpkg "github.com/a-h/templ"
+	"wingman.com/chopstick/internal/web/components/artifactviewer"
+	"wingman.com/chopstick/internal/web/templates/partials"
+)
+
+templ Queued() {
+	<span class="badge" role="status">queued</span>
+}
+
+templ Feed(renderCtx context.Context, data View) {
+	<section id="feed" class="panel" aria-label="Filing news" aria-live="polite">
+		if len(data.Items) == 0 {
+			<p class="empty">No filings match these filters.</p>
+		} else {
+			<ol class="news-feed">
+				for _, item := range data.Items {
+					<li>
+						<div class="news-item">
+							<div class="news-details">
+								<div>
+									<a href={ templpkg.SafeURL(item.FilingURL) }>
+										if item.CompanyName != "" {
+											{ item.CompanyName }
+										} else {
+											CIK { item.CIK }
+										}
+									</a>
+									<span class="badge badge-muted">{ item.FormType }</span>
+								</div>
+								<div class="muted">
+									filed { item.FilingDate } · CIK { item.CIK } ·
+									{ partials.ShortAccession(item.AccessionNumber) } · { item.SourceFeed }
+								</div>
+								<div class="muted">
+									if item.Selected {
+										<span class="badge">
+											if item.SelectionMode == "on-demand" {
+												on demand
+											} else {
+												selected
+											}
+										</span>
+									} else {
+										<span class="badge badge-muted">observed only</span>
+									}
+									{ item.SelectionReason }
+								</div>
+							</div>
+							<div class="news-action">
+								<a
+									class="button button-compact"
+									href={ templpkg.SafeURL(artifactviewer.URL(item.CIK, item.AccessionNumber)) }
+									target="_blank"
+									rel="noopener"
+									title="Open the locally cached filing"
+								>Viewer</a>
+								if !item.Selected {
+									<div id={ "download-" + item.AccessionNumber }>
+										<form
+											method="post"
+											action={ downloadURL(item.AccessionNumber) }
+											hx-post={ downloadURL(item.AccessionNumber) }
+											hx-target={ "#download-" + item.AccessionNumber }
+											hx-swap="innerHTML"
+										>
+											<button class="button button-compact" type="submit">Download and parse</button>
+										</form>
+									</div>
+								}
+							</div>
+						</div>
+					</li>
+				}
+			</ol>
+		}
+	</section>
+}
+
+func downloadURL(accession string) templpkg.SafeURL {
+	return templpkg.SafeURL(DownloadPrefix + accession)
+}

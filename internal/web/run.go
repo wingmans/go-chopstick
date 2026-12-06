@@ -1,4 +1,4 @@
-// Package web runs the Chopstick HTTP application and artifact viewer.
+// Package web runs the Chopstick HTTP application.
 package web
 
 import (
@@ -12,8 +12,8 @@ import (
 	newsstore "wingman.com/chopstick/internal/edgar/news/store"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/transport"
+	"wingman.com/chopstick/internal/web/handlers/news"
 	"wingman.com/chopstick/internal/web/site"
-	"wingman.com/chopstick/internal/web/site/news"
 )
 
 // Run serves the provisioned SQLite views and local filing artifacts.

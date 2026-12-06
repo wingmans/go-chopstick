@@ -1,0 +1,213 @@
+price-chart {
+  /* Public --price-chart-* overrides inherit from the host. */
+  --plot-primary: var(--price-chart-primary, #087e71);
+  --plot-reference: var(--price-chart-reference, #7c3f98);
+  --plot-average-1: var(--price-chart-average-1, var(--color-accent, #2563eb));
+  --plot-average-2: var(--price-chart-average-2, var(--color-warning, #92400e));
+  --plot-average-3: var(--price-chart-average-3, #425d6b);
+  --plot-average-4: var(--price-chart-average-4, #bb3d68);
+  --plot-control-text: var(--price-chart-control-text, var(--color-text, #0f172a));
+  --plot-muted: var(--price-chart-muted, var(--color-muted, #57667b));
+  --plot-control-border: var(--price-chart-control-border, var(--color-border, #cbd5e1));
+  --plot-marker-text: var(--price-chart-marker-text, var(--color-surface, #fff));
+  --plot-grid: var(--price-chart-grid, color-mix(in srgb, var(--plot-control-border), var(--plot-marker-text)));
+  --plot-incomplete: var(--price-chart-incomplete, color-mix(in srgb, var(--plot-primary), var(--plot-marker-text)));
+  --plot-no-open: var(--price-chart-no-open, var(--plot-muted));
+  --plot-loss: var(--price-chart-loss, var(--color-error, #b91c1c));
+  --plot-marker: var(--price-chart-marker, var(--plot-muted));
+  --plot-crosshair: var(--price-chart-crosshair, var(--plot-muted));
+  --plot-control-muted: var(--price-chart-control-muted, var(--plot-muted));
+  --plot-control-highlight: var(--price-chart-control-highlight, var(--plot-grid));
+  --plot-error: var(--price-chart-error, var(--plot-loss));
+
+  display: block;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.price-chart-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-block: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.price-chart-ranges :is(a, span) {
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  color: var(--plot-control-text);
+  text-decoration: none;
+}
+
+.price-chart-ranges :is(a:hover, a:focus-visible, [aria-current]) {
+  background: var(--plot-control-highlight);
+}
+
+.price-chart-controls:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+  padding-block: 0.35rem;
+}
+
+.price-chart-controls span {
+  margin-inline-end: 0.25rem;
+  color: var(--plot-muted);
+  font-size: 0.85rem;
+}
+
+.price-chart-controls button {
+  min-width: 2rem;
+  min-height: 1.75rem;
+  padding-inline: 0.45rem;
+  border: 1px solid var(--plot-control-border);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--plot-control-text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.price-chart-controls button[aria-disabled="true"] {
+  color: var(--plot-control-muted);
+  border-color: var(--plot-control-highlight);
+}
+
+.price-chart-controls button[aria-disabled="false"]:hover {
+  background: var(--plot-control-highlight);
+  cursor: pointer;
+}
+
+.price-chart-readout {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  padding-block: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.price-chart-average-form,
+.price-chart-average-form label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  font-size: 0.85rem;
+}
+
+.price-chart-average-form {
+  flex: none;
+}
+
+.price-chart-average-form input[name="sma"] {
+  width: 9rem;
+  min-width: 0;
+}
+
+.price-chart-average-form :is(input:not([type="hidden"]), button) {
+  padding: var(--control-padding, 0.375rem 0.625rem);
+  border: 1px solid var(--plot-control-border);
+  border-radius: var(--radius-control, 0.25rem);
+  color: var(--plot-control-text);
+  background: var(--plot-marker-text);
+  font: inherit;
+}
+
+.price-chart-average-form button:hover { background: var(--plot-control-highlight); }
+
+.price-chart-average-toggle {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--plot-control-border);
+  border-radius: 0.25rem;
+  color: var(--plot-control-text);
+  text-decoration: none;
+}
+
+.price-chart-average-toggle:is(:hover, :focus-visible) {
+  background: var(--plot-control-highlight);
+}
+
+.price-chart-average-notice {
+  margin: 0.35rem 0;
+  color: var(--plot-error);
+  font-size: 0.85rem;
+}
+
+.price-chart-readout dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  margin: 0;
+}
+
+.price-chart-readout dl div {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.price-chart-readout dt,
+.price-chart-readout time,
+.price-chart-base {
+  color: var(--plot-muted);
+}
+
+.price-chart-readout dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+:is(.price-chart-comparison, .price-chart-averages) dt::before {
+  display: inline-block;
+  width: 0.75rem;
+  margin-inline-end: 0.25rem;
+  border-top: 2px solid var(--plot-primary);
+  vertical-align: middle;
+  content: "";
+}
+
+.price-chart-comparison> :last-child dt::before {
+  border-top: 2px dashed var(--plot-reference);
+}
+
+.price-chart-averages> :nth-child(1) dt::before {
+  border-color: var(--plot-average-1);
+}
+
+.price-chart-averages> :nth-child(2) dt::before {
+  border-color: var(--plot-average-2);
+}
+
+.price-chart-averages> :nth-child(3) dt::before {
+  border-color: var(--plot-average-3);
+}
+
+.price-chart-averages> :nth-child(4) dt::before {
+  border-color: var(--plot-average-4);
+}
+
+price-chart canvas {
+  display: block;
+  width: 100%;
+  height: var(--price-chart-height, clamp(15rem, 50dvh, 38rem));
+  cursor: crosshair;
+}
+
+price-chart canvas[data-chart-pannable] {
+  touch-action: pan-y pinch-zoom;
+}
+
+price-chart canvas[data-chart-panning] {
+  cursor: grabbing;
+}

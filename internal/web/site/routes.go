@@ -1,18 +1,23 @@
 package site
 
 import (
+	"embed"
+	"io/fs"
 	"net/http"
 	"path/filepath"
 
 	"wingman.com/chopstick/internal/constituents"
-	"wingman.com/chopstick/internal/web/site/charts"
-	"wingman.com/chopstick/internal/web/site/filings"
-	"wingman.com/chopstick/internal/web/site/news"
-	"wingman.com/chopstick/internal/web/site/ownership"
-	"wingman.com/chopstick/internal/web/site/register"
-	"wingman.com/chopstick/internal/web/site/status"
-	"wingman.com/chopstick/internal/web/ui"
+	"wingman.com/chopstick/internal/web/components/chart"
+	"wingman.com/chopstick/internal/web/handlers/charts"
+	"wingman.com/chopstick/internal/web/handlers/filings"
+	"wingman.com/chopstick/internal/web/handlers/news"
+	"wingman.com/chopstick/internal/web/handlers/ownership"
+	"wingman.com/chopstick/internal/web/handlers/register"
+	"wingman.com/chopstick/internal/web/handlers/status"
 )
+
+//go:embed static
+var staticFiles embed.FS
 
 func (s *Server) routes(cfg Config, set constituents.Set, newsPage *news.Handler) *http.ServeMux {
 	mux := http.NewServeMux()
@@ -28,7 +33,15 @@ func (s *Server) routes(cfg Config, set constituents.Set, newsPage *news.Handler
 	}
 
 	status.Register(mux, newsPage != nil, s.logger)
-	ui.RegisterAssets(mux, s.logger)
+	chart.RegisterAssets(mux)
+
+	publicFiles, _ := fs.Sub(staticFiles, "static") // The embed directive requires this directory.
+	assets := http.StripPrefix("/assets/", http.FileServerFS(publicFiles))
+
+	mux.HandleFunc("GET /assets/{category}/{file}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		assets.ServeHTTP(w, r)
+	})
 
 	return mux
 }

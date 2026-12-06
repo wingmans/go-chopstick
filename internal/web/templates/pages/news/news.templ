@@ -1,0 +1,76 @@
+package news
+
+import (
+	"context"
+	"wingman.com/chopstick/internal/web/templates/base"
+	"wingman.com/chopstick/internal/web/templates/partials"
+)
+
+templ Page(renderCtx context.Context, data View) {
+	@base.Shell(base.Page{Title: "EDGAR news", ActivePath: base.NewsPath, BodyClass: "news-page"}) {
+		<section id="workspace" class="workspace news-workspace">
+			<header class="module-header">
+				<h1>EDGAR / filing news</h1>
+			</header>
+			<main class="module-content">
+				<form
+					class="filter-form filter-panel news-filters"
+					role="search"
+					method="get"
+					action={ base.NewsPath }
+					hx-get={ base.NewsPath }
+					hx-target="#feed"
+					hx-swap="outerHTML"
+					hx-sync="this:replace"
+					hx-push-url="true"
+					hx-trigger="change delay:200ms, submit"
+				>
+					<label class="filter-field filter-query">
+						Search
+						<input type="search" name="q" value={ data.Filter.Query } placeholder="Company, accession, or CIK"/>
+					</label>
+					<label class="filter-field">
+						Form
+						<input name="form" value={ data.Filter.FormType } placeholder="10-K" list="supported-forms"/>
+					</label>
+					<datalist id="supported-forms">
+						for _, form := range data.SupportedForms {
+							<option value={ form }></option>
+						}
+					</datalist>
+					<label class="filter-field">
+						Processing
+						<select name="selection">
+							<option
+								value=""
+								selected?={ data.Filter.Selection == "" }
+							>All</option>
+							<option
+								value="selected"
+								selected?={ data.Filter.Selection == "selected" }
+							>Selected</option>
+							<option
+								value="skipped"
+								selected?={ data.Filter.Selection == "skipped" }
+							>Observed only</option>
+						</select>
+					</label>
+					<label class="filter-field">
+						CIK
+						<input name="cik" value={ data.Filter.CIK } inputmode="numeric"/>
+					</label>
+					<label class="filter-field filter-date">
+						Filed from
+						<input type="date" name="from" value={ data.Filter.From }/>
+					</label>
+					<label class="filter-field filter-date">
+						Filed through
+						<input type="date" name="to" value={ data.Filter.To }/>
+					</label>
+					@partials.Submit("Filter")
+				</form>
+				@Feed(renderCtx, data)
+			</main>
+		</section>
+	}
+}

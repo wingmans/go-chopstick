@@ -1,0 +1,33 @@
+package status
+
+import "wingman.com/chopstick/internal/web/templates/base"
+
+templ Page(newsAvailable bool) {
+	@base.Shell(base.Page{Title: "EDGAR status", ActivePath: base.StatusPath}) {
+		<section id="workspace" class="workspace">
+			<header class="module-header">
+				<strong>EDGAR / status</strong>
+			</header>
+			<main class="module-content">
+				<section class="heading">
+					<h1>Operational status</h1>
+					<div class="subtitle">Local web application modules</div>
+				</section>
+				<section class="panel">
+					<div class="panel-heading"><h2>Web</h2></div>
+					<div class="panel-body">
+						<p>Filings and ownership are available.</p>
+						<p>
+							News is
+							if newsAvailable {
+								available.
+							} else {
+								not configured.
+							}
+						</p>
+					</div>
+				</section>
+			</main>
+		</section>
+	}
+}

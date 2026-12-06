@@ -1,0 +1,16 @@
+package partials
+
+templ Submit(label string) {
+	<button class="button button-primary" type="submit">{ label }</button>
+}
+
+templ SummaryCard(label string, id string, value string) {
+	<div class="card">
+		<div class="label">{ label }</div>
+		if id != "" {
+			<div class="value" id={ id }>{ value }</div>
+		} else {
+			<div class="value">{ value }</div>
+		}
+	</div>
+}

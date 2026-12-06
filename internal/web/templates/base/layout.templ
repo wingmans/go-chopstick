@@ -1,0 +1,33 @@
+package base
+
+type Page struct {
+	Title      string
+	BodyClass  string
+	ActivePath string
+}
+
+templ Shell(page Page) {
+	<!DOCTYPE html>
+	<html lang="en" class="app-page">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ page.Title }</title>
+			<link rel="icon" href="/assets/image/chopstick.svg" type="image/svg+xml"/>
+			<link rel="stylesheet" href="/assets/css/chopstick.css"/>
+			<link rel="stylesheet" href="/assets/chart/chart.css"/>
+			<script src="/assets/js/htmx.min.js"></script>
+			<script src="/assets/chart/chart.js" defer></script>
+		</head>
+		<body class={ page.BodyClass }>
+			<header class="app-header">
+				<a href="/" class="app-brand">Chopstick</a>
+				<span>EDGAR local workspace</span>
+			</header>
+			<div class="application-shell">
+				@sidebar(page.ActivePath)
+				{ children... }
+			</div>
+		</body>
+	</html>
+}

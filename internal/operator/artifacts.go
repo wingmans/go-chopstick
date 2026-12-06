@@ -12,7 +12,7 @@ import (
 
 	"wingman.com/chopstick/internal/edgar/artifacts"
 	"wingman.com/chopstick/internal/edgar/parser"
-	"wingman.com/chopstick/internal/web"
+	"wingman.com/chopstick/internal/web/components/artifactviewer"
 )
 
 type artifactCommandConfig struct {
@@ -111,9 +111,7 @@ func validateViewerAddress(address string) error {
 func serveArtifacts(ctx context.Context, cfg artifactCommandConfig,
 	destination string,
 ) error {
-	handler, err := web.ArtifactHandler(
-		destination, cfg.cik, cfg.accession,
-	)
+	handler, err := artifactviewer.Viewer(destination, cfg.cik, cfg.accession)
 	if err != nil {
 		return err
 	}

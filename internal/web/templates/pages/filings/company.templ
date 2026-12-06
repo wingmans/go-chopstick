@@ -1,0 +1,87 @@
+package filings
+
+import (
+	"context"
+	"wingman.com/chopstick/internal/web/templates/base"
+	"wingman.com/chopstick/internal/web/templates/partials"
+)
+
+templ CompanyPage(renderCtx context.Context, data CompanyView) {
+	@base.Shell(base.Page{Title: data.Title, ActivePath: base.FilingsPath, BodyClass: "company-page"}) {
+		<section id="workspace" class="workspace company-history">
+			<header class="module-header">
+				<a class="back" href="/">← Filing search</a>
+			</header>
+			<main class="module-content" id="company-history" data-cik={ data.History.CIK }>
+				<section class="heading">
+					<h1>
+						if data.Ticker != "" {
+							{ data.Ticker } -
+						}
+						{ data.History.Company }
+					</h1>
+					<div class="subtitle">CIK { data.History.CIK } · local 10-K history</div>
+				</section>
+				if data.HasDividends {
+					@companyDividends(renderCtx, data)
+				}
+				for _, statement := range data.History.Statements {
+					<section class="section" data-statement={ statement.Title }>
+						<h2 class="section-label">{ statement.Title }</h2>
+						<div class="table-wrap">
+							@partials.DataTable(partials.TableOptions{Class: "history-table", FixedColumns: true}, partials.PeriodColumns(data.History.Years, false)) {
+								if len(statement.Rows) == 0 {
+									<tr>
+										<td class="empty-row" colspan={ len(data.History.Years) + 1 }>
+											No annual values selected for this statement.
+										</td>
+									</tr>
+								}
+								for _, row := range statement.Rows {
+									<tr data-concept={ row.Key }>
+										<td>{ row.Label }</td>
+										for _, year := range data.History.Years {
+											<td class="num" data-year={ year }>
+												if value, ok := row.Values[year]; ok && !value.Nil {
+													<span title={ value.Value }>{ formatFactValue(value, row.Unit) }</span>
+												} else {
+													-
+												}
+											</td>
+										}
+									</tr>
+								}
+							}
+						</div>
+					</section>
+				}
+			</main>
+		</section>
+	}
+}
+
+templ companyDividends(renderCtx context.Context, data CompanyView) {
+	<section class="section" id="dividend-register">
+		<h2 class="section-label">Dividends</h2>
+		<div class="table-wrap">
+			@partials.DataTable(partials.TableOptions{Class: "history-table", FixedColumns: true}, partials.PeriodColumns(data.DividendTable.Years, false)) {
+				for _, row := range data.DividendTable.Rows {
+					<tr data-concept={ row.Label }>
+						<td>{ row.Label }</td>
+						for _, year := range data.DividendTable.Years {
+							<td class="num" data-year={ year }>
+								if values := row.Values[year]; len(values) > 0 {
+									for _, value := range values {
+										<div>{ value }</div>
+									}
+								} else {
+									-
+								}
+							</td>
+						}
+					</tr>
+				}
+			}
+		</div>
+	</section>
+}

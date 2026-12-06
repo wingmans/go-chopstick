@@ -213,16 +213,21 @@ keeps its zoom and pan when the window changes size. On short screens the
 page scrolls so the plot stays readable.
 
 See the [market data guide](market-inspection.md) for setup and sync.
-The reusable control in `internal/web/chart` accepts ordered OHLCV bars,
-daily prices, daily rates, or a pair of aligned series for comparison. It
+The reusable control in `internal/web/components/chart` accepts ordered OHLCV
+bars, daily prices, daily rates, or a pair of aligned series for comparison. It
 renders the time-range picker from the ranges and URLs supplied by the host
 page. Each `<price-chart>` element initializes when added to the page and
 cleans up when removed.
 
+Set `--price-chart-primary`, `--price-chart-reference`, or
+`--price-chart-height` on an ancestor in the host stylesheet to theme the
+chart. The artifact viewer has its own stylesheet and uses
+`--viewer-text`, `--viewer-surface`, and `--viewer-accent` for theming.
+
 Run the chart interaction test with Chrome or Chromium installed locally:
 
 ```bash
-CHOP_CHART_BROWSER=1 go test ./internal/web/chart -run TestChartInBrowser
+CHOP_CHART_BROWSER=1 go test ./internal/web/components/chart -run TestChartInBrowser
 ```
 
 ## Boundaries

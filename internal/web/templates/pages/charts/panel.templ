@@ -1,0 +1,66 @@
+package charts
+
+import (
+	"context"
+	"wingman.com/chopstick/internal/web/templates/base"
+)
+
+templ Panel(ctx context.Context, view View) {
+	if view.Quote != nil {
+		<div class="context">
+			<strong>{ view.Symbol } · { view.Quote.Close }</strong>
+			<span>
+				Stored close · <time datetime={ view.Quote.Date }>{ view.Quote.Date }</time>
+				if view.Quote.Change != "" {
+					· { view.Quote.Change }
+				}
+			</span>
+		</div>
+	}
+	if len(view.Bases) > 0 {
+		<div class="trail chart-series">
+			<nav aria-label="Price series">
+				for _, choice := range view.Bases {
+					if choice.Selected {
+						<span data-chip aria-current="true">{ choice.Label }</span>
+					} else {
+						<a href={ templ.URL(choice.Href) } hx-get={ choice.Fragment }>{ choice.Label }</a>
+					}
+				}
+			</nav>
+			<form class="filter-form" method="get" action={ base.ChartsPath } hx-get={ PlotPath } aria-label="Compare tickers">
+				<input type="hidden" name="symbol" value={ view.Symbol }/>
+				<input type="hidden" name="range" value={ view.Window }/>
+				<input type="hidden" name="price" value={ view.Basis }/>
+				if view.ResumeCandles {
+					<input type="hidden" name="resume" value="candles"/>
+				}
+				if view.Averages != nil {
+					<input type="hidden" name="sma" value={ *view.Averages }/>
+				}
+				if view.HideAverages {
+					<input type="hidden" name="sma_hidden" value="1"/>
+				}
+				<input
+					type="text"
+					class="filter-ticker"
+					name="compare"
+					value={ view.Comparison }
+					aria-label="Comparison ticker"
+					placeholder="Ticker"
+					autocapitalize="characters"
+					spellcheck="false"
+					required
+				/>
+				<button class="button" type="submit">Compare</button>
+				if view.Comparison != "" {
+					<a
+						href={ templ.URL(view.ClearComparison.Href) }
+						hx-get={ view.ClearComparison.Fragment }
+					>{ view.ClearComparison.Label }</a>
+				}
+			</form>
+		</div>
+	}
+	@view.Chart
+}

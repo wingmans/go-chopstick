@@ -1,0 +1,67 @@
+package charts
+
+import (
+	"context"
+	"net/url"
+	"slices"
+	"wingman.com/chopstick/internal/web/templates/base"
+	"wingman.com/chopstick/internal/web/templates/partials"
+)
+
+templ Page(ctx context.Context, view View, search SearchResults, pairs []string) {
+	@base.Shell(base.Page{Title: "Charts · Chopstick", ActivePath: base.ChartsPath}) {
+		<section id="workspace" class="workspace charts-workspace">
+			<header class="module-header">
+				<h1>Charts</h1>
+				<form class="filter-form" role="search" method="get" action={ base.ChartsPath }>
+					<input type="hidden" name="symbol" value={ view.Symbol }/>
+					<input
+						type="search"
+						class="filter-query"
+						name="q"
+						value={ search.Query }
+						aria-label="Symbol or company"
+						placeholder="Symbol or company"
+						required
+					/>
+					@partials.Submit("Search")
+				</form>
+				if len(pairs) > 0 {
+					<form class="filter-form" method="get" action={ base.ChartsPath }>
+						<select name="symbol" aria-label="Currency pair" required>
+							<option value="" disabled selected?={ !slices.Contains(pairs, view.Symbol) }>Choose a currency pair</option>
+							for _, pair := range pairs {
+								<option value={ pair } selected?={ view.Symbol == pair }>{ pair }</option>
+							}
+						</select>
+						<button class="button" type="submit">Show forex</button>
+					</form>
+				}
+			</header>
+			<main class="module-content">
+				if search.Notice != "" {
+					<p role="status">{ search.Notice }</p>
+				}
+				if len(search.Matches) > 0 {
+					<nav class="trail" aria-label="Matching securities">
+						for _, match := range search.Matches {
+							<a href={ templ.URL(base.ChartsPath + "?symbol=" + url.QueryEscape(match.Symbol)) }>
+								{ match.Symbol } · { match.Name }
+							</a>
+						}
+					</nav>
+				}
+				<section
+					id="chart-panel"
+					class="card"
+					aria-label="Price chart"
+					hx-target:inherited="#chart-panel"
+					hx-swap:inherited="innerHTML"
+					hx-sync:inherited="#chart-panel:replace"
+				>
+					@Panel(ctx, view)
+				</section>
+			</main>
+		</section>
+	}
+}

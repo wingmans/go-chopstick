@@ -1,0 +1,203 @@
+package register
+
+import (
+	"context"
+	"fmt"
+
+	templpkg "github.com/a-h/templ"
+	"wingman.com/chopstick/internal/register"
+	"wingman.com/chopstick/internal/web/templates/base"
+	"wingman.com/chopstick/internal/web/templates/partials"
+)
+
+templ Page(ctx context.Context, data View) {
+	@base.Shell(base.Page{Title: "Securities register", ActivePath: base.RegisterPath}) {
+		<section id="workspace" class="workspace register-workspace">
+			<header class="module-header">
+				<h1>Securities register</h1>
+			</header>
+			<main class="module-content">
+				<form method="get" action={ base.RegisterPath } role="search" class="filter-form filter-panel register-search">
+					<label class="filter-field filter-query" for="register-query">
+						Search securities
+						<input
+							id="register-query"
+							name="q"
+							type="search"
+							value={ data.Query }
+							placeholder="Company, ticker, ISIN, or CIK"
+						/>
+					</label>
+					<label class="filter-field filter-date" for="register-date">
+						As of
+						<input id="register-date" name="as_of" type="date" value={ data.Date }/>
+					</label>
+					@partials.Submit("Search")
+				</form>
+				if data.Notice != "" {
+					<p role="status">{ data.Notice }</p>
+				}
+				if data.Ready {
+					<section class="summary" aria-label="CIK coverage">
+						@partials.SummaryCard("Securities", "", fmt.Sprint(data.Coverage.Total))
+						@partials.SummaryCard("Confirmed", "", fmt.Sprint(data.Coverage.Confirmed))
+						@partials.SummaryCard("Candidate only", "", fmt.Sprint(data.Coverage.Candidates))
+						@partials.SummaryCard("Conflicting", "", fmt.Sprint(data.Coverage.Conflicts))
+						@partials.SummaryCard("Unresolved", "", fmt.Sprint(data.Coverage.Unresolved))
+					</section>
+					if data.Coverage.Total == 0 && data.Notice == "" {
+						<p>No securities recorded as of { data.Date }.</p>
+					}
+					for _, reference := range data.References {
+						@registerReference(ctx, reference)
+					}
+					if len(data.Results) > 0 {
+						@registerResults(ctx, data)
+					} else if data.Query != "" && data.Coverage.Total > 0 && data.Notice == "" {
+						<p role="status">No securities match { data.Query } as of { data.Date }.</p>
+					}
+					if len(data.Batches) > 0 {
+						<section class="panel">
+							<div class="panel-heading"><h2>Recent batches</h2></div>
+							@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Batch", "Status", "Records", "Attempts", "Updated")) {
+								for _, batch := range data.Batches {
+									<tr>
+										<td><code title={ batch.ID }>{ batch.ID[:25] }</code></td>
+										<td>
+											{ batch.State }
+											if batch.LastError != "" {
+												<br/>
+												{ batch.LastError }
+											}
+										</td>
+										<td>{ fmt.Sprintf("%d/%d", batch.Processed, batch.Total) }</td>
+										<td>{ fmt.Sprint(batch.Attempts) }</td>
+										<td>
+											if batch.FinishedAt != "" {
+												{ batch.FinishedAt }
+											} else {
+												{ batch.StartedAt }
+											}
+										</td>
+									</tr>
+								}
+							}
+						</section>
+					}
+				}
+			</main>
+		</section>
+	}
+}
+
+templ registerResults(ctx context.Context, data View) {
+	<section class="panel register-results" aria-label="Securities results">
+		<div class="panel-heading">
+			<h2>Securities</h2>
+			<span>{ fmt.Sprintf("%d–%d of %d", data.First, data.Last, data.Total) }</span>
+		</div>
+		<div class="table-wrap">
+			@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Company", "Security", "Listings", "ISIN", "CIK status")) {
+				for _, result := range data.Results {
+					<tr>
+						<td>{ partials.DashIfEmpty(result.Issuer) }</td>
+						<td>{ result.Security }</td>
+						<td>{ partials.DashIfEmpty(result.Listings) }</td>
+						<td><a href={ templpkg.URL(result.URL) }>{ result.ISIN }</a></td>
+						<td>{ result.Status }</td>
+					</tr>
+				}
+			}
+		</div>
+		if data.Previous != "" || data.Next != "" {
+			<nav class="panel-heading register-pagination" aria-label="Securities pages">
+				if data.Previous != "" {
+					<a href={ templpkg.URL(data.Previous) }>Previous</a>
+				}
+				if data.Next != "" {
+					<a href={ templpkg.URL(data.Next) }>Next</a>
+				}
+			</nav>
+		}
+	</section>
+}
+
+templ registerReference(ctx context.Context, ref register.Reference) {
+	<section class="panel">
+		<div class="panel-heading"><h2>{ ref.ISIN } · { ref.Kind } { ref.ShareClass }</h2><span>{ ref.Status() }</span></div>
+		<p>Security evidence · @registerEvidence(ctx, ref.Source)</p>
+		if ref.CUSIP != "" {
+			<p>CUSIP { ref.CUSIP }</p>
+		}
+		if ref.FIGI != "" {
+			<p>FIGI { ref.FIGI }</p>
+		}
+		if ref.Underlying != nil {
+			<p>
+				{ fmt.Sprintf("%d depositary units represent %d units of %s",
+					ref.Underlying.DepositaryUnits, ref.Underlying.UnderlyingUnits, ref.UnderlyingISIN) }
+				· @registerEvidence(ctx, ref.Underlying.Source)
+			</p>
+		}
+		if len(ref.Associations) > 0 {
+			@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Entity", "Role", "CIK", "LEI", "Status", "Evidence")) {
+				for _, match := range ref.Associations {
+					<tr>
+						<td>{ match.EntityName }</td>
+						<td>{ match.Role }</td>
+						<td>{ partials.DashIfEmpty(match.CIK) }</td>
+						<td>
+							{ partials.DashIfEmpty(match.LEI) }
+							if match.LEI != "" {
+								<br/>
+								@registerEvidence(ctx, match.EntitySource)
+							}
+						</td>
+						<td>{ match.Status }</td>
+						<td>
+							@registerPeriod(ctx, match.Period)
+							if match.VerifiedOn != "" {
+								<br/>
+								Verified { match.VerifiedOn }
+							}
+						</td>
+					</tr>
+				}
+			}
+		}
+		if len(ref.Listings) > 0 {
+			@partials.DataTable(partials.TableOptions{Label: "Listings"}, partials.TableColumns("Ticker", "MIC", "FIGI", "Evidence")) {
+				for _, listing := range ref.Listings {
+					<tr>
+						<td>{ listing.Ticker }</td>
+						<td>{ listing.MIC }</td>
+						<td>{ partials.DashIfEmpty(listing.FIGI) }</td>
+						<td>
+							@registerPeriod(ctx, listing.Period)
+						</td>
+					</tr>
+				}
+			}
+		}
+	</section>
+}
+
+templ registerPeriod(ctx context.Context, period register.Period) {
+	@registerEvidence(ctx, period.Source)
+	<br/>
+	From { period.From }
+	if period.To != "" {
+		through { period.To } (exclusive)
+		if period.EndSource != "" {
+			· @registerEvidence(ctx, period.EndSource)
+		}
+	}
+}
+
+templ registerEvidence(ctx context.Context, evidence string) {
+	if link := register.EvidenceURL(evidence); link != "" {
+		<a href={ templpkg.URL(link) }>Source</a>
+	} else {
+		{ evidence }
+	}
+}
