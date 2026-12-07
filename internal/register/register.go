@@ -19,6 +19,8 @@ type Register struct {
 	raw      string
 }
 
+// At returns a Register rooted at the given directory.
+// The database will be located at <root>/register.db and raw batch files at <root>/register/raw.
 func At(root string) Register {
 	return Register{
 		Database: filepath.Join(root, "register.db"),
