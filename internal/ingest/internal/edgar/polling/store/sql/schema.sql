@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS processed_accessions (
+CREATE TABLE processed_accessions (
     accession_number TEXT PRIMARY KEY,
     cik TEXT NOT NULL,
     form_type TEXT NOT NULL,
@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS processed_accessions (
     processed_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS polling_dead_letters (
+CREATE TABLE polling_dead_letters (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     received_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     feed_url TEXT NOT NULL,
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS polling_dead_letters (
     reason TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS polling_outbox (
+CREATE TABLE polling_outbox (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     event_id TEXT NOT NULL UNIQUE,
     subject TEXT NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS polling_outbox (
     last_error TEXT NOT NULL DEFAULT ''
 );
 
-CREATE TABLE IF NOT EXISTS work_failures (
+CREATE TABLE work_failures (
     stage TEXT NOT NULL,
     accession_number TEXT NOT NULL,
     subject TEXT NOT NULL,

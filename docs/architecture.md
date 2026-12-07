@@ -53,11 +53,24 @@ stopped.
 
 ## Storage and web
 
-Setup provisions the existing database schemas and creates missing
-JetStream resources. An upgrade adds the ownership processing consumer
-while preserving the existing stream and cursors. Setup, backfill, and
-rebuild obtain exclusive data-root access. Live services share that lock and
-hold a separate exclusive lock per role.
+`chop setup` provisions the SQLite schemas and creates missing JetStream
+resources. The `--market`, `--forex`, and `--register` targets provision
+their local files independently. EDGAR setup, backfill, and rebuild take
+the maintenance lock exclusively. Live services share that lock and hold
+a separate exclusive lock per role.
+
+Keep schema definitions and static queries together in each store's `sql/`
+directory. The root `sqlc.yaml` generates the corresponding `dbgen/` code.
+Setup applies the baseline schema in a transaction. A normal database open
+selects the access mode and binds queries. Ownership creates its temporary
+deduplication table on the connection reserved for each bulk import.
+
+From a clean checkout, verify that the generated SQL is current.
+
+```sh
+make generate
+test -z "$(git status --porcelain -- ':(glob)internal/**/dbgen/*.go')"
+```
 
 The web service opens `analysis.db`, `ownership.db`, and `feed.db` read-only.
 Its filings, ownership, news, and status pages use the existing routes.

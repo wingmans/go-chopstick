@@ -47,6 +47,11 @@ func (cfg Config) Validate() error {
 		return fmt.Errorf("invalid output %q: must be text, json, or csv", cfg.Output)
 	}
 
+	return cfg.ValidateRange()
+}
+
+// ValidateRange checks optional date bounds before a series has been selected.
+func (cfg Config) ValidateRange() error {
 	var (
 		start time.Time
 		end   time.Time

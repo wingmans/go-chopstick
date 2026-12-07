@@ -83,10 +83,11 @@ type syncSummary struct {
 
 // syncRunner coordinates provider fetches, CSV batches, and durable work state.
 type syncRunner struct {
-	Store   *pricestore.Store
-	Fetcher priceFetcher
-	Batches batchStore
-	Now     func() time.Time
+	Store       *pricestore.Store
+	Fetcher     priceFetcher
+	Batches     batchStore
+	Now         func() time.Time
+	BeforeFetch func(context.Context) error
 }
 
 // RunBatch performs one bounded pass over the currently pending work.
@@ -180,6 +181,13 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 			continue
 		}
 
+		recovered := runner.retainedWork(ctx, item)
+		if recovered.Through.IsZero() && runner.BeforeFetch != nil {
+			if err := runner.BeforeFetch(ctx); err != nil {
+				return summary, err
+			}
+		}
+
 		claimed, claimErr := runner.Store.Claim(
 			ctx,
 			item,
@@ -194,33 +202,33 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 			continue
 		}
 
-		if item.Kind == pricestore.WorkBootstrap {
-			recovered, recoveredAny, recoveryErr := runner.recover(
-				ctx, item, now,
-			)
-			if recoveryErr != nil {
-				ctxlog.FromContext(ctx).Warn(
-					"retained Yahoo CSV batches could not be recovered",
-					"ticker", item.Security.Symbol,
-					"error", recoveryErr,
-				)
-			} else if recoveredAny {
-				summary.Completed++
-				summary.Recovered++
-				summary.Prices += len(recovered.Prices)
-				summary.Actions += len(recovered.Actions)
+		if !recovered.Through.IsZero() {
+			covered := item
+			covered.From, covered.Through = recovered.From, recovered.Through
 
-				ctxlog.FromContext(ctx).Debug(
-					"recovered market data from retained CSV batches",
-					"ticker", item.Security.Symbol,
-					"through", recovered.Through.Format(time.DateOnly),
-					"batch_files", len(recovered.Paths),
-					"observations", len(recovered.Prices),
-					"corporate_actions", len(recovered.Actions),
-				)
+			if _, err := runner.Store.Save(ctx, covered, recovered.Prices, recovered.Actions, runner.now()); err != nil {
+				if failErr := runner.fail(ctx, item, err, &summary); failErr != nil {
+					return summary, errors.Join(err, failErr)
+				}
 
 				continue
 			}
+
+			summary.Completed++
+			summary.Recovered++
+			summary.Prices += len(recovered.Prices)
+			summary.Actions += len(recovered.Actions)
+
+			ctxlog.FromContext(ctx).Debug(
+				"recovered market data from retained CSV batches",
+				"ticker", item.Security.Symbol,
+				"through", recovered.Through.Format(time.DateOnly),
+				"batch_files", len(recovered.Paths),
+				"observations", len(recovered.Prices),
+				"corporate_actions", len(recovered.Actions),
+			)
+
+			continue
 		}
 
 		summary.Attempted++
@@ -336,43 +344,27 @@ func (runner syncRunner) now() time.Time {
 	return runner.Now().UTC()
 }
 
-func (runner syncRunner) recover(
-	ctx context.Context,
-	item pricestore.WorkItem,
-	now time.Time,
-) (batchRecovery, bool, error) {
+func (runner syncRunner) retainedWork(ctx context.Context, item pricestore.WorkItem) batchRecovery {
+	if item.Kind != pricestore.WorkBootstrap && item.Kind != pricestore.WorkIncremental {
+		return batchRecovery{}
+	}
+
 	recovery, err := runner.Batches.Recover(ctx, item)
+	if err == nil && !recovery.Through.IsZero() {
+		covered := item
+		covered.From, covered.Through = recovery.From, recovery.Through
+		err = validateFetchedPrices(covered, recovery.Prices)
+	}
+
 	if err != nil {
-		return batchRecovery{}, false, err
-	}
-
-	if recovery.Through.IsZero() {
-		return batchRecovery{}, false, nil
-	}
-
-	recoveredItem := item
-	recoveredItem.From = recovery.From
-	recoveredItem.Through = recovery.Through
-
-	if err := validateFetchedPrices(recoveredItem, recovery.Prices); err != nil {
-		return batchRecovery{}, false, fmt.Errorf(
-			"validate retained market CSV coverage: %w", err,
+		ctxlog.FromContext(ctx).Warn("retained Yahoo CSV batches could not be recovered",
+			"ticker", item.Security.Symbol, "error", err,
 		)
+
+		return batchRecovery{}
 	}
 
-	if _, err := runner.Store.Save(
-		ctx,
-		recoveredItem,
-		recovery.Prices,
-		recovery.Actions,
-		now,
-	); err != nil {
-		return batchRecovery{}, false, fmt.Errorf(
-			"restore retained market CSV batches: %w", err,
-		)
-	}
-
-	return recovery, true, nil
+	return recovery
 }
 
 func validateFetchedPrices(item pricestore.WorkItem, prices []pricestore.Price) error {

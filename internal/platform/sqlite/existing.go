@@ -28,7 +28,7 @@ type SchemaVersionError struct {
 }
 
 func (e *SchemaVersionError) Error() string {
-	return fmt.Sprintf("database schema version is %d, want %d; rebuild is required", e.Found, e.Want)
+	return fmt.Sprintf("database schema version is %d, expected %d", e.Found, e.Want)
 }
 
 const writerOptions = "&_txlock=immediate&_foreign_keys=on"
@@ -41,16 +41,6 @@ func OpenExisting(ctx context.Context, path string, version int) (*sql.DB, error
 // OpenReadOnly opens a provisioned database for inspection.
 func OpenReadOnly(ctx context.Context, path string, version int) (*sql.DB, error) {
 	return openExisting(ctx, path, "mode=ro", version)
-}
-
-// InspectSchema checks a database without allowing writes.
-func InspectSchema(ctx context.Context, path string, version int) error {
-	db, err := OpenReadOnly(ctx, path, version)
-	if err != nil {
-		return err
-	}
-
-	return db.Close()
 }
 
 func openExisting(ctx context.Context, path, options string, version int) (*sql.DB, error) {
@@ -210,10 +200,6 @@ func NeedsSetup(err error) bool {
 
 // NeedsReset reports a database format that setup cannot repair in place.
 func NeedsReset(err error) bool {
-	if _, ok := errors.AsType[*SchemaVersionError](err); ok {
-		return true
-	}
-
 	driverErr, ok := errors.AsType[sqlite3.Error](err)
 
 	return ok && (driverErr.Code == sqlite3.ErrCorrupt || driverErr.Code == sqlite3.ErrNotADB)

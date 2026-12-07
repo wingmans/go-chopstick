@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS market_securities (
+CREATE TABLE market_securities (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
     cik TEXT NOT NULL,
@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS market_securities (
     PRIMARY KEY (provider, symbol)
 );
 
-CREATE TABLE IF NOT EXISTS market_prices (
+CREATE TABLE market_prices (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
     observation_date TEXT NOT NULL,
@@ -21,10 +21,10 @@ CREATE TABLE IF NOT EXISTS market_prices (
         REFERENCES market_securities (provider, symbol)
 );
 
-CREATE INDEX IF NOT EXISTS market_prices_date
+CREATE INDEX market_prices_date
     ON market_prices (provider, observation_date, symbol);
 
-CREATE TABLE IF NOT EXISTS market_corporate_actions (
+CREATE TABLE market_corporate_actions (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
     source_id TEXT NOT NULL,
@@ -40,11 +40,11 @@ CREATE TABLE IF NOT EXISTS market_corporate_actions (
         REFERENCES market_securities (provider, symbol)
 );
 
-CREATE INDEX IF NOT EXISTS market_actions_date
+CREATE INDEX market_actions_date
     ON market_corporate_actions
     (provider, symbol, action_date);
 
-CREATE TABLE IF NOT EXISTS market_sync_state (
+CREATE TABLE market_sync_state (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
     bootstrap_complete INTEGER NOT NULL DEFAULT 0,
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS market_sync_state (
         REFERENCES market_securities (provider, symbol)
 );
 
-CREATE TABLE IF NOT EXISTS market_repairs (
+CREATE TABLE market_repairs (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
     from_date TEXT NOT NULL,

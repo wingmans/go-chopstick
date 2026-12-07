@@ -11,6 +11,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingman.com/chopstick/internal/register/dbgen"
 )
 
 const (
@@ -189,7 +190,9 @@ func (r Register) Snapshot(ctx context.Context, date string) (Snapshot, error) {
 
 	defer func() { _ = tx.Rollback() }()
 
-	references, err := loadSecurities(ctx, tx, asOf)
+	queries := dbgen.New(tx)
+
+	references, err := loadSecurities(ctx, queries, asOf)
 	if err != nil {
 		return result, err
 	}
@@ -199,11 +202,11 @@ func (r Register) Snapshot(ctx context.Context, date string) (Snapshot, error) {
 		index[references[i].ID] = &references[i]
 	}
 
-	if err := loadListings(ctx, tx, asOf, index); err != nil {
+	if err := loadListings(ctx, queries, asOf, index); err != nil {
 		return result, err
 	}
 
-	if err := loadAssociations(ctx, tx, asOf, index); err != nil {
+	if err := loadAssociations(ctx, queries, asOf, index); err != nil {
 		return result, err
 	}
 
@@ -212,99 +215,69 @@ func (r Register) Snapshot(ctx context.Context, date string) (Snapshot, error) {
 	return result, tx.Commit()
 }
 
-func loadSecurities(ctx context.Context, tx *sql.Tx, date string) ([]Reference, error) {
-	rows, err := tx.QueryContext(ctx, `
-		SELECT s.id, s.isin, s.cusip, s.figi, s.kind, s.share_class, s.first_seen, s.source,
-		       COALESCE(s.underlying_id, ''), s.underlying_units, s.depositary_units,
-		       s.underlying_source, COALESCE(u.isin, '')
-		FROM register_securities s LEFT JOIN register_securities u ON u.id = s.underlying_id
-		WHERE s.first_seen <= ? ORDER BY s.isin`, date)
+func loadSecurities(ctx context.Context, queries *dbgen.Queries, date string) ([]Reference, error) {
+	rows, err := queries.SecuritiesAsOf(ctx, date)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 
 	var references []Reference
 
-	for rows.Next() {
-		var (
-			entry      Reference
-			underlying Underlying
-		)
-
-		err := rows.Scan(&entry.ID, &entry.ISIN, &entry.CUSIP, &entry.FIGI, &entry.Kind, &entry.ShareClass,
-			&entry.FirstSeen, &entry.Source, &underlying.SecurityID, &underlying.UnderlyingUnits, &underlying.DepositaryUnits,
-			&underlying.Source, &entry.UnderlyingISIN)
-		if err != nil {
-			return nil, err
+	for _, row := range rows {
+		entry := Reference{
+			ID: row.ID, ISIN: row.ISIN, CUSIP: row.CUSIP, FIGI: row.FIGI,
+			Kind: row.Kind, ShareClass: row.ShareClass, FirstSeen: row.FirstSeen, Source: row.Source,
+			UnderlyingISIN: row.UnderlyingISIN,
 		}
-
-		if underlying.SecurityID != "" {
-			entry.Underlying = &underlying
+		if row.UnderlyingID.String != "" {
+			entry.Underlying = &Underlying{
+				SecurityID: row.UnderlyingID.String, UnderlyingUnits: int(row.UnderlyingUnits),
+				DepositaryUnits: int(row.DepositaryUnits), Source: row.UnderlyingSource,
+			}
 		}
 
 		references = append(references, entry)
 	}
 
-	return references, rows.Err()
+	return references, nil
 }
 
-func loadListings(ctx context.Context, tx *sql.Tx, date string, index map[string]*Reference) error {
-	rows, err := tx.QueryContext(ctx, `
-		SELECT id, security_id, ticker, mic, figi, valid_from, valid_to, source, end_source
-		FROM register_listings
-		WHERE valid_from <= ? AND (valid_to = '' OR valid_to > ?)
-		ORDER BY ticker, mic, id`, date, date)
+func loadListings(ctx context.Context, queries *dbgen.Queries, date string, index map[string]*Reference) error {
+	rows, err := queries.ListingsAsOf(ctx, date)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = rows.Close() }()
 
-	for rows.Next() {
-		var entry Listing
-
-		err := rows.Scan(&entry.ID, &entry.SecurityID, &entry.Ticker, &entry.MIC, &entry.FIGI,
-			&entry.From, &entry.To, &entry.Source, &entry.EndSource)
-		if err != nil {
-			return err
-		}
-
-		if reference := index[entry.SecurityID]; reference != nil {
-			reference.Listings = append(reference.Listings, entry)
+	for _, row := range rows {
+		if reference := index[row.SecurityID]; reference != nil {
+			reference.Listings = append(reference.Listings, Listing{
+				ID: row.ID, SecurityID: row.SecurityID, Ticker: row.Ticker, MIC: row.MIC, FIGI: row.FIGI,
+				From: row.ValidFrom, To: row.ValidTo, Source: row.Source, EndSource: row.EndSource,
+			})
 		}
 	}
 
-	return rows.Err()
+	return nil
 }
 
-func loadAssociations(ctx context.Context, tx *sql.Tx, date string, index map[string]*Reference) error {
-	rows, err := tx.QueryContext(ctx, `
-		SELECT a.id, a.security_id, a.entity_id, a.cik, a.role, a.status, a.verified_on,
-		       a.valid_from, a.valid_to, a.source, a.end_source, e.name, e.lei, e.source
-		FROM register_associations a JOIN register_entities e ON e.id = a.entity_id
-		WHERE a.valid_from <= ? AND (a.valid_to = '' OR a.valid_to > ?)
-		ORDER BY a.role, a.cik, a.id`, date, date)
+func loadAssociations(ctx context.Context, queries *dbgen.Queries, date string, index map[string]*Reference) error {
+	rows, err := queries.AssociationsAsOf(ctx, date)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = rows.Close() }()
 
-	for rows.Next() {
-		var entry Match
-
-		err := rows.Scan(&entry.ID, &entry.SecurityID, &entry.EntityID, &entry.CIK, &entry.Role,
-			&entry.Status, &entry.VerifiedOn, &entry.From, &entry.To, &entry.Source,
-			&entry.EndSource, &entry.EntityName, &entry.LEI, &entry.EntitySource)
-		if err != nil {
-			return err
-		}
-
-		if reference := index[entry.SecurityID]; reference != nil {
-			reference.Associations = append(reference.Associations, entry)
+	for _, row := range rows {
+		if reference := index[row.SecurityID]; reference != nil {
+			reference.Associations = append(reference.Associations, Match{
+				ID: row.ID, SecurityID: row.SecurityID, EntityID: row.EntityID, CIK: row.CIK,
+				Role: row.Role, Status: row.Status, VerifiedOn: row.VerifiedOn,
+				From: row.ValidFrom, To: row.ValidTo, Source: row.Source, EndSource: row.EndSource,
+				EntityName: row.EntityName, LEI: row.LEI, EntitySource: row.EntitySource,
+			})
 		}
 	}
 
-	return rows.Err()
+	return nil
 }
 
 type BatchStatus struct {
@@ -325,45 +298,24 @@ func (r Register) BatchStatus(ctx context.Context) ([]BatchStatus, error) {
 		return nil, err
 	}
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT f.batch_id, a.started_at, a.finished_at, a.attempts,
-		       a.processed, a.total, a.last_error, r.batch_id IS NOT NULL
-		FROM (SELECT batch_id FROM register_attempts UNION SELECT batch_id FROM register_receipts) f
-		LEFT JOIN register_attempts a ON a.batch_id = f.batch_id
-		LEFT JOIN register_receipts r ON r.batch_id = f.batch_id`)
+	rows, err := dbgen.New(db).BatchStatuses(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	defer func() { _ = rows.Close() }()
-
 	known := make(map[string]BatchStatus, len(files))
 
-	for rows.Next() {
-		var (
-			status                        BatchStatus
-			started, finished, diagnostic sql.NullString
-			attempts, processed, total    sql.NullInt64
-			applied                       bool
-		)
-
-		err := rows.Scan(&status.ID, &started, &finished, &attempts, &processed, &total, &diagnostic, &applied)
-		if err != nil {
-			return nil, err
+	for _, row := range rows {
+		status := BatchStatus{
+			ID: row.BatchID, StartedAt: row.StartedAt.String, FinishedAt: row.FinishedAt.String,
+			LastError: row.LastError.String, Attempts: int(row.Attempts.Int64),
+			Processed: int(row.Processed.Int64), Total: int(row.Total.Int64),
 		}
-
-		status.StartedAt, status.FinishedAt, status.LastError = started.String, finished.String, diagnostic.String
-
-		status.Attempts, status.Processed, status.Total = int(attempts.Int64), int(processed.Int64), int(total.Int64)
-		if applied {
+		if row.Applied {
 			status.State = "applied"
 		}
 
 		known[status.ID] = status
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 
 	result := make([]BatchStatus, 0, len(files))

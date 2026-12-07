@@ -1,0 +1,63 @@
+package prices
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"time"
+
+	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
+)
+
+func reprocessPrices(ctx context.Context, output io.Writer, store *pricestore.Store,
+	batches *csvBatchStore, securities []pricestore.Security, cfg config, now func() time.Time,
+) error {
+	var failures error
+
+	var symbols, files, prices, actions int
+
+	for index, security := range securities {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(failures, err)
+		}
+
+		item := pricestore.WorkItem{
+			Provider: providerYahoo, Security: security, From: cfg.from, Through: cfg.to,
+		}
+
+		data, err := batches.reprocess(ctx, item)
+		priceCount, actionCount := len(data.Prices), len(data.Actions)
+
+		if err == nil && priceCount+actionCount > 0 {
+			err = store.Reprocess(ctx, item, data.Prices, data.Actions, now())
+		}
+
+		switch {
+		case err != nil:
+			failures = errors.Join(failures, fmt.Errorf("reprocess %s: %w", security.Symbol, err))
+			if cfg.verbose {
+				fmt.Fprintf(output, "[%d/%d] %s: failed: %v\n", index+1, len(securities), security.Symbol, err)
+			}
+		case priceCount+actionCount == 0:
+			if cfg.verbose {
+				fmt.Fprintf(output, "[%d/%d] %s: no retained rows in the selected dates\n", index+1, len(securities), security.Symbol)
+			}
+		default:
+			symbols++
+			files += len(data.Paths)
+			prices += priceCount
+			actions += actionCount
+
+			if cfg.verbose {
+				fmt.Fprintf(output, "[%d/%d] %s: stored %d prices and %d corporate actions (%d CSV batches)\n",
+					index+1, len(securities), security.Symbol, priceCount, actionCount, len(data.Paths))
+			}
+		}
+	}
+
+	fmt.Fprintf(output, "Yahoo reprocess stored %d prices and %d corporate actions from %d CSV batches for %d of %d selected symbols\n",
+		prices, actions, files, symbols, len(securities))
+
+	return failures
+}

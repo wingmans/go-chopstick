@@ -5,6 +5,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"strings"
 
 	"wingman.com/chopstick/internal/ingest/forex/internal/store/dbgen"
 	"wingman.com/chopstick/internal/platform/sqlite"
@@ -20,17 +22,28 @@ type Store struct {
 func Initialize(ctx context.Context, path string) error {
 	db, _, err := sqlite.Initialize(ctx, path, "forex", schemaVersion, schema)
 	if err != nil {
+		db, err = openLegacy(ctx, path, sqlite.OpenExisting, err)
+		if err != nil {
+			return err
+		}
+	}
+
+	store, err := prepare(ctx, db)
+	if err != nil {
 		return err
 	}
 
-	return db.Close()
+	return store.Close()
 }
 
 // OpenExisting opens a provisioned forex database.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
 	db, err := sqlite.OpenExisting(ctx, path, schemaVersion)
 	if err != nil {
-		return nil, err
+		db, err = openLegacy(ctx, path, sqlite.OpenExisting, err)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	return prepare(ctx, db)
@@ -40,27 +53,43 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	db, err := sqlite.OpenReadOnly(ctx, path, schemaVersion)
 	if err != nil {
-		return nil, err
+		db, err = openLegacy(ctx, path, sqlite.OpenReadOnly, err)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	return prepare(ctx, db)
 }
 
-// OpenReferenceRates accepts the compatible rate table predating versioning.
-func OpenReferenceRates(ctx context.Context, path string) (*Store, error) {
-	current, err := OpenReadOnly(ctx, path)
-
-	version, mismatch := errors.AsType[*sqlite.SchemaVersionError](err)
+// openLegacy recognizes the exact rate table used before version markers.
+func openLegacy(ctx context.Context, path string, open func(context.Context, string, int) (*sql.DB, error),
+	versionErr error,
+) (*sql.DB, error) {
+	version, mismatch := errors.AsType[*sqlite.SchemaVersionError](versionErr)
 	if !mismatch || version.Found != 0 {
-		return current, err
+		return nil, versionErr
 	}
 
-	db, err := sqlite.OpenReadOnly(ctx, path, 0)
+	db, err := open(ctx, path, 0)
 	if err != nil {
 		return nil, err
 	}
 
-	return prepare(ctx, db)
+	var definition string
+
+	err = db.QueryRowContext(ctx, "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'forex_rates'").Scan(&definition)
+	if err == nil && strings.EqualFold(normalizeDDL(definition), normalizeDDL(schema)) {
+		return db, nil
+	}
+
+	_ = db.Close()
+
+	return nil, fmt.Errorf("legacy forex table does not match the supported schema: %w", errors.Join(versionErr, err))
+}
+
+func normalizeDDL(ddl string) string {
+	return strings.Join(strings.Fields(strings.TrimSuffix(strings.TrimSpace(ddl), ";")), " ")
 }
 
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {

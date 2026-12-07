@@ -75,9 +75,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.filingStatusStmt, err = db.PrepareContext(ctx, filingStatus); err != nil {
 		return nil, fmt.Errorf("error preparing query FilingStatus: %w", err)
 	}
-	if q.firstSeenStmt, err = db.PrepareContext(ctx, firstSeen); err != nil {
-		return nil, fmt.Errorf("error preparing query FirstSeen: %w", err)
-	}
 	if q.latestCoverageStmt, err = db.PrepareContext(ctx, latestCoverage); err != nil {
 		return nil, fmt.Errorf("error preparing query LatestCoverage: %w", err)
 	}
@@ -217,11 +214,6 @@ func (q *Queries) Close() error {
 	if q.filingStatusStmt != nil {
 		if cerr := q.filingStatusStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing filingStatusStmt: %w", cerr)
-		}
-	}
-	if q.firstSeenStmt != nil {
-		if cerr := q.firstSeenStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing firstSeenStmt: %w", cerr)
 		}
 	}
 	if q.latestCoverageStmt != nil {
@@ -365,7 +357,6 @@ type Queries struct {
 	filingSourcePathStmt                    *sql.Stmt
 	filingStateStmt                         *sql.Stmt
 	filingStatusStmt                        *sql.Stmt
-	firstSeenStmt                           *sql.Stmt
 	latestCoverageStmt                      *sql.Stmt
 	outcomeCountsStmt                       *sql.Stmt
 	rowCountStmt                            *sql.Stmt
@@ -406,7 +397,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		filingSourcePathStmt:                    q.filingSourcePathStmt,
 		filingStateStmt:                         q.filingStateStmt,
 		filingStatusStmt:                        q.filingStatusStmt,
-		firstSeenStmt:                           q.firstSeenStmt,
 		latestCoverageStmt:                      q.latestCoverageStmt,
 		outcomeCountsStmt:                       q.outcomeCountsStmt,
 		rowCountStmt:                            q.rowCountStmt,

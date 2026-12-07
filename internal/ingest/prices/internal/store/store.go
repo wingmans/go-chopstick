@@ -97,12 +97,20 @@ type syncState struct {
 
 // Initialize prepares the market database for use by setup.
 func Initialize(ctx context.Context, path string) (*Store, error) {
-	db, _, err := sqlite.Initialize(ctx, path, "market", marketSchemaVersion, marketSchema+"\n"+barDetailsSchema)
+	db, created, err := sqlite.Initialize(ctx, path, "market", marketSchemaVersion, marketSchema+"\n"+barDetailsSchema)
 	if err != nil {
 		return nil, err
 	}
 
-	return prepareWritable(ctx, db)
+	if !created {
+		if _, err := db.ExecContext(ctx, barDetailsSchema); err != nil {
+			_ = db.Close()
+
+			return nil, fmt.Errorf("create market bar storage: %w", err)
+		}
+	}
+
+	return prepare(ctx, db)
 }
 
 // OpenExisting opens a provisioned market database.
@@ -112,7 +120,18 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 
-	return prepareWritable(ctx, db)
+	details, err := hasBarDetails(ctx, db)
+	if err != nil || !details {
+		_ = db.Close()
+
+		if err != nil {
+			return nil, err
+		}
+
+		return nil, fmt.Errorf("market bar storage requires setup: %w", sqlite.ErrUninitialized)
+	}
+
+	return prepare(ctx, db)
 }
 
 // OpenReadOnly opens a provisioned market database for inspection.
@@ -122,13 +141,11 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 
-	var details bool
-	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
-		SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'market_bar_details'
-	)`).Scan(&details); err != nil {
+	details, err := hasBarDetails(ctx, db)
+	if err != nil {
 		_ = db.Close()
 
-		return nil, fmt.Errorf("inspect market bar storage: %w", err)
+		return nil, err
 	}
 
 	if !details {
@@ -142,17 +159,24 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 
 // InspectSchema checks the schema of an existing market database.
 func InspectSchema(ctx context.Context, path string) error {
-	return sqlite.InspectSchema(ctx, path, marketSchemaVersion)
-}
-
-func prepareWritable(ctx context.Context, db *sql.DB) (*Store, error) {
-	if _, err := db.ExecContext(ctx, barDetailsSchema); err != nil {
-		_ = db.Close()
-
-		return nil, fmt.Errorf("create market bar storage: %w", err)
+	store, err := OpenReadOnly(ctx, path)
+	if err != nil {
+		return err
 	}
 
-	return prepare(ctx, db)
+	return store.Close()
+}
+
+func hasBarDetails(ctx context.Context, db *sql.DB) (bool, error) {
+	var details bool
+
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'market_bar_details'
+	)`).Scan(&details); err != nil {
+		return false, fmt.Errorf("inspect market bar storage: %w", err)
+	}
+
+	return details, nil
 }
 
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
@@ -355,13 +379,7 @@ func (store *Store) Save(ctx context.Context, item WorkItem, prices []Price, act
 
 	queries := store.queries.WithTx(tx)
 
-	for _, price := range prices {
-		if err := savePrice(ctx, queries, item, price, now); err != nil {
-			return false, fmt.Errorf("upsert price for %s: %w", item.Security.Symbol, err)
-		}
-	}
-
-	actionsChanged, err := saveActions(ctx, queries, item, actions, now)
+	actionsChanged, err := saveBatchRows(ctx, queries, item, prices, actions, now)
 	if err != nil {
 		return false, err
 	}
@@ -433,6 +451,51 @@ func (store *Store) Save(ctx context.Context, item WorkItem, prices []Price, act
 	}
 
 	return actionsChanged, nil
+}
+
+// Reprocess upserts retained rows without changing synchronization coverage.
+func (store *Store) Reprocess(ctx context.Context, item WorkItem, prices []Price, actions []CorporateAction, now time.Time) error {
+	if err := validateBatch(item, prices, actions); err != nil {
+		return err
+	}
+
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin market reprocess transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	queries := store.queries.WithTx(tx)
+
+	state, err := queries.LoadSyncState(ctx, dbgen.LoadSyncStateParams{
+		Provider: item.Provider, Symbol: item.Security.Symbol,
+	})
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("inspect price sync state: %w", err)
+	}
+
+	if parseOptionalTime(state.LeaseUntil.String).After(now) {
+		return fmt.Errorf("price work for %s is already in progress", item.Security.Symbol)
+	}
+
+	item.Kind = ""
+	if _, err := saveBatchRows(ctx, queries, item, prices, actions, now); err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
+
+func saveBatchRows(ctx context.Context, queries *dbgen.Queries, item WorkItem,
+	prices []Price, actions []CorporateAction, now time.Time,
+) (bool, error) {
+	for _, price := range prices {
+		if err := savePrice(ctx, queries, item, price, now); err != nil {
+			return false, fmt.Errorf("upsert price for %s: %w", item.Security.Symbol, err)
+		}
+	}
+
+	return saveActions(ctx, queries, item, actions, now)
 }
 
 func savePrice(ctx context.Context, queries *dbgen.Queries, item WorkItem, price Price, now time.Time) error {

@@ -15,12 +15,16 @@ JSON, or CSV.
 ./bin/chop setup --forex
 make gateway-start
 ./bin/chop forex status
-./bin/chop forex sync --currency USD
+./bin/chop forex sync
 ./bin/chop forex status --currency USD --verbose
 ```
 
-`sync` reads one currency pair (USD/EUR by default). It restores rates from
-retained ECB XML, then requests only spans still missing from SQLite. It
+`sync` updates every pair already stored in SQLite by default. Select a pair
+with `--currency USD --currency-denom EUR`. To start a new pair, pass its
+currency. EUR is the fallback denomination for a new pair.
+
+`sync` restores rates from retained ECB XML, then requests only spans still
+missing from SQLite. It
 keeps the original XML under `data/cache/forex/ecb`, by pair and request
 range, before committing the observations to SQLite. Requests span at most
 one year. Each successful request is saved, so rerunning a backfill
@@ -30,12 +34,13 @@ cache.
 Replay retained XML without contacting ECB:
 
 ```bash
-./bin/chop forex reprocess --currency USD
+./bin/chop forex reprocess
 ```
 
-Replay uses all retained dates for that pair by default. `--from` and `--to`
-limit the replay. Rates stored before XML retention have no raw file to
-replay.
+`reprocess` uses every pair found in the XML cache, even on a fresh database.
+Use the currency flags to select pairs and `--from` and `--to` to restrict the
+dates. It adds or updates rates represented in the files. Rates stored before
+XML retention have no raw file to replay.
 
 `status` lists stored currency pairs, each pair's earliest and latest dates,
 and its observation count. Use `--currency` or `--currency-denom` to filter
@@ -43,19 +48,24 @@ the list. `status`, `sync`, and `reprocess` require an initialized database.
 Use `chop setup --forex --database PATH` to initialize a custom path. Setup
 does not contact ECB or use the XML cache.
 
-Databases created before forex schema versioning need a rebuild. Move the
-old database aside after stopping any forex commands, run setup, then run
-`forex reprocess` for each currency pair you want to restore from retained
-XML. Keep the original cache for offline replay.
+Unversioned forex databases with the original rate table can be opened by
+both the CLI and web viewer. To rebuild an incompatible database, move the
+old file aside after stopping forex commands, run setup, and run
+`forex reprocess` with the retained XML.
 
-`sync` and `status` default to a month through the latest publication day
-expected after 16:00 Frankfurt time. Use `--from` and `--to` to override
-the window.
+By default, `sync` checks from the latest stored rate for the pair through the
+latest expected publication day after 16:00 Frankfurt time. It fetches only
+missing dates in that window. A new pair starts with a month. Use `--from` to
+backfill older dates and `--to` to set the last date. The sync summary shows
+both the checked window and the pair's full history.
+
+`status` checks the past month by default. Use `--from` and `--to` to override
+its window.
 The `weekday gaps checked` line shows the window used for `possible gaps`.
 The dates and `stored` count beneath each pair cover its full history
 in the database. Gap checks exclude weekends and TARGET closing days from
-1999 onward. `--verbose` lists the gap dates and enables debug logging. Use
-`--database` to select another file, or `CHOPSTICK_DATA_DIR` to change the
+1999 onward. `--verbose` lists the gap dates. Use `--log debug` for debug logs.
+Use `--database` to select another file, or `CHOPSTICK_DATA_DIR` to change the
 default data root.
 
 ## Export
@@ -161,7 +171,7 @@ go run ./cmd/chop forex export
 ## Outputs
 
 Output is written to standard output, so it can be redirected or piped to
-another command. With `--verbose`, debug logs go to standard error.
+another command. Logs go to standard error. Use `--log debug` for debug logs.
 
 ### Text
 

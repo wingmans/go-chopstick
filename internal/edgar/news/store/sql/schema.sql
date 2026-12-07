@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS feed_items (
+CREATE TABLE feed_items (
     stream_sequence INTEGER PRIMARY KEY,
     event_id TEXT NOT NULL UNIQUE,
     accession_number TEXT NOT NULL UNIQUE,
@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS feed_items (
     selection_set TEXT NOT NULL DEFAULT ''
 );
 
-CREATE INDEX IF NOT EXISTS feed_items_form
+CREATE INDEX feed_items_form
     ON feed_items (form_type);
 
-CREATE INDEX IF NOT EXISTS feed_items_cik
+CREATE INDEX feed_items_cik
     ON feed_items (cik);

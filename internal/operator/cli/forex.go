@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -16,8 +18,8 @@ import (
 
 type forexCLI struct {
 	Status    forexStatusCLI    `cmd:"" help:"List stored currency pairs, date ranges, and possible gaps."`
-	Sync      forexSyncCLI      `cmd:"" help:"Synchronize one ECB currency pair."`
-	Reprocess forexReprocessCLI `cmd:"" help:"Import retained ECB XML for one currency pair offline."`
+	Sync      forexSyncCLI      `cmd:"" help:"Synchronize stored ECB pairs or a selected pair."`
+	Reprocess forexReprocessCLI `cmd:"" help:"Import retained ECB XML offline."`
 	Export    forexExportCLI    `cmd:"" help:"Export ECB rates as text, JSON, or CSV."`
 }
 
@@ -117,31 +119,106 @@ func (c *forexStatusCLI) printStatus(ctx context.Context, out io.Writer, now tim
 }
 
 func (c *forexSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	options := c.withDefaultPair()
-	options.From = firstForexValue(options.From, "ECB_START_PERIOD", "")
-	options.To = firstForexValue(options.To, "ECB_END_PERIOD", "")
-
-	config, err := options.config(time.Now())
+	filter, err := c.pairConfig()
 	if err != nil {
 		return err
+	}
+
+	series, err := forex.Inventory(ctx, c.Database)
+	if err != nil {
+		return err
+	}
+
+	storedPairs := make([]forex.Pair, 0, len(series))
+	for _, pair := range series {
+		storedPairs = append(storedPairs, forex.Pair{Currency: pair.Currency, Denomination: pair.Denomination})
+	}
+
+	pairs := selectForexPairs(filter, storedPairs)
+	if len(pairs) == 0 {
+		fmt.Println("No matching ECB pairs stored. Use --currency to start a new pair.")
+
+		return nil
 	}
 
 	client := outbound.NewClient(forex.RequestTimeout)
 	defer client.CloseIdleConnections()
 
-	coverage, stored, err := forex.Sync(ctx, client, options.Database, c.CacheDir, config)
+	now := time.Now()
+
+	var failures error
+
+	for _, pair := range pairs {
+		selected := *c
+		selected.Currency, selected.CurrencyDenom = pair.Currency, pair.Denomination
+
+		if err := selected.syncPair(ctx, client, now, runtime.Verbose); err != nil {
+			if ctx.Err() != nil {
+				return errors.Join(failures, ctx.Err())
+			}
+
+			failures = errors.Join(failures, fmt.Errorf("sync %s/%s: %w", pair.Currency, pair.Denomination, err))
+		}
+	}
+
+	return failures
+}
+
+func (c *forexSyncCLI) syncPair(ctx context.Context, client *http.Client, now time.Time, verbose bool) error {
+	config, err := c.syncConfig(ctx, now)
 	if err != nil {
 		return err
 	}
 
-	fmt.Fprintf(os.Stdout, "ECB sync stored %d observations\n", stored)
-	forex.PrintCoverage(os.Stdout, config, coverage, runtime.Verbose)
+	coverage, stored, err := forex.Sync(ctx, client, c.Database, c.CacheDir, config)
+	if err != nil {
+		return err
+	}
+
+	fmt.Fprintf(os.Stdout, "ECB sync %s/%s stored %d observations\n", config.Currency, config.CurrencyDenom, stored)
+	forex.PrintCoverage(os.Stdout, config, coverage, verbose)
+
+	series, err := forex.Inventory(ctx, c.Database)
+	if err != nil {
+		return err
+	}
+
+	for _, pair := range series {
+		if pair.Currency == config.Currency && pair.Denomination == config.CurrencyDenom {
+			fmt.Fprintf(os.Stdout, "  Full history %s through %s (%d observations)\n",
+				pair.First, pair.Latest, pair.Observations)
+
+			break
+		}
+	}
 
 	return nil
 }
 
+func (c *forexSyncCLI) syncConfig(ctx context.Context, now time.Time) (forex.Config, error) {
+	options := c.forexOptions
+	options.From = firstForexValue(options.From, "ECB_START_PERIOD", "")
+	options.To = firstForexValue(options.To, "ECB_END_PERIOD", "")
+
+	config, err := options.config(now)
+	if err != nil || options.From != "" {
+		return config, err
+	}
+
+	coverage, err := forex.Status(ctx, c.Database, config)
+	if err != nil {
+		return forex.Config{}, err
+	}
+
+	if coverage.Latest != "" {
+		config.StartPeriod = coverage.Latest
+	}
+
+	return config, nil
+}
+
 func (c *forexReprocessCLI) Run(ctx context.Context) error {
-	config, err := c.withDefaultPair().pairConfig()
+	config, err := c.pairConfig()
 	if err != nil {
 		return err
 	}
@@ -149,18 +226,40 @@ func (c *forexReprocessCLI) Run(ctx context.Context) error {
 	config.StartPeriod = strings.TrimSpace(c.From)
 
 	config.EndPeriod = strings.TrimSpace(c.To)
-	if err := config.Validate(); err != nil {
+	if err := config.ValidateRange(); err != nil {
 		return xerr.Wrap(xerr.InvalidInput, "INVALID_FOREX_RANGE", err.Error(), err)
 	}
 
-	stored, err := forex.Reprocess(ctx, c.Database, c.CacheDir, config)
+	available, err := forex.RetainedPairs(c.CacheDir)
 	if err != nil {
 		return err
 	}
 
-	fmt.Printf("ECB reprocess stored %d observations from retained XML\n", stored)
+	pairs := selectForexPairs(config, available)
+	if len(pairs) == 0 {
+		fmt.Println("No matching ECB pairs in the retained cache.")
+	}
 
-	return nil
+	var failures error
+
+	for _, pair := range pairs {
+		config.Currency, config.CurrencyDenom = pair.Currency, pair.Denomination
+
+		stored, err := forex.Reprocess(ctx, c.Database, c.CacheDir, config)
+		if err != nil {
+			if ctx.Err() != nil {
+				return errors.Join(failures, ctx.Err())
+			}
+
+			failures = errors.Join(failures, fmt.Errorf("reprocess %s/%s: %w", pair.Currency, pair.Denomination, err))
+
+			continue
+		}
+
+		fmt.Printf("ECB reprocess %s/%s stored %d observations from retained XML\n", pair.Currency, pair.Denomination, stored)
+	}
+
+	return failures
 }
 
 func (c *forexExportCLI) Run(ctx context.Context) error {
@@ -247,11 +346,26 @@ func (o forexOptions) pairConfig() (forex.Config, error) {
 	return forex.Config{Currency: currency, CurrencyDenom: denomination, Output: "text"}, nil
 }
 
-func (o forexOptions) withDefaultPair() forexOptions {
-	o.Currency = firstForexValue(o.Currency, "ECB_CURRENCY", "USD")
-	o.CurrencyDenom = firstForexValue(o.CurrencyDenom, "ECB_CURRENCY_DENOM", "EUR")
+func selectForexPairs(filter forex.Config, available []forex.Pair) []forex.Pair {
+	var selected []forex.Pair
 
-	return o
+	for _, pair := range available {
+		if (filter.Currency == "" || pair.Currency == filter.Currency) &&
+			(filter.CurrencyDenom == "" || pair.Denomination == filter.CurrencyDenom) {
+			selected = append(selected, pair)
+		}
+	}
+
+	if len(selected) == 0 && filter.Currency != "" {
+		denomination := filter.CurrencyDenom
+		if denomination == "" {
+			denomination = "EUR"
+		}
+
+		selected = append(selected, forex.Pair{Currency: filter.Currency, Denomination: denomination})
+	}
+
+	return selected
 }
 
 func firstForexValue(flag, env, fallback string) string {

@@ -5,9 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
+
+	"wingman.com/chopstick/internal/platform/sqlite"
 )
 
 func TestWorkLifecycle(t *testing.T) {
@@ -250,8 +251,8 @@ func TestOpenRejectsUnversionedDatabase(t *testing.T) {
 		t.Fatal("Initialize() succeeded for an unversioned market database")
 	}
 
-	if !strings.Contains(err.Error(), "rebuild is required") {
-		t.Fatalf("error %q does not explain how to rebuild", err)
+	if mismatch, ok := errors.AsType[*sqlite.SchemaVersionError](err); !ok || mismatch.Found != 0 {
+		t.Fatalf("error %q does not report the version mismatch", err)
 	}
 }
 

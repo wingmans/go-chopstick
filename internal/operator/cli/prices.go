@@ -13,16 +13,17 @@ import (
 )
 
 type pricesCLI struct {
-	Fetch  pricesFetchCLI  `cmd:"" help:"Fetch a bounded batch of pending prices."`
-	Sync   pricesSyncCLI   `cmd:"" help:"Synchronize eligible prices through a date, then exit."`
-	Status pricesStatusCLI `cmd:"" help:"Show pending Yahoo price work."`
-	Repair pricesRepairCLI `cmd:"" help:"Queue a price range for repair."`
+	Fetch     pricesFetchCLI     `cmd:"" help:"Fetch a bounded batch of pending prices."`
+	Sync      pricesSyncCLI      `cmd:"" help:"Synchronize eligible prices through a date, then exit."`
+	Reprocess pricesReprocessCLI `cmd:"" help:"Import retained Yahoo CSV batches offline."`
+	Status    pricesStatusCLI    `cmd:"" help:"Show pending Yahoo price work."`
+	Repair    pricesRepairCLI    `cmd:"" help:"Queue a price range for repair."`
 }
 
 type pricesOptions struct {
 	priceStorageOptions `embed:""`
 
-	From string `default:"1900-01-01" help:"First calendar date (YYYY-MM-DD)." placeholder:"date"`
+	From string `aliases:"from" default:"1900-01-01" help:"Start date for bootstrap or reconciliation." name:"bootstrap-from" placeholder:"YYYY-MM-DD"`
 
 	To string `help:"Last calendar date (YYYY-MM-DD); default is latest complete market date." placeholder:"date"`
 
@@ -58,6 +59,14 @@ type pricesSyncCLI struct {
 
 type pricesStatusCLI struct {
 	pricesOptions `embed:""`
+}
+
+type pricesReprocessCLI struct {
+	priceStorageOptions `embed:""`
+
+	From    string   `default:"0001-01-01"                          help:"First retained date to import." placeholder:"YYYY-MM-DD"`
+	To      string   `default:"9999-12-31"                          help:"Last retained date to import."  placeholder:"YYYY-MM-DD"`
+	Tickers []string `help:"Limit work to this ticker; repeatable." name:"ticker"                         placeholder:"symbol"     short:"t"`
 }
 
 type pricesRepairCLI struct {
@@ -161,6 +170,19 @@ func (c *pricesStatusCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 	if err != nil {
 		return err
 	}
+
+	return runPrices(ctx, runtime, cfg)
+}
+
+func (c *pricesReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	cfg, err := priceConfig("reprocess", pricesOptions{
+		priceStorageOptions: c.priceStorageOptions, From: c.From, To: c.To, Tickers: c.Tickers,
+	})
+	if err != nil {
+		return err
+	}
+
+	cfg.Verbose = runtime.Verbose
 
 	return runPrices(ctx, runtime, cfg)
 }

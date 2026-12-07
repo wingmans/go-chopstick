@@ -15,7 +15,6 @@ import (
 	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/forex"
 	"wingman.com/chopstick/internal/ingest/prices"
 	operator "wingman.com/chopstick/internal/operator"
 	"wingman.com/chopstick/internal/platform/appdata"
@@ -398,42 +397,35 @@ func (c *doctorRepairCLI) Run(ctx context.Context, doctor *doctorCLI) error {
 }
 
 func (c *setupCLI) Run(ctx context.Context) error {
-	if c.Register {
-		if c.Database != nil {
+	var target string
+
+	switch {
+	case c.Register:
+		target = "register"
+	case c.Forex:
+		target = "forex"
+	case c.Market:
+		target = "market"
+	}
+
+	var database string
+
+	if c.Database != nil {
+		if !c.Market && !c.Forex {
 			return errors.New("--database requires --market or --forex")
 		}
 
-		if err := localRegister().Setup(ctx); err != nil {
+		database = *c.Database
+	}
+
+	if target != "" {
+		if err := operator.SetupLocal(ctx, target, database, c.BatchDir); err != nil {
 			return err
 		}
 
-		fmt.Println("Securities register is ready.")
+		fmt.Printf("%s storage is ready.\n", target)
 
 		return nil
-	}
-
-	if c.Forex {
-		if err := forex.Setup(ctx, c.databasePath("forex.db")); err != nil {
-			return err
-		}
-
-		fmt.Println("Forex database is ready.")
-
-		return nil
-	}
-
-	if c.Market {
-		if err := prices.Setup(ctx, c.databasePath("market.db"), c.BatchDir); err != nil {
-			return err
-		}
-
-		fmt.Println("Market database and batch directory are ready.")
-
-		return nil
-	}
-
-	if c.Database != nil {
-		return errors.New("--database requires --market or --forex")
 	}
 
 	config, err := c.config()
@@ -441,25 +433,13 @@ func (c *setupCLI) Run(ctx context.Context) error {
 		return err
 	}
 
-	if err := operator.Setup(ctx, config); err != nil {
+	if err := operator.Setup(ctx, config, c.BatchDir); err != nil {
 		return err
-	}
-
-	if err := localRegister().Setup(ctx); err != nil {
-		return fmt.Errorf("set up securities register: %w", err)
 	}
 
 	fmt.Println("Chopstick infrastructure is ready. Start chop-ingest, chop-process, and chop-web.")
 
 	return nil
-}
-
-func (c *setupCLI) databasePath(name string) string {
-	if c.Database != nil {
-		return *c.Database
-	}
-
-	return appdata.Path(name)
 }
 
 func (options infrastructureOptions) config() (appconfig.Config, error) {

@@ -1,6 +1,7 @@
 package prices
 
 import (
+	"cmp"
 	"context"
 	"encoding/csv"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -225,6 +227,10 @@ func (store *csvBatchStore) Read(ctx context.Context, item pricestore.WorkItem, 
 			)
 		}
 
+		if date.Before(item.From) || (!item.Through.IsZero() && date.After(item.Through)) {
+			return nil, nil, fmt.Errorf("date %s is outside the Yahoo CSV batch range on line %d", record[2], line)
+		}
+
 		switch record[0] {
 		case batchRecordPrice:
 			price, err := parseBatchPrice(record, date)
@@ -273,21 +279,79 @@ type storedBatch struct {
 	path string
 }
 
-// Recover reconstructs the longest covered prefix represented by retained
-// CSV batches. It is used only when a security has lost all database prices.
+// Recover reconstructs a covered prefix represented by retained CSV batches.
 func (store *csvBatchStore) Recover(
 	ctx context.Context,
 	item pricestore.WorkItem,
 ) (batchRecovery, error) {
+	batches, err := store.list(item)
+	if err != nil {
+		return batchRecovery{}, err
+	}
+
+	batches = slices.DeleteFunc(batches, func(batch storedBatch) bool {
+		return batch.item.Through.After(item.Through)
+	})
+
+	selected, from, through := recoveryChain(item, batches)
+	data, err := store.readBatches(ctx, selected)
+	data.From, data.Through = from, through
+
+	return data, err
+}
+
+func (store *csvBatchStore) reprocess(ctx context.Context, item pricestore.WorkItem) (batchRecovery, error) {
+	batches, err := store.list(item)
+	if err != nil {
+		return batchRecovery{}, err
+	}
+
+	batches = slices.DeleteFunc(batches, func(batch storedBatch) bool {
+		return batch.item.Through.Before(item.From) || batch.item.From.After(item.Through)
+	})
+
+	// As with recovery, repairs override overlapping provider observations.
+	slices.SortStableFunc(batches, func(a, b storedBatch) int {
+		return cmp.Or(
+			cmp.Compare(reprocessOrder(a.item.Kind), reprocessOrder(b.item.Kind)),
+			a.item.Through.Compare(b.item.Through),
+			strings.Compare(a.path, b.path),
+		)
+	})
+
+	data, err := store.readBatches(ctx, batches)
+	if err != nil {
+		return batchRecovery{}, err
+	}
+
+	data.Prices = slices.DeleteFunc(data.Prices, func(price pricestore.Price) bool {
+		return price.Date.Before(item.From) || price.Date.After(item.Through)
+	})
+	data.Actions = slices.DeleteFunc(data.Actions, func(action pricestore.CorporateAction) bool {
+		return action.Date.Before(item.From) || action.Date.After(item.Through)
+	})
+
+	return data, nil
+}
+
+func reprocessOrder(kind pricestore.WorkKind) int {
+	if kind == pricestore.WorkRepair {
+		return 1
+	}
+
+	return 0
+}
+
+func (store *csvBatchStore) list(item pricestore.WorkItem) ([]storedBatch, error) {
 	directory := filepath.Join(store.root, item.Security.Symbol)
 
 	entries, err := os.ReadDir(directory)
 	if errors.Is(err, os.ErrNotExist) {
-		return batchRecovery{}, nil
+		return nil, nil
 	}
 
 	if err != nil {
-		return batchRecovery{}, fmt.Errorf(
+		return nil, fmt.Errorf(
 			"read Yahoo CSV batch directory: %w", err,
 		)
 	}
@@ -304,11 +368,10 @@ func (store *csvBatchStore) Recover(
 		}
 	}
 
-	selected, coveredFrom, coveredThrough := recoveryChain(item, batches)
-	if len(selected) == 0 {
-		return batchRecovery{}, nil
-	}
+	return batches, nil
+}
 
+func (store *csvBatchStore) readBatches(ctx context.Context, selected []storedBatch) (batchRecovery, error) {
 	priceByDate := make(map[string]pricestore.Price)
 	actionByID := make(map[string]pricestore.CorporateAction)
 	paths := make([]string, 0, len(selected))
@@ -322,7 +385,12 @@ func (store *csvBatchStore) Recover(
 		}
 
 		for _, price := range prices {
-			priceByDate[price.Date.Format(dateLayout)] = price
+			date := price.Date.Format(dateLayout)
+			prior := priceByDate[date]
+			price.High = cmp.Or(price.High, prior.High)
+			price.Low = cmp.Or(price.Low, prior.Low)
+			price.Volume = cmp.Or(price.Volume, prior.Volume)
+			priceByDate[date] = price
 		}
 
 		for _, action := range actions {
@@ -355,8 +423,6 @@ func (store *csvBatchStore) Recover(
 	})
 
 	return batchRecovery{
-		From:    coveredFrom,
-		Through: coveredThrough,
 		Prices:  prices,
 		Actions: actions,
 		Paths:   paths,
@@ -382,7 +448,7 @@ func parseStoredBatch(
 	kind := pricestore.WorkKind(parts[0])
 
 	if fromErr != nil || throughErr != nil || through.Before(from) ||
-		!validBatchKind(kind) || through.After(template.Through) {
+		!validBatchKind(kind) {
 		return storedBatch{}, false
 	}
 
@@ -398,6 +464,17 @@ func recoveryChain(
 	item pricestore.WorkItem,
 	batches []storedBatch,
 ) ([]storedBatch, time.Time, time.Time) {
+	if item.Kind == pricestore.WorkIncremental {
+		for _, batch := range batches {
+			if batch.item.Kind == item.Kind && batch.item.From.Equal(item.From) &&
+				batch.item.Through.Equal(item.Through) {
+				return []storedBatch{batch}, item.From, item.Through
+			}
+		}
+
+		return nil, time.Time{}, time.Time{}
+	}
+
 	baseIndex := -1
 
 	for index, batch := range batches {

@@ -378,15 +378,6 @@ func (q *Queries) FilingStatus(ctx context.Context, accession string) (FilingSta
 	return i, err
 }
 
-const firstSeen = `-- name: FirstSeen :execresult
-INSERT OR IGNORE INTO
-        ownership_run_seen (accession) VALUES (?)
-`
-
-func (q *Queries) FirstSeen(ctx context.Context, accession string) (sql.Result, error) {
-	return q.exec(ctx, q.firstSeenStmt, firstSeen, accession)
-}
-
 const latestCoverage = `-- name: LatestCoverage :many
 WITH ranked AS (
         SELECT

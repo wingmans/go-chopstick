@@ -16,6 +16,32 @@ import (
 	"wingman.com/chopstick/internal/platform/appdata"
 )
 
+// Pair identifies a currency and its denomination.
+type Pair = store.Pair
+
+// RetainedPairs lists the pairs in the ECB cache, including after a database reset.
+func RetainedPairs(root string) ([]Pair, error) {
+	entries, err := os.ReadDir(root)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("list ECB cache: %w", err)
+	}
+
+	var pairs []Pair
+
+	for _, entry := range entries {
+		currency, denomination, ok := strings.Cut(entry.Name(), "-")
+		if entry.IsDir() && ok && ecb.IsCurrencyCode(currency) && ecb.IsCurrencyCode(denomination) {
+			pairs = append(pairs, Pair{Currency: currency, Denomination: denomination})
+		}
+	}
+
+	return pairs, nil
+}
+
 func lockCache(root string, config ecb.Config) (string, *appdata.Lock, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", nil, errors.New("forex cache directory is required")

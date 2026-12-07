@@ -23,12 +23,18 @@ Use `--set` to select one named set for any `prices` command:
 
 `--set sp500` reads `sets/sp500.json` under the data root (`data` by default).
 Use `--manifest PATH` for a custom file. Choose one of these flags per run.
+The default remains `golden/us-gaap.json`. Each command prints its selected
+manifest and ticker count.
 
-`sync` works through the manifest and exits when it runs out of eligible work.
-Its summary reports how many requests were attempted, how many failed, and
-how many symbols remain pending. Individual ticker failures still allow a
-successful exit. Schedule the next invocation externally to resume pending
-work.
+`sync` works through eligible symbols and normally resumes from each ticker's
+last observed close. It checks for retained batches before requesting missing
+work through the gateway. `--bootstrap-from` sets the history start for
+bootstrapping and reconciliation. The previous `--from` spelling still works
+for `fetch`, `sync`, and `status`. Use `--to` to set the target date.
+
+The summary reports requests, failures, and symbols that remain pending. Both
+`fetch` and `sync` exit with an error when a ticker fails. A ticker awaiting
+a close or a scheduled retry remains pending for a later run.
 
 Run `chop ingest status` for a read-only overview of Yahoo price freshness and
 current-quarter EDGAR filing coverage. It works from local data with the
@@ -48,6 +54,20 @@ pending until Yahoo supplies the value and a later run retries it.
 CSV batches contain two record types. All `price` rows are written first,
 followed by `action` rows for dividends and splits. Inspect the first column
 before interpreting adjacent dates as price continuity.
+
+Import retained CSV files offline with the same `--set`, `--manifest`, and
+`--ticker` selectors used by `sync`:
+
+```bash
+./bin/chop prices reprocess --set sp500
+./bin/chop prices reprocess --set sp500 --ticker AAPL --from 2025-01-01
+```
+
+`reprocess` adds or updates price and action rows represented in the retained
+files. `--from` and `--to` limit which rows are imported. It preserves other
+rows and leaves the sync coverage markers alone. `--verbose` reports progress
+for each selected ticker. A subsequent `sync` can
+advance coverage from a validated retained batch, even with the gateway down.
 
 New price batches retain daily high, low, and volume when Yahoo provides
 them. The Charts page draws candles and volume for dates with those fields

@@ -99,22 +99,22 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 
-	return &Store{db: db, queries: dbgen.New(db)}, nil
+	return prepare(ctx, db)
 }
 
 // InspectSchema checks the schema of an existing ownership database.
 func InspectSchema(ctx context.Context, path string) error {
-	return sqlite.InspectSchema(ctx, path, schemaVersion)
+	store, err := OpenReadOnly(ctx, path)
+	if err != nil {
+		return err
+	}
+
+	return store.Close()
 }
 
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
-	db.SetMaxOpenConns(1)
-
-	if _, err := db.ExecContext(ctx, sessionSchema); err != nil {
-		_ = db.Close()
-
-		return nil, fmt.Errorf("create ownership run deduplication table: %w", err)
-	}
+	// Bulk imports reserve one connection for their temporary table.
+	db.SetMaxOpenConns(2)
 
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {
@@ -129,25 +129,6 @@ func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 // Close releases the database connection.
 func (store *Store) Close() error {
 	return errors.Join(store.queries.Close(), store.db.Close())
-}
-
-// FirstSeen reports whether accession has not previously been observed by
-// this Store instance. The temporary SQLite table keeps batch deduplication
-// bounded without retaining every accession in Go memory.
-func (store *Store) FirstSeen(ctx context.Context,
-	accession string,
-) (bool, error) {
-	result, err := store.queries.FirstSeen(ctx, accession)
-	if err != nil {
-		return false, fmt.Errorf("record ownership run accession: %w", err)
-	}
-
-	rows, err := result.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("read ownership run accession result: %w", err)
-	}
-
-	return rows == 1, nil
 }
 
 // NeedsImport reports whether an accession lacks a terminal outcome at the

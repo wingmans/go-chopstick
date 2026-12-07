@@ -121,6 +121,12 @@ func Run(ctx context.Context, client *http.Client,
 		return summary, err
 	}
 
+	session, err := store.BeginImportSession(ctx)
+	if err != nil {
+		return summary, err
+	}
+	defer func() { _ = session.Close(context.WithoutCancel(ctx)) }()
+
 	started := time.Now().UTC()
 	reader := sec.NewIndexReader(file, sec.IndexFilter{
 		FromYear: config.FromYear, ToYear: config.ToYear,
@@ -153,7 +159,7 @@ func Run(ctx context.Context, client *http.Client,
 
 		summary.Selected++
 
-		result, err := process(ctx, store, downloader, config, record)
+		result, err := process(ctx, store, session, downloader, config, record)
 		if err != nil {
 			return summary, err
 		}
@@ -174,7 +180,7 @@ func Run(ctx context.Context, client *http.Client,
 	return summary, nil
 }
 
-func process(ctx context.Context, store *ownershipstore.Store,
+func process(ctx context.Context, store *ownershipstore.Store, session *ownershipstore.ImportSession,
 	downloader *sec.FilingDownloader, config Config, record sec.EdgarIndex,
 ) (Decision, error) {
 	accession, err := ownership.AccessionFromPath(record.FilingPath)
@@ -182,7 +188,7 @@ func process(ctx context.Context, store *ownershipstore.Store,
 		return DecisionFailed, err
 	}
 
-	firstSeen, err := store.FirstSeen(ctx, accession)
+	firstSeen, err := session.FirstSeen(ctx, accession)
 	if err != nil {
 		return DecisionFailed, err
 	}

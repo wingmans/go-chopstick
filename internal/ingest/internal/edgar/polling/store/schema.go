@@ -25,7 +25,7 @@ func OpenExisting(ctx context.Context, path string) (*sql.DB, error) {
 	return sqlite.OpenExisting(ctx, path, pollingSchemaVersion)
 }
 
-// InspectSchema reads the polling schema version.
-func InspectSchema(ctx context.Context, path string) error {
-	return sqlite.InspectSchema(ctx, path, pollingSchemaVersion)
+// OpenReadOnly opens the provisioned polling database for inspection.
+func OpenReadOnly(ctx context.Context, path string) (*sql.DB, error) {
+	return sqlite.OpenReadOnly(ctx, path, pollingSchemaVersion)
 }

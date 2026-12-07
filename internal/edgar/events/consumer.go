@@ -15,9 +15,7 @@ import (
 	"wingman.com/chopstick/internal/edgar/sec"
 )
 
-func Subscribe(bus *NATS, subject, durable string) (
-	*nats.Subscription, error,
-) {
+func Subscribe(bus *NATS, subject, durable string) (*nats.Subscription, error) {
 	options := []nats.SubOpt{nats.Bind(StreamName, durable), nats.ManualAck()}
 	if bus.allowConsumerCreation {
 		options = []nats.SubOpt{
@@ -226,8 +224,12 @@ type consumerReport struct {
 	rate    float64
 }
 
-func reportProgress(ctx context.Context, subscription *nats.Subscription,
-	logger *slog.Logger, stage string, stats *consumerStats, force bool,
+func reportProgress(ctx context.Context,
+	subscription *nats.Subscription,
+	logger *slog.Logger,
+	stage string,
+	stats *consumerStats,
+	force bool,
 ) error {
 	if !force && time.Since(stats.lastReport) < progressEvery {
 		return nil
@@ -274,9 +276,7 @@ func reportProgress(ctx context.Context, subscription *nats.Subscription,
 	return nil
 }
 
-func (s *consumerStats) nextReport(current consumerSnapshot,
-	now time.Time,
-) consumerReport {
+func (s *consumerStats) nextReport(current consumerSnapshot, now time.Time) consumerReport {
 	elapsed := now.Sub(s.lastReport)
 	delta := current.scanned - s.previous.scanned
 

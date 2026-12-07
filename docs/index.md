@@ -47,10 +47,11 @@ Use `make nats-status`, `make nats-stop`, and `make nats-reset` to inspect or
 manage the project-local development instance. Reset requires NATS to be
 stopped.
 
-`make setup` starts local NATS, runs `./bin/chop setup` to create the
+`make setup` starts local NATS, runs `./bin/chop setup` to create all
 application databases and JetStream resources, and tries to start the
 outbound gateway. Repeat setup after a local reset. With externally managed
-NATS, run `./bin/chop setup` against the configured server.
+NATS, run `./bin/chop setup` against the configured server. Use
+`chop setup --market`, `--forex`, or `--register` for local-only setup.
 
 Ingest and processing require JetStream and the provisioned SQLite stores.
 Web reads its provisioned stores independently. `./bin/chop doctor` reports

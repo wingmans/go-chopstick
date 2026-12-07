@@ -47,6 +47,7 @@ type Config struct {
 	MaxSymbols   int
 	MaxDuration  time.Duration
 	SyncTimeout  time.Duration
+	Verbose      bool
 }
 
 type config struct {
@@ -60,6 +61,8 @@ type config struct {
 	maxSymbols   int
 	maxDuration  time.Duration
 	syncTimeout  time.Duration
+	verbose      bool
+	checkGateway func(context.Context) error
 }
 
 // Run executes one Yahoo market-data operation.
@@ -74,7 +77,7 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 		from: cfg.From, to: cfg.Through,
 		tickers:    append([]string(nil), cfg.Tickers...),
 		maxSymbols: cfg.MaxSymbols, maxDuration: cfg.MaxDuration,
-		syncTimeout: cfg.SyncTimeout,
+		syncTimeout: cfg.SyncTimeout, verbose: cfg.Verbose,
 	}
 
 	open := pricestore.OpenExisting
@@ -88,16 +91,12 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 	}
 	defer func() { _ = store.Close() }()
 
-	client := sourceyahoo.NewClient(
-		outbound.NewClient(30*time.Second), sourceyahoo.DefaultChartURL, logger,
-	)
-
 	batches, err := newCSVBatchStore(internal.batchDir)
 	if err != nil {
 		return err
 	}
 
-	if internal.command == "fetch" || internal.command == "sync" {
+	if internal.command == "fetch" || internal.command == "sync" || internal.command == "reprocess" {
 		info, err := os.Stat(batches.root)
 		if err != nil {
 			return storageError(internal, fmt.Sprintf("batch directory %s: %v", batches.root, err))
@@ -106,16 +105,15 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 		if !info.IsDir() {
 			return storageError(internal, batches.root+" is not a directory")
 		}
-
-		if err := outbound.Check(ctx); err != nil {
-			return gatewayError(err)
-		}
 	}
 
 	securities, err := loadSecurities(internal)
 	if err != nil {
 		return err
 	}
+
+	fmt.Fprintf(output, "Yahoo prices %s selected %d symbols from %s\n",
+		internal.command, len(securities), internal.manifestPath)
 
 	currentTime := now().UTC()
 	if internal.command == "status" {
@@ -126,6 +124,29 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 		ctx, providerYahoo, securities, currentTime,
 	); err != nil {
 		return err
+	}
+
+	if internal.command == "reprocess" {
+		return reprocessPrices(ctx, output, store, batches, securities, internal, now)
+	}
+
+	client := sourceyahoo.NewClient(
+		outbound.NewClient(30*time.Second), sourceyahoo.DefaultChartURL, logger,
+	)
+
+	gatewayChecked := false
+	internal.checkGateway = func(ctx context.Context) error {
+		if gatewayChecked {
+			return nil
+		}
+
+		if err := outbound.Check(ctx); err != nil {
+			return gatewayError(err)
+		}
+
+		gatewayChecked = true
+
+		return nil
 	}
 
 	switch internal.command {
@@ -156,10 +177,11 @@ func executeFetch(
 ) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
 	runner := syncRunner{
-		Store:   store,
-		Fetcher: yahooFetcher{client: client},
-		Batches: batches,
-		Now:     time.Now,
+		Store:       store,
+		Fetcher:     yahooFetcher{client: client},
+		Batches:     batches,
+		Now:         time.Now,
+		BeforeFetch: cfg.checkGateway,
 	}
 
 	summary, err := runner.RunBatch(ctx, syncConfigFor(cfg, securities))
@@ -211,10 +233,11 @@ func executeSync(
 	}
 
 	runner := syncRunner{
-		Store:   store,
-		Fetcher: yahooFetcher{client: client},
-		Batches: batches,
-		Now:     time.Now,
+		Store:       store,
+		Fetcher:     yahooFetcher{client: client},
+		Batches:     batches,
+		Now:         time.Now,
+		BeforeFetch: cfg.checkGateway,
 	}
 
 	summary, err := runner.Sync(ctx, syncConfigFor(cfg, securities))
@@ -226,6 +249,10 @@ func executeSync(
 			ErrSyncIncomplete,
 			summary.Pending,
 		)
+	}
+
+	if err == nil && summary.Failed > 0 {
+		return fmt.Errorf("%w: %d Yahoo work items failed and remain pending", ErrSyncIncomplete, summary.Failed)
 	}
 
 	return err
@@ -372,7 +399,7 @@ func DefaultTargetDate(now time.Time) time.Time {
 
 func validateConfig(cfg Config) error {
 	switch cfg.Command {
-	case "fetch", "sync", "status", "repair":
+	case "fetch", "sync", "status", "repair", "reprocess":
 	default:
 		return fmt.Errorf("unsupported Yahoo command %q", cfg.Command)
 	}
@@ -389,7 +416,7 @@ func validateConfig(cfg Config) error {
 		return errors.New("yahoo CSV batch directory is required")
 	}
 
-	if cfg.From.IsZero() || cfg.Through.IsZero() {
+	if (cfg.Command != "reprocess" && cfg.From.IsZero()) || cfg.Through.IsZero() {
 		return errors.New("yahoo date range is required")
 	}
 

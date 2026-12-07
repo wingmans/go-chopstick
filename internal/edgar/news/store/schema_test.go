@@ -2,9 +2,11 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"wingman.com/chopstick/internal/platform/sqlite"
 )
 
 func TestNewsSchemaRecordsCurrentVersion(t *testing.T) {
@@ -70,7 +72,7 @@ func TestNewsSchemaRejectsUnversionedDatabase(t *testing.T) {
 		t.Fatal("Initialize() succeeded for an unversioned news database")
 	}
 
-	if !strings.Contains(err.Error(), "rebuild is required") {
-		t.Fatalf("error %q does not explain how to rebuild", err)
+	if mismatch, ok := errors.AsType[*sqlite.SchemaVersionError](err); !ok || mismatch.Found != 0 {
+		t.Fatalf("error %q does not report the version mismatch", err)
 	}
 }

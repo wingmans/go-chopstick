@@ -5,8 +5,8 @@ import "github.com/alecthomas/kong"
 type cli struct {
 	loggingCLI `embed:""`
 
-	Version kong.VersionFlag `group:"diag" help:"Print version."                              short:"v"`
-	Verbose bool             `group:"diag" help:"Print verbose output and use debug logging."`
+	Version kong.VersionFlag `group:"diag" help:"Print version."                        short:"v"`
+	Verbose bool             `group:"diag" help:"Print more detail in command reports."`
 
 	Backfill  backfillCLI  `cmd:"" group:"data"   help:"Run a finite historical pipeline."`
 	Filings   filingsCLI   `cmd:"" group:"data"   help:"Download and process filings."`

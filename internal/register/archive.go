@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
-	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -17,17 +16,14 @@ import (
 
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingman.com/chopstick/internal/register/dbgen"
 )
 
 const (
-	schemaVersion = 1
-	pending       = "pending"
-	accepted      = "accepted"
-	rejected      = "rejected"
+	pending  = "pending"
+	accepted = "accepted"
+	rejected = "rejected"
 )
-
-//go:embed schema.sql
-var schema string
 
 var batchName = regexp.MustCompile(`^[0-9]{12}-[0-9a-f]{64}\.json$`)
 
@@ -62,7 +58,14 @@ func (r Register) Setup(ctx context.Context) error {
 		return err
 	}
 
-	return db.Close()
+	queries, err := dbgen.Prepare(ctx, db)
+	if err != nil {
+		_ = db.Close()
+
+		return fmt.Errorf("prepare register queries: %w", err)
+	}
+
+	return errors.Join(queries.Close(), db.Close())
 }
 
 func (r Register) Import(ctx context.Context, path string, output io.Writer) error {
@@ -102,14 +105,14 @@ func (r Register) Replay(ctx context.Context, output io.Writer) error {
 
 		defer func() { _ = tx.Rollback() }()
 
-		_, err = tx.ExecContext(ctx, `
-			DELETE FROM register_associations;
-			DELETE FROM register_listings;
-			DELETE FROM register_securities;
-			DELETE FROM register_entities;
-			DELETE FROM register_receipts;`)
-		if err != nil {
-			return err
+		queries := dbgen.New(tx)
+		for _, deleteRows := range []func(context.Context) error{
+			queries.DeleteAssociations, queries.DeleteListings, queries.DeleteSecurities,
+			queries.DeleteEntities, queries.DeleteReceipts,
+		} {
+			if err := deleteRows(ctx); err != nil {
+				return fmt.Errorf("clear register projection: %w", err)
+			}
 		}
 
 		replayed := 0
@@ -131,13 +134,13 @@ func (r Register) Replay(ctx context.Context, output io.Writer) error {
 			progress.total = data.count()
 			progress.report("replaying", nil)
 
-			if err := project(ctx, tx, data, progress.advance); err != nil {
+			if err := applyBatch(ctx, queries, data, progress.advance); err != nil {
 				progress.report("replay failed", err)
 
 				return fmt.Errorf("replay %s: %w", file.id(), err)
 			}
 
-			if err := recordReceipt(ctx, tx, file); err != nil {
+			if err := queries.RecordReceipt(ctx, file.id()); err != nil {
 				return err
 			}
 
@@ -355,20 +358,14 @@ func (r Register) refresh(ctx context.Context, db *sql.DB, files []batchFile, ou
 }
 
 func (r Register) apply(ctx context.Context, db *sql.DB, file batchFile, output io.Writer) error {
-	var applied bool
+	queries := dbgen.New(db)
 
-	err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM register_receipts WHERE batch_id = ?)`,
-		file.id()).Scan(&applied)
+	applied, err := queries.HasReceipt(ctx, file.id())
 	if err != nil || applied {
 		return err
 	}
 
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO register_attempts(batch_id, started_at, attempts) VALUES (?, ?, 1)
-		ON CONFLICT(batch_id) DO UPDATE SET started_at = excluded.started_at,
-			attempts = attempts + 1, finished_at = '', processed = 0, total = 0, last_error = ''`,
-		file.id(), timestamp())
-	if err != nil {
+	if err := queries.StartAttempt(ctx, dbgen.StartAttemptParams{BatchID: file.id(), StartedAt: timestamp()}); err != nil {
 		return err
 	}
 
@@ -397,9 +394,10 @@ func (r Register) apply(ctx context.Context, db *sql.DB, file batchFile, output 
 		diagnostic = workErr.Error()
 	}
 
-	_, err = db.ExecContext(finishCtx, `
-		UPDATE register_attempts SET finished_at = ?, processed = ?, total = ?, last_error = ?
-		WHERE batch_id = ?`, timestamp(), progress.processed, progress.total, diagnostic, file.id())
+	err = queries.FinishAttempt(finishCtx, dbgen.FinishAttemptParams{
+		BatchID: file.id(), FinishedAt: timestamp(), Processed: int64(progress.processed),
+		Total: int64(progress.total), LastError: diagnostic,
+	})
 	if err != nil {
 		return fmt.Errorf("record batch outcome for %s: %w", file.id(), err)
 	}
@@ -430,11 +428,12 @@ func (r Register) applyFile(ctx context.Context, db *sql.DB, progress *batchProg
 
 	defer func() { _ = tx.Rollback() }()
 
-	if err := project(ctx, tx, data, progress.advance); err != nil {
+	queries := dbgen.New(tx)
+	if err := applyBatch(ctx, queries, data, progress.advance); err != nil {
 		return err
 	}
 
-	if err := recordReceipt(ctx, tx, file); err != nil {
+	if err := queries.RecordReceipt(ctx, file.id()); err != nil {
 		return err
 	}
 
@@ -453,31 +452,18 @@ func verifyReceipts(ctx context.Context, db *sql.DB, files []batchFile) error {
 		archived[file.id()] = file.state == accepted
 	}
 
-	rows, err := db.QueryContext(ctx, `SELECT batch_id FROM register_receipts`)
+	ids, err := dbgen.New(db).Receipts(ctx)
 	if err != nil {
 		return err
 	}
 
-	defer func() { _ = rows.Close() }()
-
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return err
-		}
-
+	for _, id := range ids {
 		if !archived[id] {
 			return fmt.Errorf("accepted register batch %s is missing from disk", id)
 		}
 	}
 
-	return rows.Err()
-}
-
-func recordReceipt(ctx context.Context, tx *sql.Tx, file batchFile) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO register_receipts VALUES (?)`, file.id())
-
-	return err
+	return nil
 }
 
 type batchProgress struct {

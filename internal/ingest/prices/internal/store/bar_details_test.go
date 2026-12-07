@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -44,7 +45,15 @@ func TestAddsBarDetailsToExistingMarketDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writer, err := OpenExisting(ctx, path)
+	if writer, err := OpenExisting(ctx, path); !errors.Is(err, sqlite.ErrUninitialized) {
+		if writer != nil {
+			_ = writer.Close()
+		}
+
+		t.Fatalf("legacy writable open = %v, want setup required", err)
+	}
+
+	writer, err := Initialize(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}

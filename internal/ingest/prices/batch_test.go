@@ -209,4 +209,9 @@ func TestCSVBatchStoreRecoversContiguousPrefix(t *testing.T) {
 	if len(recovery.Paths) != 2 || len(recovery.Prices) != 2 {
 		t.Fatalf("recovery = %+v", recovery)
 	}
+
+	recovery, err = store.Recover(t.Context(), incremental)
+	if err != nil || len(recovery.Paths) != 1 || !recovery.Through.Equal(incremental.Through) {
+		t.Fatalf("incremental recovery = %+v, %v", recovery, err)
+	}
 }

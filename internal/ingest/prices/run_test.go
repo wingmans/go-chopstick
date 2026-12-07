@@ -74,6 +74,101 @@ func TestPriceStatusRequiresProvisionedDatabase(t *testing.T) {
 	}
 }
 
+func TestReprocessAndSyncUseRetainedPricesWithoutGateway(t *testing.T) {
+	t.Setenv("CHOP_OUTBOUND_GATEWAY_URL", "invalid://gateway")
+
+	root := t.TempDir()
+	from, through := mustDate(t, "2026-10-22"), mustDate(t, "2026-10-23")
+	cfg := Config{
+		Command: "reprocess", From: through, Through: through, Verbose: true,
+		ManifestPath: filepath.Join(root, "manifest.json"), DatabasePath: filepath.Join(root, "market.db"),
+		BatchDir: filepath.Join(root, "batches"),
+	}
+
+	manifest := `{"name":"test","as_of":"2026-10-22","source":"test","members":[
+		{"cik":"0000789019","ticker":"MSFT","name":"Microsoft"},
+		{"cik":"0000320193","ticker":"AAPL","name":"Apple"}]}`
+	if err := os.WriteFile(cfg.ManifestPath, []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Setup(t.Context(), cfg.DatabasePath, cfg.BatchDir); err != nil {
+		t.Fatal(err)
+	}
+
+	batches, err := newCSVBatchStore(cfg.BatchDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	item := pricestore.WorkItem{
+		Provider: providerYahoo, Security: pricestore.Security{Symbol: "MSFT"},
+		Kind: pricestore.WorkBootstrap, From: from, Through: through,
+	}
+	prices := []pricestore.Price{
+		{Date: from, Close: 10, AdjustedClose: 10},
+		{Date: through, Close: 11, AdjustedClose: 11},
+	}
+
+	actions := []pricestore.CorporateAction{{SourceID: "dividend:1", Type: "dividend", Date: through, Amount: 1}}
+	if _, err := batches.Write(t.Context(), item, prices, actions); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+
+	logger := slog.New(slog.DiscardHandler)
+	for range 2 {
+		if err := Run(t.Context(), cfg, &output, logger, time.Now); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, line := range []string{
+		"[1/2] MSFT: stored 1 prices and 1 corporate actions (1 CSV batches)",
+		"[2/2] AAPL: no retained rows in the selected dates",
+	} {
+		if strings.Count(output.String(), line) != 2 {
+			t.Fatalf("expected progress on both runs for %q: %s", line, &output)
+		}
+	}
+
+	db, err := pricestore.OpenReadOnly(t.Context(), cfg.DatabasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = db.Close() }()
+
+	rows, err := db.DailyPrices(t.Context(), providerYahoo, "MSFT", "", "", 0)
+	if err != nil || len(rows) != 1 || rows[0].Date != "2026-10-23" {
+		t.Fatalf("reprocessed rows = %+v, %v", rows, err)
+	}
+
+	work, err := db.PendingWork(t.Context(), providerYahoo, []pricestore.Security{item.Security}, from, through)
+	if err != nil || len(work) != 1 || work[0].Kind != pricestore.WorkBootstrap {
+		t.Fatalf("reprocess changed online coverage: %+v, %v", work, err)
+	}
+
+	output.Reset()
+
+	cfg.Command, cfg.From = "sync", from
+
+	cfg.Tickers = []string{"MSFT"}
+	if err := Run(t.Context(), cfg, &output, logger, time.Now); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(output.String(), "attempted 0 Yahoo requests") || !strings.Contains(output.String(), "recovered 1") {
+		t.Fatalf("sync did not use retained data: %s", &output)
+	}
+
+	work, err = db.PendingWork(t.Context(), providerYahoo, []pricestore.Security{item.Security}, from, through)
+	if err != nil || len(work) != 0 {
+		t.Fatalf("retained coverage still pending: %+v, %v", work, err)
+	}
+}
+
 func TestManifestAllowsDistinctShareClassesForOneCIK(t *testing.T) {
 	manifest := constituentManifest{
 		Name: "index", AsOf: "2026-10-26", Source: "test",
@@ -186,7 +281,7 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 	}
 }
 
-func TestExecuteSyncReportsTickerFailureAndSucceeds(t *testing.T) {
+func TestExecuteSyncReturnsErrorForTickerFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 		response.WriteHeader(http.StatusUnauthorized)
 	}))
@@ -218,8 +313,8 @@ func TestExecuteSyncReportsTickerFailureAndSucceeds(t *testing.T) {
 	cfg := config{from: mustDate(t, "2020-01-01"), to: mustDate(t, "2026-10-23")}
 
 	var output bytes.Buffer
-	if err := executeSync(ctx, &output, logger, store, batches, client, securities, cfg); err != nil {
-		t.Fatalf("execute sync: %v", err)
+	if err := executeSync(ctx, &output, logger, store, batches, client, securities, cfg); !errors.Is(err, ErrSyncIncomplete) {
+		t.Fatalf("execute sync error = %v, want ErrSyncIncomplete", err)
 	}
 
 	for _, want := range []string{"attempted 1", "failed 1", "1 symbols remain"} {

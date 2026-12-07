@@ -1,7 +1,3 @@
--- name: FirstSeen :execresult
-INSERT OR IGNORE INTO
-        ownership_run_seen (accession) VALUES (?);
-
 -- name: FilingState :one
 SELECT
         status, parser_version, source_path, source_sha256

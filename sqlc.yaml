@@ -1,6 +1,30 @@
 version: "2"
 
 sql:
+  - name: register
+    engine: sqlite
+    schema: internal/register/sql/schema.sql
+    queries: internal/register/sql/queries.sql
+    gen:
+      go:
+        package: dbgen
+        out: internal/register/dbgen
+        sql_package: database/sql
+        emit_empty_slices: true
+        emit_prepared_queries: true
+        omit_unused_structs: true
+        rename:
+          cik: CIK
+          isin: ISIN
+          cusip: CUSIP
+          figi: FIGI
+          mic: MIC
+          lei: LEI
+          id: ID
+          security_id: SecurityID
+          entity_id: EntityID
+          underlying_id: UnderlyingID
+          underlying_isin: UnderlyingISIN
   - name: polling
     engine: sqlite
     schema: internal/ingest/internal/edgar/polling/store/sql/schema.sql
@@ -58,20 +82,6 @@ sql:
         omit_unused_structs: true
         rename:
           cik: CIK
-  - name: mirror
-    engine: sqlite
-    schema: internal/edgar/mirror/store/sql/schema.sql
-    queries: internal/edgar/mirror/store/sql/queries.sql
-    gen:
-      go:
-        package: dbgen
-        out: internal/edgar/mirror/store/dbgen
-        sql_package: database/sql
-        emit_empty_slices: true
-        emit_prepared_queries: true
-        omit_unused_structs: true
-        rename:
-          cik: CIK
   - name: forex
     engine: sqlite
     schema: internal/ingest/forex/internal/store/sql/schema.sql
@@ -86,9 +96,7 @@ sql:
         omit_unused_structs: true
   - name: ownership
     engine: sqlite
-    schema:
-      - internal/edgar/ownership/store/sql/schema.sql
-      - internal/edgar/ownership/store/sql/session.sql
+    schema: internal/edgar/ownership/store/sql/schema.sql
     queries: internal/edgar/ownership/store/sql/queries.sql
     gen:
       go:

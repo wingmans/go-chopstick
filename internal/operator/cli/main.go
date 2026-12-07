@@ -53,11 +53,6 @@ func Run(args []string) int {
 		return 1
 	}
 
-	if model.Verbose {
-		level := "debug"
-		model.Log = &level
-	}
-
 	if model.Log != nil {
 		if err := os.Setenv("LOG_LEVEL", *model.Log); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -66,12 +61,7 @@ func Run(args []string) int {
 		}
 	}
 
-	var loggerOptions []ctxlog.Option
-	if parsed.Command() == "forex export" {
-		loggerOptions = append(loggerOptions, ctxlog.WithOutput(os.Stderr))
-	}
-
-	logger := ctxlog.New(loggerOptions...)
+	logger := ctxlog.New(ctxlog.WithOutput(os.Stderr))
 	ctx := ctxlog.WithLogger(context.Background(), logger)
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)

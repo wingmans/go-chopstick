@@ -55,7 +55,7 @@ func Inventory(ctx context.Context, path string) ([]store.Series, error) {
 
 // ReferencePairs lists pairs from the local reference rate store.
 func ReferencePairs(ctx context.Context, path string) ([]store.Series, error) {
-	db, err := store.OpenReferenceRates(ctx, path)
+	db, err := store.OpenReadOnly(ctx, path)
 	if err != nil {
 		return nil, databaseError(path, err)
 	}
@@ -66,7 +66,7 @@ func ReferencePairs(ctx context.Context, path string) ([]store.Series, error) {
 
 // ReadObservations reads a stored currency series without contacting ECB.
 func ReadObservations(ctx context.Context, path, currency, denomination string) ([]store.Observation, error) {
-	db, err := store.OpenReferenceRates(ctx, path)
+	db, err := store.OpenReadOnly(ctx, path)
 	if err != nil {
 		return nil, databaseError(path, err)
 	}
@@ -271,9 +271,9 @@ func PrintCoverage(out io.Writer, config ecb.Config, coverage Coverage, verbose 
 		latest = "none"
 	}
 
-	fmt.Fprintf(out, "ECB forex (%s/%s):\n  From %s\n  Through %s\n  Latest %s\n",
+	fmt.Fprintf(out, "ECB forex (%s/%s):\n  Checked %s through %s\n  Latest through target %s\n",
 		config.Currency, config.CurrencyDenom, config.StartPeriod, config.EndPeriod, latest)
-	fmt.Fprintf(out, "  Stored %d\n  Possible missing dates %d\n",
+	fmt.Fprintf(out, "  Observations in checked window %d\n  Possible missing dates in window %d\n",
 		coverage.Stored, len(coverage.Missing))
 
 	if verbose {

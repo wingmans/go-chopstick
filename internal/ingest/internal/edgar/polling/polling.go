@@ -77,7 +77,17 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 
 // InspectSchema checks the schema of an existing polling database.
 func InspectSchema(ctx context.Context, path string) error {
-	return store.InspectSchema(ctx, path)
+	db, err := store.OpenReadOnly(ctx, path)
+	if err != nil {
+		return err
+	}
+
+	projection, err := prepare(ctx, db)
+	if err != nil {
+		return err
+	}
+
+	return projection.Close()
 }
 
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
