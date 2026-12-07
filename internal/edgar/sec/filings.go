@@ -103,38 +103,6 @@ func UniqueFormTypes(masterPath string) ([]string, error) {
 	return result, nil
 }
 
-// DownloadIndexFiles streams records from masterPath and downloads their raw
-// filing submissions sequentially. Existing files are skipped.
-func DownloadIndexFiles(ctx context.Context, client *http.Client, masterPath string, cfg FilingDownloadConfig, filter IndexFilter) error {
-	file, err := os.Open(masterPath)
-	if err != nil {
-		return fmt.Errorf("open master index %s: %w", masterPath, err)
-	}
-	defer func() { _ = file.Close() }()
-
-	downloader, err := NewFilingDownloader(client, cfg)
-	if err != nil {
-		return err
-	}
-
-	reader := NewIndexReader(file, filter)
-
-	for {
-		record, err := reader.Next()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-
-		if err != nil {
-			return fmt.Errorf("read master index %s: %w", masterPath, err)
-		}
-
-		if err := downloader.Download(ctx, record); err != nil {
-			return fmt.Errorf("download filing for CIK %s at %s: %w", record.CIK, record.FilingPath, err)
-		}
-	}
-}
-
 // DownloadFiling downloads the raw submission referenced by one EdgarIndex.
 // Existing files are skipped.
 func DownloadFiling(ctx context.Context, client *http.Client, cfg FilingDownloadConfig, record EdgarIndex) error {

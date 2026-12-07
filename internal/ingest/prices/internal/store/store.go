@@ -157,16 +157,6 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	return prepare(ctx, db)
 }
 
-// InspectSchema checks the schema of an existing market database.
-func InspectSchema(ctx context.Context, path string) error {
-	store, err := OpenReadOnly(ctx, path)
-	if err != nil {
-		return err
-	}
-
-	return store.Close()
-}
-
 func hasBarDetails(ctx context.Context, db *sql.DB) (bool, error) {
 	var details bool
 

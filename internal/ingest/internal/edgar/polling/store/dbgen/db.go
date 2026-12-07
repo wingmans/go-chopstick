@@ -27,9 +27,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.insertDiscoveredAccessionStmt, err = db.PrepareContext(ctx, insertDiscoveredAccession); err != nil {
 		return nil, fmt.Errorf("error preparing query InsertDiscoveredAccession: %w", err)
 	}
-	if q.isDuplicateStmt, err = db.PrepareContext(ctx, isDuplicate); err != nil {
-		return nil, fmt.Errorf("error preparing query IsDuplicate: %w", err)
-	}
 	if q.markOutboxPublishedStmt, err = db.PrepareContext(ctx, markOutboxPublished); err != nil {
 		return nil, fmt.Errorf("error preparing query MarkOutboxPublished: %w", err)
 	}
@@ -74,11 +71,6 @@ func (q *Queries) Close() error {
 	if q.insertDiscoveredAccessionStmt != nil {
 		if cerr := q.insertDiscoveredAccessionStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing insertDiscoveredAccessionStmt: %w", cerr)
-		}
-	}
-	if q.isDuplicateStmt != nil {
-		if cerr := q.isDuplicateStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing isDuplicateStmt: %w", cerr)
 		}
 	}
 	if q.markOutboxPublishedStmt != nil {
@@ -181,7 +173,6 @@ type Queries struct {
 	db                             DBTX
 	tx                             *sql.Tx
 	insertDiscoveredAccessionStmt  *sql.Stmt
-	isDuplicateStmt                *sql.Stmt
 	markOutboxPublishedStmt        *sql.Stmt
 	markWorkFailureRetryQueuedStmt *sql.Stmt
 	pendingOutboxCountStmt         *sql.Stmt
@@ -201,7 +192,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		db:                             tx,
 		tx:                             tx,
 		insertDiscoveredAccessionStmt:  q.insertDiscoveredAccessionStmt,
-		isDuplicateStmt:                q.isDuplicateStmt,
 		markOutboxPublishedStmt:        q.markOutboxPublishedStmt,
 		markWorkFailureRetryQueuedStmt: q.markWorkFailureRetryQueuedStmt,
 		pendingOutboxCountStmt:         q.pendingOutboxCountStmt,

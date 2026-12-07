@@ -2,7 +2,6 @@ package edgar
 
 import (
 	"context"
-	"time"
 
 	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
 
@@ -27,47 +26,20 @@ type DeadLetterProvider interface {
 }
 
 type Worker struct {
-	fetcher  Fetcher
-	deduper  Deduper
-	out      chan<- events.Event
-	interval time.Duration
+	fetcher Fetcher
+	deduper Deduper
+	out     chan<- events.Event
 }
 
 func NewWorker(
 	fetcher Fetcher,
 	deduper Deduper,
 	out chan<- events.Event,
-	interval time.Duration,
 ) *Worker {
-	if interval <= 0 {
-		interval = time.Hour
-	}
-
 	return &Worker{
-		fetcher:  fetcher,
-		deduper:  deduper,
-		out:      out,
-		interval: interval,
-	}
-}
-
-func (w *Worker) Run(ctx context.Context) error {
-	if err := w.RunOnce(ctx); err != nil {
-		ctxlog.FromContext(ctx).Warn("polling cycle failed", "error", err)
-	}
-
-	ticker := time.NewTicker(w.interval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-			if err := w.RunOnce(ctx); err != nil {
-				ctxlog.FromContext(ctx).Warn("polling cycle failed", "error", err)
-			}
-		}
+		fetcher: fetcher,
+		deduper: deduper,
+		out:     out,
 	}
 }
 

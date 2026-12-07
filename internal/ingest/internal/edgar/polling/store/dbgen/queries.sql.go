@@ -37,21 +37,6 @@ func (q *Queries) InsertDiscoveredAccession(ctx context.Context, arg InsertDisco
 	)
 }
 
-const isDuplicate = `-- name: IsDuplicate :one
-SELECT EXISTS(
-    SELECT 1
-    FROM processed_accessions
-    WHERE accession_number = ?1
-)
-`
-
-func (q *Queries) IsDuplicate(ctx context.Context, accessionNumber string) (bool, error) {
-	row := q.queryRow(ctx, q.isDuplicateStmt, isDuplicate, accessionNumber)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const markOutboxPublished = `-- name: MarkOutboxPublished :exec
 UPDATE polling_outbox
 SET published_at = CURRENT_TIMESTAMP,

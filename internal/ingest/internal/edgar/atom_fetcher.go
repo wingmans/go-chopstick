@@ -19,16 +19,6 @@ type SECFetcher struct {
 	deadLetters []polling.DeadLetter
 }
 
-func NewSECFetcher(userHeader string) *SECFetcher {
-	return &SECFetcher{source: sec.NewAtomFetcher(userHeader)}
-}
-
-func NewSECFetcherWithURL(userHeader, feedURL string) *SECFetcher {
-	return &SECFetcher{
-		source: sec.NewAtomFetcherWithURL(userHeader, feedURL),
-	}
-}
-
 // NewSECFetcherWithGate shares the application-wide SEC request budget.
 func NewSECFetcherWithGate(userHeader string,
 	requestGate *sec.RequestGate,

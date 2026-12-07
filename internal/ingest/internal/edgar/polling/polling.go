@@ -122,36 +122,6 @@ func (s *Store) SaveDeadLetter(ctx context.Context, letter DeadLetter) error {
 	})
 }
 
-// IsDuplicate performs a fast check against the index.
-func (s *Store) IsDuplicate(accessionNumber string) (bool, error) {
-	return s.IsDuplicateContext(context.Background(), accessionNumber)
-}
-
-// IsDuplicate checks if the given accession number has already been processed.
-func (s *Store) IsDuplicateContext(ctx context.Context, accessionNumber string) (bool, error) {
-	return s.queries.IsDuplicate(ctx, accessionNumber)
-}
-
-// SaveAccession records a newly emitted accession number atomically.
-// It ensures that the accession number is only saved if it hasn't been processed before.
-func (s *Store) SaveAccession(event events.Event) error {
-	return s.SaveAccessionContext(context.Background(), event)
-}
-
-func (s *Store) SaveAccessionContext(ctx context.Context, event events.Event) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	_, err := s.saveBatchContext(ctx, []events.Event{event})
-
-	return err
-}
-
-// SaveBatch performs bulk insertions inside a single transaction (essential for nightly master.zip).
-func (s *Store) SaveBatch(discoveries []events.Event) ([]events.Event, error) {
-	return s.RecordDiscoveries(context.Background(), discoveries)
-}
-
 // RecordDiscoveries stores previously unseen accessions, queues their events
 // in the same transaction, and returns only the new events.
 func (s *Store) RecordDiscoveries(ctx context.Context, discoveries []events.Event) ([]events.Event, error) {

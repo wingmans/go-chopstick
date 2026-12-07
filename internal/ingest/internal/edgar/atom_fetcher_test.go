@@ -133,7 +133,7 @@ func TestPollingIngestionDeduplicatesFeedEntries(t *testing.T) {
 	defer func() { _ = store.Close() }()
 
 	out := make(chan events.Event, 2)
-	worker := NewWorker(fetcher, store, out, 0)
+	worker := NewWorker(fetcher, store, out)
 
 	if err := worker.RunOnce(t.Context()); err != nil {
 		t.Fatal(err)
@@ -218,7 +218,6 @@ func TestPollingIngestionGoldenFeedPopulatesDatabase(t *testing.T) {
 		testSECFetcher(server.URL, nil),
 		store,
 		make(chan events.Event, 32),
-		time.Minute,
 	)
 	if err := worker.RunOnce(t.Context()); err != nil {
 		t.Fatal(err)
@@ -271,7 +270,7 @@ func TestPollingIngestionGoldenFeedRecordsDeadLetter(t *testing.T) {
 	defer func() { _ = store.Close() }()
 
 	worker := NewWorker(testSECFetcher(server.URL, nil), store,
-		make(chan events.Event, 2), time.Minute)
+		make(chan events.Event, 2))
 	if err := worker.RunOnce(t.Context()); err != nil {
 		t.Fatal(err)
 	}

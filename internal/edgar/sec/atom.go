@@ -68,15 +68,7 @@ type AtomFetcher struct {
 	requestGate *RequestGate
 }
 
-func NewAtomFetcher(userHeader string) *AtomFetcher {
-	return NewAtomFetcherWithGate(userHeader, nil)
-}
-
 const defaultFeedURL = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=&company=&datea=&dateb=&owner=include&count=100&output=atom"
-
-func NewAtomFetcherWithURL(userHeader, feedURL string) *AtomFetcher {
-	return newAtomFetcher(userHeader, feedURL, nil)
-}
 
 // NewAtomFetcherWithGate shares the application-wide SEC request budget.
 func NewAtomFetcherWithGate(userHeader string,

@@ -40,7 +40,7 @@ func RunAtom(ctx context.Context, cfg AtomConfig) error {
 	defer func() { _ = store.Close() }()
 
 	worker := NewWorker(NewSECFetcherWithGate(cfg.UserAgent, cfg.RequestGate),
-		store, out, cfg.Interval)
+		store, out)
 	if err := runCycle(ctx, worker, store, cfg.Publisher); err != nil {
 		logger.Warn("polling cycle failed", "error", err)
 	}

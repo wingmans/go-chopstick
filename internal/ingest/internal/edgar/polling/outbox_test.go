@@ -37,12 +37,12 @@ func TestPublishFailureLeavesOutboxPending(t *testing.T) {
 
 	t.Cleanup(func() { _ = store.Close() })
 
-	if err := store.SaveAccessionContext(t.Context(), events.Event{
+	if _, err := store.RecordDiscoveries(t.Context(), []events.Event{{
 		AccessionNumber: "0000000001-26-000002",
 		CIK:             "1",
 		FormType:        "10-Q",
 		SourceFeed:      "ATOM",
-	}); err != nil {
+	}}); err != nil {
 		t.Fatal(err)
 	}
 

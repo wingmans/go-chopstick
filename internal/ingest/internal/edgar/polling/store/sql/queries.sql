@@ -2,13 +2,6 @@
 INSERT INTO polling_dead_letters (feed_url, title, link, raw_entry, reason)
 VALUES (?, ?, ?, ?, ?);
 
--- name: IsDuplicate :one
-SELECT EXISTS(
-    SELECT 1
-    FROM processed_accessions
-    WHERE accession_number = sqlc.arg(accession_number)
-);
-
 -- name: InsertDiscoveredAccession :execresult
 INSERT INTO processed_accessions (
     accession_number,
