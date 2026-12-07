@@ -17,7 +17,9 @@ import (
 	"wingman.com/chopstick/internal/ingest"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/ctxlog"
+	"wingman.com/chopstick/internal/platform/sqlite"
 	"wingman.com/chopstick/internal/platform/workers"
+	"wingman.com/chopstick/internal/platform/xerr"
 	"wingman.com/chopstick/internal/process/internal/edgar"
 )
 
@@ -34,16 +36,16 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	defer func() { _ = unlock() }()
 
 	for _, store := range []struct {
-		path    string
-		inspect func(context.Context, string) error
+		label, path, flag string
+		inspect           func(context.Context, string) error
 	}{
-		{cfg.PollingDB, ingest.InspectPolling},
-		{cfg.AnalysisDB, filingstore.InspectSchema},
-		{cfg.OwnershipDB, ownershipstore.InspectSchema},
-		{cfg.NewsDB, news.InspectSchema},
+		{"Polling", cfg.PollingDB, "--polling-db", ingest.InspectPolling},
+		{"Analysis", cfg.AnalysisDB, "--analysis-db", filingstore.InspectSchema},
+		{"Ownership", cfg.OwnershipDB, "--ownership-db", ownershipstore.InspectSchema},
+		{"News", cfg.NewsDB, "--news-db", news.InspectSchema},
 	} {
 		if err := store.inspect(ctx, store.path); err != nil {
-			return fmt.Errorf("processing database %s: %w; run ./bin/chop setup for missing resources", store.path, err)
+			return sqlite.SetupError(err, store.label, store.path, "./bin/chop setup "+store.flag+" "+xerr.ShellArg(store.path))
 		}
 	}
 

@@ -1,45 +1,15 @@
 package register
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"strings"
 
 	"github.com/mattn/go-sqlite3"
 
 	"wingman.com/chopstick/internal/register/dbgen"
 )
-
-func decodeBatch(raw []byte) (batch, error) {
-	var data batch
-
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&data); err != nil {
-		return data, fmt.Errorf("%w: %w", errBatch, err)
-	}
-
-	if err := decoder.Decode(new(json.RawMessage)); !errors.Is(err, io.EOF) {
-		return data, fmt.Errorf("%w: expected one JSON object", errBatch)
-	}
-
-	if data.Version != 1 || data.count() == 0 {
-		return data, fmt.Errorf("%w: expected version 1 with at least one record", errBatch)
-	}
-
-	return data, nil
-}
-
-func (b batch) count() int {
-	return len(b.Entities) + len(b.Securities) + len(b.Listings) +
-		len(b.Associations) + len(b.Closures)
-}
 
 func applyBatch(ctx context.Context, queries *dbgen.Queries, data batch, progress func()) error {
 	if err := applyRows(ctx, queries, data.Entities, insertEntity, progress); err != nil {
@@ -98,9 +68,8 @@ func applyRows[T any](ctx context.Context, queries *dbgen.Queries, items []T,
 }
 
 func insertEntity(ctx context.Context, queries *dbgen.Queries, entry Entity) error {
-	if !validInternalID(entry.ID) || strings.TrimSpace(entry.Name) == "" ||
-		strings.TrimSpace(entry.Source) == "" || !optionalIdentifier(entry.LEI, 20) {
-		return fmt.Errorf("%w: entity %q has invalid ID, name, LEI or source", errBatch, entry.ID)
+	if err := validateEntity(entry); err != nil {
+		return err
 	}
 
 	return queries.InsertEntity(ctx, dbgen.InsertEntityParams{
@@ -109,10 +78,8 @@ func insertEntity(ctx context.Context, queries *dbgen.Queries, entry Entity) err
 }
 
 func insertSecurity(ctx context.Context, queries *dbgen.Queries, entry Security) error {
-	if !validInternalID(entry.ID) || !validISIN(entry.ISIN) || !optionalIdentifier(entry.FIGI, 12) ||
-		!optionalIdentifier(entry.CUSIP, 9) || strings.TrimSpace(entry.Kind) == "" ||
-		strings.TrimSpace(entry.Source) == "" || !validDate(entry.FirstSeen) {
-		return fmt.Errorf("%w: security %q has invalid identifiers, type or first date", errBatch, entry.ID)
+	if err := validateSecurity(entry); err != nil {
+		return err
 	}
 
 	var (
@@ -121,12 +88,6 @@ func insertSecurity(ctx context.Context, queries *dbgen.Queries, entry Security)
 	)
 	if entry.Underlying != nil {
 		underlying = *entry.Underlying
-		if !validInternalID(underlying.SecurityID) || underlying.SecurityID == entry.ID ||
-			underlying.UnderlyingUnits <= 0 || underlying.DepositaryUnits <= 0 ||
-			strings.TrimSpace(underlying.Source) == "" {
-			return fmt.Errorf("%w: security %q has an invalid underlying relationship", errBatch, entry.ID)
-		}
-
 		underlyingID = sql.NullString{String: underlying.SecurityID, Valid: true}
 	}
 
@@ -140,9 +101,8 @@ func insertSecurity(ctx context.Context, queries *dbgen.Queries, entry Security)
 
 // insertListing inserts a listing into the register_listings table, validating its fields first.
 func insertListing(ctx context.Context, queries *dbgen.Queries, entry Listing) error {
-	if !validInternalID(entry.ID) || !entry.valid() || !validIdentifier(entry.MIC, 4) ||
-		!optionalIdentifier(entry.FIGI, 12) || strings.TrimSpace(entry.Ticker) == "" {
-		return fmt.Errorf("%w: listing %q has invalid identifiers or evidence", errBatch, entry.ID)
+	if err := validateListing(entry); err != nil {
+		return err
 	}
 
 	rows, err := queries.InsertListing(ctx, dbgen.InsertListingParams{
@@ -155,16 +115,9 @@ func insertListing(ctx context.Context, queries *dbgen.Queries, entry Listing) e
 
 // insertAssociation inserts an association into the register_associations table, validating its fields first.
 func insertAssociation(ctx context.Context, queries *dbgen.Queries, entry Association) error {
-	cik, err := normalizeCIK(entry.CIK)
+	cik, err := validateAssociation(entry)
 	if err != nil {
-		return fmt.Errorf("%w: association %q has an invalid CIK", errBatch, entry.ID)
-	}
-
-	if !validInternalID(entry.ID) || !entry.valid() ||
-		(entry.Role != "issuer" && entry.Role != "operating_issuer" && entry.Role != "depositary") ||
-		(entry.Status != "confirmed" && entry.Status != "candidate") ||
-		(entry.Status == "confirmed" || entry.VerifiedOn != "") && !validDate(entry.VerifiedOn) {
-		return fmt.Errorf("%w: association %q has invalid role, status, dates or source", errBatch, entry.ID)
+		return err
 	}
 
 	rows, err := queries.InsertAssociation(ctx, dbgen.InsertAssociationParams{
@@ -177,8 +130,8 @@ func insertAssociation(ctx context.Context, queries *dbgen.Queries, entry Associ
 }
 
 func closePeriod(ctx context.Context, queries *dbgen.Queries, entry closure) error {
-	if !validInternalID(entry.ID) || !validDate(entry.To) || strings.TrimSpace(entry.Source) == "" {
-		return fmt.Errorf("%w: invalid closure for %q", errBatch, entry.ID)
+	if err := validateClosure(entry); err != nil {
+		return err
 	}
 
 	var (

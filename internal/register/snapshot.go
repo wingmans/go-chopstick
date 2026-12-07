@@ -3,12 +3,6 @@ package register
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"slices"
-	"strings"
-	"unicode"
-
-	"golang.org/x/text/unicode/norm"
 
 	"wingman.com/chopstick/internal/platform/sqlite"
 	"wingman.com/chopstick/internal/register/dbgen"
@@ -91,81 +85,6 @@ func (s Snapshot) Coverage() Coverage {
 	}
 
 	return coverage
-}
-
-func (s Snapshot) Lookup(isin, cik string) ([]Reference, error) {
-	isin = strings.TrimSpace(strings.ToUpper(isin))
-
-	cik = strings.TrimSpace(cik)
-	if (isin == "") == (cik == "") {
-		return nil, fmt.Errorf("%w: supply one ISIN or CIK", ErrInput)
-	}
-
-	if isin != "" && !validISIN(isin) {
-		return nil, fmt.Errorf("%w: invalid ISIN", ErrInput)
-	}
-
-	normalized, err := normalizeCIK(cik)
-	if err != nil {
-		return nil, err
-	}
-
-	var result []Reference
-
-	for _, reference := range s.references {
-		if isin != "" && reference.ISIN == isin {
-			result = append(result, reference)
-		}
-
-		for _, association := range reference.Associations {
-			if normalized != "" && association.CIK == normalized {
-				result = append(result, reference)
-
-				break
-			}
-		}
-	}
-
-	return result, nil
-}
-
-// Search matches each term against the identifiers and names in the dated snapshot.
-func (s Snapshot) Search(query string) []Reference {
-	terms := strings.Fields(normalizeSearchText(query))
-	if len(terms) == 0 {
-		return s.references
-	}
-
-	var matches []Reference
-
-	for _, reference := range s.references {
-		fields := []string{reference.ISIN, reference.CUSIP, reference.FIGI, reference.ShareClass}
-		for _, association := range reference.Associations {
-			fields = append(fields, association.EntityName, association.CIK, association.LEI)
-		}
-
-		for _, listing := range reference.Listings {
-			fields = append(fields, listing.Ticker, listing.MIC, listing.FIGI)
-		}
-
-		text := normalizeSearchText(strings.Join(fields, " "))
-
-		if !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) }) {
-			matches = append(matches, reference)
-		}
-	}
-
-	return matches
-}
-
-func normalizeSearchText(value string) string {
-	return strings.Map(func(char rune) rune {
-		if unicode.Is(unicode.Mn, char) {
-			return -1
-		}
-
-		return unicode.ToLower(char)
-	}, norm.NFD.String(value))
 }
 
 func (r Register) Snapshot(ctx context.Context, date string) (Snapshot, error) {
@@ -278,57 +197,4 @@ func loadAssociations(ctx context.Context, queries *dbgen.Queries, date string, 
 	}
 
 	return nil
-}
-
-type BatchStatus struct {
-	ID, State, StartedAt, FinishedAt, LastError string
-	Attempts, Processed, Total                  int
-}
-
-// BatchStatus reports retained files even if their projection has been lost.
-func (r Register) BatchStatus(ctx context.Context) ([]BatchStatus, error) {
-	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
-	if err != nil {
-		return nil, setupError(err)
-	}
-	defer func() { _ = db.Close() }()
-
-	files, err := r.files()
-	if err != nil {
-		return nil, err
-	}
-
-	rows, err := dbgen.New(db).BatchStatuses(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	known := make(map[string]BatchStatus, len(files))
-
-	for _, row := range rows {
-		status := BatchStatus{
-			ID: row.BatchID, StartedAt: row.StartedAt.String, FinishedAt: row.FinishedAt.String,
-			LastError: row.LastError.String, Attempts: int(row.Attempts.Int64),
-			Processed: int(row.Processed.Int64), Total: int(row.Total.Int64),
-		}
-		if row.Applied {
-			status.State = "applied"
-		}
-
-		known[status.ID] = status
-	}
-
-	result := make([]BatchStatus, 0, len(files))
-	for _, file := range slices.Backward(files) {
-		status := known[file.id()]
-
-		status.ID = file.id()
-		if status.State == "" {
-			status.State = file.state
-		}
-
-		result = append(result, status)
-	}
-
-	return result, nil
 }

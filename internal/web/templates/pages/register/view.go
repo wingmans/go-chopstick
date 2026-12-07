@@ -70,6 +70,15 @@ func (v *View) searchURL(page int, isin string) string {
 	return base.RegisterPath + "?" + query.Encode()
 }
 
+func evidenceURL(source string) string {
+	link, err := url.Parse(source)
+	if err == nil && link.Scheme == "https" && link.Hostname() != "" && link.User == nil {
+		return link.String()
+	}
+
+	return ""
+}
+
 func resultRow(ref register.Reference, href string) Result {
 	var issuers []string
 	for _, association := range ref.Associations {

@@ -11,6 +11,7 @@ import (
 
 	"wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/events"
+	newsstore "wingman.com/chopstick/internal/edgar/news/store"
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
 	"wingman.com/chopstick/internal/edgar/sec"
 	"wingman.com/chopstick/internal/ingest/internal/edgar"
@@ -18,8 +19,10 @@ import (
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 	"wingman.com/chopstick/internal/platform/outbound"
+	"wingman.com/chopstick/internal/platform/sqlite"
 	"wingman.com/chopstick/internal/platform/transport"
 	"wingman.com/chopstick/internal/platform/workers"
+	"wingman.com/chopstick/internal/platform/xerr"
 )
 
 // Run starts discovery, acquisition, and the local command server.
@@ -82,12 +85,17 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 }
 
 func checkDependencies(ctx context.Context, cfg config.Config) error {
-	if err := polling.InspectSchema(ctx, cfg.PollingDB); err != nil {
-		return fmt.Errorf("polling database %s: %w; run ./bin/chop setup for missing resources", cfg.PollingDB, err)
-	}
-
-	if err := ownershipstore.InspectSchema(ctx, cfg.OwnershipDB); err != nil {
-		return fmt.Errorf("ownership completion lookup %s: %w; run ./bin/chop setup for missing resources", cfg.OwnershipDB, err)
+	for _, db := range []struct {
+		label, path, flag string
+		inspect           func(context.Context, string) error
+	}{
+		{"Polling", cfg.PollingDB, "--polling-db", polling.InspectSchema},
+		{"Ownership", cfg.OwnershipDB, "--ownership-db", ownershipstore.InspectSchema},
+		{"News", cfg.NewsDB, "--news-db", newsstore.InspectSchema},
+	} {
+		if err := db.inspect(ctx, db.path); err != nil {
+			return sqlite.SetupError(err, db.label, db.path, "./bin/chop setup "+db.flag+" "+xerr.ShellArg(db.path))
+		}
 	}
 
 	bus, err := events.Connect(ctx, cfg.NATSURL)

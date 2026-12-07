@@ -4,26 +4,14 @@ package register
 import (
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 	"time"
-
-	"wingman.com/chopstick/internal/constituents"
 )
 
 var (
 	ErrInput = errors.New("invalid register input")
 	errBatch = errors.New("invalid register batch")
 )
-
-type batch struct {
-	Version      int           `json:"version"`
-	Entities     []Entity      `json:"entities"`
-	Securities   []Security    `json:"securities"`
-	Listings     []Listing     `json:"listings"`
-	Associations []Association `json:"associations"`
-	Closures     []closure     `json:"closures"`
-}
 
 type Entity struct {
 	ID     string `json:"id"`
@@ -78,13 +66,6 @@ type Period struct {
 	To        string `json:"to"`
 	Source    string `json:"source"`
 	EndSource string `json:"-"`
-}
-
-type closure struct {
-	Table  string `json:"record"`
-	ID     string `json:"id"`
-	To     string `json:"to"`
-	Source string `json:"source"`
 }
 
 func validDate(value string) bool {
@@ -151,26 +132,19 @@ func optionalIdentifier(value string, size int) bool {
 }
 
 func normalizeCIK(value string) (string, error) {
+	const width = 10
+
 	if value == "" {
 		return "", nil
 	}
 
-	result, err := constituents.NormalizeCIK(value)
-	if err != nil || result == "0000000000" {
+	value = strings.TrimSpace(value)
+	if len(value) > width || strings.TrimLeft(value, "0") == "" ||
+		strings.Trim(value, "0123456789") != "" {
 		return "", fmt.Errorf("%w: expected a positive numeric CIK", ErrInput)
 	}
 
-	return result, nil
-}
-
-// EvidenceURL returns a clickable URL for supported source references.
-func EvidenceURL(source string) string {
-	link, err := url.Parse(source)
-	if err == nil && link.Scheme == "https" && link.Hostname() != "" && link.User == nil {
-		return link.String()
-	}
-
-	return ""
+	return strings.Repeat("0", width-len(value)) + value, nil
 }
 
 func (p Period) valid() bool {

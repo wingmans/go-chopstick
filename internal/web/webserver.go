@@ -4,7 +4,6 @@ package web
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -12,8 +11,13 @@ import (
 	"time"
 
 	newsstore "wingman.com/chopstick/internal/edgar/news/store"
+	"wingman.com/chopstick/internal/ingest/forex"
+	"wingman.com/chopstick/internal/ingest/prices"
 	"wingman.com/chopstick/internal/platform/appdata"
+	"wingman.com/chopstick/internal/platform/sqlite"
 	"wingman.com/chopstick/internal/platform/transport"
+	"wingman.com/chopstick/internal/platform/xerr"
+	"wingman.com/chopstick/internal/register"
 	"wingman.com/chopstick/internal/web/handlers/news"
 	"wingman.com/chopstick/internal/web/site"
 )
@@ -44,6 +48,10 @@ func Defaults() Config {
 
 // Run serves the provisioned SQLite views and local filing artifacts.
 func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
+	if cfg.OwnershipDB == "" {
+		return errors.New("ownership database path is required")
+	}
+
 	unlock, err := appdata.AcquireServiceLocks("chop-web")
 	if err != nil {
 		return err
@@ -52,7 +60,7 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 
 	store, err := newsstore.OpenReadOnly(ctx, cfg.NewsDB)
 	if err != nil {
-		return fmt.Errorf("open news database %s: %w", cfg.NewsDB, err)
+		return sqlite.SetupError(err, "News", cfg.NewsDB, "./bin/chop setup --news-db "+xerr.ShellArg(cfg.NewsDB))
 	}
 	defer func() { _ = store.Close() }()
 
@@ -68,6 +76,18 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 	}
 
 	defer func() { _ = application.Close() }()
+
+	if err := prices.InspectSchema(ctx, appdata.Path("market.db")); err != nil {
+		return err
+	}
+
+	if err := forex.InspectSchema(ctx, appdata.Path("forex.db")); err != nil {
+		return err
+	}
+
+	if err := register.At(appdata.Root()).InspectSchema(ctx); err != nil {
+		return err
+	}
 
 	server := &http.Server{
 		Addr: cfg.HTTPAddress, Handler: application, ReadHeaderTimeout: 5 * time.Second,

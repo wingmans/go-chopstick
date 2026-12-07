@@ -56,7 +56,8 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	response := requestServer(t, server, "/register?cik=1652044&as_of=2026-12-04")
 	requireResponse(t, response, "Register", "Recent batches", "US02079K3059",
-		"US02079K1079", "5493006MHB84DD0ZWV18", "GOOGL", "XNAS")
+		"US02079K1079", "5493006MHB84DD0ZWV18", "GOOGL", "XNAS",
+		`href="https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"`)
 
 	bad := requestServer(t, server, "/register?isin=bad")
 	if bad.Code != http.StatusBadRequest {

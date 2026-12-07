@@ -32,6 +32,16 @@ func Setup(ctx context.Context, database, directory string) error {
 	return store.Close()
 }
 
+// InspectSchema checks that the market database can be opened for chart reads.
+func InspectSchema(ctx context.Context, database string) error {
+	store, err := pricestore.OpenReadOnly(ctx, database)
+	if err != nil {
+		return sqlite.SetupError(err, "Market", database, setupCommand(database, appdata.Path("market", "yahoo", "batches")))
+	}
+
+	return store.Close()
+}
+
 func setupCommand(database, batchDir string) string {
 	command := "./bin/chop setup --market"
 	if database != appdata.Path("market.db") {

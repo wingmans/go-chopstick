@@ -52,7 +52,7 @@ func Open(ctx context.Context, cfg Config, newsPage *news.Handler, logger *slog.
 
 	analysis, err := filingstore.OpenReadOnly(ctx, cfg.AnalysisDB)
 	if err != nil {
-		return nil, err
+		return nil, filingstore.SetupError(cfg.AnalysisDB, err)
 	}
 
 	server := &Server{analysis: analysis, logger: logger}
@@ -61,7 +61,7 @@ func Open(ctx context.Context, cfg Config, newsPage *news.Handler, logger *slog.
 		if err != nil {
 			_ = analysis.Close()
 
-			return nil, err
+			return nil, ownershipstore.SetupError(cfg.OwnershipDB, err)
 		}
 	}
 

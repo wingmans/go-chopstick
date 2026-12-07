@@ -54,8 +54,11 @@ NATS, run `./bin/chop setup` against the configured server. Use
 `chop setup --market`, `--forex`, or `--register` for local-only setup.
 
 Ingest and processing require JetStream and the provisioned SQLite stores.
-Web reads its provisioned stores independently. `./bin/chop doctor` reports
-local infrastructure and gateway health separately.
+Web requires the analysis, ownership, news, market, forex, and Register
+databases. If a required database is missing or uninitialized, the service
+exits and prints the setup command. Run that command, then restart the
+service. `./bin/chop doctor` reports infrastructure and gateway health
+separately.
 
 For an existing installation, preview the repair before applying it.
 
@@ -169,6 +172,9 @@ Raw batches are retained under `register/raw` in the application data root.
 retry interrupted work and `chop register replay` to rebuild the SQLite
 projection from accepted files. Keep the raw archive when backing up the
 register. Submit a new file to correct a rejected batch.
+
+Setup, import, refresh, and replay share an exclusive Register lock per data
+directory.
 
 ## Charts
 

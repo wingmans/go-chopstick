@@ -19,8 +19,12 @@ import (
 	"github.com/nats-io/nats.go"
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/ingest"
+	"wingman.com/chopstick/internal/ingest/forex"
+	"wingman.com/chopstick/internal/ingest/prices"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/outbound"
+	"wingman.com/chopstick/internal/process"
+	"wingman.com/chopstick/internal/register"
 	"wingman.com/chopstick/internal/web"
 )
 
@@ -124,6 +128,8 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatalf("check infrastructure: %v", err)
 	}
 
+	setupViewerDatabases(t)
+	verifyServicesRejectMissingDatabases(t, config, logger)
 	verifyViewerStarts(t, web.Defaults(), logger)
 }
 
@@ -178,6 +184,72 @@ func TestMissingNewsWithConsumerProgressPointsToSetup(t *testing.T) {
 	plan := PlanInfrastructureRepair(ctx, config)
 	if len(plan.Manual) != 1 || !strings.Contains(plan.Manual[0], want) {
 		t.Fatalf("manual actions = %v, want setup instructions", plan.Manual)
+	}
+}
+
+func setupViewerDatabases(t *testing.T) {
+	t.Helper()
+
+	if err := prices.Setup(t.Context(), appdata.Path("market.db"), appdata.Path("market", "yahoo", "batches")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := forex.Setup(t.Context(), appdata.Path("forex.db")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := register.At(appdata.Root()).Setup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func verifyServicesRejectMissingDatabases(t *testing.T, cfg Config, logger *slog.Logger) {
+	t.Helper()
+
+	webCfg := web.Defaults()
+	webCfg.HTTPAddress, cfg.CommandAddress = "127.0.0.1:0", "127.0.0.1:0"
+	startWeb := func(ctx context.Context) error { return web.Run(ctx, webCfg, logger) }
+	startIngest := func(ctx context.Context) error { return ingest.Run(ctx, cfg, logger) }
+	startProcess := func(ctx context.Context) error { return process.Run(ctx, cfg, logger) }
+
+	for _, test := range []struct {
+		name, path, command string
+		start               func(context.Context) error
+	}{
+		{"web news", webCfg.NewsDB, "./bin/chop setup --news-db", startWeb},
+		{"web analysis", webCfg.AnalysisDB, "./bin/chop setup", startWeb},
+		{"web ownership", webCfg.OwnershipDB, "./bin/chop setup", startWeb},
+		{"web market", appdata.Path("market.db"), "./bin/chop setup --market", startWeb},
+		{"web forex", appdata.Path("forex.db"), "./bin/chop setup --forex", startWeb},
+		{"web register", appdata.Path("register.db"), "./bin/chop setup --register", startWeb},
+		{"ingest news", cfg.NewsDB, "./bin/chop setup --news-db", startIngest},
+		{"processing analysis", cfg.AnalysisDB, "./bin/chop setup --analysis-db", startProcess},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			retained := test.path + ".test-retained"
+			if err := os.Rename(test.path, retained); err != nil {
+				t.Fatal(err)
+			}
+
+			t.Cleanup(func() {
+				if err := os.Rename(retained, test.path); err != nil {
+					t.Error(err)
+				}
+			})
+
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+
+			err := test.start(ctx)
+			if !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), test.path) ||
+				!strings.Contains(err.Error(), test.command) {
+				t.Fatalf("startup error = %v, want missing database %s and %s", err, test.path, test.command)
+			}
+
+			if _, err := os.Stat(test.path); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("startup created %s: %v", test.path, err)
+			}
+		})
 	}
 }
 

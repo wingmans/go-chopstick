@@ -183,6 +183,8 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	})
 	stopProcess()
 
+	setupViewerDatabases(t)
+
 	webConfig := web.Defaults()
 	webConfig.HTTPAddress = cfg.HTTPAddress
 	webConfig.CommandAddress = cfg.CommandAddress

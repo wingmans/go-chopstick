@@ -195,7 +195,7 @@ templ registerPeriod(ctx context.Context, period register.Period) {
 }
 
 templ registerEvidence(ctx context.Context, evidence string) {
-	if link := register.EvidenceURL(evidence); link != "" {
+	if link := evidenceURL(evidence); link != "" {
 		<a href={ templpkg.URL(link) }>Source</a>
 	} else {
 		{ evidence }

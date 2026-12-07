@@ -8,12 +8,63 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"wingman.com/chopstick/internal/platform/appdata"
 )
 
 const (
 	pilotFile = "../../golden/register.json"
 	pilotDate = "2026-12-04"
 )
+
+func TestNormalizeCIK(t *testing.T) {
+	for _, test := range []struct {
+		input string
+		want  string
+		err   error
+	}{
+		{input: ""},
+		{input: " 1652044\t", want: "0001652044"},
+		{input: "0001652044", want: "0001652044"},
+		{input: " ", err: ErrInput},
+		{input: "0000000000", err: ErrInput},
+		{input: "00001652044", err: ErrInput},
+		{input: "+1652044", err: ErrInput},
+	} {
+		got, err := normalizeCIK(test.input)
+		if got != test.want || !errors.Is(err, test.err) {
+			t.Errorf("normalizeCIK(%q) = %q, %v; want %q, %v", test.input, got, err, test.want, test.err)
+		}
+	}
+}
+
+func TestRegisterWritersShareArchiveLock(t *testing.T) {
+	store := testRegister(t)
+	ctx := t.Context()
+
+	lock, err := appdata.AcquireLock(store.lockPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = lock.Close() })
+
+	for _, command := range []struct {
+		name string
+		run  func() error
+	}{
+		{"setup", func() error { return store.Setup(ctx) }},
+		{"import", func() error { return store.Import(ctx, pilotFile, io.Discard) }},
+		{"refresh", func() error { return store.Refresh(ctx, io.Discard) }},
+		{"replay", func() error { return store.Replay(ctx, io.Discard) }},
+	} {
+		t.Run(command.name, func(t *testing.T) {
+			if err := command.run(); !errors.Is(err, appdata.ErrLocked) {
+				t.Fatalf("command returned %v, want %v", err, appdata.ErrLocked)
+			}
+		})
+	}
+}
 
 func TestCuratedPilot(t *testing.T) {
 	store := testRegister(t)

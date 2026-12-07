@@ -67,11 +67,20 @@ stopped.
 
 ## Storage and web
 
-`chop setup` provisions the SQLite schemas and creates missing JetStream
-resources. The `--market`, `--forex`, and `--register` targets provision
-their local files independently. EDGAR setup, backfill, and rebuild take
-the maintenance lock exclusively. Live services share that lock and hold
-a separate exclusive lock per role.
+Database provisioning is an explicit operator action. Run `chop setup` to
+provision the SQLite schemas and JetStream resources. The `--market`,
+`--forex`, and `--register` targets provision their local files independently.
+If a required database is missing or uninitialized, the service exits before
+starting its workers or listener and prints the database path and the setup
+command. Run that command, then restart the service. Services open existing
+databases only.
+
+- `chop-ingest` requires polling, ownership, and news.
+- `chop-process` requires polling, analysis, ownership, and news.
+- `chop-web` requires analysis, ownership, news, market, forex, and Register.
+
+EDGAR setup, backfill, and rebuild take the maintenance lock exclusively.
+Live services share that lock and hold a separate exclusive lock per role.
 
 Keep schema definitions and static queries together in each store's `sql/`
 directory. The root `sqlc.yaml` generates the corresponding `dbgen/` code.
@@ -86,7 +95,7 @@ make generate
 test -z "$(git status --porcelain -- ':(glob)internal/**/dbgen/*.go')"
 ```
 
-The web service opens `analysis.db`, `ownership.db`, and `feed.db` read-only.
+The web service opens its databases read-only.
 Its filings, ownership, news, and status pages use the existing routes.
 The viewer reads local files and generates disposable bundles. The news
 download action forwards the accession over local TCP to ingest, which
