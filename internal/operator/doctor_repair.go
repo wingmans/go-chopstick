@@ -12,9 +12,9 @@ import (
 	"wingman.com/chopstick/internal/platform/xerr"
 )
 
-// RepairDoctor previews or creates missing infrastructure after reporting the
+// RunDoctorRepair previews or creates missing infrastructure after reporting the
 // resolved settings.
-func RepairDoctor(ctx context.Context, output io.Writer, config maintenance.Config, setOverride, dryRun bool, settingsErr error) error {
+func RunDoctorRepair(ctx context.Context, output io.Writer, config maintenance.Config, setOverride, dryRun bool, settingsErr error) error {
 	plan := maintenance.PlanInfrastructureRepair(ctx, config)
 
 	fmt.Fprintln(output, "Infrastructure")

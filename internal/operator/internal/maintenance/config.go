@@ -7,7 +7,7 @@ type Config = config.Config
 
 // ConfigFromEnvironment resolves the operator's EDGAR scope.
 func ConfigFromEnvironment() (Config, error) {
-	return config.ConfigFromEnvironment()
+	return config.FromEnvironment()
 }
 
 // ConfigForSet resolves the operator's EDGAR scope with an override.

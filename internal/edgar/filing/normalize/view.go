@@ -141,7 +141,7 @@ func financialSummary(source *parser.ParsedFiling,
 			}
 
 			periodsByGroup[group][periodKey] = periodLabel
-			selectInto(selections, row, periodKey,
+			selectPreferredFact(selections, row, periodKey,
 				selectedFact{Fact: fact, Priority: reference.Priority})
 		}
 	}

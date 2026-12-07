@@ -324,8 +324,8 @@ func pendingSecurity(
 		item.From = bootstrapFrom
 	case state.repairFrom.Valid:
 		item.Kind = WorkRepair
-		item.From = mustDate(state.repairFrom.String)
-		item.Through = mustDate(state.repairThrough.String)
+		item.From = dateOrZero(state.repairFrom.String)
+		item.Through = dateOrZero(state.repairThrough.String)
 	case state.coveredThrough == "" || state.coveredThrough < formatDate(through):
 		item.Kind = WorkIncremental
 		item.From = bootstrapFrom
@@ -333,9 +333,9 @@ func pendingSecurity(
 		if state.observedThrough != "" {
 			// Re-fetch the most recent observation. This catches a provider
 			// correction or a candle that was incomplete when first seen.
-			item.From = mustDate(state.observedThrough)
+			item.From = dateOrZero(state.observedThrough)
 		} else if state.coveredThrough != "" {
-			item.From = mustDate(state.coveredThrough)
+			item.From = dateOrZero(state.coveredThrough)
 		}
 	default:
 		return WorkItem{}, false, nil
@@ -365,8 +365,8 @@ func (store *Store) Claim(ctx context.Context, item WorkItem, now time.Time, lea
 	return rows == 1, nil
 }
 
-// Save atomically upserts one work result and advances its sync state.
-func (store *Store) Save(ctx context.Context, item WorkItem, prices []Price, actions []CorporateAction, now time.Time) (bool, error) {
+// SaveSyncResult atomically upserts one work result and advances its sync state.
+func (store *Store) SaveSyncResult(ctx context.Context, item WorkItem, prices []Price, actions []CorporateAction, now time.Time) (bool, error) {
 	if err := validateBatch(item, prices, actions); err != nil {
 		return false, err
 	}
@@ -453,8 +453,8 @@ func (store *Store) Save(ctx context.Context, item WorkItem, prices []Price, act
 	return actionsChanged, nil
 }
 
-// Reprocess upserts retained rows without changing synchronization coverage.
-func (store *Store) Reprocess(ctx context.Context, item WorkItem, prices []Price, actions []CorporateAction, now time.Time) error {
+// UpsertRetainedRows writes retained prices and actions, preserving coverage.
+func (store *Store) UpsertRetainedRows(ctx context.Context, item WorkItem, prices []Price, actions []CorporateAction, now time.Time) error {
 	if err := validateBatch(item, prices, actions); err != nil {
 		return err
 	}
@@ -602,8 +602,8 @@ func actionDiffers(
 		!sameNumber(stored.Denominator, action.Denominator), nil
 }
 
-// Fail records a retryable work failure and releases its lease.
-func (store *Store) Fail(
+// RecordWorkFailure records a retryable work failure and releases its lease.
+func (store *Store) RecordWorkFailure(
 	ctx context.Context,
 	item WorkItem,
 	workErr error,
@@ -906,7 +906,7 @@ func parseOptionalTime(value string) time.Time {
 	return parsed
 }
 
-func mustDate(value string) time.Time {
+func dateOrZero(value string) time.Time {
 	parsed, _ := time.Parse(dateLayout, value)
 
 	return parsed

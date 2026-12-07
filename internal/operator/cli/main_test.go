@@ -414,9 +414,9 @@ func TestTypedCommandsRejectInvalidCombinations(t *testing.T) {
 func TestNoArgumentsSelectHelp(t *testing.T) {
 	t.Parallel()
 
-	args := commandArgs(nil)
+	args := argsWithDefaultHelp(nil)
 	if len(args) != 1 || args[0] != "--help" {
-		t.Fatalf("commandArgs(nil) = %v", args)
+		t.Fatalf("argsWithDefaultHelp(nil) = %v", args)
 	}
 }
 
@@ -424,9 +424,9 @@ func TestForexSelectsHelpWithoutSubcommand(t *testing.T) {
 	t.Parallel()
 
 	for _, input := range [][]string{{"forex"}, {"forex", "-?"}} {
-		args := commandArgs(input)
+		args := argsWithDefaultHelp(input)
 		if len(args) != 2 || args[0] != "forex" || args[1] != "--help" {
-			t.Errorf("commandArgs(%v) = %v", input, args)
+			t.Errorf("argsWithDefaultHelp(%v) = %v", input, args)
 		}
 	}
 }

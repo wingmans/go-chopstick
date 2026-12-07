@@ -17,7 +17,7 @@ func main() {
 }
 
 func configure(flags *flag.FlagSet) servicecli.Runner {
-	cfg, configErr := config.ConfigFromEnvironment()
+	cfg, configErr := config.FromEnvironment()
 	flags.StringVar(&cfg.CommandAddress, "command-address", cfg.CommandAddress, "local command address")
 	flags.StringVar(&cfg.NATSURL, "nats-url", cfg.NATSURL, "NATS event broker URL")
 	flags.StringVar(&cfg.PollingDB, "polling-db", cfg.PollingDB, "polling database")

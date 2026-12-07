@@ -44,13 +44,13 @@ func (b *Backfill) Select(ctx context.Context, logger *slog.Logger) error {
 	}, logger)
 }
 
-// Download drains the financial filing download backlog.
-func (b *Backfill) Download(ctx context.Context, logger *slog.Logger) error {
+// DownloadFinancialFilings drains the financial filing download backlog.
+func (b *Backfill) DownloadFinancialFilings(ctx context.Context, logger *slog.Logger) error {
 	return edgar.RunSubmission(ctx, b.bus, b.submissionConfig(), logger)
 }
 
-// AcquireOwnership drains the ownership filing download backlog.
-func (b *Backfill) AcquireOwnership(ctx context.Context, logger *slog.Logger) error {
+// DownloadOwnershipFilings drains the ownership filing download backlog.
+func (b *Backfill) DownloadOwnershipFilings(ctx context.Context, logger *slog.Logger) error {
 	return edgar.RunOwnershipAcquisition(ctx, b.bus, b.submissionConfig(), b.cfg.OwnershipDB, logger)
 }
 

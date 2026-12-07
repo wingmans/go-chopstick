@@ -775,7 +775,7 @@ func partyIdentity(accession string,
 	party ownership.Party,
 ) (string, string, error) {
 	if strings.TrimSpace(party.CIK) != "" {
-		cik, err := canonicalCIK(party.CIK)
+		cik, err := normalizeOptionalCIK(party.CIK)
 		if err != nil {
 			return "", "", fmt.Errorf("party %s: %w", party.Key, err)
 		}
@@ -786,7 +786,7 @@ func partyIdentity(accession string,
 	return "filing:" + accession + ":party:" + party.Key, "", nil
 }
 
-func canonicalCIK(value string) (string, error) {
+func normalizeOptionalCIK(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return "", nil

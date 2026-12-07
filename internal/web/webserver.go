@@ -44,7 +44,7 @@ func Defaults() Config {
 
 // Run serves the provisioned SQLite views and local filing artifacts.
 func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
-	unlock, err := appdata.AcquireService("chop-web")
+	unlock, err := appdata.AcquireServiceLocks("chop-web")
 	if err != nil {
 		return err
 	}

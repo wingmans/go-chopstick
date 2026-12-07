@@ -43,7 +43,7 @@ func consumerConfigs() []nats.ConsumerConfig {
 // Provision creates the EDGAR stream and any missing durable consumers.
 // Replay news when provisioning a replacement for a missing projection.
 func Provision(ctx context.Context, url string, missingNews, allowNewsReplay bool) error {
-	bus, err := Inspect(ctx, url)
+	bus, err := Connect(ctx, url)
 	if err != nil {
 		return err
 	}

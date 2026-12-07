@@ -118,7 +118,7 @@ func TestDoctorRepairDryRunReportsSettingsSeparately(t *testing.T) {
 	config.NATSURL = "nats://127.0.0.1:0"
 
 	var output bytes.Buffer
-	if err := RepairDoctor(t.Context(), &output, config, true, true, settingsErr); err == nil {
+	if err := RunDoctorRepair(t.Context(), &output, config, true, true, settingsErr); err == nil {
 		t.Fatal("expected invalid settings to block repair")
 	}
 

@@ -87,7 +87,7 @@ type closure struct {
 	Source string `json:"source"`
 }
 
-func parseDate(value string) bool {
+func validDate(value string) bool {
 	date, err := time.Parse(time.DateOnly, value)
 
 	return err == nil && date.Year() > 0 && date.Format(time.DateOnly) == value
@@ -99,24 +99,24 @@ func AsOf(value string) (string, error) {
 		return time.Now().UTC().Format(time.DateOnly), nil
 	}
 
-	if !parseDate(value) {
+	if !validDate(value) {
 		return "", fmt.Errorf("%w: expected date YYYY-MM-DD", ErrInput)
 	}
 
 	return value, nil
 }
 
-func ident(value string, size int) bool {
+func validIdentifier(value string, size int) bool {
 	return len(value) == size && strings.Trim(value, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ") == ""
 }
 
-func internalID(value string) bool {
+func validInternalID(value string) bool {
 	return value != "" && len(value) <= 120 &&
 		strings.Trim(value, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_.") == ""
 }
 
 func validISIN(value string) bool {
-	if !ident(value, 12) ||
+	if !validIdentifier(value, 12) ||
 		strings.Trim(value[:2], "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" ||
 		value[11] < '0' || value[11] > '9' {
 		return false
@@ -147,7 +147,7 @@ func validISIN(value string) bool {
 }
 
 func optionalIdentifier(value string, size int) bool {
-	return value == "" || ident(value, size)
+	return value == "" || validIdentifier(value, size)
 }
 
 func normalizeCIK(value string) (string, error) {
@@ -174,6 +174,6 @@ func EvidenceURL(source string) string {
 }
 
 func (p Period) valid() bool {
-	return parseDate(p.From) && (p.To == "" || parseDate(p.To) && p.From < p.To) &&
+	return validDate(p.From) && (p.To == "" || validDate(p.To) && p.From < p.To) &&
 		strings.TrimSpace(p.Source) != ""
 }

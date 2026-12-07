@@ -151,7 +151,7 @@ func TestRebuildSkipsUnavailableAnnouncementSource(t *testing.T) {
 	}
 }
 
-func TestMergeReplacesOneFilingContribution(t *testing.T) {
+func TestReplaceFilingContribution(t *testing.T) {
 	root := t.TempDir()
 	source := []byte("Declared a dividend of $0.83 per share.")
 
@@ -171,12 +171,12 @@ func TestMergeReplacesOneFilingContribution(t *testing.T) {
 		}},
 	}
 
-	first, err := Merge(t.Context(), View{}, root, "", filing)
+	first, err := ReplaceFilingContribution(t.Context(), View{}, root, "", filing)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	second, err := Merge(t.Context(), first, root, "", filing)
+	second, err := ReplaceFilingContribution(t.Context(), first, root, "", filing)
 	if err != nil {
 		t.Fatal(err)
 	}

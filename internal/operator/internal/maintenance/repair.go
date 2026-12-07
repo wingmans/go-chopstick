@@ -58,7 +58,7 @@ func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config C
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	bus, err := events.Inspect(ctx, config.NATSURL)
+	bus, err := events.Connect(ctx, config.NATSURL)
 	if err != nil {
 		plan.Manual = append(plan.Manual, fmt.Sprintf("NATS at %s: %v",
 			NATSAddress(config.NATSURL), err))

@@ -44,7 +44,7 @@ func (d chartPage) page(w http.ResponseWriter, r *http.Request) {
 	view, status := d.load(ctx, r.URL.Query())
 	search := d.search(ctx, r.URL.Query().Get("q"))
 
-	pairs, err := forex.ReferencePairs(ctx, d.forexDB)
+	pairs, err := forex.Inventory(ctx, d.forexDB)
 	if err != nil && !errors.Is(err, os.ErrNotExist) && d.logger != nil {
 		d.logger.DebugContext(ctx, "list currency pairs", "error", err)
 	}
@@ -104,7 +104,7 @@ func (d chartPage) search(ctx context.Context, raw string) chartpages.SearchResu
 }
 
 func (d chartPage) load(ctx context.Context, query url.Values) (chartpages.View, int) {
-	view, status := d.loadSeries(ctx, query)
+	view, status := d.buildChartView(ctx, query)
 	if view.Chart == nil {
 		message, ranges := view.Notice, view.Ranges
 		view.Chart = templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
@@ -115,7 +115,7 @@ func (d chartPage) load(ctx context.Context, query url.Values) (chartpages.View,
 	return view, status
 }
 
-func (d chartPage) loadSeries(ctx context.Context, query url.Values) (chartpages.View, int) {
+func (d chartPage) buildChartView(ctx context.Context, query url.Values) (chartpages.View, int) {
 	selection := chartSelectionFromQuery(query)
 	if selection.Symbol == "" {
 		return chartpages.View{Notice: "Choose a stock or currency pair."}, http.StatusOK

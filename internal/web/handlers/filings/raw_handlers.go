@@ -41,7 +41,7 @@ func RegisterRaw(mux *http.ServeMux, parsedDir string, ownership *ownershipstore
 }
 
 func (s *rawHandler) rawAPIFiling(w http.ResponseWriter, r *http.Request) {
-	filing, err := s.loadRawFiling(r, r.PathValue("cik"), r.PathValue("accession"))
+	filing, err := s.loadOrParseFiling(r, r.PathValue("cik"), r.PathValue("accession"))
 	if errors.Is(err, os.ErrNotExist) {
 		http.NotFound(w, r)
 
@@ -58,7 +58,7 @@ func (s *rawHandler) rawAPIFiling(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *rawHandler) rawInspector(w http.ResponseWriter, r *http.Request) {
-	filing, err := s.loadRawFiling(r, r.PathValue("cik"), r.PathValue("accession"))
+	filing, err := s.loadOrParseFiling(r, r.PathValue("cik"), r.PathValue("accession"))
 	if errors.Is(err, os.ErrNotExist) {
 		s.writeRawUnavailable(w, r)
 
@@ -80,7 +80,7 @@ func (s *rawHandler) rawInspector(w http.ResponseWriter, r *http.Request) {
 
 // rawDocument serves one source document from the optional raw inspector.
 func (s *rawHandler) rawDocument(w http.ResponseWriter, r *http.Request) {
-	filing, err := s.loadRawFiling(r, r.PathValue("cik"), r.PathValue("accession"))
+	filing, err := s.loadOrParseFiling(r, r.PathValue("cik"), r.PathValue("accession"))
 	if errors.Is(err, os.ErrNotExist) {
 		s.writeRawUnavailable(w, r)
 
@@ -102,7 +102,7 @@ func (s *rawHandler) rawDocument(w http.ResponseWriter, r *http.Request) {
 
 	document := filing.Documents[index]
 
-	source, err := s.files.sourcePath(r.Context(), filing)
+	source, err := s.files.resolveSourcePath(r.Context(), filing)
 	if errors.Is(err, os.ErrNotExist) {
 		s.writeRawUnavailable(w, r)
 
@@ -115,8 +115,8 @@ func (s *rawHandler) rawDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	file, err := os.Open(source) // #nosec G703 -- SourcePath validates the
-	// resolved path is inside the configured filings directory.
+	file, err := os.Open(source) // #nosec G703 -- resolveSourcePath validates the
+	// resolved path is inside the configured data directory.
 	if err != nil {
 		writeError(w, r, s.logger, err)
 
@@ -138,7 +138,7 @@ func (s *rawHandler) rawDocument(w http.ResponseWriter, r *http.Request) {
 		io.NewSectionReader(file, document.ContentOffset, document.ContentLength))
 }
 
-func (s *rawHandler) loadRawFiling(r *http.Request, cik, accession string) (
+func (s *rawHandler) loadOrParseFiling(r *http.Request, cik, accession string) (
 	*parser.ParsedFiling, error,
 ) {
 	cik, accession, err := normalizeFilingKey(cik, accession)
@@ -146,7 +146,7 @@ func (s *rawHandler) loadRawFiling(r *http.Request, cik, accession string) (
 		return nil, err
 	}
 
-	filing, err := s.files.loadFiling(r.Context(), cik, accession)
+	filing, err := s.files.loadParsedFiling(r.Context(), cik, accession)
 	if err == nil || !errors.Is(err, os.ErrNotExist) || s.ownership == nil {
 		return filing, err
 	}

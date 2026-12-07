@@ -147,7 +147,7 @@ func TestSyncRetriesUnpublishedLatestClose(t *testing.T) {
 		From: cfg.BootstrapFrom, Through: previous,
 	}
 
-	if _, err := store.Save(ctx, bootstrap, []pricestore.Price{testPrice(previous)}, nil, now); err != nil {
+	if _, err := store.SaveSyncResult(ctx, bootstrap, []pricestore.Price{testPrice(previous)}, nil, now); err != nil {
 		t.Fatal(err)
 	}
 

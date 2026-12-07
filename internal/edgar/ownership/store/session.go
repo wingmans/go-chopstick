@@ -28,8 +28,8 @@ func (store *Store) BeginImportSession(ctx context.Context) (*ImportSession, err
 	return &ImportSession{conn: conn}, nil
 }
 
-// FirstSeen reports whether the accession is new to this import.
-func (session *ImportSession) FirstSeen(ctx context.Context, accession string) (bool, error) {
+// MarkSeen records the accession and reports whether this import first saw it.
+func (session *ImportSession) MarkSeen(ctx context.Context, accession string) (bool, error) {
 	result, err := session.conn.ExecContext(ctx,
 		"INSERT OR IGNORE INTO temp.ownership_run_seen (accession) VALUES (?)", accession)
 	if err != nil {

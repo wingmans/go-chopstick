@@ -294,13 +294,13 @@ func (store *csvBatchStore) Recover(
 	})
 
 	selected, from, through := recoveryChain(item, batches)
-	data, err := store.readBatches(ctx, selected)
+	data, err := store.mergeBatchRows(ctx, selected)
 	data.From, data.Through = from, through
 
 	return data, err
 }
 
-func (store *csvBatchStore) reprocess(ctx context.Context, item pricestore.WorkItem) (batchRecovery, error) {
+func (store *csvBatchStore) readRetainedRows(ctx context.Context, item pricestore.WorkItem) (batchRecovery, error) {
 	batches, err := store.list(item)
 	if err != nil {
 		return batchRecovery{}, err
@@ -319,7 +319,7 @@ func (store *csvBatchStore) reprocess(ctx context.Context, item pricestore.WorkI
 		)
 	})
 
-	data, err := store.readBatches(ctx, batches)
+	data, err := store.mergeBatchRows(ctx, batches)
 	if err != nil {
 		return batchRecovery{}, err
 	}
@@ -371,7 +371,7 @@ func (store *csvBatchStore) list(item pricestore.WorkItem) ([]storedBatch, error
 	return batches, nil
 }
 
-func (store *csvBatchStore) readBatches(ctx context.Context, selected []storedBatch) (batchRecovery, error) {
+func (store *csvBatchStore) mergeBatchRows(ctx context.Context, selected []storedBatch) (batchRecovery, error) {
 	priceByDate := make(map[string]pricestore.Price)
 	actionByID := make(map[string]pricestore.CorporateAction)
 	paths := make([]string, 0, len(selected))

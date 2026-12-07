@@ -69,7 +69,7 @@ func (r Register) Setup(ctx context.Context) error {
 }
 
 func (r Register) Import(ctx context.Context, path string, output io.Writer) error {
-	return r.write(ctx, func(db *sql.DB, files []batchFile) error {
+	return r.withWriteLock(ctx, func(db *sql.DB, files []batchFile) error {
 		file, added, err := r.retain(path, files)
 		if err != nil {
 			return err
@@ -87,13 +87,13 @@ func (r Register) Import(ctx context.Context, path string, output io.Writer) err
 }
 
 func (r Register) Refresh(ctx context.Context, output io.Writer) error {
-	return r.write(ctx, func(db *sql.DB, files []batchFile) error {
+	return r.withWriteLock(ctx, func(db *sql.DB, files []batchFile) error {
 		return r.refresh(ctx, db, files, output)
 	})
 }
 
 func (r Register) Replay(ctx context.Context, output io.Writer) error {
-	return r.write(ctx, func(db *sql.DB, files []batchFile) error {
+	return r.withWriteLock(ctx, func(db *sql.DB, files []batchFile) error {
 		if err := verifyReceipts(ctx, db, files); err != nil {
 			return err
 		}
@@ -124,7 +124,7 @@ func (r Register) Replay(ctx context.Context, output io.Writer) error {
 
 			progress := batchProgress{file: file, output: output}
 
-			data, err := r.read(file)
+			data, err := r.readBatch(file)
 			if err != nil {
 				progress.report("replay failed", err)
 
@@ -283,7 +283,7 @@ func (r Register) move(file batchFile, state string) error {
 	return errors.Join(syncDirectory(filepath.Dir(destination)), syncDirectory(filepath.Dir(source)))
 }
 
-func (r Register) read(file batchFile) (batch, error) {
+func (r Register) readBatch(file batchFile) (batch, error) {
 	raw, err := os.ReadFile(r.path(file))
 	if err != nil {
 		return batch{}, err
@@ -296,7 +296,7 @@ func (r Register) read(file batchFile) (batch, error) {
 	return decodeBatch(raw)
 }
 
-func (r Register) write(ctx context.Context, run func(*sql.DB, []batchFile) error) error {
+func (r Register) withWriteLock(ctx context.Context, run func(*sql.DB, []batchFile) error) error {
 	if _, err := os.Stat(r.Database); err != nil {
 		return setupError(err)
 	}
@@ -340,7 +340,7 @@ func (r Register) refresh(ctx context.Context, db *sql.DB, files []batchFile, ou
 				continue
 			}
 
-			if err := r.apply(ctx, db, file, output); err != nil {
+			if err := r.applyUnrecordedBatch(ctx, db, file, output); err != nil {
 				if state != pending || !errors.Is(err, errBatch) {
 					return err
 				}
@@ -357,7 +357,7 @@ func (r Register) refresh(ctx context.Context, db *sql.DB, files []batchFile, ou
 	return nil
 }
 
-func (r Register) apply(ctx context.Context, db *sql.DB, file batchFile, output io.Writer) error {
+func (r Register) applyUnrecordedBatch(ctx context.Context, db *sql.DB, file batchFile, output io.Writer) error {
 	queries := dbgen.New(db)
 
 	applied, err := queries.HasReceipt(ctx, file.id())
@@ -370,7 +370,7 @@ func (r Register) apply(ctx context.Context, db *sql.DB, file batchFile, output 
 	}
 
 	progress := batchProgress{file: file, output: output}
-	workErr := r.applyFile(ctx, db, &progress)
+	workErr := r.applyArchivedBatch(ctx, db, &progress)
 
 	state := "applied"
 	if workErr != nil {
@@ -409,11 +409,11 @@ func (r Register) apply(ctx context.Context, db *sql.DB, file batchFile, output 
 	return nil
 }
 
-func (r Register) applyFile(ctx context.Context, db *sql.DB, progress *batchProgress) error {
+func (r Register) applyArchivedBatch(ctx context.Context, db *sql.DB, progress *batchProgress) error {
 	file := progress.file
 	progress.report("reading", nil)
 
-	data, err := r.read(file)
+	data, err := r.readBatch(file)
 	if err != nil {
 		return err
 	}

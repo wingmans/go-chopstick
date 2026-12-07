@@ -206,7 +206,7 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 			covered := item
 			covered.From, covered.Through = recovered.From, recovered.Through
 
-			if _, err := runner.Store.Save(ctx, covered, recovered.Prices, recovered.Actions, runner.now()); err != nil {
+			if _, err := runner.Store.SaveSyncResult(ctx, covered, recovered.Prices, recovered.Actions, runner.now()); err != nil {
 				if failErr := runner.fail(ctx, item, err, &summary); failErr != nil {
 					return summary, errors.Join(err, failErr)
 				}
@@ -280,7 +280,7 @@ func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCuto
 			continue
 		}
 
-		actionsChanged, saveErr := runner.Store.Save(
+		actionsChanged, saveErr := runner.Store.SaveSyncResult(
 			ctx,
 			item,
 			result.Prices,
@@ -498,7 +498,7 @@ func (runner syncRunner) fail(
 		summary.Failed++
 	}
 
-	if err := runner.Store.Fail(ctx, item, workErr, now); err != nil {
+	if err := runner.Store.RecordWorkFailure(ctx, item, workErr, now); err != nil {
 		return err
 	}
 

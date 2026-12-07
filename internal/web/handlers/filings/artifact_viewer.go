@@ -35,7 +35,7 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filing, err := s.loadRawFiling(r, cik, accession)
+	filing, err := s.loadOrParseFiling(r, cik, accession)
 	if errors.Is(err, os.ErrNotExist) {
 		s.writeRawUnavailable(w, r)
 
@@ -48,7 +48,7 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	source, err := s.files.sourcePath(r.Context(), filing)
+	source, err := s.files.resolveSourcePath(r.Context(), filing)
 	if errors.Is(err, os.ErrNotExist) {
 		s.writeRawUnavailable(w, r)
 
@@ -67,7 +67,7 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 
 	var exists bool
 
-	exists, err = artifacts.BundleExists(destination)
+	exists, err = artifacts.HasManifest(destination)
 	if err == nil && !exists {
 		_, err = artifacts.Extract(r.Context(), filing, source, destination,
 			artifacts.Selection{All: true})

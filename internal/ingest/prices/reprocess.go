@@ -26,11 +26,11 @@ func reprocessPrices(ctx context.Context, output io.Writer, store *pricestore.St
 			Provider: providerYahoo, Security: security, From: cfg.from, Through: cfg.to,
 		}
 
-		data, err := batches.reprocess(ctx, item)
+		data, err := batches.readRetainedRows(ctx, item)
 		priceCount, actionCount := len(data.Prices), len(data.Actions)
 
 		if err == nil && priceCount+actionCount > 0 {
-			err = store.Reprocess(ctx, item, data.Prices, data.Actions, now())
+			err = store.UpsertRetainedRows(ctx, item, data.Prices, data.Actions, now())
 		}
 
 		switch {

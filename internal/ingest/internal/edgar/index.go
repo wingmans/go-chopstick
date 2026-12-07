@@ -138,7 +138,7 @@ func RunIndex(ctx context.Context, config Config, logger *slog.Logger) error {
 		return nil
 	}
 
-	newEvents, err := store.SaveBatchContext(ctx, discoveries)
+	newEvents, err := store.RecordDiscoveries(ctx, discoveries)
 	if err != nil {
 		return fmt.Errorf("import quarterly indexes: %w", err)
 	}
@@ -159,7 +159,7 @@ func RunIndex(ctx context.Context, config Config, logger *slog.Logger) error {
 		return fmt.Errorf("record index import: %w", err)
 	}
 
-	bus, err := events.Inspect(ctx, config.NATSURL)
+	bus, err := events.Connect(ctx, config.NATSURL)
 	if err != nil {
 		return err
 	}

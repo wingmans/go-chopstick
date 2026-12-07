@@ -16,8 +16,8 @@ import (
 	"wingman.com/chopstick/internal/edgar/sec"
 )
 
-// ProjectNews maintains the disposable news database from selection events.
-func ProjectNews(ctx context.Context, bus *events.NATS, store *news.Store,
+// RunNewsProjection consumes selection events and updates the news database.
+func RunNewsProjection(ctx context.Context, bus *events.NATS, store *news.Store,
 	logger *slog.Logger,
 ) error {
 	subscription, err := events.Subscribe(bus, events.SelectionSubject+".>", events.NewsDurable)

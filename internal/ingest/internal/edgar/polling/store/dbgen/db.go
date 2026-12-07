@@ -24,6 +24,9 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.insertDiscoveredAccessionStmt, err = db.PrepareContext(ctx, insertDiscoveredAccession); err != nil {
+		return nil, fmt.Errorf("error preparing query InsertDiscoveredAccession: %w", err)
+	}
 	if q.isDuplicateStmt, err = db.PrepareContext(ctx, isDuplicate); err != nil {
 		return nil, fmt.Errorf("error preparing query IsDuplicate: %w", err)
 	}
@@ -57,9 +60,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.saveOutboxMessageStmt, err = db.PrepareContext(ctx, saveOutboxMessage); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveOutboxMessage: %w", err)
 	}
-	if q.saveProcessedAccessionStmt, err = db.PrepareContext(ctx, saveProcessedAccession); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveProcessedAccession: %w", err)
-	}
 	if q.workFailureAttemptsStmt, err = db.PrepareContext(ctx, workFailureAttempts); err != nil {
 		return nil, fmt.Errorf("error preparing query WorkFailureAttempts: %w", err)
 	}
@@ -71,6 +71,11 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
+	if q.insertDiscoveredAccessionStmt != nil {
+		if cerr := q.insertDiscoveredAccessionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing insertDiscoveredAccessionStmt: %w", cerr)
+		}
+	}
 	if q.isDuplicateStmt != nil {
 		if cerr := q.isDuplicateStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing isDuplicateStmt: %w", cerr)
@@ -126,11 +131,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing saveOutboxMessageStmt: %w", cerr)
 		}
 	}
-	if q.saveProcessedAccessionStmt != nil {
-		if cerr := q.saveProcessedAccessionStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveProcessedAccessionStmt: %w", cerr)
-		}
-	}
 	if q.workFailureAttemptsStmt != nil {
 		if cerr := q.workFailureAttemptsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing workFailureAttemptsStmt: %w", cerr)
@@ -180,6 +180,7 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                             DBTX
 	tx                             *sql.Tx
+	insertDiscoveredAccessionStmt  *sql.Stmt
 	isDuplicateStmt                *sql.Stmt
 	markOutboxPublishedStmt        *sql.Stmt
 	markWorkFailureRetryQueuedStmt *sql.Stmt
@@ -191,7 +192,6 @@ type Queries struct {
 	resolveWorkFailureStmt         *sql.Stmt
 	saveDeadLetterStmt             *sql.Stmt
 	saveOutboxMessageStmt          *sql.Stmt
-	saveProcessedAccessionStmt     *sql.Stmt
 	workFailureAttemptsStmt        *sql.Stmt
 	workFailuresStmt               *sql.Stmt
 }
@@ -200,6 +200,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                             tx,
 		tx:                             tx,
+		insertDiscoveredAccessionStmt:  q.insertDiscoveredAccessionStmt,
 		isDuplicateStmt:                q.isDuplicateStmt,
 		markOutboxPublishedStmt:        q.markOutboxPublishedStmt,
 		markWorkFailureRetryQueuedStmt: q.markWorkFailureRetryQueuedStmt,
@@ -211,7 +212,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		resolveWorkFailureStmt:         q.resolveWorkFailureStmt,
 		saveDeadLetterStmt:             q.saveDeadLetterStmt,
 		saveOutboxMessageStmt:          q.saveOutboxMessageStmt,
-		saveProcessedAccessionStmt:     q.saveProcessedAccessionStmt,
 		workFailureAttemptsStmt:        q.workFailureAttemptsStmt,
 		workFailuresStmt:               q.workFailuresStmt,
 	}

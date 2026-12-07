@@ -29,7 +29,7 @@ func (d chartPage) comparePrices(
 		return view, http.StatusOK
 	}
 
-	points, primaryIndices := sharedPrices(history, reference, view.Basis == "adjusted")
+	points, primaryIndices := alignPricesByDate(history, reference, view.Basis == "adjusted")
 	if len(points) < 2 {
 		view.Notice = view.Symbol + " and " + view.Comparison + " need at least two shared trading dates in this range."
 
@@ -37,7 +37,7 @@ func (d chartPage) comparePrices(
 	}
 
 	primaryLabel, referenceLabel := view.Symbol, view.Comparison
-	options.Averages = sharedAverages(options.Averages, primaryIndices)
+	options.Averages = alignAveragesToSharedDates(options.Averages, primaryIndices)
 	view.Chart = func(_ context.Context, w io.Writer) error {
 		return d.renderer.Compare(w, points, primaryLabel, referenceLabel, options)
 	}
@@ -45,7 +45,7 @@ func (d chartPage) comparePrices(
 	return view, http.StatusOK
 }
 
-func sharedPrices(primary, reference []prices.DailyPrice, adjusted bool) ([]chart.ComparisonPoint, []int) {
+func alignPricesByDate(primary, reference []prices.DailyPrice, adjusted bool) ([]chart.ComparisonPoint, []int) {
 	points := make([]chart.ComparisonPoint, 0, min(len(primary), len(reference)))
 	primaryIndices := make([]int, 0, cap(points))
 
@@ -71,7 +71,7 @@ func sharedPrices(primary, reference []prices.DailyPrice, adjusted bool) ([]char
 }
 
 // Select shared dates after averaging over the primary stock's own sessions.
-func sharedAverages(averages []chart.MovingAverage, primaryIndices []int) []chart.MovingAverage {
+func alignAveragesToSharedDates(averages []chart.MovingAverage, primaryIndices []int) []chart.MovingAverage {
 	aligned := make([]chart.MovingAverage, 0, len(averages))
 	for _, average := range averages {
 		offset := sort.SearchInts(primaryIndices, average.Offset)

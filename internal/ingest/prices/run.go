@@ -140,7 +140,7 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 			return nil
 		}
 
-		if err := outbound.Check(ctx); err != nil {
+		if err := outbound.CheckGateway(ctx); err != nil {
 			return gatewayError(err)
 		}
 

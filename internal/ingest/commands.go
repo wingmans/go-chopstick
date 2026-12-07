@@ -70,7 +70,7 @@ func (h *adminHandler) Handle(ctx context.Context, payload []byte) []byte {
 }
 
 func (h *adminHandler) indexStatus() (*transport.IndexStatusResponse, error) {
-	inventory, err := edgar.Inspect(
+	inventory, err := edgar.InspectIndex(
 		h.config.IndexDirectory, h.config.MasterPath,
 	)
 	if err != nil {
@@ -125,7 +125,7 @@ func (h *adminHandler) status(ctx context.Context) (transport.Status, error) {
 		return transport.Status{}, err
 	}
 
-	bus, err := events.Inspect(ctx, h.config.NATSURL)
+	bus, err := events.Connect(ctx, h.config.NATSURL)
 	if err != nil {
 		return transport.Status{}, err
 	}
@@ -324,7 +324,7 @@ func (h *adminHandler) retryFailures(ctx context.Context,
 	}
 	defer func() { _ = store.Close() }()
 
-	bus, err := events.Inspect(ctx, h.config.NATSURL)
+	bus, err := events.Connect(ctx, h.config.NATSURL)
 	if err != nil {
 		return 0, err
 	}

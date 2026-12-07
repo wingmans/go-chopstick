@@ -33,9 +33,9 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 		return filingpages.DashboardView{}, err
 	}
 
-	filings := s.summaryViewData(stored)
+	filings := s.filingSummaries(stored)
 
-	queryCIKs := s.resolveQuery(query)
+	queryCIKs := s.matchingCIKs(query)
 	filtered := make([]filingpages.FilingSummary, 0, len(filings))
 	company := ""
 
@@ -82,7 +82,7 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 	}, nil
 }
 
-func (s handler) resolveQuery(query string) map[string]bool {
+func (s handler) matchingCIKs(query string) map[string]bool {
 	if query == "" {
 		return nil
 	}
@@ -103,7 +103,7 @@ func (s handler) resolveQuery(query string) map[string]bool {
 	return matches
 }
 
-func (s handler) summaryViewData(stored []filingview.View) []filingpages.FilingSummary {
+func (s handler) filingSummaries(stored []filingview.View) []filingpages.FilingSummary {
 	filings := make([]filingpages.FilingSummary, 0, len(stored))
 	for _, summary := range stored {
 		meta := summary.Metadata

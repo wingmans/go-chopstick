@@ -69,7 +69,7 @@ func applicationConfig(setName string, fromYear int,
 	config.NATSURL = natsURL
 	config.FromYear = fromYear
 
-	if err := config.SetConstituentSet(setName); err != nil {
+	if err := config.LoadConstituentSet(setName); err != nil {
 		return maintenance.Config{}, err
 	}
 

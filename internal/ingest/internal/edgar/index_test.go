@@ -157,7 +157,7 @@ func TestInspectReportsAvailableAndImportedPeriods(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	inventory, err := Inspect(directory, masterPath)
+	inventory, err := InspectIndex(directory, masterPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestInspectReportsAvailableAndImportedPeriods(t *testing.T) {
 func TestInspectReportsMissingEmptyInventory(t *testing.T) {
 	root := t.TempDir()
 
-	inventory, err := Inspect(filepath.Join(root, "quarterly"),
+	inventory, err := InspectIndex(filepath.Join(root, "quarterly"),
 		filepath.Join(root, "master.tsv"))
 	if err != nil {
 		t.Fatal(err)

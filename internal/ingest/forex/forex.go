@@ -53,17 +53,6 @@ func Inventory(ctx context.Context, path string) ([]store.Series, error) {
 	return db.Inventory(ctx)
 }
 
-// ReferencePairs lists pairs from the local reference rate store.
-func ReferencePairs(ctx context.Context, path string) ([]store.Series, error) {
-	db, err := store.OpenReadOnly(ctx, path)
-	if err != nil {
-		return nil, databaseError(path, err)
-	}
-	defer func() { _ = db.Close() }()
-
-	return db.Inventory(ctx)
-}
-
 // ReadObservations reads a stored currency series without contacting ECB.
 func ReadObservations(ctx context.Context, path, currency, denomination string) ([]store.Observation, error) {
 	db, err := store.OpenReadOnly(ctx, path)
@@ -143,7 +132,7 @@ func Sync(ctx context.Context, client *http.Client, path, cacheRoot string, conf
 		return coverage, 0, err
 	}
 
-	stored, err := recoverCached(ctx, db, directory, config, coverage.observed)
+	stored, err := importCachedObservations(ctx, db, directory, config, coverage.observed)
 	if err != nil {
 		return coverage, 0, err
 	}
@@ -188,7 +177,7 @@ func Reprocess(ctx context.Context, path, cacheRoot string, config ecb.Config) (
 	}
 	defer func() { _ = lock.Close() }()
 
-	return recoverCached(ctx, db, directory, config, nil)
+	return importCachedObservations(ctx, db, directory, config, nil)
 }
 
 func fetchAndStore(ctx context.Context, client *http.Client, db *store.Store, directory string, request ecb.Config) (int, error) {
@@ -241,7 +230,7 @@ func missingRanges(coverage Coverage) []dateRange {
 	)
 
 	for _, date := range coverage.Missing {
-		if len(ranges) == 0 || date >= limit || nextGapDate(ranges[len(ranges)-1].through, coverage.observed) != date {
+		if len(ranges) == 0 || date >= limit || nextCoverageDate(ranges[len(ranges)-1].through, coverage.observed) != date {
 			start, _ := time.Parse(time.DateOnly, date)
 			limit = start.AddDate(maxRequestYears, 0, 0).Format(time.DateOnly)
 
@@ -254,7 +243,7 @@ func missingRanges(coverage Coverage) []dateRange {
 	return ranges
 }
 
-func nextGapDate(previous string, observed map[string]struct{}) string {
+func nextCoverageDate(previous string, observed map[string]struct{}) string {
 	day, _ := time.Parse(time.DateOnly, previous)
 	for day = day.AddDate(0, 0, 1); ; day = day.AddDate(0, 0, 1) {
 		date := day.Format(time.DateOnly)

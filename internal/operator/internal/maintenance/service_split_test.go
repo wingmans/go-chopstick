@@ -82,7 +82,7 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bus, err := events.Inspect(ctx, cfg.NATSURL)
+	bus, err := events.Connect(ctx, cfg.NATSURL)
 	if err != nil {
 		t.Fatal(err)
 	}

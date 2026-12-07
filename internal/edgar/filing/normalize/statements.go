@@ -56,7 +56,7 @@ func buildStatements(source *parser.ParsedFiling, taxonomy filing.Taxonomy) (
 
 			group, periodKey, periodLabel := classifyPeriod(
 				context, source.Metadata.ReportDate)
-			if !statementPeriod(definition.Statement, group) {
+			if !allowsPeriodGroup(definition.Statement, group) {
 				continue
 			}
 
@@ -78,7 +78,7 @@ func buildStatements(source *parser.ParsedFiling, taxonomy filing.Taxonomy) (
 				accumulator.Rows[group][key] = row
 			}
 
-			selectInto(accumulator.Selections, row, periodKey,
+			selectPreferredFact(accumulator.Selections, row, periodKey,
 				selectedFact{Fact: fact, Priority: reference.Priority})
 			accumulator.Rows[group][key] = row
 			_ = periodLabel
@@ -205,7 +205,7 @@ func deriveMissingLiabilities(accumulator *statementAccumulator) {
 	}
 }
 
-func statementPeriod(statement, group string) bool {
+func allowsPeriodGroup(statement, group string) bool {
 	if statement == "balance" {
 		return group == "Instant"
 	}

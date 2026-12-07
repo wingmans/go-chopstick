@@ -44,7 +44,7 @@ func Run(args []string) int {
 		return 1
 	}
 
-	args = commandArgs(args)
+	args = argsWithDefaultHelp(args)
 
 	parsed, err := parser.Parse(args)
 	if err != nil {
@@ -108,7 +108,7 @@ func runCommand(parsed *kong.Context, ctx context.Context,
 	return parsed.Run(runtime)
 }
 
-func commandArgs(args []string) []string {
+func argsWithDefaultHelp(args []string) []string {
 	if len(args) == 0 {
 		return []string{"--help"}
 	}

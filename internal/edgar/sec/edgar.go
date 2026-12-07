@@ -385,7 +385,7 @@ func downloadZip(ctx context.Context, client edgarClient, url, destination strin
 		return fmt.Errorf("close temporary archive: %w", err)
 	}
 
-	if !isZip(temporaryName) {
+	if !canOpenZip(temporaryName) {
 		return fmt.Errorf("SEC response was not a valid ZIP archive: %s", url)
 	}
 
@@ -396,7 +396,7 @@ func downloadZip(ctx context.Context, client edgarClient, url, destination strin
 	return nil
 }
 
-func isZip(path string) bool {
+func canOpenZip(path string) bool {
 	reader, err := zip.OpenReader(path)
 	if err != nil {
 		return false
@@ -410,7 +410,7 @@ func ensureZip(ctx context.Context, client edgarClient, archive Archive,
 ) (string, bool, error) {
 	_, err := os.Stat(zipPath)
 	switch {
-	case err == nil && isZip(zipPath) && !force:
+	case err == nil && canOpenZip(zipPath) && !force:
 		return zipPath, false, nil
 	case err == nil:
 		if removeErr := os.Remove(zipPath); removeErr != nil {
@@ -422,7 +422,7 @@ func ensureZip(ctx context.Context, client edgarClient, archive Archive,
 	}
 
 	if !force {
-		if legacyPath := legacyZipPath(zipPath); legacyPath != "" && isZip(legacyPath) {
+		if legacyPath := legacyZipPath(zipPath); legacyPath != "" && canOpenZip(legacyPath) {
 			return legacyPath, false, nil
 		}
 	}

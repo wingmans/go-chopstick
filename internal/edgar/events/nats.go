@@ -67,9 +67,10 @@ type NATS struct {
 	allowConsumerCreation bool
 }
 
-// Connect opens a NATS connection and ensures the EDGAR event stream exists.
-func Connect(ctx context.Context, url string) (*NATS, error) {
-	bus, err := Inspect(ctx, url)
+// ConnectAndEnsureStream connects to NATS, ensures the EDGAR stream exists,
+// and allows subscribers to create missing consumers.
+func ConnectAndEnsureStream(ctx context.Context, url string) (*NATS, error) {
+	bus, err := Connect(ctx, url)
 	if err != nil {
 		return nil, err
 	}
@@ -85,9 +86,8 @@ func Connect(ctx context.Context, url string) (*NATS, error) {
 	return bus, nil
 }
 
-// Inspect opens a NATS connection without creating or changing JetStream
-// resources. Operational commands use it for read-only checks.
-func Inspect(ctx context.Context, url string) (*NATS, error) {
+// Connect opens a NATS connection for using existing JetStream resources.
+func Connect(ctx context.Context, url string) (*NATS, error) {
 	if strings.TrimSpace(url) == "" {
 		return nil, errors.New("NATS URL is required")
 	}
@@ -126,10 +126,10 @@ func Inspect(ctx context.Context, url string) (*NATS, error) {
 	return &NATS{connection: connection, jetstream: jetstream}, nil
 }
 
-// ResetStream removes all retained EDGAR events and durable consumers. The
-// next Connect call recreates the stream.
+// ResetStream removes all retained EDGAR events and durable consumers.
+// ConnectAndEnsureStream can recreate the stream.
 func ResetStream(ctx context.Context, url string) error {
-	bus, err := Inspect(ctx, url)
+	bus, err := Connect(ctx, url)
 	if err != nil {
 		return err
 	}
@@ -143,7 +143,7 @@ func ResetStream(ctx context.Context, url string) error {
 	return nil
 }
 
-//nolint:funcorder // Kept beside Connect, which invokes it during construction.
+//nolint:funcorder // Kept beside ConnectAndEnsureStream, which invokes it during construction.
 func (n *NATS) ensureStream(ctx context.Context) error {
 	if _, err := n.jetstream.StreamInfo(StreamName, nats.Context(ctx)); err == nil {
 		return nil

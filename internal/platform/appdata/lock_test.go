@@ -33,21 +33,21 @@ func TestAcquireLockRejectsSecondOwner(t *testing.T) {
 func TestServiceLocksShareMaintenanceGuard(t *testing.T) {
 	t.Setenv(EnvName, t.TempDir())
 
-	ingest, err := AcquireService("chop-ingest")
+	ingest, err := AcquireServiceLocks("chop-ingest")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	t.Cleanup(func() { _ = ingest() })
 
-	process, err := AcquireService("chop-process")
+	process, err := AcquireServiceLocks("chop-process")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	t.Cleanup(func() { _ = process() })
 
-	if _, err := AcquireService("chop-ingest"); !errors.Is(err, ErrLocked) {
+	if _, err := AcquireServiceLocks("chop-ingest"); !errors.Is(err, ErrLocked) {
 		t.Fatalf("duplicate service lock: %v", err)
 	}
 

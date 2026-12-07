@@ -141,7 +141,7 @@ func parseIndexLine(line string) (EdgarIndex, error) {
 }
 
 func matchesIndexFilter(record EdgarIndex, filter IndexFilter) bool {
-	if filter.CIK != "" && normalizeCIK(record.CIK) != normalizeCIK(filter.CIK) {
+	if filter.CIK != "" && unpaddedCIK(record.CIK) != unpaddedCIK(filter.CIK) {
 		return false
 	}
 
@@ -149,7 +149,7 @@ func matchesIndexFilter(record EdgarIndex, filter IndexFilter) bool {
 		matched := false
 
 		for _, cik := range filter.CIKs {
-			if normalizeCIK(record.CIK) == normalizeCIK(cik) {
+			if unpaddedCIK(record.CIK) == unpaddedCIK(cik) {
 				matched = true
 
 				break
@@ -186,8 +186,8 @@ func MatchesIndexFilter(record EdgarIndex, filter IndexFilter) bool {
 	return matchesIndexFilter(record, filter)
 }
 
-// normalizeCIK compares the SEC's padded and unpadded representations equally.
-func normalizeCIK(value string) string {
+// unpaddedCIK removes surrounding whitespace and leading zeros for comparison.
+func unpaddedCIK(value string) string {
 	value = strings.TrimSpace(value)
 
 	value = strings.TrimLeft(value, "0")

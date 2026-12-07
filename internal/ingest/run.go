@@ -28,7 +28,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 
-	unlock, err := appdata.AcquireService("chop-ingest")
+	unlock, err := appdata.AcquireServiceLocks("chop-ingest")
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	var running sync.WaitGroup
 
 	running.Go(func() {
-		if err := outbound.Check(ctx); err != nil && ctx.Err() == nil {
+		if err := outbound.CheckGateway(ctx); err != nil && ctx.Err() == nil {
 			logger.Warn("outbound gateway unavailable; downloads may fail", "error", err)
 		}
 	})
@@ -90,7 +90,7 @@ func checkDependencies(ctx context.Context, cfg config.Config) error {
 		return fmt.Errorf("ownership completion lookup %s: %w; run ./bin/chop setup for missing resources", cfg.OwnershipDB, err)
 	}
 
-	bus, err := events.Inspect(ctx, cfg.NATSURL)
+	bus, err := events.Connect(ctx, cfg.NATSURL)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,7 @@ func runRole(ctx context.Context, role string, cfg config.Config,
 	logger = logger.With("role", role)
 	ctx = ctxlog.WithLogger(ctx, logger)
 
-	bus, err := events.Inspect(ctx, cfg.NATSURL)
+	bus, err := events.Connect(ctx, cfg.NATSURL)
 	if err != nil {
 		return err
 	}

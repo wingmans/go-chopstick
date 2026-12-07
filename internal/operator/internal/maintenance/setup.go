@@ -236,7 +236,7 @@ func checkNATS(ctx context.Context, address string) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	bus, err := events.Inspect(ctx, address)
+	bus, err := events.Connect(ctx, address)
 	if err != nil {
 		return fmt.Errorf("NATS at %s: %w", NATSAddress(address), err)
 	}

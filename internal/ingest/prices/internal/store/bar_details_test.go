@@ -66,7 +66,7 @@ func TestAddsBarDetailsToExistingMarketDatabase(t *testing.T) {
 	full.High, full.Low, full.Volume = new(104.0), new(97.0), new(int64(5_000))
 
 	for _, bar := range []Price{full, legacy} {
-		if _, err := writer.Save(ctx, item, []Price{bar}, nil, date); err != nil {
+		if _, err := writer.SaveSyncResult(ctx, item, []Price{bar}, nil, date); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -78,7 +78,7 @@ func TestAddsBarDetailsToExistingMarketDatabase(t *testing.T) {
 	}
 
 	legacy.Close = 102
-	if _, err := writer.Save(ctx, item, []Price{legacy}, nil, date); err != nil {
+	if _, err := writer.SaveSyncResult(ctx, item, []Price{legacy}, nil, date); err != nil {
 		t.Fatal(err)
 	}
 

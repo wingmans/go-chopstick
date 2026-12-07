@@ -149,11 +149,12 @@ func (s *Store) SaveAccessionContext(ctx context.Context, event events.Event) er
 
 // SaveBatch performs bulk insertions inside a single transaction (essential for nightly master.zip).
 func (s *Store) SaveBatch(discoveries []events.Event) ([]events.Event, error) {
-	return s.SaveBatchContext(context.Background(), discoveries)
+	return s.RecordDiscoveries(context.Background(), discoveries)
 }
 
-// SaveBatchContext performs bulk insertions inside a single transaction (essential for nightly master.zip).
-func (s *Store) SaveBatchContext(ctx context.Context, discoveries []events.Event) ([]events.Event, error) {
+// RecordDiscoveries stores previously unseen accessions, queues their events
+// in the same transaction, and returns only the new events.
+func (s *Store) RecordDiscoveries(ctx context.Context, discoveries []events.Event) ([]events.Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -243,11 +244,6 @@ func (s *Store) PendingOutbox(ctx context.Context) (int, error) {
 	return int(count), nil
 }
 
-// FilterNew persists the batch and returns only events inserted this time.
-func (s *Store) FilterNew(ctx context.Context, discoveries []events.Event) ([]events.Event, error) {
-	return s.SaveBatchContext(ctx, discoveries)
-}
-
 // Close terminates the database connection associated with the work store.
 func (s *Store) Close() error {
 	return errors.Join(s.queries.Close(), s.db.Close())
@@ -269,9 +265,9 @@ func (s *Store) saveBatchContext(ctx context.Context,
 	for _, event := range discoveries {
 		event = normalizeEvent(event)
 
-		result, err := queries.SaveProcessedAccession(
+		result, err := queries.InsertDiscoveredAccession(
 			ctx,
-			dbgen.SaveProcessedAccessionParams{
+			dbgen.InsertDiscoveredAccessionParams{
 				AccessionNumber: event.AccessionNumber,
 				CIK:             event.CIK,
 				FormType:        event.FormType,

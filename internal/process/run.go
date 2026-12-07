@@ -27,7 +27,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return errors.New("maximum attempts must be positive")
 	}
 
-	unlock, err := appdata.AcquireService("chop-process")
+	unlock, err := appdata.AcquireServiceLocks("chop-process")
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		}
 	}
 
-	bus, err := events.Inspect(ctx, cfg.NATSURL)
+	bus, err := events.Connect(ctx, cfg.NATSURL)
 	if err != nil {
 		return err
 	}
@@ -79,7 +79,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 func runRole(ctx context.Context, role string, cfg config.Config, logger *slog.Logger) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
 
-	bus, err := events.Inspect(ctx, cfg.NATSURL)
+	bus, err := events.Connect(ctx, cfg.NATSURL)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func runRole(ctx context.Context, role string, cfg config.Config, logger *slog.L
 		}
 		defer closeStore(store)
 
-		return edgar.ProjectNews(ctx, bus, store, logger)
+		return edgar.RunNewsProjection(ctx, bus, store, logger)
 	}
 
 	failures, err := ingest.OpenFailureStore(ctx, cfg.PollingDB)

@@ -393,7 +393,7 @@ func (c *doctorRepairCLI) Run(ctx context.Context, doctor *doctorCLI) error {
 		err = config.Validate()
 	}
 
-	return operator.RepairDoctor(ctx, os.Stdout, config, doctor.Set != nil, c.DryRun, err)
+	return operator.RunDoctorRepair(ctx, os.Stdout, config, doctor.Set != nil, c.DryRun, err)
 }
 
 func (c *setupCLI) Run(ctx context.Context) error {
@@ -443,7 +443,7 @@ func (c *setupCLI) Run(ctx context.Context) error {
 }
 
 func (options infrastructureOptions) config() (appconfig.Config, error) {
-	config, err := appconfig.ConfigFromEnvironment()
+	config, err := appconfig.FromEnvironment()
 	if err != nil {
 		return appconfig.Config{}, operator.ConfigurationError(err)
 	}

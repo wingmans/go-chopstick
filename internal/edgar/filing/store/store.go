@@ -85,7 +85,7 @@ func (s *Store) Close() error {
 
 // SaveFilingView atomically replaces one filing view.
 func (s *Store) SaveFilingView(ctx context.Context, view filingview.View) error {
-	view.Metadata.CIK = canonicalCIK(view.Metadata.CIK)
+	view.Metadata.CIK = padNumericCIK(view.Metadata.CIK)
 
 	payload, err := json.Marshal(view)
 	if err != nil {
@@ -126,7 +126,7 @@ func (s *Store) SaveFilingView(ctx context.Context, view filingview.View) error 
 
 // HasFilingView reports whether one filing has been fully materialized.
 func (s *Store) HasFilingView(ctx context.Context, cik, accession string) (bool, error) {
-	cik = canonicalCIK(cik)
+	cik = padNumericCIK(cik)
 
 	exists, err := s.queries.HasFilingView(ctx, dbgen.HasFilingViewParams{
 		CIK:       cik,
@@ -139,10 +139,10 @@ func (s *Store) HasFilingView(ctx context.Context, cik, accession string) (bool,
 	return exists, nil
 }
 
-// HasSuccessfulFilingView reports whether a filing completed without parser
-// extraction errors.
-func (s *Store) HasSuccessfulFilingView(ctx context.Context, cik, accession string) (bool, error) {
-	cik = canonicalCIK(cik)
+// HasReusableFilingView reports whether the stored view has a status eligible
+// for reuse. Callers check source identity separately.
+func (s *Store) HasReusableFilingView(ctx context.Context, cik, accession string) (bool, error) {
+	cik = padNumericCIK(cik)
 
 	status, err := s.queries.FilingViewStatus(
 		ctx,
@@ -162,7 +162,7 @@ func (s *Store) HasSuccessfulFilingView(ctx context.Context, cik, accession stri
 // SaveDividendView atomically replaces a company's aggregate dividend view
 // and its queryable event and observation projections.
 func (s *Store) SaveDividendView(ctx context.Context, view dividendview.View) error {
-	view.CIK = canonicalCIK(view.CIK)
+	view.CIK = padNumericCIK(view.CIK)
 
 	payload, err := json.Marshal(view)
 	if err != nil {
@@ -280,7 +280,7 @@ func nullString(value string) sql.NullString {
 	return sql.NullString{String: value, Valid: true}
 }
 
-func canonicalCIK(value string) string {
+func padNumericCIK(value string) string {
 	value = strings.TrimSpace(value)
 	if value == "" || len(value) > 10 {
 		return value
@@ -302,7 +302,7 @@ func canonicalCIK(value string) string {
 
 // LoadFilingView loads one normalized filing view.
 func (s *Store) LoadFilingView(ctx context.Context, cik, accession string) (filingview.View, error) {
-	cik = canonicalCIK(cik)
+	cik = padNumericCIK(cik)
 
 	payload, err := s.queries.FilingViewPayload(
 		ctx,
@@ -347,7 +347,7 @@ func (s *Store) ListFilingViews(ctx context.Context) ([]filingview.View, error) 
 
 // LoadDividendView loads one company's aggregate dividend view.
 func (s *Store) LoadDividendView(ctx context.Context, cik string) (dividendview.View, error) {
-	cik = canonicalCIK(cik)
+	cik = padNumericCIK(cik)
 
 	payload, err := s.queries.DividendViewPayload(ctx, cik)
 	if err != nil {

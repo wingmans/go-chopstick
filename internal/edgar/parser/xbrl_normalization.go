@@ -214,7 +214,7 @@ func normalizeLegacySplitClosingTags(source []byte, document string, diagnostics
 
 		compactName := compactLegacyWhitespace(rawName)
 
-		openName, ok := nearestOpenTagName(normalized[:start])
+		openName, ok := lastStartTagName(normalized[:start])
 		if !ok || !bytes.Equal(openName, compactName) {
 			cursor = end + 1
 
@@ -279,7 +279,7 @@ func normalizeLegacyTruncatedClosingTag(
 			break
 		}
 
-		openName, ok := nearestOpenTagName(normalized[:index])
+		openName, ok := lastStartTagName(normalized[:index])
 		if !ok {
 			return source, diagnostics
 		}
@@ -307,7 +307,7 @@ func normalizeLegacyTruncatedClosingTag(
 	return normalized, append(diagnostics, legacyDiagnostic(code, message, replacements, document))
 }
 
-func nearestOpenTagName(source []byte) ([]byte, bool) {
+func lastStartTagName(source []byte) ([]byte, bool) {
 	for cursor := len(source); cursor > 0; {
 		index := bytes.LastIndexByte(source[:cursor], '<')
 		if index < 0 {

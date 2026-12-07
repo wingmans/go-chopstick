@@ -11,9 +11,9 @@ import (
 	"wingman.com/chopstick/internal/platform/envfile"
 )
 
-// Check verifies gateway configuration, HTTP health, and authentication
+// CheckGateway verifies gateway configuration, HTTP health, and authentication
 // without requesting data from an upstream provider.
-func Check(ctx context.Context) error {
+func CheckGateway(ctx context.Context) error {
 	if err := envfile.Load(appdata.Path("run", "outbound-gateway.env")); err != nil {
 		return err
 	}

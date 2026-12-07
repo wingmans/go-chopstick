@@ -45,7 +45,7 @@ func (r *Renderer) Compare(w io.Writer, points []ComparisonPoint, primary, refer
 	}
 
 	latest := indexed[len(indexed)-1]
-	opts.Averages = indexAverages(opts.Averages, base.Primary)
+	opts.Averages = rebaseAverages(opts.Averages, base.Primary)
 
 	return r.render(w, plot{Mode: "comparison", Options: opts, Comparison: comparisonReadout{
 		Date: latest.Date, BaseDate: base.Date, PrimaryLabel: primary, ReferenceLabel: reference,
@@ -53,7 +53,7 @@ func (r *Renderer) Compare(w io.Writer, points []ComparisonPoint, primary, refer
 	}}, indexed)
 }
 
-func indexAverages(averages []MovingAverage, base float64) []MovingAverage {
+func rebaseAverages(averages []MovingAverage, base float64) []MovingAverage {
 	indexed := slices.Clone(averages)
 	for i, average := range indexed {
 		values := slices.Clone(average.Values)

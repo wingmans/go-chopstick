@@ -66,7 +66,7 @@ func backfill(ctx context.Context, config Config, logger *slog.Logger) error {
 		return fmt.Errorf("index stage: %w", err)
 	}
 
-	bus, err := events.Connect(ctx, config.NATSURL)
+	bus, err := events.ConnectAndEnsureStream(ctx, config.NATSURL)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func backfill(ctx context.Context, config Config, logger *slog.Logger) error {
 	}
 
 	if err := runBackfillStage(logger, "download", func() error {
-		return acquisition.Download(ctx, logger.With("role", "download"))
+		return acquisition.DownloadFinancialFilings(ctx, logger.With("role", "download"))
 	}); err != nil {
 		return fmt.Errorf("download stage: %w", err)
 	}
@@ -105,7 +105,7 @@ func backfill(ctx context.Context, config Config, logger *slog.Logger) error {
 	}
 
 	if err := runBackfillStage(logger, "ownership acquisition", func() error {
-		return acquisition.AcquireOwnership(ctx, logger.With("role", "ownership-acquisition"))
+		return acquisition.DownloadOwnershipFilings(ctx, logger.With("role", "ownership-acquisition"))
 	}); err != nil {
 		return fmt.Errorf("ownership acquisition stage: %w", err)
 	}

@@ -21,8 +21,8 @@ func newRawFiles(parsedDir string) rawFiles {
 	}
 }
 
-// loadFiling reads one raw parsed filing.json artifact.
-func (s rawFiles) loadFiling(
+// loadParsedFiling reads one raw parsed filing.json artifact.
+func (s rawFiles) loadParsedFiling(
 	ctx context.Context,
 	cik string,
 	accession string,
@@ -46,8 +46,8 @@ func (s rawFiles) loadFiling(
 	return filing, err
 }
 
-// sourcePath resolves the original filing source path for parsed document bytes.
-func (s rawFiles) sourcePath(ctx context.Context, filing *parser.ParsedFiling) (string, error) {
+// resolveSourcePath resolves the original filing source path for parsed document bytes.
+func (s rawFiles) resolveSourcePath(ctx context.Context, filing *parser.ParsedFiling) (string, error) {
 	if err := checkContext(ctx); err != nil {
 		return "", err
 	}

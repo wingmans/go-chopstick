@@ -19,7 +19,7 @@ func TestConfigFromEnvironment(t *testing.T) {
 	t.Setenv("EDGAR_FROM_YEAR", "2022")
 	t.Setenv("EDGAR_HTTP_ADDRESS", "127.0.0.1:9090")
 
-	config, err := ConfigFromEnvironment()
+	config, err := FromEnvironment()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestConfigDefaultFinancialFormsIncludeAmendments(t *testing.T) {
 	t.Setenv("EDGAR_SET", "")
 	t.Setenv("EDGAR_FORM_TYPES", "")
 
-	config, err := ConfigFromEnvironment()
+	config, err := FromEnvironment()
 	if err != nil {
 		t.Fatal(err)
 	}

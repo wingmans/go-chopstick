@@ -40,8 +40,8 @@ type importState struct {
 	Last    *ImportSummary    `json:"last,omitempty"`
 }
 
-// Inspect reports index inventory without changing the local cache.
-func Inspect(indexesDirectory, masterPath string) (Inventory, error) {
+// InspectIndex reports index inventory without changing the local cache.
+func InspectIndex(indexesDirectory, masterPath string) (Inventory, error) {
 	result := Inventory{
 		Directory:  indexesDirectory,
 		MasterPath: masterPath,

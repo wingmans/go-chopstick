@@ -188,7 +188,7 @@ func process(ctx context.Context, store *ownershipstore.Store, session *ownershi
 		return DecisionFailed, err
 	}
 
-	firstSeen, err := session.FirstSeen(ctx, accession)
+	firstSeen, err := session.MarkSeen(ctx, accession)
 	if err != nil {
 		return DecisionFailed, err
 	}
@@ -206,14 +206,14 @@ func ProcessOne(ctx context.Context, store *ownershipstore.Store,
 	downloader *sec.FilingDownloader, config Config,
 	record sec.EdgarIndex,
 ) (Decision, error) {
-	decision, _, err := ProcessOneMeasured(ctx, store, downloader, config, record)
+	decision, _, err := ProcessOneWithTimings(ctx, store, downloader, config, record)
 
 	return decision, err
 }
 
-// ProcessOneMeasured processes one ownership event and reports its phase
+// ProcessOneWithTimings processes one ownership event and reports its phase
 // timings without changing the filing transaction or decision semantics.
-func ProcessOneMeasured(ctx context.Context, store *ownershipstore.Store,
+func ProcessOneWithTimings(ctx context.Context, store *ownershipstore.Store,
 	downloader *sec.FilingDownloader, config Config,
 	record sec.EdgarIndex,
 ) (Decision, Timings, error) {

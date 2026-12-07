@@ -281,15 +281,15 @@ func (c *forexExportCLI) config(now time.Time) forex.Config {
 	utc := now.UTC()
 
 	return forex.Config{
-		Currency:      strings.ToUpper(exportValue(c.Currency, "ECB_CURRENCY", "USD")),
-		CurrencyDenom: strings.ToUpper(exportValue(c.CurrencyDenom, "ECB_CURRENCY_DENOM", "EUR")),
-		StartPeriod:   exportValue(c.From, "ECB_START_PERIOD", utc.AddDate(0, -1, 0).Format(time.DateOnly)),
-		EndPeriod:     exportValue(c.To, "ECB_END_PERIOD", utc.Format(time.DateOnly)),
-		Output:        strings.ToLower(exportValue(c.Output, "ECB_OUTPUT", "text")),
+		Currency:      strings.ToUpper(flagEnvOrDefault(c.Currency, "ECB_CURRENCY", "USD")),
+		CurrencyDenom: strings.ToUpper(flagEnvOrDefault(c.CurrencyDenom, "ECB_CURRENCY_DENOM", "EUR")),
+		StartPeriod:   flagEnvOrDefault(c.From, "ECB_START_PERIOD", utc.AddDate(0, -1, 0).Format(time.DateOnly)),
+		EndPeriod:     flagEnvOrDefault(c.To, "ECB_END_PERIOD", utc.Format(time.DateOnly)),
+		Output:        strings.ToLower(flagEnvOrDefault(c.Output, "ECB_OUTPUT", "text")),
 	}
 }
 
-func exportValue(flag *string, env, fallback string) string {
+func flagEnvOrDefault(flag *string, env, fallback string) string {
 	if flag != nil {
 		return strings.TrimSpace(*flag)
 	}

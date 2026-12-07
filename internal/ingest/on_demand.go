@@ -26,7 +26,7 @@ func (h *adminHandler) requestDownload(ctx context.Context, accession string) er
 		return err
 	}
 
-	bus, err := events.Inspect(ctx, h.config.NATSURL)
+	bus, err := events.Connect(ctx, h.config.NATSURL)
 	if err != nil {
 		return err
 	}

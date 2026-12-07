@@ -57,7 +57,7 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatalf("startup created polling database: %v", err)
 	}
 
-	bus, err := events.Inspect(ctx, config.NATSURL)
+	bus, err := events.Connect(ctx, config.NATSURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestMissingNewsWithConsumerProgressPointsToSetup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bus, err := events.Inspect(ctx, config.NATSURL)
+	bus, err := events.Connect(ctx, config.NATSURL)
 	if err != nil {
 		t.Fatal(err)
 	}

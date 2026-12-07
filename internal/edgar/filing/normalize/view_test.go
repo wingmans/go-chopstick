@@ -129,8 +129,8 @@ func TestBuildSelectsDuplicateFactIndependentOfEncounterOrder(t *testing.T) {
 		Precision: "", Language: "", Nil: false, Attributes: nil, Structured: nil,
 	}, Priority: 1}
 
-	selectInto(selections, row, "period", second)
-	selectInto(selections, row, "period", third)
+	selectPreferredFact(selections, row, "period", second)
+	selectPreferredFact(selections, row, "period", third)
 
 	selected := row.Values["period"]
 	if selected.Value != "exact-wins" || selected.ContextRef != "c1" {

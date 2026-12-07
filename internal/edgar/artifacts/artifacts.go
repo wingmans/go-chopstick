@@ -51,8 +51,8 @@ type ManifestDocument struct {
 	Decoded     bool   `json:"decoded"`
 }
 
-// BundleExists reports whether a generated artifact bundle has a manifest.
-func BundleExists(directory string) (bool, error) {
+// HasManifest reports whether a generated artifact bundle has a manifest.
+func HasManifest(directory string) (bool, error) {
 	_, err := os.Stat(filepath.Join(directory, ManifestName))
 	if err == nil {
 		return true, nil
@@ -156,8 +156,8 @@ func Extract(ctx context.Context, filing *parser.ParsedFiling, source,
 	return manifest, nil
 }
 
-// Clean removes only a directory carrying a matching generated manifest.
-func Clean(destination, cik, accession string) error {
+// RemoveBundle removes only a directory carrying a matching generated manifest.
+func RemoveBundle(destination, cik, accession string) error {
 	data, err := os.ReadFile(filepath.Join(destination, ManifestName))
 	if err != nil {
 		return fmt.Errorf("read artifact manifest: %w", err)

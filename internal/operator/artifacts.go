@@ -35,7 +35,7 @@ func runArtifacts(ctx context.Context, cfg artifactCommandConfig) error {
 	}
 
 	if cfg.operation == "clean" {
-		if err := artifacts.Clean(destination, cfg.cik, cfg.accession); err != nil {
+		if err := artifacts.RemoveBundle(destination, cfg.cik, cfg.accession); err != nil {
 			return err
 		}
 

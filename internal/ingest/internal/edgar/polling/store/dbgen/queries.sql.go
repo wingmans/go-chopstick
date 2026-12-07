@@ -11,6 +11,32 @@ import (
 	"time"
 )
 
+const insertDiscoveredAccession = `-- name: InsertDiscoveredAccession :execresult
+INSERT INTO processed_accessions (
+    accession_number,
+    cik,
+    form_type,
+    source_feed
+) VALUES (?, ?, ?, ?)
+ON CONFLICT(accession_number) DO NOTHING
+`
+
+type InsertDiscoveredAccessionParams struct {
+	AccessionNumber string
+	CIK             string
+	FormType        string
+	SourceFeed      string
+}
+
+func (q *Queries) InsertDiscoveredAccession(ctx context.Context, arg InsertDiscoveredAccessionParams) (sql.Result, error) {
+	return q.exec(ctx, q.insertDiscoveredAccessionStmt, insertDiscoveredAccession,
+		arg.AccessionNumber,
+		arg.CIK,
+		arg.FormType,
+		arg.SourceFeed,
+	)
+}
+
 const isDuplicate = `-- name: IsDuplicate :one
 SELECT EXISTS(
     SELECT 1
@@ -254,32 +280,6 @@ type SaveOutboxMessageParams struct {
 func (q *Queries) SaveOutboxMessage(ctx context.Context, arg SaveOutboxMessageParams) error {
 	_, err := q.exec(ctx, q.saveOutboxMessageStmt, saveOutboxMessage, arg.EventID, arg.Subject, arg.Payload)
 	return err
-}
-
-const saveProcessedAccession = `-- name: SaveProcessedAccession :execresult
-INSERT INTO processed_accessions (
-    accession_number,
-    cik,
-    form_type,
-    source_feed
-) VALUES (?, ?, ?, ?)
-ON CONFLICT(accession_number) DO NOTHING
-`
-
-type SaveProcessedAccessionParams struct {
-	AccessionNumber string
-	CIK             string
-	FormType        string
-	SourceFeed      string
-}
-
-func (q *Queries) SaveProcessedAccession(ctx context.Context, arg SaveProcessedAccessionParams) (sql.Result, error) {
-	return q.exec(ctx, q.saveProcessedAccessionStmt, saveProcessedAccession,
-		arg.AccessionNumber,
-		arg.CIK,
-		arg.FormType,
-		arg.SourceFeed,
-	)
 }
 
 const workFailureAttempts = `-- name: WorkFailureAttempts :one

@@ -14,7 +14,7 @@ type selectedFact struct {
 	Priority int
 }
 
-func selectInto(selections map[*filing.FactSeries]map[string]selectedFact,
+func selectPreferredFact(selections map[*filing.FactSeries]map[string]selectedFact,
 	row *filing.FactSeries, period string, candidate selectedFact,
 ) {
 	if selections[row] == nil {

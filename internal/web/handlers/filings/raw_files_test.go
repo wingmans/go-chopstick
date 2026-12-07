@@ -34,7 +34,7 @@ func TestRawFilesLoadsFilingAndSourcePath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	loaded, err := store.loadFiling(t.Context(), "0000789019", filing.Metadata.Accession)
+	loaded, err := store.loadParsedFiling(t.Context(), "0000789019", filing.Metadata.Accession)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestRawFilesLoadsFilingAndSourcePath(t *testing.T) {
 		t.Fatalf("loaded CIK=%q, want 789019", loaded.Metadata.CIK)
 	}
 
-	source, err := store.sourcePath(t.Context(), loaded)
+	source, err := store.resolveSourcePath(t.Context(), loaded)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestRawFilesRejectsSymlinkedSourceOutsideRoot(t *testing.T) {
 	filing.SourceBase = "filings"
 	filing.SourcePath = "linked.txt"
 
-	_, err := newRawFiles(parsedDir).sourcePath(t.Context(), filing)
+	_, err := newRawFiles(parsedDir).resolveSourcePath(t.Context(), filing)
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("SourcePath error = %v, want os.ErrNotExist", err)
 	}

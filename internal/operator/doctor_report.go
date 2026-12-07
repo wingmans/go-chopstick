@@ -74,7 +74,7 @@ func runDoctor(ctx context.Context, cfg DoctorConfig) error {
 		report.check("WARN", "master index", err.Error())
 	}
 
-	if err := outbound.Check(ctx); err != nil {
+	if err := outbound.CheckGateway(ctx); err != nil {
 		report.check("WARN", "gateway", err.Error())
 	} else {
 		report.check("OK", "gateway", "health and credentials verified")

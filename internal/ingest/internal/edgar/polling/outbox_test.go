@@ -60,7 +60,7 @@ func TestPublishFailureLeavesOutboxPending(t *testing.T) {
 	}
 }
 
-func TestSaveBatchCreatesOneOutboxMessagePerAccession(t *testing.T) {
+func TestRecordDiscoveriesCreatesOneOutboxMessagePerAccession(t *testing.T) {
 	t.Parallel()
 
 	store, err := Initialize(t.Context(),
@@ -77,7 +77,7 @@ func TestSaveBatchCreatesOneOutboxMessagePerAccession(t *testing.T) {
 		FormType:        "10-K",
 		SourceFeed:      "ATOM",
 	}
-	if _, err := store.SaveBatchContext(t.Context(),
+	if _, err := store.RecordDiscoveries(t.Context(),
 		[]events.Event{event, event}); err != nil {
 		t.Fatal(err)
 	}

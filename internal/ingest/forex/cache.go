@@ -84,7 +84,7 @@ func writeCache(directory string, config ecb.Config, raw []byte) error {
 	return os.Rename(temporary, path)
 }
 
-func recoverCached(ctx context.Context, db *store.Store, directory string, config ecb.Config, skip map[string]struct{}) (int, error) {
+func importCachedObservations(ctx context.Context, db *store.Store, directory string, config ecb.Config, skip map[string]struct{}) (int, error) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return 0, err

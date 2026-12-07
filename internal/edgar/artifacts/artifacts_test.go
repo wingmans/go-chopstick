@@ -31,7 +31,7 @@ func TestExtractDecodesGraphicAndCleanUsesManifest(t *testing.T) {
 	}
 	destination := filepath.Join(directory, "artifacts")
 
-	if exists, err := BundleExists(destination); err != nil || exists {
+	if exists, err := HasManifest(destination); err != nil || exists {
 		t.Fatalf("bundle before extraction: exists=%t error=%v", exists, err)
 	}
 
@@ -45,7 +45,7 @@ func TestExtractDecodesGraphicAndCleanUsesManifest(t *testing.T) {
 		t.Fatalf("decoded bytes = %d", manifest.TotalBytes)
 	}
 
-	if exists, err := BundleExists(destination); err != nil || !exists {
+	if exists, err := HasManifest(destination); err != nil || !exists {
 		t.Fatalf("bundle after extraction: exists=%t error=%v", exists, err)
 	}
 
@@ -58,7 +58,7 @@ func TestExtractDecodesGraphicAndCleanUsesManifest(t *testing.T) {
 		t.Fatalf("decoded content = %q", decoded)
 	}
 
-	if err := Clean(destination, "0000000001", "test"); err != nil {
+	if err := RemoveBundle(destination, "0000000001", "test"); err != nil {
 		t.Fatal(err)
 	}
 

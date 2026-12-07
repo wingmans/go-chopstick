@@ -131,7 +131,7 @@ func (s Snapshot) Lookup(isin, cik string) ([]Reference, error) {
 
 // Search matches each term against the identifiers and names in the dated snapshot.
 func (s Snapshot) Search(query string) []Reference {
-	terms := strings.Fields(searchText(query))
+	terms := strings.Fields(normalizeSearchText(query))
 	if len(terms) == 0 {
 		return s.references
 	}
@@ -148,7 +148,7 @@ func (s Snapshot) Search(query string) []Reference {
 			fields = append(fields, listing.Ticker, listing.MIC, listing.FIGI)
 		}
 
-		text := searchText(strings.Join(fields, " "))
+		text := normalizeSearchText(strings.Join(fields, " "))
 
 		if !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) }) {
 			matches = append(matches, reference)
@@ -158,7 +158,7 @@ func (s Snapshot) Search(query string) []Reference {
 	return matches
 }
 
-func searchText(value string) string {
+func normalizeSearchText(value string) string {
 	return strings.Map(func(char rune) rune {
 		if unicode.Is(unicode.Mn, char) {
 			return -1

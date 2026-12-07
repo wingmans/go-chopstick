@@ -9,7 +9,7 @@ SELECT EXISTS(
     WHERE accession_number = sqlc.arg(accession_number)
 );
 
--- name: SaveProcessedAccession :execresult
+-- name: InsertDiscoveredAccession :execresult
 INSERT INTO processed_accessions (
     accession_number,
     cik,

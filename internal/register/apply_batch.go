@@ -98,7 +98,7 @@ func applyRows[T any](ctx context.Context, queries *dbgen.Queries, items []T,
 }
 
 func insertEntity(ctx context.Context, queries *dbgen.Queries, entry Entity) error {
-	if !internalID(entry.ID) || strings.TrimSpace(entry.Name) == "" ||
+	if !validInternalID(entry.ID) || strings.TrimSpace(entry.Name) == "" ||
 		strings.TrimSpace(entry.Source) == "" || !optionalIdentifier(entry.LEI, 20) {
 		return fmt.Errorf("%w: entity %q has invalid ID, name, LEI or source", errBatch, entry.ID)
 	}
@@ -109,9 +109,9 @@ func insertEntity(ctx context.Context, queries *dbgen.Queries, entry Entity) err
 }
 
 func insertSecurity(ctx context.Context, queries *dbgen.Queries, entry Security) error {
-	if !internalID(entry.ID) || !validISIN(entry.ISIN) || !optionalIdentifier(entry.FIGI, 12) ||
+	if !validInternalID(entry.ID) || !validISIN(entry.ISIN) || !optionalIdentifier(entry.FIGI, 12) ||
 		!optionalIdentifier(entry.CUSIP, 9) || strings.TrimSpace(entry.Kind) == "" ||
-		strings.TrimSpace(entry.Source) == "" || !parseDate(entry.FirstSeen) {
+		strings.TrimSpace(entry.Source) == "" || !validDate(entry.FirstSeen) {
 		return fmt.Errorf("%w: security %q has invalid identifiers, type or first date", errBatch, entry.ID)
 	}
 
@@ -121,7 +121,7 @@ func insertSecurity(ctx context.Context, queries *dbgen.Queries, entry Security)
 	)
 	if entry.Underlying != nil {
 		underlying = *entry.Underlying
-		if !internalID(underlying.SecurityID) || underlying.SecurityID == entry.ID ||
+		if !validInternalID(underlying.SecurityID) || underlying.SecurityID == entry.ID ||
 			underlying.UnderlyingUnits <= 0 || underlying.DepositaryUnits <= 0 ||
 			strings.TrimSpace(underlying.Source) == "" {
 			return fmt.Errorf("%w: security %q has an invalid underlying relationship", errBatch, entry.ID)
@@ -140,7 +140,7 @@ func insertSecurity(ctx context.Context, queries *dbgen.Queries, entry Security)
 
 // insertListing inserts a listing into the register_listings table, validating its fields first.
 func insertListing(ctx context.Context, queries *dbgen.Queries, entry Listing) error {
-	if !internalID(entry.ID) || !entry.valid() || !ident(entry.MIC, 4) ||
+	if !validInternalID(entry.ID) || !entry.valid() || !validIdentifier(entry.MIC, 4) ||
 		!optionalIdentifier(entry.FIGI, 12) || strings.TrimSpace(entry.Ticker) == "" {
 		return fmt.Errorf("%w: listing %q has invalid identifiers or evidence", errBatch, entry.ID)
 	}
@@ -150,7 +150,7 @@ func insertListing(ctx context.Context, queries *dbgen.Queries, entry Listing) e
 		ValidFrom: entry.From, ValidTo: entry.To, Source: entry.Source,
 	})
 
-	return requireChange(rows, err, "overlapping listings for "+entry.Ticker+" on "+entry.MIC)
+	return requireOneRow(rows, err, "overlapping listings for "+entry.Ticker+" on "+entry.MIC)
 }
 
 // insertAssociation inserts an association into the register_associations table, validating its fields first.
@@ -160,10 +160,10 @@ func insertAssociation(ctx context.Context, queries *dbgen.Queries, entry Associ
 		return fmt.Errorf("%w: association %q has an invalid CIK", errBatch, entry.ID)
 	}
 
-	if !internalID(entry.ID) || !entry.valid() ||
+	if !validInternalID(entry.ID) || !entry.valid() ||
 		(entry.Role != "issuer" && entry.Role != "operating_issuer" && entry.Role != "depositary") ||
 		(entry.Status != "confirmed" && entry.Status != "candidate") ||
-		(entry.Status == "confirmed" || entry.VerifiedOn != "") && !parseDate(entry.VerifiedOn) {
+		(entry.Status == "confirmed" || entry.VerifiedOn != "") && !validDate(entry.VerifiedOn) {
 		return fmt.Errorf("%w: association %q has invalid role, status, dates or source", errBatch, entry.ID)
 	}
 
@@ -173,11 +173,11 @@ func insertAssociation(ctx context.Context, queries *dbgen.Queries, entry Associ
 		VerifiedOn: entry.VerifiedOn, Source: entry.Source,
 	})
 
-	return requireChange(rows, err, "conflicting confirmed association for "+entry.SecurityID)
+	return requireOneRow(rows, err, "conflicting confirmed association for "+entry.SecurityID)
 }
 
 func closePeriod(ctx context.Context, queries *dbgen.Queries, entry closure) error {
-	if !internalID(entry.ID) || !parseDate(entry.To) || strings.TrimSpace(entry.Source) == "" {
+	if !validInternalID(entry.ID) || !validDate(entry.To) || strings.TrimSpace(entry.Source) == "" {
 		return fmt.Errorf("%w: invalid closure for %q", errBatch, entry.ID)
 	}
 
@@ -199,10 +199,10 @@ func closePeriod(ctx context.Context, queries *dbgen.Queries, entry closure) err
 		return fmt.Errorf("%w: invalid closure record type %q", errBatch, entry.Table)
 	}
 
-	return requireChange(rows, err, "cannot close "+entry.Table+" "+entry.ID)
+	return requireOneRow(rows, err, "cannot close "+entry.Table+" "+entry.ID)
 }
 
-func requireChange(rows int64, err error, message string) error {
+func requireOneRow(rows int64, err error, message string) error {
 	if err == nil && rows != 1 {
 		return fmt.Errorf("%w: %s", errBatch, message)
 	}

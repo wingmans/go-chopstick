@@ -89,7 +89,7 @@ func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (
 			}
 
 			if matches {
-				materialized, err := filingMaterializedFor(ctx, cfg,
+				materialized, err := hasReusableFilingViewFor(ctx, cfg,
 					metadata.CIK, metadata.Accession)
 				if err != nil {
 					return result, err
@@ -104,7 +104,7 @@ func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (
 			}
 		}
 
-		stored, reusable, err := reusableFiling(
+		stored, reusable, err := loadReusableFiling(
 			ctx, result.Path, path, identity)
 		if err != nil {
 			return result, err
@@ -114,7 +114,7 @@ func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (
 			result.Action, result.Filing = ActionReused, &stored
 
 			if !cfg.Noop {
-				materialized, err := filingMaterialized(ctx, cfg, &stored)
+				materialized, err := hasReusableFilingView(ctx, cfg, &stored)
 				if err != nil {
 					return result, err
 				}
@@ -188,7 +188,7 @@ func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (
 }
 
 func updateDividendView(ctx context.Context, cfg ProcessingConfig, filing *parser.ParsedFiling) error {
-	store, closeStore, err := storeForConfig(ctx, cfg)
+	store, closeStore, err := getAnalysisStore(ctx, cfg)
 	if err != nil {
 		return err
 	}
@@ -201,7 +201,7 @@ func updateDividendView(ctx context.Context, cfg ProcessingConfig, filing *parse
 		return fmt.Errorf("load dividend view for %s: %w", filing.Metadata.CIK, err)
 	}
 
-	view, err = dividendview.Merge(ctx, view, cfg.Directory,
+	view, err = dividendview.ReplaceFilingContribution(ctx, view, cfg.Directory,
 		cfg.FilingsDirectory, filing)
 	if err != nil {
 		return fmt.Errorf("build dividend view for %s: %w", filing.Metadata.CIK, err)
@@ -228,7 +228,7 @@ func saveFilingView(ctx context.Context, cfg ProcessingConfig, filing *parser.Pa
 		return fmt.Errorf("write filing view: %w", err)
 	}
 
-	store, closeStore, err := storeForConfig(ctx, cfg)
+	store, closeStore, err := getAnalysisStore(ctx, cfg)
 	if err != nil {
 		return err
 	}
@@ -241,23 +241,23 @@ func saveFilingView(ctx context.Context, cfg ProcessingConfig, filing *parser.Pa
 	return nil
 }
 
-func filingMaterialized(ctx context.Context, cfg ProcessingConfig,
+func hasReusableFilingView(ctx context.Context, cfg ProcessingConfig,
 	filing *parser.ParsedFiling,
 ) (bool, error) {
-	return filingMaterializedFor(ctx, cfg, filing.Metadata.CIK,
+	return hasReusableFilingViewFor(ctx, cfg, filing.Metadata.CIK,
 		filing.Metadata.Accession)
 }
 
-func filingMaterializedFor(ctx context.Context, cfg ProcessingConfig,
+func hasReusableFilingViewFor(ctx context.Context, cfg ProcessingConfig,
 	cik, accession string,
 ) (bool, error) {
-	store, closeStore, err := storeForConfig(ctx, cfg)
+	store, closeStore, err := getAnalysisStore(ctx, cfg)
 	if err != nil {
 		return false, err
 	}
 	defer closeStore()
 
-	exists, err := store.HasSuccessfulFilingView(ctx, cik, accession)
+	exists, err := store.HasReusableFilingView(ctx, cik, accession)
 	if err != nil {
 		return false, fmt.Errorf("check filing view: %w", err)
 	}
@@ -265,7 +265,7 @@ func filingMaterializedFor(ctx context.Context, cfg ProcessingConfig,
 	return exists, nil
 }
 
-func storeForConfig(ctx context.Context, cfg ProcessingConfig) (*filingstore.Store, func(), error) {
+func getAnalysisStore(ctx context.Context, cfg ProcessingConfig) (*filingstore.Store, func(), error) {
 	if cfg.AnalysisStore != nil {
 		return cfg.AnalysisStore, func() {}, nil
 	}
@@ -288,7 +288,7 @@ func attachAnalysisStore(ctx context.Context, cfg ProcessingConfig) (ProcessingC
 		return cfg, func() {}, nil
 	}
 
-	store, closeStore, err := storeForConfig(ctx, cfg)
+	store, closeStore, err := getAnalysisStore(ctx, cfg)
 	if err != nil {
 		return cfg, nil, err
 	}
@@ -298,7 +298,7 @@ func attachAnalysisStore(ctx context.Context, cfg ProcessingConfig) (ProcessingC
 	return cfg, closeStore, nil
 }
 
-func reusableFiling(ctx context.Context, destination, source string,
+func loadReusableFiling(ctx context.Context, destination, source string,
 	identity parser.ParsedFiling,
 ) (parser.ParsedFiling, bool, error) {
 	var missing parser.ParsedFiling

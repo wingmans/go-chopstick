@@ -129,10 +129,9 @@ func Extract(ctx context.Context, parsedDir, filingsDir string,
 	return filingData(parsedDir, filingsDir, filing)
 }
 
-// Merge replaces the contribution from filing with freshly extracted data.
-// This makes reprocessing one accession idempotent without scanning a company
-// directory.
-func Merge(ctx context.Context, current View, parsedDir, filingsDir string,
+// ReplaceFilingContribution replaces the events and observations contributed
+// by the filing's accession with freshly extracted data.
+func ReplaceFilingContribution(ctx context.Context, current View, parsedDir, filingsDir string,
 	filing *parser.ParsedFiling,
 ) (View, error) {
 	if filing == nil {
@@ -211,6 +210,7 @@ func Load(path string) (View, error) {
 	return view, nil
 }
 
+// filingData extracts events and observations from a parsed filing.
 func filingData(parsedDir, filingsDir string, filing *parser.ParsedFiling) ([]Event, []Observation, error) {
 	var (
 		events       []Event

@@ -51,7 +51,7 @@ func TestWorkLifecycle(t *testing.T) {
 		Amount:   0.75,
 	}}
 
-	changed, err := store.Save(ctx, work, prices, actions, now)
+	changed, err := store.SaveSyncResult(ctx, work, prices, actions, now)
 	if err != nil {
 		t.Fatalf("save bootstrap: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestWorkLifecycle(t *testing.T) {
 		Amount:   0.80,
 	}
 
-	changed, err = store.Save(ctx, work, []Price{{
+	changed, err = store.SaveSyncResult(ctx, work, []Price{{
 		Date: nextThrough, Open: new(21.0), Close: 22, AdjustedClose: 20,
 	}}, []CorporateAction{newAction}, now)
 	if err != nil || !changed {
@@ -97,7 +97,7 @@ func TestWorkLifecycle(t *testing.T) {
 		t.Fatalf("queue covered repair: %v", err)
 	}
 
-	_, err = store.Save(ctx, work, prices, append(actions, newAction), now)
+	_, err = store.SaveSyncResult(ctx, work, prices, append(actions, newAction), now)
 	if err != nil {
 		t.Fatalf("save reconciliation: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestRepairFailureAndDataLossRemainDetectable(t *testing.T) {
 	}
 
 	work := requireWork(t, store, security, from, through, WorkBootstrap)
-	if _, err := store.Save(ctx, work, []Price{{
+	if _, err := store.SaveSyncResult(ctx, work, []Price{{
 		Date: through, Open: new(10.0), Close: 11, AdjustedClose: 9,
 	}}, nil, now); err != nil {
 		t.Fatalf("save bootstrap: %v", err)
@@ -151,7 +151,7 @@ func TestRepairFailureAndDataLossRemainDetectable(t *testing.T) {
 		t.Fatalf("repair range = %s through %s", work.From, work.Through)
 	}
 
-	if err := store.Fail(ctx, work, errors.New("temporary failure"), now); err != nil {
+	if err := store.RecordWorkFailure(ctx, work, errors.New("temporary failure"), now); err != nil {
 		t.Fatalf("record failure: %v", err)
 	}
 
@@ -188,7 +188,7 @@ func TestRegisterSecuritiesUpdatesIssuerMetadata(t *testing.T) {
 	}
 
 	work := requireWork(t, store, original, from, through, WorkBootstrap)
-	if _, err := store.Save(ctx, work, []Price{{
+	if _, err := store.SaveSyncResult(ctx, work, []Price{{
 		Date: through, Open: new(10.0), Close: 11, AdjustedClose: 9,
 	}}, nil, now); err != nil {
 		t.Fatalf("save original security: %v", err)
@@ -310,7 +310,7 @@ func TestSaveAllowsMissingPriceOpen(t *testing.T) {
 		Through:  testDate(t, "2026-10-26"),
 	}
 
-	if _, err := store.Save(t.Context(), item, []Price{{
+	if _, err := store.SaveSyncResult(t.Context(), item, []Price{{
 		Date:          item.Through,
 		Close:         12,
 		AdjustedClose: 10,

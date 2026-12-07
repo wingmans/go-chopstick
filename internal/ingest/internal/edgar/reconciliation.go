@@ -64,7 +64,7 @@ func ReconcileMasterIndex(ctx context.Context, config appconfig.Config,
 		return nil
 	}
 
-	bus, err := events.Inspect(ctx, config.NATSURL)
+	bus, err := events.Connect(ctx, config.NATSURL)
 	if err != nil {
 		return err
 	}
@@ -109,7 +109,7 @@ func Discover(ctx context.Context, bus *events.NATS, store *polling.Store, confi
 	}
 	flush := func() error {
 		if len(batch) > 0 {
-			newEvents, saveErr := store.SaveBatchContext(ctx, batch)
+			newEvents, saveErr := store.RecordDiscoveries(ctx, batch)
 			if saveErr != nil {
 				return saveErr
 			}

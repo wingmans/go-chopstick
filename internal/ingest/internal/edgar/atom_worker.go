@@ -15,7 +15,7 @@ type Fetcher interface {
 }
 
 type Deduper interface {
-	FilterNew(ctx context.Context, events []events.Event) ([]events.Event, error)
+	RecordDiscoveries(ctx context.Context, events []events.Event) ([]events.Event, error)
 }
 
 type DeadLetterSink interface {
@@ -94,7 +94,7 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 
 	logger.Debug("polling feed fetched", "events", len(events))
 
-	fresh, err := w.deduper.FilterNew(ctx, events)
+	fresh, err := w.deduper.RecordDiscoveries(ctx, events)
 	if err != nil {
 		return err
 	}

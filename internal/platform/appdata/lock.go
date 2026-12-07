@@ -26,8 +26,8 @@ func AcquireLock(path string) (*Lock, error) {
 	return acquireLock(path, unix.LOCK_EX)
 }
 
-// AcquireService holds the shared maintenance lock and an exclusive role lock.
-func AcquireService(role string) (func() error, error) {
+// AcquireServiceLocks holds the shared maintenance lock and an exclusive role lock.
+func AcquireServiceLocks(role string) (func() error, error) {
 	maintenance, err := acquireLock(Path(MaintenanceLock), unix.LOCK_SH)
 	if err != nil {
 		return nil, fmt.Errorf("start %s during maintenance: %w", role, err)

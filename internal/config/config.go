@@ -46,9 +46,9 @@ type Config struct {
 	MaxAttempts       int
 }
 
-// ConfigFromEnvironment returns service configuration without involving CLI
+// FromEnvironment returns service configuration without involving CLI
 // parsing. Command-line adapters may override the returned typed values.
-func ConfigFromEnvironment() (Config, error) {
+func FromEnvironment() (Config, error) {
 	return ConfigForSet(nil)
 }
 
@@ -76,7 +76,7 @@ func ConfigForSet(override *string) (Config, error) {
 	config.FromYear = fromYear
 	config.SetName = setName
 
-	setErr := config.SetConstituentSet(setName)
+	setErr := config.LoadConstituentSet(setName)
 	if setErr != nil {
 		setErr = fmt.Errorf("constituent set %q: %w", setName, setErr)
 	}
@@ -114,8 +114,8 @@ func Defaults() Config {
 	}
 }
 
-// SetConstituentSet resolves a logical set name into the service's CIK scope.
-func (c *Config) SetConstituentSet(name string) error {
+// LoadConstituentSet resolves a logical set name into the service's CIK scope.
+func (c *Config) LoadConstituentSet(name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		c.SetName = ""

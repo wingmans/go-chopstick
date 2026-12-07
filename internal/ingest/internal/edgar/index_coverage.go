@@ -40,7 +40,7 @@ func InspectIndexCoverage(ctx context.Context, config appconfig.Config, now time
 		return IndexCoverage{}, errors.New("EDGAR_SET must select a nonempty constituent set")
 	}
 
-	inventory, err := Inspect(config.IndexDirectory, config.MasterPath)
+	inventory, err := InspectIndex(config.IndexDirectory, config.MasterPath)
 	if err != nil {
 		return IndexCoverage{}, fmt.Errorf("inspect index cache %s: %w", config.IndexDirectory, err)
 	}
