@@ -1,5 +1,5 @@
-// Package constituents builds source-backed index membership snapshots.
-package constituents
+// Package membership builds source-backed index membership snapshots.
+package membership
 
 import (
 	"context"
@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"time"
 
-	model "wingman.com/chopstick/internal/constituents"
+	"wingman.com/chopstick/internal/constituents"
 	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/constituents/internal/wikipedia"
+	"wingman.com/chopstick/internal/ingest/membership/internal/wikipedia"
 	"wingman.com/chopstick/internal/platform/outbound"
 )
 
@@ -35,17 +35,17 @@ func WriteSP500(ctx context.Context, output, wikipediaURL, tickerURL, userAgent 
 		return 0, err
 	}
 
-	set := model.Set{
+	set := constituents.Set{
 		Name:    "sp500",
 		AsOf:    time.Now().UTC().Format("2006-01-02"),
 		Source:  wikipediaURL,
-		Members: make([]model.Member, 0, len(members)),
+		Members: make([]constituents.Member, 0, len(members)),
 	}
 	for _, member := range members {
 		var company sec.Company
 
 		for _, candidate := range companies[member.CIK] {
-			if model.NormalizeTicker(candidate.Ticker) == member.Ticker {
+			if constituents.NormalizeTicker(candidate.Ticker) == member.Ticker {
 				company = candidate
 
 				break
@@ -59,7 +59,7 @@ func WriteSP500(ctx context.Context, output, wikipediaURL, tickerURL, userAgent 
 			)
 		}
 
-		set.Members = append(set.Members, model.Member{
+		set.Members = append(set.Members, constituents.Member{
 			CIK: member.CIK, Ticker: member.Ticker,
 			Name: company.Title,
 		})

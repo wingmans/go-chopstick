@@ -11,16 +11,20 @@ The executables share one Go module. Nested `internal` directories let Go
 enforce each app's private implementation boundary.
 
 - `cmd/chop-ingest` wires `internal/ingest`. The `edgar`, `forex`, `prices`,
-  and `constituents` packages sit alongside each other under `ingest`.
+  and `membership` packages sit alongside each other under `ingest`.
   `internal/ingest/edgar` owns Atom, quarterly-index import, reconciliation,
   selection, submission acquisition, and the polling store. Setup and
   processing access the polling database through ingest's API.
+  `internal/ingest/membership` acquires index membership snapshots, using the
+  shared set model in `internal/constituents`.
 - `internal/ingest/daemon` defines the commands and JSON payloads used by
   `chop`, `chop-web`, and `chop-ingest`. `internal/platform/transport`
   handles the TCP exchange.
 - `cmd/chop-process` wires `internal/process` for financial extraction,
   ownership processing, and news projection. The workers are private to
   processing. The operator runs backfill through the ingest and process APIs.
+  Financial extraction and operator filing commands share the submission
+  workflow in `internal/edgar/filing/workflow`.
 - `cmd/chop-web` starts `internal/web`, which configures and runs the HTTP
   server. The `site` package assembles its routes and owns the read-only
   analysis, news, and ownership stores.

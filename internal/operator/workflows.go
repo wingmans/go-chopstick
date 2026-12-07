@@ -7,8 +7,8 @@ import (
 	"time"
 
 	filingview "wingman.com/chopstick/internal/edgar/filing"
-	filingworkflow "wingman.com/chopstick/internal/edgar/filing/process"
 	filingreport "wingman.com/chopstick/internal/edgar/filing/report"
+	"wingman.com/chopstick/internal/edgar/filing/workflow"
 	"wingman.com/chopstick/internal/edgar/ownership"
 	ownershipimporter "wingman.com/chopstick/internal/edgar/ownership/importer"
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
@@ -29,7 +29,7 @@ type ParseConfig struct {
 
 // Parse processes local filing submissions.
 func Parse(ctx context.Context, cfg ParseConfig) error {
-	processing := filingworkflow.ProcessingConfig{
+	processing := workflow.ProcessingConfig{
 		Directory:        appdata.Path("parsed"),
 		FilingsDirectory: appdata.Path("cache", "filings"),
 		AnalysisDBPath:   cfg.AnalysisDB,
@@ -37,7 +37,7 @@ func Parse(ctx context.Context, cfg ParseConfig) error {
 		Noop:             cfg.Noop,
 	}
 	if len(cfg.Files) > 0 {
-		_, err := filingworkflow.ProcessLocalSubmissions(
+		_, err := workflow.ProcessLocalSubmissions(
 			ctx,
 			cfg.Files,
 			processing,
@@ -46,7 +46,7 @@ func Parse(ctx context.Context, cfg ParseConfig) error {
 		return err
 	}
 
-	_, err := filingworkflow.ProcessLocalFilings(
+	_, err := workflow.ProcessLocalFilings(
 		ctx,
 		cfg.MasterPath,
 		appdata.Path("cache", "filings"),
@@ -123,12 +123,12 @@ func ProcessFilings(
 	filter sec.IndexFilter,
 	reprocess bool,
 ) error {
-	_, err := filingworkflow.ProcessFilings(
+	_, err := workflow.ProcessFilings(
 		ctx,
 		client,
 		masterPath,
 		config,
-		filingworkflow.ProcessingConfig{
+		workflow.ProcessingConfig{
 			Directory:        appdata.Path("parsed"),
 			FilingsDirectory: config.Directory,
 			AnalysisDBPath:   analysisDB,

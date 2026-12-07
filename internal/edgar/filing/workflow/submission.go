@@ -1,6 +1,6 @@
-// Package process coordinates local filing processing and writes both
+// Package workflow coordinates local filing processing and writes both
 // parsed filing artifacts and normalized filing read models.
-package process
+package workflow
 
 import (
 	"context"

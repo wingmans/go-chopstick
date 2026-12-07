@@ -1,4 +1,4 @@
-package process
+package workflow
 
 import (
 	"net/http"

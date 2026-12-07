@@ -73,8 +73,10 @@ The main ownership rules are:
 - `internal/ingest` owns source adapters, discovery, and acquisition.
 - `internal/process` owns the financial, ownership, and news workers.
 - `internal/edgar` owns shared filing models, parsing, and JetStream events.
+- `internal/edgar/filing/workflow` runs filing processing and persistence.
 - `internal/ingest/forex` owns exchange-rate sync, replay, and storage.
 - `internal/ingest/prices` owns prices and corporate actions.
+- `internal/ingest/membership` builds index membership snapshots.
 - `internal/constituents` owns the shared constituent model.
 - `internal/operator` owns the operator CLI and maintenance workflows.
 - `internal/web` owns HTTP configuration, handlers, templates, and assets.

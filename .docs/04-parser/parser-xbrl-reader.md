@@ -1,9 +1,8 @@
 # Local Submission Parser and XBRL Reader
 
 Status: local parsing and persistence are integrated with the `filings` workflow.
-The coordinator lives in `internal/filingworkflow`;
-`internal/ingest/sec` contains
-EDGAR parsing, XBRL, and persistence primitives.
+The coordinator lives in `internal/edgar/filing/workflow`. The low-level
+submission and XBRL parser lives in `internal/edgar/parser`.
 Financial interpretation and taxonomy mapping remain future work.
 
 ## Usage
@@ -71,13 +70,12 @@ before parsing. `parse` reports missing explicit `--file` inputs as errors inste
 of downloading; master-index records whose local source is absent are skipped.
 With `--noop --reprocess`, rebuilding is planned but never performed.
 
-Workflow entry points in `internal/filingworkflow` are `ProcessFilings`,
-`ProcessLocalFilings`, `ProcessLocalSubmissions`, and `ProcessSubmission`. The low-level
-`internal/ingest/sec` entry points `ParseSubmission`, `SaveParsedFiling`, and
-`LoadParsedFiling` remain available separately. This dependency direction keeps
-the orchestration layer from becoming part of the parser's domain API and keeps
-the CLI itself thin. Filings expose metadata
-getters and document and instance collections. Each instance exposes
+Workflow entry points in `internal/edgar/filing/workflow` are `ProcessFilings`,
+`ProcessLocalFilings`, `ProcessLocalSubmissions`, and `ProcessSubmission`. The
+low-level `internal/edgar/parser` entry points `ParseSubmission`,
+`SaveParsedFiling`, and `LoadParsedFiling` remain available separately. The
+workflow calls the parser API and the CLI calls the workflow. Filings expose
+metadata getters and document and instance collections. Each instance exposes
 `FactsByConcept`, `Context`, and `Unit`, keeping references document-local.
 
 Header dates retain their `YYYYMMDD` representation; XBRL period strings retain
@@ -92,9 +90,8 @@ The 10-Q's declared document-count discrepancy remains a diagnostic.
 
 Start with local SEC submission files and extract their structure and XBRL data.
 The initial fixtures are the 10-K, 10-Q, and 8-K submissions in `golden/`.
-Downloading belongs to the workflow coordinator in `internal/filingworkflow`,
-not the parser. Financial
-interpretation and taxonomy harmonization remain outside this step.
+The coordinator in `internal/edgar/filing/workflow` handles downloads.
+Financial interpretation and taxonomy harmonization remain outside this step.
 
 ```text
 Filtered master.tsv record -> Reuse/download local submission

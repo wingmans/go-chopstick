@@ -9,12 +9,12 @@ import (
 	"os"
 
 	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/constituents"
+	"wingman.com/chopstick/internal/ingest/membership"
 	"wingman.com/chopstick/internal/platform/appdata"
 )
 
 const (
-	defaultWikipediaURL = constituents.DefaultWikipediaURL
+	defaultWikipediaURL = membership.DefaultWikipediaURL
 	defaultTickerURL    = sec.DefaultCompanyTickersURL
 	userAgent           = "wingman paul@wingmen.io"
 )
@@ -59,7 +59,7 @@ func run(args []string) error {
 		return err
 	}
 
-	count, err := constituents.WriteSP500(context.Background(), output, wikipediaURL, tickerURL, userAgent)
+	count, err := membership.WriteSP500(context.Background(), output, wikipediaURL, tickerURL, userAgent)
 	if err != nil {
 		return err
 	}

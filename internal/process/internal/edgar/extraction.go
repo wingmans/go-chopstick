@@ -7,8 +7,8 @@ import (
 	"wingman.com/chopstick/internal/edgar/events"
 
 	"github.com/nats-io/nats.go"
-	filingprocess "wingman.com/chopstick/internal/edgar/filing/process"
 	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
+	"wingman.com/chopstick/internal/edgar/filing/workflow"
 	"wingman.com/chopstick/internal/edgar/sec"
 )
 
@@ -34,8 +34,8 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 			return "", err
 		}
 
-		result, err := filingprocess.ProcessSubmission(ctx, path,
-			filingprocess.ProcessingConfig{
+		result, err := workflow.ProcessSubmission(ctx, path,
+			workflow.ProcessingConfig{
 				Directory:        cfg.ParsedDirectory,
 				FilingsDirectory: cfg.FilingsDirectory,
 				AnalysisDBPath:   cfg.AnalysisDBPath,
