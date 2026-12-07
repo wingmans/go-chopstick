@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"
@@ -16,7 +16,7 @@ type AtomEntry = sec.AtomEntry
 // SECFetcher adapts source notices to durable pipeline events.
 type SECFetcher struct {
 	source      *sec.AtomFetcher
-	deadLetters []polling.DeadLetter
+	deadLetters []pollingstore.DeadLetter
 }
 
 // NewSECFetcherWithGate shares the application-wide SEC request budget.
@@ -51,10 +51,10 @@ func (fetcher *SECFetcher) FetchLatest(
 
 	rejected := fetcher.source.RejectedEntries()
 
-	fetcher.deadLetters = make([]polling.DeadLetter, 0, len(rejected))
+	fetcher.deadLetters = make([]pollingstore.DeadLetter, 0, len(rejected))
 	for _, entry := range rejected {
 		fetcher.deadLetters = append(fetcher.deadLetters,
-			polling.DeadLetter{
+			pollingstore.DeadLetter{
 				FeedURL: entry.FeedURL,
 				Title:   entry.Title,
 				Link:    entry.Link,
@@ -65,8 +65,8 @@ func (fetcher *SECFetcher) FetchLatest(
 	return events, nil
 }
 
-func (fetcher *SECFetcher) DeadLetters() []polling.DeadLetter {
-	return append([]polling.DeadLetter(nil), fetcher.deadLetters...)
+func (fetcher *SECFetcher) DeadLetters() []pollingstore.DeadLetter {
+	return append([]pollingstore.DeadLetter(nil), fetcher.deadLetters...)
 }
 
 func parseAtomEntry(entry AtomEntry) (events.Event, bool) {

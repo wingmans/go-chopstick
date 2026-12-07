@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"
@@ -33,7 +34,7 @@ func RunAtom(ctx context.Context, cfg AtomConfig) error {
 
 	go emitLogs(ctx, logger, out)
 
-	store, err := polling.OpenExisting(ctx, cfg.DBPath)
+	store, err := pollingstore.OpenExisting(ctx, cfg.DBPath)
 	if err != nil {
 		return err
 	}
@@ -64,10 +65,10 @@ func RunAtom(ctx context.Context, cfg AtomConfig) error {
 	}
 }
 
-func runCycle(ctx context.Context, worker *Worker, store *polling.Store,
+func runCycle(ctx context.Context, worker *Worker, store *pollingstore.Store,
 	publisher events.Publisher,
 ) error {
-	if err := store.PublishPending(ctx, publisher); err != nil {
+	if err := polling.PublishPending(ctx, store, publisher); err != nil {
 		return err
 	}
 
@@ -75,7 +76,7 @@ func runCycle(ctx context.Context, worker *Worker, store *polling.Store,
 		return err
 	}
 
-	return store.PublishPending(ctx, publisher)
+	return polling.PublishPending(ctx, store, publisher)
 }
 
 func emitLogs(ctx context.Context, logger *slog.Logger, out <-chan events.Event) {

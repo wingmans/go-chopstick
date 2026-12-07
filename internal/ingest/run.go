@@ -15,7 +15,7 @@ import (
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
 	"wingman.com/chopstick/internal/edgar/sec"
 	"wingman.com/chopstick/internal/ingest/internal/edgar"
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 	"wingman.com/chopstick/internal/platform/outbound"
@@ -89,7 +89,7 @@ func checkDependencies(ctx context.Context, cfg config.Config) error {
 		label, path, flag string
 		inspect           func(context.Context, string) error
 	}{
-		{"Polling", cfg.PollingDB, "--polling-db", polling.InspectSchema},
+		{"Polling", cfg.PollingDB, "--polling-db", pollingstore.InspectSchema},
 		{"Ownership", cfg.OwnershipDB, "--ownership-db", ownershipstore.InspectSchema},
 		{"News", cfg.NewsDB, "--news-db", newsstore.InspectSchema},
 	} {
@@ -142,7 +142,7 @@ func runRole(ctx context.Context, role string, cfg config.Config,
 			SetName: cfg.SetName, CIKs: cfg.CIKs, FormTypes: cfg.FormTypes,
 		}, logger)
 	case "submission", "ownership":
-		failures, err := polling.OpenExisting(ctx, cfg.PollingDB)
+		failures, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
 		if err != nil {
 			return err
 		}

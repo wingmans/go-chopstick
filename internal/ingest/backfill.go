@@ -8,14 +8,14 @@ import (
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"
 	"wingman.com/chopstick/internal/ingest/internal/edgar"
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 )
 
 // Backfill provides the ingest stages of an offline EDGAR backfill.
 type Backfill struct {
 	cfg   config.Config
 	bus   *events.NATS
-	store *polling.Store
+	store *pollingstore.Store
 	gate  *sec.RequestGate
 }
 
@@ -23,7 +23,7 @@ type Backfill struct {
 func OpenBackfill(ctx context.Context, bus *events.NATS, cfg config.Config,
 	gate *sec.RequestGate,
 ) (*Backfill, error) {
-	store, err := polling.OpenExisting(ctx, cfg.PollingDB)
+	store, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
 	if err != nil {
 		return nil, err
 	}

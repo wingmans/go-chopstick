@@ -1,4 +1,4 @@
-package polling
+package store
 
 import (
 	"database/sql"

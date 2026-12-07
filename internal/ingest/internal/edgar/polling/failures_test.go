@@ -3,12 +3,14 @@ package polling
 import (
 	"errors"
 	"testing"
+
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 )
 
 func TestWorkFailureLifecycle(t *testing.T) {
 	t.Parallel()
 
-	store, err := Initialize(t.Context(),
+	store, err := pollingstore.Initialize(t.Context(),
 		t.TempDir()+"/polling.db")
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +59,7 @@ func TestWorkFailureLifecycle(t *testing.T) {
 func TestRetryWorkFailuresPublishesUnresolvedItems(t *testing.T) {
 	t.Parallel()
 
-	store, err := Initialize(t.Context(),
+	store, err := pollingstore.Initialize(t.Context(),
 		t.TempDir()+"/polling.db")
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +76,7 @@ func TestRetryWorkFailuresPublishesUnresolvedItems(t *testing.T) {
 
 	publisher := &recordingPublisher{}
 
-	count, err := store.RetryWorkFailures(t.Context(), "process", publisher)
+	count, err := RetryWorkFailures(t.Context(), store, "process", publisher)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +100,7 @@ func TestRetryWorkFailuresPublishesUnresolvedItems(t *testing.T) {
 func TestOwnershipRetryIncludesAcquisitionAndProcessing(t *testing.T) {
 	t.Parallel()
 
-	store, err := Initialize(t.Context(), t.TempDir()+"/polling.db")
+	store, err := pollingstore.Initialize(t.Context(), t.TempDir()+"/polling.db")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +117,7 @@ func TestOwnershipRetryIncludesAcquisitionAndProcessing(t *testing.T) {
 
 	publisher := &recordingPublisher{}
 
-	count, err := store.RetryWorkFailures(t.Context(), "ownership", publisher)
+	count, err := RetryWorkFailures(t.Context(), store, "ownership", publisher)
 	if err != nil {
 		t.Fatal(err)
 	}

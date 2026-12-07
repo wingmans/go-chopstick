@@ -1,0 +1,49 @@
+package store
+
+import (
+	"context"
+
+	"wingman.com/chopstick/internal/ingest/internal/edgar/polling/store/dbgen"
+)
+
+// OutboxMessage is a discovery queued for delivery.
+type OutboxMessage struct {
+	ID      int64
+	EventID string
+	Subject string
+	Payload []byte
+}
+
+func (s *Store) PendingOutboxMessages(ctx context.Context) ([]OutboxMessage, error) {
+	rows, err := s.queries.PendingOutboxMessages(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	messages := make([]OutboxMessage, 0, len(rows))
+	for _, row := range rows {
+		messages = append(messages, OutboxMessage(row))
+	}
+
+	return messages, nil
+}
+
+func (s *Store) RecordOutboxPublishFailure(ctx context.Context, id int64, lastError string) error {
+	return s.queries.RecordOutboxPublishFailure(ctx, dbgen.RecordOutboxPublishFailureParams{
+		ID: id, LastError: lastError,
+	})
+}
+
+func (s *Store) MarkOutboxPublished(ctx context.Context, id int64) error {
+	return s.queries.MarkOutboxPublished(ctx, id)
+}
+
+// PendingOutbox returns the number of discovery events awaiting publication.
+func (s *Store) PendingOutbox(ctx context.Context) (int, error) {
+	count, err := s.queries.PendingOutboxCount(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	return int(count), nil
+}

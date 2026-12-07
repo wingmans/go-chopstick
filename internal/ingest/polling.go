@@ -4,17 +4,17 @@ import (
 	"context"
 	"io"
 
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 )
 
 // FailureStore is the processing worker's view of the polling database.
 type FailureStore struct {
-	store *polling.Store
+	store *pollingstore.Store
 }
 
 // OpenFailureStore opens the existing polling database for failure recording.
 func OpenFailureStore(ctx context.Context, path string) (*FailureStore, error) {
-	store, err := polling.OpenExisting(ctx, path)
+	store, err := pollingstore.OpenExisting(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func (s *FailureStore) Close() error {
 
 // InitializePolling creates the polling schema in a new or empty database.
 func InitializePolling(ctx context.Context, path string) (io.Closer, error) {
-	store, err := polling.Initialize(ctx, path)
+	store, err := pollingstore.Initialize(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -51,5 +51,5 @@ func InitializePolling(ctx context.Context, path string) (io.Closer, error) {
 
 // InspectPolling checks the polling schema without allowing writes.
 func InspectPolling(ctx context.Context, path string) error {
-	return polling.InspectSchema(ctx, path)
+	return pollingstore.InspectSchema(ctx, path)
 }

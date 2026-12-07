@@ -14,6 +14,7 @@ import (
 
 	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"
@@ -70,7 +71,7 @@ func ReconcileMasterIndex(ctx context.Context, config appconfig.Config,
 	}
 	defer func() { _ = bus.Close() }()
 
-	store, err := polling.OpenExisting(ctx, config.PollingDB)
+	store, err := pollingstore.OpenExisting(ctx, config.PollingDB)
 	if err != nil {
 		return err
 	}
@@ -79,7 +80,7 @@ func ReconcileMasterIndex(ctx context.Context, config appconfig.Config,
 	return Discover(ctx, bus, store, config, logger)
 }
 
-func Discover(ctx context.Context, bus *events.NATS, store *polling.Store, config appconfig.Config,
+func Discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
 	logger *slog.Logger,
 ) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
@@ -109,7 +110,7 @@ func Discover(ctx context.Context, bus *events.NATS, store *polling.Store, confi
 	}
 	flush := func() error {
 		if len(batch) > 0 {
-			newEvents, saveErr := store.RecordDiscoveries(ctx, batch)
+			newEvents, saveErr := polling.RecordDiscoveries(ctx, store, batch)
 			if saveErr != nil {
 				return saveErr
 			}
@@ -118,7 +119,7 @@ func Discover(ctx context.Context, bus *events.NATS, store *polling.Store, confi
 			batch = batch[:0]
 		}
 
-		return store.PublishPending(ctx, bus)
+		return polling.PublishPending(ctx, store, bus)
 	}
 
 	for {

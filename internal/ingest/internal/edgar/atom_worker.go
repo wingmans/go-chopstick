@@ -3,9 +3,9 @@ package edgar
 import (
 	"context"
 
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
-
 	"wingman.com/chopstick/internal/edgar/events"
+	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 )
 
@@ -13,32 +13,24 @@ type Fetcher interface {
 	FetchLatest(ctx context.Context) ([]events.Event, error)
 }
 
-type Deduper interface {
-	RecordDiscoveries(ctx context.Context, events []events.Event) ([]events.Event, error)
-}
-
-type DeadLetterSink interface {
-	SaveDeadLetter(ctx context.Context, letter polling.DeadLetter) error
-}
-
 type DeadLetterProvider interface {
-	DeadLetters() []polling.DeadLetter
+	DeadLetters() []pollingstore.DeadLetter
 }
 
 type Worker struct {
 	fetcher Fetcher
-	deduper Deduper
+	store   *pollingstore.Store
 	out     chan<- events.Event
 }
 
 func NewWorker(
 	fetcher Fetcher,
-	deduper Deduper,
+	store *pollingstore.Store,
 	out chan<- events.Event,
 ) *Worker {
 	return &Worker{
 		fetcher: fetcher,
-		deduper: deduper,
+		store:   store,
 		out:     out,
 	}
 }
@@ -55,18 +47,16 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 	}
 
 	if provider, ok := w.fetcher.(DeadLetterProvider); ok {
-		if sink, ok := w.deduper.(DeadLetterSink); ok {
-			for _, letter := range provider.DeadLetters() {
-				if err := sink.SaveDeadLetter(ctx, letter); err != nil {
-					return err
-				}
+		for _, letter := range provider.DeadLetters() {
+			if err := w.store.SaveDeadLetter(ctx, letter); err != nil {
+				return err
 			}
 		}
 	}
 
 	logger.Debug("polling feed fetched", "events", len(events))
 
-	fresh, err := w.deduper.RecordDiscoveries(ctx, events)
+	fresh, err := polling.RecordDiscoveries(ctx, w.store, events)
 	if err != nil {
 		return err
 	}

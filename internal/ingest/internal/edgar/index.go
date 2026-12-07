@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"
@@ -96,12 +97,12 @@ func RunIndex(ctx context.Context, config Config, logger *slog.Logger) error {
 		return err
 	}
 
-	var store *polling.Store
+	var store *pollingstore.Store
 
 	if !config.DryRun {
 		var err error
 
-		store, err = polling.OpenExisting(ctx, config.PollingDB)
+		store, err = pollingstore.OpenExisting(ctx, config.PollingDB)
 		if err != nil {
 			return err
 		}
@@ -139,7 +140,7 @@ func RunIndex(ctx context.Context, config Config, logger *slog.Logger) error {
 		return nil
 	}
 
-	newEvents, err := store.RecordDiscoveries(ctx, discoveries)
+	newEvents, err := polling.RecordDiscoveries(ctx, store, discoveries)
 	if err != nil {
 		return fmt.Errorf("import quarterly indexes: %w", err)
 	}
@@ -166,7 +167,7 @@ func RunIndex(ctx context.Context, config Config, logger *slog.Logger) error {
 	}
 	defer func() { _ = bus.Close() }()
 
-	if err := store.PublishPending(ctx, bus); err != nil {
+	if err := polling.PublishPending(ctx, store, bus); err != nil {
 		return err
 	}
 

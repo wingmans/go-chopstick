@@ -11,6 +11,7 @@ import (
 
 	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 
 	"github.com/nats-io/nats.go"
 
@@ -114,7 +115,7 @@ func encodeCommandResponse(response transport.Response, responseErr error) []byt
 }
 
 func (h *adminHandler) status(ctx context.Context) (transport.Status, error) {
-	store, err := polling.OpenExisting(ctx, h.config.PollingDB)
+	store, err := pollingstore.OpenExisting(ctx, h.config.PollingDB)
 	if err != nil {
 		return transport.Status{}, err
 	}
@@ -283,7 +284,7 @@ func (h *adminHandler) listFailures(ctx context.Context,
 		request.Limit = 50
 	}
 
-	store, err := polling.OpenExisting(ctx, h.config.PollingDB)
+	store, err := pollingstore.OpenExisting(ctx, h.config.PollingDB)
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +319,7 @@ func (h *adminHandler) retryFailures(ctx context.Context,
 			errors.New("stage must be download, process, or ownership")
 	}
 
-	store, err := polling.OpenExisting(ctx, h.config.PollingDB)
+	store, err := pollingstore.OpenExisting(ctx, h.config.PollingDB)
 	if err != nil {
 		return 0, err
 	}
@@ -330,7 +331,7 @@ func (h *adminHandler) retryFailures(ctx context.Context,
 	}
 	defer func() { _ = bus.Close() }()
 
-	count, err := store.RetryWorkFailures(ctx, stage, bus)
+	count, err := polling.RetryWorkFailures(ctx, store, stage, bus)
 	if err != nil {
 		return 0, err
 	}

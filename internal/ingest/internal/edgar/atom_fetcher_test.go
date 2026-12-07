@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
 
 	_ "github.com/mattn/go-sqlite3"
 
@@ -126,7 +126,7 @@ func TestPollingIngestionDeduplicatesFeedEntries(t *testing.T) {
 
 	fetcher := testSECFetcher(server.URL, nil)
 
-	store, err := polling.Initialize(t.Context(), testDatabasePath(t))
+	store, err := pollingstore.Initialize(t.Context(), testDatabasePath(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestPollingIngestionGoldenFeedPopulatesDatabase(t *testing.T) {
 
 	dbPath := testDatabasePath(t)
 
-	store, err := polling.Initialize(t.Context(), dbPath)
+	store, err := pollingstore.Initialize(t.Context(), dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestPollingIngestionGoldenFeedRecordsDeadLetter(t *testing.T) {
 
 	dbPath := testDatabasePath(t)
 
-	store, err := polling.Initialize(t.Context(), dbPath)
+	store, err := pollingstore.Initialize(t.Context(), dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
