@@ -14,6 +14,7 @@ import (
 	"wingman.com/chopstick/internal/constituents"
 	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
 	"wingman.com/chopstick/internal/edgar/ownership"
+	"wingman.com/chopstick/internal/edgar/sec"
 )
 
 // SelectionConfig defines the intentionally small automatic processing scope.
@@ -51,7 +52,10 @@ func RunSelection(ctx context.Context, bus *events.NATS, cfg SelectionConfig,
 		forms[strings.ToUpper(strings.TrimSpace(form))] = struct{}{}
 	}
 
-	return events.Consume(ctx, subscription, logger, "selection", cfg.Drain, 1, nil, nil,
+	return events.Consume(ctx, subscription, logger, events.ConsumeConfig{
+		Stage: "selection", Drain: cfg.Drain, MaxAttempts: 1,
+		MinFilingYear: sec.EarliestPipelineYear,
+	},
 		func(message *nats.Msg, event events.Event) (string, error) {
 			selected, reason := selectionDecision(event, cfg.SetName, ciks,
 				forms)

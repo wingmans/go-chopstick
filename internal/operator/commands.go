@@ -16,10 +16,10 @@ import (
 	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
 	"wingman.com/chopstick/internal/edgar/ownership"
 	"wingman.com/chopstick/internal/edgar/sec"
+	"wingman.com/chopstick/internal/ingest/daemon"
 	"wingman.com/chopstick/internal/operator/internal/maintenance"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/ctxlog"
-	"wingman.com/chopstick/internal/platform/transport"
 	"wingman.com/chopstick/internal/platform/xerr"
 )
 
@@ -387,9 +387,9 @@ type IndexImportConfig struct {
 
 // SubmitIndexImport asks chop-ingest to ingest local quarterly indexes.
 func SubmitIndexImport(ctx context.Context, cfg IndexImportConfig) error {
-	response, err := transport.Send(ctx, cfg.Address, transport.Request{
-		Command: transport.CommandImportIndex,
-		IndexImport: &transport.IndexImportRequest{
+	response, err := daemon.Send(ctx, cfg.Address, daemon.Request{
+		Command: daemon.CommandImportIndex,
+		IndexImport: &daemon.IndexImportRequest{
 			File: cfg.File, Latest: cfg.Latest, Year: cfg.Year,
 			FromYear: cfg.FromYear, ToYear: cfg.ToYear, DryRun: cfg.DryRun,
 		},
@@ -415,8 +415,8 @@ type IndexStatusConfig struct {
 
 // PrintIndexStatus prints local index inventory reported by chop-ingest.
 func PrintIndexStatus(ctx context.Context, cfg IndexStatusConfig) error {
-	response, err := transport.Send(ctx, cfg.Address, transport.Request{
-		Command: transport.CommandIndexStatus,
+	response, err := daemon.Send(ctx, cfg.Address, daemon.Request{
+		Command: daemon.CommandIndexStatus,
 	})
 	if err != nil {
 		return err

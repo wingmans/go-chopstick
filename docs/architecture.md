@@ -15,6 +15,9 @@ enforce each app's private implementation boundary.
   acquisition, and the polling store. Setup and processing access the
   polling database through ingest's API. Yahoo, ECB, and constituent jobs
   have their own packages under ingest, with private adapters and stores.
+- `internal/ingest/daemon` defines the commands and JSON payloads used by
+  `chop`, `chop-web`, and `chop-ingest`. `internal/platform/transport`
+  handles the TCP exchange.
 - `cmd/chop-process` wires `internal/process` for financial extraction,
   ownership processing, and news projection. The workers are private to
   processing. The operator runs backfill through the ingest and process APIs.
@@ -64,9 +67,10 @@ work. The existing failure ledger remains in `polling.db`, and ingest uses
 a read-only ownership lookup to preserve the completed-filing check.
 
 All continuous SEC readers share the ingest process's request gate. The
-outbound gateway enforces the aggregate upstream request budget. Processing
-can drain queued work from retained files while ingest and the gateway are
-stopped.
+outbound gateway enforces the aggregate upstream request budget. Acquisition
+workers use the SEC retry delay for throttled requests. The JetStream consumer
+applies the delay when scheduling redelivery. Processing can drain queued work
+from retained files while ingest and the gateway are stopped.
 
 ## Storage and web
 

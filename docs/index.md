@@ -240,9 +240,9 @@ CHOP_CHART_BROWSER=1 go test ./internal/web/components/chart -run TestChartInBro
 ## Boundaries
 
 The control CLI does not mutate a running application's SQLite files. Live
-status and failure operations use the local TCP connection in
-`internal/platform/transport` and are handled by `chop-ingest`. The default
-command address is `127.0.0.1:8084` and can be changed with
+status and failure operations use the command contract in
+`internal/ingest/daemon` over local TCP and are handled by `chop-ingest`. The
+default command address is `127.0.0.1:8084` and can be changed with
 `CHOP_COMMAND_ADDRESS` or `--command-address`.
 
 NATS remains separate and carries pipeline events. It is not the CLI command

@@ -11,11 +11,11 @@ import (
 	"time"
 
 	newsstore "wingman.com/chopstick/internal/edgar/news/store"
+	"wingman.com/chopstick/internal/ingest/daemon"
 	"wingman.com/chopstick/internal/ingest/forex"
 	"wingman.com/chopstick/internal/ingest/prices"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/sqlite"
-	"wingman.com/chopstick/internal/platform/transport"
 	"wingman.com/chopstick/internal/platform/xerr"
 	"wingman.com/chopstick/internal/register"
 	"wingman.com/chopstick/internal/web/handlers/news"
@@ -37,7 +37,7 @@ type Config struct {
 func Defaults() Config {
 	return Config{
 		HTTPAddress:     value("127.0.0.1:8083", "EDGAR_HTTP_ADDRESS", "EDGAR_FILINGS_ADDRESS", "EDGAR_NEWS_ADDRESS"),
-		CommandAddress:  value(transport.DefaultAddress, "CHOP_COMMAND_ADDRESS"),
+		CommandAddress:  value(daemon.DefaultAddress, "CHOP_COMMAND_ADDRESS"),
 		NewsDB:          appdata.Path("feed.db"),
 		AnalysisDB:      appdata.Path("analysis.db"),
 		OwnershipDB:     appdata.Path("ownership.db"),
@@ -137,8 +137,8 @@ func (r downloadRequester) RequestDownload(ctx context.Context, item newsstore.I
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 
-	_, err := transport.Send(ctx, r.address, transport.Request{
-		Command: transport.CommandDownload, Accession: item.AccessionNumber,
+	_, err := daemon.Send(ctx, r.address, daemon.Request{
+		Command: daemon.CommandDownload, Accession: item.AccessionNumber,
 	})
 
 	return err

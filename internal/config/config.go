@@ -14,8 +14,8 @@ import (
 	"wingman.com/chopstick/internal/edgar/events"
 	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
 	"wingman.com/chopstick/internal/edgar/sec"
+	"wingman.com/chopstick/internal/ingest/daemon"
 	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/transport"
 )
 
 const (
@@ -92,7 +92,7 @@ func ConfigForSet(override *string) (Config, error) {
 func Defaults() Config {
 	return Config{
 		NATSURL:           environmentValue("EDGAR_NATS_URL", events.DefaultURL),
-		CommandAddress:    environmentValue("CHOP_COMMAND_ADDRESS", transport.DefaultAddress),
+		CommandAddress:    environmentValue("CHOP_COMMAND_ADDRESS", daemon.DefaultAddress),
 		PollingDB:         appdata.Path("polling.db"),
 		NewsDB:            appdata.Path("feed.db"),
 		FilingsDirectory:  appdata.Path("cache", "filings"),

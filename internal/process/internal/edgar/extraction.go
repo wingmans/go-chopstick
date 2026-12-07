@@ -22,41 +22,43 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 		return err
 	}
 
-	return events.Consume(ctx, subscription, logger, "process", cfg.Drain,
-		cfg.MaxAttempts, cfg.Failures, nil, func(message *nats.Msg,
-			event events.Event,
-		) (string, error) {
-			path, err := sec.LocalFilingPath(cfg.FilingsDirectory,
-				event.FilingPath)
-			if err != nil {
-				return "", err
+	return events.Consume(ctx, subscription, logger, events.ConsumeConfig{
+		Stage: "process", Drain: cfg.Drain, MaxAttempts: cfg.MaxAttempts,
+		Failures: cfg.Failures, MinFilingYear: sec.EarliestPipelineYear,
+	}, func(message *nats.Msg,
+		event events.Event,
+	) (string, error) {
+		path, err := sec.LocalFilingPath(cfg.FilingsDirectory,
+			event.FilingPath)
+		if err != nil {
+			return "", err
+		}
+
+		result, err := filingprocess.ProcessSubmission(ctx, path,
+			filingprocess.ProcessingConfig{
+				Directory:        cfg.ParsedDirectory,
+				FilingsDirectory: cfg.FilingsDirectory,
+				AnalysisDBPath:   cfg.AnalysisDBPath,
+				AnalysisStore:    cfg.AnalysisStore,
+				FormType:         event.FormType,
+			})
+		if err != nil {
+			if result.Action != "" {
+				logger.Warn("filing persisted with processing diagnostics",
+					"accession", event.AccessionNumber,
+					"action", result.Action, "error", err)
+
+				return "", message.Ack()
 			}
 
-			result, err := filingprocess.ProcessSubmission(ctx, path,
-				filingprocess.ProcessingConfig{
-					Directory:        cfg.ParsedDirectory,
-					FilingsDirectory: cfg.FilingsDirectory,
-					AnalysisDBPath:   cfg.AnalysisDBPath,
-					AnalysisStore:    cfg.AnalysisStore,
-					FormType:         event.FormType,
-				})
-			if err != nil {
-				if result.Action != "" {
-					logger.Warn("filing persisted with processing diagnostics",
-						"accession", event.AccessionNumber,
-						"action", result.Action, "error", err)
+			return "", err
+		}
 
-					return "", message.Ack()
-				}
+		logger.Info("filing processed", "accession", event.AccessionNumber,
+			"action", result.Action)
 
-				return "", err
-			}
-
-			logger.Info("filing processed", "accession", event.AccessionNumber,
-				"action", result.Action)
-
-			return "", message.Ack()
-		})
+		return "", message.Ack()
+	})
 }
 
 // ExtractionConfig configures the serial filing-extraction worker.

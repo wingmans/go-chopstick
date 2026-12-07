@@ -34,40 +34,43 @@ func RunSubmission(ctx context.Context, bus *events.NATS, cfg SubmissionConfig,
 		return err
 	}
 
-	return events.Consume(ctx, subscription, logger, "download", cfg.Drain,
-		cfg.MaxAttempts, cfg.Failures, nil, func(message *nats.Msg,
-			event events.Event,
-		) (string, error) {
-			record := sec.EdgarIndex{
-				CIK:         event.CIK,
-				CompanyName: event.CompanyName,
-				FormType:    event.FormType,
-				FilingPath:  event.FilingPath,
-				IndexPath:   "",
-			}
-			if err := downloader.Download(ctx, record); err != nil {
-				return "", err
-			}
+	return events.Consume(ctx, subscription, logger, events.ConsumeConfig{
+		Stage: "download", Drain: cfg.Drain, MaxAttempts: cfg.MaxAttempts,
+		Failures: cfg.Failures, MinFilingYear: sec.EarliestPipelineYear,
+		RetryDelay: sec.WorkRetryDelay,
+	}, func(message *nats.Msg,
+		event events.Event,
+	) (string, error) {
+		record := sec.EdgarIndex{
+			CIK:         event.CIK,
+			CompanyName: event.CompanyName,
+			FormType:    event.FormType,
+			FilingPath:  event.FilingPath,
+			IndexPath:   "",
+		}
+		if err := downloader.Download(ctx, record); err != nil {
+			return "", err
+		}
 
-			event.IndexPath = ""
+		event.IndexPath = ""
 
-			payload, err := json.Marshal(event)
-			if err != nil {
-				return "", err
-			}
+		payload, err := json.Marshal(event)
+		if err != nil {
+			return "", err
+		}
 
-			subject := events.SubjectFor(events.DownloadedSubject,
-				event.FormType)
+		subject := events.SubjectFor(events.DownloadedSubject,
+			event.FormType)
 
-			messageID := "filing.downloaded:" + event.AccessionNumber
-			if err := bus.Publish(ctx, subject, messageID, payload); err != nil {
-				return "", err
-			}
+		messageID := "filing.downloaded:" + event.AccessionNumber
+		if err := bus.Publish(ctx, subject, messageID, payload); err != nil {
+			return "", err
+		}
 
-			logger.Info("filing ready", "accession", event.AccessionNumber)
+		logger.Info("filing ready", "accession", event.AccessionNumber)
 
-			return "", message.Ack()
-		})
+		return "", message.Ack()
+	})
 }
 
 // SubmissionConfig configures the serial submission-acquisition worker.

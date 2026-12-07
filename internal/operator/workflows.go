@@ -15,10 +15,10 @@ import (
 	ownershipimporter "wingman.com/chopstick/internal/edgar/ownership/importer"
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
 	"wingman.com/chopstick/internal/edgar/sec"
+	"wingman.com/chopstick/internal/ingest/daemon"
 	"wingman.com/chopstick/internal/operator/internal/maintenance"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/ctxlog"
-	"wingman.com/chopstick/internal/platform/transport"
 )
 
 // ErrEmptyStatus indicates that chop-ingest returned no status payload.
@@ -201,16 +201,16 @@ func ProcessFilings(
 }
 
 // Status requests live application state from chop-ingest.
-func Status(ctx context.Context, address string) (transport.Status, error) {
-	response, err := transport.Send(ctx, address, transport.Request{
-		Command: transport.CommandStatus,
+func Status(ctx context.Context, address string) (daemon.Status, error) {
+	response, err := daemon.Send(ctx, address, daemon.Request{
+		Command: daemon.CommandStatus,
 	})
 	if err != nil {
-		return transport.Status{}, err
+		return daemon.Status{}, err
 	}
 
 	if response.Status == nil {
-		return transport.Status{}, ErrEmptyStatus
+		return daemon.Status{}, ErrEmptyStatus
 	}
 
 	return *response.Status, nil
@@ -222,9 +222,9 @@ func ListFailures(
 	address string,
 	stage string,
 	limit int,
-) ([]transport.Failure, error) {
-	response, err := transport.Send(ctx, address, transport.Request{
-		Command: transport.CommandListFailures,
+) ([]daemon.Failure, error) {
+	response, err := daemon.Send(ctx, address, daemon.Request{
+		Command: daemon.CommandListFailures,
 		Stage:   stage,
 		Limit:   limit,
 	})
@@ -234,8 +234,8 @@ func ListFailures(
 
 // RetryFailures asks chop-ingest to requeue unresolved failures.
 func RetryFailures(ctx context.Context, address, stage string) (int, error) {
-	response, err := transport.Send(ctx, address, transport.Request{
-		Command: transport.CommandRetryFailures,
+	response, err := daemon.Send(ctx, address, daemon.Request{
+		Command: daemon.CommandRetryFailures,
 		Stage:   stage,
 	})
 

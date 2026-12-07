@@ -40,60 +40,63 @@ func RunOwnershipAcquisition(ctx context.Context, bus *events.NATS,
 		return err
 	}
 
-	return events.Consume(ctx, subscription, logger, "ownership", cfg.Drain,
-		cfg.MaxAttempts, cfg.Failures, nil, func(message *nats.Msg, event events.Event) (string, error) {
-			if !ownership.RecognizesForm(event.FormType) {
-				return "ignored", message.Ack()
+	return events.Consume(ctx, subscription, logger, events.ConsumeConfig{
+		Stage: "ownership", Drain: cfg.Drain, MaxAttempts: cfg.MaxAttempts,
+		Failures: cfg.Failures, MinFilingYear: sec.EarliestPipelineYear,
+		RetryDelay: sec.WorkRetryDelay,
+	}, func(message *nats.Msg, event events.Event) (string, error) {
+		if !ownership.RecognizesForm(event.FormType) {
+			return "ignored", message.Ack()
+		}
+
+		accession, err := ownership.AccessionFromPath(event.FilingPath)
+		if err != nil {
+			return "", err
+		}
+
+		needed, err := store.NeedsImport(ctx, accession, ownership.ParserVersion)
+		if err != nil {
+			return "", err
+		}
+
+		if !needed {
+			return "reused", message.Ack()
+		}
+
+		metadata, err := message.Metadata()
+		if err != nil {
+			return "", err
+		}
+
+		record := sec.EdgarIndex{
+			CIK: event.CIK, CompanyName: event.CompanyName,
+			FormType: event.FormType, FilingPath: event.FilingPath,
+		}
+		event.AcquisitionError = ""
+
+		if err := downloader.Download(ctx, record); err != nil {
+			if ctx.Err() != nil {
+				return "", ctx.Err()
 			}
 
-			accession, err := ownership.AccessionFromPath(event.FilingPath)
-			if err != nil {
-				return "", err
-			}
+			event.AcquisitionError = err.Error()
+		}
 
-			needed, err := store.NeedsImport(ctx, accession, ownership.ParserVersion)
-			if err != nil {
-				return "", err
-			}
+		// Redelivery republishes the same outcome. An explicit retry
+		// republished as a new discovery has its own stream sequence.
+		event.EventID = fmt.Sprintf("filing.ownership.acquired:%s:%d",
+			accession, metadata.Sequence.Stream)
 
-			if !needed {
-				return "reused", message.Ack()
-			}
+		payload, err := json.Marshal(event)
+		if err != nil {
+			return "", err
+		}
 
-			metadata, err := message.Metadata()
-			if err != nil {
-				return "", err
-			}
+		subject := events.SubjectFor(events.OwnershipAcquiredSubject, event.FormType)
+		if err := bus.Publish(ctx, subject, event.EventID, payload); err != nil {
+			return "", err
+		}
 
-			record := sec.EdgarIndex{
-				CIK: event.CIK, CompanyName: event.CompanyName,
-				FormType: event.FormType, FilingPath: event.FilingPath,
-			}
-			event.AcquisitionError = ""
-
-			if err := downloader.Download(ctx, record); err != nil {
-				if ctx.Err() != nil {
-					return "", ctx.Err()
-				}
-
-				event.AcquisitionError = err.Error()
-			}
-
-			// Redelivery republishes the same outcome. An explicit retry
-			// republished as a new discovery has its own stream sequence.
-			event.EventID = fmt.Sprintf("filing.ownership.acquired:%s:%d",
-				accession, metadata.Sequence.Stream)
-
-			payload, err := json.Marshal(event)
-			if err != nil {
-				return "", err
-			}
-
-			subject := events.SubjectFor(events.OwnershipAcquiredSubject, event.FormType)
-			if err := bus.Publish(ctx, subject, event.EventID, payload); err != nil {
-				return "", err
-			}
-
-			return "", message.Ack()
-		})
+		return "", message.Ack()
+	})
 }

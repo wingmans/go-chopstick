@@ -11,21 +11,21 @@ import (
 
 	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/sec"
+	"wingman.com/chopstick/internal/ingest/daemon"
 	"wingman.com/chopstick/internal/ingest/internal/edgar"
-	"wingman.com/chopstick/internal/platform/transport"
 )
 
 func TestAdminHandlerRejectsUnknownCommand(t *testing.T) {
 	handler := &adminHandler{}
 
-	payload, err := json.Marshal(transport.Request{Command: "missing"})
+	payload, err := json.Marshal(daemon.Request{Command: "missing"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	encoded := handler.Handle(context.Background(), payload)
 
-	var response transport.Response
+	var response daemon.Response
 	if err := json.Unmarshal(encoded, &response); err != nil {
 		t.Fatal(err)
 	}
@@ -58,9 +58,9 @@ func TestAdminHandlerAcceptsOneBackgroundIndexImport(t *testing.T) {
 		},
 	}
 
-	request := transport.Request{
-		Command: transport.CommandImportIndex,
-		IndexImport: &transport.IndexImportRequest{
+	request := daemon.Request{
+		Command: daemon.CommandImportIndex,
+		IndexImport: &daemon.IndexImportRequest{
 			Latest: true,
 		},
 	}
@@ -118,9 +118,9 @@ func TestAdminHandlerCancelsIndexImportWithDaemon(t *testing.T) {
 		},
 	}
 
-	request := transport.Request{
-		Command: transport.CommandImportIndex,
-		IndexImport: &transport.IndexImportRequest{
+	request := daemon.Request{
+		Command: daemon.CommandImportIndex,
+		IndexImport: &daemon.IndexImportRequest{
 			Latest: true,
 		},
 	}
@@ -159,8 +159,8 @@ func TestAdminHandlerReportsIndexStatus(t *testing.T) {
 
 	handler := &adminHandler{config: config}
 	response := decodeResponse(t, handler.Handle(t.Context(),
-		encodeRequest(t, transport.Request{
-			Command: transport.CommandIndexStatus,
+		encodeRequest(t, daemon.Request{
+			Command: daemon.CommandIndexStatus,
 		})))
 
 	if response.Error != "" || response.IndexStatus == nil {
@@ -184,7 +184,7 @@ func validConfig(t *testing.T) appconfig.Config {
 
 	return appconfig.Config{
 		NATSURL:           "nats://127.0.0.1:4222",
-		CommandAddress:    transport.DefaultAddress,
+		CommandAddress:    daemon.DefaultAddress,
 		PollingDB:         filepath.Join(root, "polling.db"),
 		NewsDB:            filepath.Join(root, "feed.db"),
 		FilingsDirectory:  filepath.Join(root, "filings"),
@@ -203,7 +203,7 @@ func validConfig(t *testing.T) appconfig.Config {
 	}
 }
 
-func encodeRequest(t *testing.T, request transport.Request) []byte {
+func encodeRequest(t *testing.T, request daemon.Request) []byte {
 	t.Helper()
 
 	payload, err := json.Marshal(request)
@@ -214,10 +214,10 @@ func encodeRequest(t *testing.T, request transport.Request) []byte {
 	return payload
 }
 
-func decodeResponse(t *testing.T, payload []byte) transport.Response {
+func decodeResponse(t *testing.T, payload []byte) daemon.Response {
 	t.Helper()
 
-	var response transport.Response
+	var response daemon.Response
 	if err := json.Unmarshal(payload, &response); err != nil {
 		t.Fatal(err)
 	}

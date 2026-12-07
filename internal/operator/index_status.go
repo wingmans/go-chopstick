@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/platform/transport"
+	"wingman.com/chopstick/internal/ingest/daemon"
 )
 
-func renderIndexStatus(status transport.IndexStatusResponse) {
+func renderIndexStatus(status daemon.IndexStatusResponse) {
 	fmt.Println("Chop index status")
 	fmt.Println()
 	fmt.Printf("  %-22s%s\n", "quarterly cache", status.Directory)

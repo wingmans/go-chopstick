@@ -6,13 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"sort"
 	"time"
 
 	"github.com/nats-io/nats.go"
-
-	"wingman.com/chopstick/internal/edgar/sec"
 )
 
 func Subscribe(bus *NATS, subject, durable string) (*nats.Subscription, error) {
@@ -32,20 +29,30 @@ func Subscribe(bus *NATS, subject, durable string) (*nats.Subscription, error) {
 	return subscription, nil
 }
 
+// ConsumeConfig controls delivery and failure handling for one worker.
+type ConsumeConfig struct {
+	Stage         string
+	Drain         bool
+	MaxAttempts   int
+	Failures      FailureStore
+	MinFilingYear int
+	RetryDelay    func(workErr error, attempts int) time.Duration
+}
+
+const defaultRetryDelay = time.Minute
+
 func Consume(ctx context.Context, subscription *nats.Subscription,
-	logger *slog.Logger, stage string, drain bool, maxAttempts int,
-	failures FailureStore, progressFields func() []any,
+	logger *slog.Logger, cfg ConsumeConfig,
 	handle func(*nats.Msg, Event) (string, error),
 ) error {
-	if maxAttempts <= 0 {
-		maxAttempts = defaultAttempts
+	if cfg.MaxAttempts <= 0 {
+		cfg.MaxAttempts = defaultAttempts
 	}
 
 	stats := consumerStats{
 		lastReport: time.Now(), outcomes: make(map[string]uint64),
-		progressFields: progressFields,
 	}
-	if err := reportProgress(ctx, subscription, logger, stage, &stats,
+	if err := reportProgress(ctx, subscription, logger, cfg.Stage, &stats,
 		true); err != nil {
 		return err
 	}
@@ -57,19 +64,19 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 				return ctx.Err()
 			}
 
-			if drain {
+			if cfg.Drain {
 				info, infoErr := subscription.ConsumerInfo()
 				if infoErr != nil {
 					return fmt.Errorf("inspect work backlog: %w", infoErr)
 				}
 
 				if info.NumPending == 0 && info.NumAckPending == 0 {
-					return reportProgress(ctx, subscription, logger, stage, &stats,
+					return reportProgress(ctx, subscription, logger, cfg.Stage, &stats,
 						true)
 				}
 			}
 
-			if err := reportProgress(ctx, subscription, logger, stage, &stats,
+			if err := reportProgress(ctx, subscription, logger, cfg.Stage, &stats,
 				false); err != nil {
 				return err
 			}
@@ -94,7 +101,7 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 			continue
 		}
 
-		filed, err := time.Parse("2006-01-02", event.FilingDate)
+		filed, err := time.Parse(time.DateOnly, event.FilingDate)
 		if err != nil {
 			_ = message.Term()
 
@@ -105,7 +112,7 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 			continue
 		}
 
-		if filed.Year() < sec.EarliestPipelineYear {
+		if filed.Year() < cfg.MinFilingYear {
 			_ = message.Ack()
 			stats.skipped++
 
@@ -121,30 +128,34 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 			stats.failed++
 
 			attempts := 1
-			if failures != nil {
-				attempts, err = failures.RecordWorkFailure(ctx, stage,
+			if cfg.Failures != nil {
+				attempts, err = cfg.Failures.RecordWorkFailure(ctx, cfg.Stage,
 					event.AccessionNumber, message.Subject, message.Data,
 					workErr)
 				if err != nil {
-					_ = message.NakWithDelay(time.Minute)
+					_ = message.NakWithDelay(defaultRetryDelay)
 
 					return err
 				}
 			}
 
-			if attempts >= maxAttempts {
+			if attempts >= cfg.MaxAttempts {
 				_ = message.Term()
 
 				logger.Error("event work exhausted retries",
 					"error", workErr, "accession", event.AccessionNumber,
 					"attempts", attempts)
 			} else {
-				retryIn := workRetryDelay(workErr, attempts)
+				retryIn := defaultRetryDelay
+				if cfg.RetryDelay != nil {
+					retryIn = cfg.RetryDelay(workErr, attempts)
+				}
+
 				_ = message.NakWithDelay(retryIn)
 
 				logger.Warn("event work failed; retry scheduled",
 					"error", workErr, "accession", event.AccessionNumber,
-					"attempt", attempts, "max_attempts", maxAttempts,
+					"attempt", attempts, "max_attempts", cfg.MaxAttempts,
 					"retry_in", retryIn)
 			}
 		} else {
@@ -153,59 +164,30 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 				stats.outcomes[outcome]++
 			}
 
-			if failures != nil {
-				if err := failures.ResolveWorkFailure(ctx, stage,
+			if cfg.Failures != nil {
+				if err := cfg.Failures.ResolveWorkFailure(ctx, cfg.Stage,
 					event.AccessionNumber); err != nil {
 					return err
 				}
 			}
 		}
 
-		if err := reportProgress(ctx, subscription, logger, stage, &stats,
+		if err := reportProgress(ctx, subscription, logger, cfg.Stage, &stats,
 			false); err != nil {
 			return err
 		}
 	}
 }
 
-func workRetryDelay(workErr error, attempts int) time.Duration {
-	delay := time.Minute
-
-	var upstream *sec.HTTPError
-	if !errors.As(workErr, &upstream) {
-		return delay
-	}
-
-	throttleDelay := sec.ThrottleDelay(upstream.StatusCode,
-		upstream.RetryAfter)
-	if throttleDelay == 0 {
-		return delay
-	}
-
-	if upstream.StatusCode == http.StatusForbidden {
-		return throttleDelay
-	}
-
-	exponent := min(max(attempts-1, 0), 4)
-
-	delay *= time.Duration(1 << exponent)
-	if throttleDelay > delay {
-		return throttleDelay
-	}
-
-	return delay
-}
-
 type consumerStats struct {
-	lastReport     time.Time
-	scanned        uint64
-	completed      uint64
-	skipped        uint64
-	failed         uint64
-	outcomes       map[string]uint64
-	previous       consumerSnapshot
-	reported       bool
-	progressFields func() []any
+	lastReport time.Time
+	scanned    uint64
+	completed  uint64
+	skipped    uint64
+	failed     uint64
+	outcomes   map[string]uint64
+	previous   consumerSnapshot
+	reported   bool
 }
 
 type consumerSnapshot struct {
@@ -265,10 +247,6 @@ func reportProgress(ctx context.Context,
 
 	for _, outcome := range keys {
 		attributes = append(attributes, outcome, stats.outcomes[outcome])
-	}
-
-	if stats.progressFields != nil {
-		attributes = append(attributes, stats.progressFields()...)
 	}
 
 	logger.Log(ctx, report.level, report.message, attributes...)

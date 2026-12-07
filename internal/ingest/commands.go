@@ -16,8 +16,8 @@ import (
 	"github.com/nats-io/nats.go"
 
 	"wingman.com/chopstick/internal/edgar/events"
+	"wingman.com/chopstick/internal/ingest/daemon"
 	"wingman.com/chopstick/internal/ingest/internal/edgar"
-	"wingman.com/chopstick/internal/platform/transport"
 )
 
 type adminHandler struct {
@@ -25,43 +25,43 @@ type adminHandler struct {
 	startedAt time.Time
 	logger    *slog.Logger
 	mu        sync.Mutex
-	active    *transport.IndexImportStatus
+	active    *daemon.IndexImportStatus
 	importer  func(context.Context, edgar.Config, *slog.Logger) error
 	imports   sync.WaitGroup
 }
 
 // Handle decodes one local CLI command and delegates it to application logic.
 func (h *adminHandler) Handle(ctx context.Context, payload []byte) []byte {
-	var request transport.Request
+	var request daemon.Request
 	if err := json.Unmarshal(payload, &request); err != nil {
-		return encodeCommandResponse(transport.Response{},
+		return encodeCommandResponse(daemon.Response{},
 			fmt.Errorf("decode command: %w", err))
 	}
 
-	response := transport.Response{}
+	response := daemon.Response{}
 
 	var err error
 
 	switch request.Command {
-	case transport.CommandStatus:
-		var status transport.Status
+	case daemon.CommandStatus:
+		var status daemon.Status
 
 		status, err = h.status(ctx)
 		response.Status = &status
-	case transport.CommandListFailures:
+	case daemon.CommandListFailures:
 		response.Failures, err = h.listFailures(ctx, request)
-	case transport.CommandRetryFailures:
+	case daemon.CommandRetryFailures:
 		response.Retried, err = h.retryFailures(ctx, request.Stage)
-	case transport.CommandImportIndex:
+	case daemon.CommandImportIndex:
 		var accepted bool
 
 		accepted, err = h.startIndexImport(ctx, request.IndexImport)
-		response.IndexImport = &transport.IndexImportResponse{
+		response.IndexImport = &daemon.IndexImportResponse{
 			Accepted: accepted,
 		}
-	case transport.CommandIndexStatus:
+	case daemon.CommandIndexStatus:
 		response.IndexStatus, err = h.indexStatus()
-	case transport.CommandDownload:
+	case daemon.CommandDownload:
 		err = h.requestDownload(ctx, request.Accession)
 	default:
 		err = fmt.Errorf("unknown command %q", request.Command)
@@ -70,7 +70,7 @@ func (h *adminHandler) Handle(ctx context.Context, payload []byte) []byte {
 	return encodeCommandResponse(response, err)
 }
 
-func (h *adminHandler) indexStatus() (*transport.IndexStatusResponse, error) {
+func (h *adminHandler) indexStatus() (*daemon.IndexStatusResponse, error) {
 	inventory, err := edgar.InspectIndex(
 		h.config.IndexDirectory, h.config.MasterPath,
 	)
@@ -78,7 +78,7 @@ func (h *adminHandler) indexStatus() (*transport.IndexStatusResponse, error) {
 		return nil, err
 	}
 
-	result := &transport.IndexStatusResponse{
+	result := &daemon.IndexStatusResponse{
 		Directory: inventory.Directory, MasterPath: inventory.MasterPath,
 		MasterState:      inventory.MasterState,
 		AvailablePeriods: inventory.AvailablePeriods,
@@ -88,7 +88,7 @@ func (h *adminHandler) indexStatus() (*transport.IndexStatusResponse, error) {
 	}
 
 	if inventory.LastImport != nil {
-		result.LastImport = &transport.IndexImportSummary{
+		result.LastImport = &daemon.IndexImportSummary{
 			CommittedAt: inventory.LastImport.CommittedAt,
 			Files:       inventory.LastImport.Files,
 			Periods:     inventory.LastImport.Periods,
@@ -101,7 +101,7 @@ func (h *adminHandler) indexStatus() (*transport.IndexStatusResponse, error) {
 	return result, nil
 }
 
-func encodeCommandResponse(response transport.Response, responseErr error) []byte {
+func encodeCommandResponse(response daemon.Response, responseErr error) []byte {
 	if responseErr != nil {
 		response.Error = responseErr.Error()
 	}
@@ -114,32 +114,32 @@ func encodeCommandResponse(response transport.Response, responseErr error) []byt
 	return payload
 }
 
-func (h *adminHandler) status(ctx context.Context) (transport.Status, error) {
+func (h *adminHandler) status(ctx context.Context) (daemon.Status, error) {
 	store, err := pollingstore.OpenExisting(ctx, h.config.PollingDB)
 	if err != nil {
-		return transport.Status{}, err
+		return daemon.Status{}, err
 	}
 	defer func() { _ = store.Close() }()
 
 	stats, err := store.Stats(ctx)
 	if err != nil {
-		return transport.Status{}, err
+		return daemon.Status{}, err
 	}
 
 	bus, err := events.Connect(ctx, h.config.NATSURL)
 	if err != nil {
-		return transport.Status{}, err
+		return daemon.Status{}, err
 	}
 	defer func() { _ = bus.Close() }()
 
 	stream, err := bus.JetStream().StreamInfo(events.StreamName)
 	if err != nil {
-		return transport.Status{}, err
+		return daemon.Status{}, err
 	}
 
-	result := transport.Status{
+	result := daemon.Status{
 		StartedAt: h.startedAt, HTTPAddress: h.config.HTTPAddress,
-		Pipeline: transport.PipelineStats{
+		Pipeline: daemon.PipelineStats{
 			Accessions: stats.Accessions, OutboxPending: stats.OutboxPending,
 			OutboxPublished: stats.OutboxPublished, Failures: stats.Failures,
 		},
@@ -160,10 +160,10 @@ func (h *adminHandler) status(ctx context.Context) (transport.Status, error) {
 		}
 
 		if consumerErr != nil {
-			return transport.Status{}, consumerErr
+			return daemon.Status{}, consumerErr
 		}
 
-		result.Consumers = append(result.Consumers, transport.ConsumerStatus{
+		result.Consumers = append(result.Consumers, daemon.ConsumerStatus{
 			Name: durable, Pending: consumer.NumPending,
 			InFlight:    consumer.NumAckPending,
 			Redelivered: consumer.NumRedelivered,
@@ -174,7 +174,7 @@ func (h *adminHandler) status(ctx context.Context) (transport.Status, error) {
 }
 
 func (h *adminHandler) startIndexImport(ctx context.Context,
-	request *transport.IndexImportRequest,
+	request *daemon.IndexImportRequest,
 ) (bool, error) {
 	if request == nil {
 		return false, errors.New("index import request is required")
@@ -206,7 +206,7 @@ func (h *adminHandler) startIndexImport(ctx context.Context,
 		return false, errors.New("an index import is already running")
 	}
 
-	h.active = &transport.IndexImportStatus{
+	h.active = &daemon.IndexImportStatus{
 		State: "accepted", Phase: "starting",
 		StartedAt: now, UpdatedAt: now,
 	}
@@ -264,7 +264,7 @@ func (h *adminHandler) updateIndexImport(progress edgar.Progress) {
 	h.active.Duplicates = progress.Duplicates
 }
 
-func (h *adminHandler) activeIndexImport() *transport.IndexImportStatus {
+func (h *adminHandler) activeIndexImport() *daemon.IndexImportStatus {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -278,8 +278,8 @@ func (h *adminHandler) activeIndexImport() *transport.IndexImportStatus {
 }
 
 func (h *adminHandler) listFailures(ctx context.Context,
-	request transport.Request,
-) ([]transport.Failure, error) {
+	request daemon.Request,
+) ([]daemon.Failure, error) {
 	if request.Limit <= 0 || request.Limit > 500 {
 		request.Limit = 50
 	}
@@ -299,9 +299,9 @@ func (h *adminHandler) listFailures(ctx context.Context,
 		rows = rows[:request.Limit]
 	}
 
-	result := make([]transport.Failure, 0, len(rows))
+	result := make([]daemon.Failure, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, transport.Failure{
+		result = append(result, daemon.Failure{
 			Stage: displayFailureStage(row.Stage), AccessionNumber: row.AccessionNumber,
 			Attempts: row.Attempts, LastFailedAt: row.LastFailedAt,
 			LastError: row.LastError,

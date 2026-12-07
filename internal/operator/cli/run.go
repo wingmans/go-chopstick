@@ -15,10 +15,10 @@ import (
 	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"
+	"wingman.com/chopstick/internal/ingest/daemon"
 	"wingman.com/chopstick/internal/ingest/prices"
 	operator "wingman.com/chopstick/internal/operator"
 	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/transport"
 )
 
 const defaultUserAgent = "wingman paul@wingmen.io"
@@ -58,7 +58,7 @@ func commandDefaultsFromEnvironment() (commandDefaults, error) {
 		NATSURL:        environmentValue("EDGAR_NATS_URL", events.DefaultURL),
 		UserAgent:      environmentValue("EDGAR_USER_AGENT", defaultUserAgent),
 		BaseURL:        environmentValue("EDGAR_BASE_URL", ""),
-		CommandAddress: environmentValue("CHOP_COMMAND_ADDRESS", transport.DefaultAddress),
+		CommandAddress: environmentValue("CHOP_COMMAND_ADDRESS", daemon.DefaultAddress),
 		HTTPAddress:    webAddressFromEnvironment(),
 	}, nil
 }

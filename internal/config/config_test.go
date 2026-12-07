@@ -7,8 +7,8 @@ import (
 
 	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
 	"wingman.com/chopstick/internal/edgar/sec"
+	"wingman.com/chopstick/internal/ingest/daemon"
 	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/transport"
 )
 
 func TestConfigFromEnvironment(t *testing.T) {
@@ -73,7 +73,7 @@ func validConfig(t *testing.T) Config {
 
 	return Config{
 		NATSURL:           "nats://127.0.0.1:4222",
-		CommandAddress:    transport.DefaultAddress,
+		CommandAddress:    daemon.DefaultAddress,
 		PollingDB:         filepath.Join(root, "polling.db"),
 		NewsDB:            filepath.Join(root, "feed.db"),
 		FilingsDirectory:  filepath.Join(root, "filings"),

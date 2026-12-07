@@ -16,10 +16,10 @@ import (
 	"time"
 
 	"wingman.com/chopstick/internal/edgar/events"
+	"wingman.com/chopstick/internal/ingest/daemon"
 	"wingman.com/chopstick/internal/operator/internal/maintenance"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/outbound"
-	"wingman.com/chopstick/internal/platform/transport"
 	"wingman.com/chopstick/internal/platform/xerr"
 )
 
@@ -183,7 +183,7 @@ func TestSubmitIndexImportSendsTypedRequest(t *testing.T) {
 	}
 	defer func() { _ = listener.Close() }()
 
-	received := make(chan transport.Request, 1)
+	received := make(chan daemon.Request, 1)
 	serverErr := make(chan error, 1)
 
 	go func() {
@@ -202,7 +202,7 @@ func TestSubmitIndexImportSendsTypedRequest(t *testing.T) {
 			return
 		}
 
-		var request transport.Request
+		var request daemon.Request
 		if decodeErr := json.Unmarshal(payload, &request); decodeErr != nil {
 			serverErr <- decodeErr
 
@@ -225,7 +225,7 @@ func TestSubmitIndexImportSendsTypedRequest(t *testing.T) {
 	}
 
 	request := <-received
-	if request.Command != transport.CommandImportIndex ||
+	if request.Command != daemon.CommandImportIndex ||
 		request.IndexImport == nil || request.IndexImport.Year != 2025 ||
 		!request.IndexImport.DryRun {
 		t.Fatalf("request = %+v", request)
