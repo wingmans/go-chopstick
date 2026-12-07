@@ -13,6 +13,7 @@ import (
 	"github.com/alecthomas/kong"
 
 	operator "wingman.com/chopstick/internal/operator"
+	"wingman.com/chopstick/internal/operator/internal/maintenance"
 	"wingman.com/chopstick/internal/platform/buildinfo"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 	"wingman.com/chopstick/internal/platform/envfile"
@@ -30,7 +31,7 @@ func Run(args []string) int {
 
 	defaults, err := commandDefaultsFromEnvironment()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, operator.ConfigurationError(err))
+		fmt.Fprintln(os.Stderr, maintenance.ConfigurationError(err))
 
 		return 1
 	}

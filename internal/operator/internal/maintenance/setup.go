@@ -12,6 +12,7 @@ import (
 
 	"github.com/nats-io/nats.go"
 
+	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/events"
 	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
 	news "wingman.com/chopstick/internal/edgar/news/store"
@@ -23,17 +24,17 @@ import (
 )
 
 // Setup provisions the application databases and JetStream resources.
-func Setup(ctx context.Context, config Config) error {
+func Setup(ctx context.Context, config appconfig.Config) error {
 	return setup(ctx, config, true)
 }
 
 // RepairInfrastructure provisions missing resources and preserves existing
 // JetStream consumers and their progress.
-func RepairInfrastructure(ctx context.Context, config Config) error {
+func RepairInfrastructure(ctx context.Context, config appconfig.Config) error {
 	return setup(ctx, config, false)
 }
 
-func setup(ctx context.Context, config Config, allowNewsReplay bool) error {
+func setup(ctx context.Context, config appconfig.Config, allowNewsReplay bool) error {
 	if err := config.Validate(); err != nil {
 		return ConfigurationError(err)
 	}
@@ -66,7 +67,7 @@ func setup(ctx context.Context, config Config, allowNewsReplay bool) error {
 	return CheckInfrastructure(ctx, config)
 }
 
-func initializeInfrastructure(ctx context.Context, config Config, allowNewsReplay bool) error {
+func initializeInfrastructure(ctx context.Context, config appconfig.Config, allowNewsReplay bool) error {
 	// Reset a stale news cursor before creating a replacement projection. If
 	// setup stops between the two operations, a subsequent setup can retry.
 	var missingNews bool
@@ -114,7 +115,7 @@ func initializeInfrastructure(ctx context.Context, config Config, allowNewsRepla
 }
 
 // CheckInfrastructure verifies the local dependencies required for startup.
-func CheckInfrastructure(ctx context.Context, config Config) error {
+func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 	if err := config.Validate(); err != nil {
 		return ConfigurationError(err)
 	}
@@ -175,7 +176,7 @@ func CheckInfrastructure(ctx context.Context, config Config) error {
 	return infrastructureError(config, problems, missingStorage, natsErr)
 }
 
-func infrastructureError(config Config, problems []string, needsSetup bool,
+func infrastructureError(config appconfig.Config, problems []string, needsSetup bool,
 	natsErr error,
 ) *xerr.PreflightError {
 	report := &xerr.PreflightError{
@@ -268,7 +269,7 @@ type database struct {
 	inspect    func(context.Context, string) error
 }
 
-func databases(config Config) []database {
+func databases(config appconfig.Config) []database {
 	return []database{
 		{"polling", config.PollingDB, opener(ingest.OpenFailureStore), ingest.InitializePolling, ingest.InspectPolling},
 		{"news", config.NewsDB, opener(news.OpenExisting), initializeNews, news.InspectSchema},
@@ -315,7 +316,7 @@ func NATSAddress(raw string) string {
 	return strings.Join(addresses, ", ")
 }
 
-func infrastructureFlags(config Config) string {
+func infrastructureFlags(config appconfig.Config) string {
 	var flags strings.Builder
 
 	if config.NATSURL != events.DefaultURL && config.NATSURL != strings.TrimSpace(os.Getenv("EDGAR_NATS_URL")) {
@@ -341,10 +342,10 @@ func infrastructureFlags(config Config) string {
 	return flags.String()
 }
 
-func doctorCommand(config Config) string {
+func doctorCommand(config appconfig.Config) string {
 	return "./bin/chop --verbose doctor" + infrastructureFlags(config)
 }
 
-func setupCommand(config Config) string {
+func setupCommand(config appconfig.Config) string {
 	return "./bin/chop setup" + infrastructureFlags(config)
 }

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/ingest"
 	"wingman.com/chopstick/internal/ingest/forex"
@@ -42,7 +43,7 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 	t.Setenv(outbound.GatewayPassEnv, "pass")
 	t.Setenv("EDGAR_NATS_URL", startTestJetStream(t))
 
-	config, err := ConfigFromEnvironment()
+	config, err := appconfig.FromEnvironment()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +139,7 @@ func TestMissingNewsWithConsumerProgressPointsToSetup(t *testing.T) {
 	t.Setenv("EDGAR_SET", "")
 	t.Setenv("EDGAR_NATS_URL", startTestJetStream(t))
 
-	config, err := ConfigFromEnvironment()
+	config, err := appconfig.FromEnvironment()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +204,7 @@ func setupViewerDatabases(t *testing.T) {
 	}
 }
 
-func verifyServicesRejectMissingDatabases(t *testing.T, cfg Config, logger *slog.Logger) {
+func verifyServicesRejectMissingDatabases(t *testing.T, cfg appconfig.Config, logger *slog.Logger) {
 	t.Helper()
 
 	webCfg := web.Defaults()

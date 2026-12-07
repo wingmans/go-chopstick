@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -292,25 +291,6 @@ func nextCoverageDate(previous string, observed map[string]struct{}) string {
 		date := day.Format(time.DateOnly)
 		if _, exists := observed[date]; exists || publicationDay(day) {
 			return date
-		}
-	}
-}
-
-// PrintCoverage writes the freshness summary for a single currency pair.
-func PrintCoverage(out io.Writer, config Config, coverage Coverage, verbose bool) {
-	latest := coverage.Latest
-	if latest == "" {
-		latest = "none"
-	}
-
-	fmt.Fprintf(out, "ECB forex (%s/%s):\n  Checked %s through %s\n  Latest through target %s\n",
-		config.Currency, config.CurrencyDenom, config.StartPeriod, config.EndPeriod, latest)
-	fmt.Fprintf(out, "  Observations in checked window %d\n  Possible missing dates in window %d\n",
-		coverage.Stored, len(coverage.Missing))
-
-	if verbose {
-		for _, date := range coverage.Missing {
-			fmt.Fprintf(out, "    %s\n", date)
 		}
 	}
 }

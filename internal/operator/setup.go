@@ -48,8 +48,3 @@ func SetupLocal(ctx context.Context, target, database, batchDir string) error {
 		return fmt.Errorf("unknown setup target %q", target)
 	}
 }
-
-// ConfigurationError formats a configuration blocker for the operator.
-func ConfigurationError(err error) error {
-	return maintenance.ConfigurationError(err)
-}

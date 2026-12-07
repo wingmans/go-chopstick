@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
+	pollingstore "wingman.com/chopstick/internal/ingest/edgar/polling/store"
 
 	_ "github.com/mattn/go-sqlite3"
 
@@ -193,7 +193,7 @@ func TestSECFetcherForbiddenPausesSharedRequestGate(t *testing.T) {
 }
 
 func TestPollingIngestionGoldenFeedPopulatesDatabase(t *testing.T) {
-	feed, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "golden",
+	feed, err := os.ReadFile(filepath.Join("..", "..", "..", "golden",
 		"sec-current.atom.xml"))
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +248,7 @@ func TestPollingIngestionGoldenFeedPopulatesDatabase(t *testing.T) {
 }
 
 func TestPollingIngestionGoldenFeedRecordsDeadLetter(t *testing.T) {
-	feed, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "golden",
+	feed, err := os.ReadFile(filepath.Join("..", "..", "..", "golden",
 		"sec-current-dead-letter.atom.xml"))
 	if err != nil {
 		t.Fatal(err)

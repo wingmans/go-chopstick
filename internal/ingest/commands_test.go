@@ -12,7 +12,7 @@ import (
 	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/sec"
 	"wingman.com/chopstick/internal/ingest/daemon"
-	"wingman.com/chopstick/internal/ingest/internal/edgar"
+	"wingman.com/chopstick/internal/ingest/edgar"
 )
 
 func TestAdminHandlerRejectsUnknownCommand(t *testing.T) {

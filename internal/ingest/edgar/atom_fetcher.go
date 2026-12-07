@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
+	pollingstore "wingman.com/chopstick/internal/ingest/edgar/polling/store"
 
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"

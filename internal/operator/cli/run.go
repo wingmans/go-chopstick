@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"
 	"wingman.com/chopstick/internal/ingest/daemon"
@@ -122,38 +121,6 @@ func webAddressFromEnvironment() string {
 	return "127.0.0.1:8083"
 }
 
-func (c *backfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	if strings.TrimSpace(c.Set) == "" {
-		return errors.New("--set is required")
-	}
-
-	if err := validatePipelineYear(c.FromYear); err != nil {
-		return err
-	}
-
-	return operator.Backfill(ctx, operator.BackfillConfig{
-		SetName: c.Set, FromYear: c.FromYear, NATSURL: c.NATSURL,
-	}, runtime.Logger)
-}
-
-func (c *rebuildEdgarCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	if !c.Confirm {
-		return errors.New("--confirm is required")
-	}
-
-	if strings.TrimSpace(c.Set) == "" {
-		return errors.New("--set is required")
-	}
-
-	if err := validatePipelineYear(c.FromYear); err != nil {
-		return err
-	}
-
-	return operator.Rebuild(ctx, operator.RebuildConfig{
-		SetName: c.Set, FromYear: c.FromYear, NATSURL: c.NATSURL,
-	}, runtime.Logger)
-}
-
 func validatePipelineYear(year int) error {
 	if year < sec.EarliestPipelineYear {
 		return fmt.Errorf("--from-year must be %d or later",
@@ -176,30 +143,6 @@ func (c *indexRefreshCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 		UserAgent:     environmentValue("EDGAR_USER_AGENT", defaultUserAgent),
 		RefreshLatest: c.Latest, Stitch: true,
 		BaseURL: environmentValue("EDGAR_BASE_URL", ""), Noop: c.Noop,
-	})
-}
-
-func (c *indexImportCLI) Run(ctx context.Context) error {
-	file := c.File
-	if file != "" {
-		absolute, err := filepath.Abs(file)
-		if err != nil {
-			return fmt.Errorf("resolve index file: %w", err)
-		}
-
-		file = absolute
-	}
-
-	return operator.SubmitIndexImport(ctx, operator.IndexImportConfig{
-		Address: c.CommandAddress, File: file, Latest: c.Latest,
-		Year: c.Year, FromYear: c.FromYear, ToYear: c.ToYear,
-		DryRun: c.DryRun,
-	})
-}
-
-func (c *indexStatusCLI) Run(ctx context.Context) error {
-	return operator.PrintIndexStatus(ctx, operator.IndexStatusConfig{
-		Address: c.CommandAddress,
 	})
 }
 
@@ -368,115 +311,4 @@ func (c *taxonomyLintCLI) Run(ctx context.Context) error {
 
 func (c *taxonomyCoverageCLI) Run(ctx context.Context) error {
 	return c.run(ctx, "coverage")
-}
-
-func (c *doctorCheckCLI) Run(ctx context.Context, runtime *commandRuntime, doctor *doctorCLI) error {
-	config, err := appconfig.ConfigForSet(doctor.Set)
-	if err != nil {
-		return operator.ConfigurationError(err)
-	}
-
-	doctor.applyInfrastructure(&config)
-
-	config.MasterPath = c.Master
-
-	return operator.Doctor(ctx, operator.DoctorConfig{
-		Config: config, Verbose: runtime.Verbose, Upstreams: c.Upstream,
-	})
-}
-
-func (c *doctorRepairCLI) Run(ctx context.Context, doctor *doctorCLI) error {
-	config, err := appconfig.ConfigForSet(doctor.Set)
-	doctor.applyInfrastructure(&config)
-
-	if err == nil {
-		err = config.Validate()
-	}
-
-	return operator.RunDoctorRepair(ctx, os.Stdout, config, doctor.Set != nil, c.DryRun, err)
-}
-
-func (c *setupCLI) Run(ctx context.Context) error {
-	var target string
-
-	switch {
-	case c.Register:
-		target = "register"
-	case c.Forex:
-		target = "forex"
-	case c.Market:
-		target = "market"
-	}
-
-	var database string
-
-	if c.Database != nil {
-		if !c.Market && !c.Forex {
-			return errors.New("--database requires --market or --forex")
-		}
-
-		database = *c.Database
-	}
-
-	if target != "" {
-		if err := operator.SetupLocal(ctx, target, database, c.BatchDir); err != nil {
-			return err
-		}
-
-		fmt.Printf("%s storage is ready.\n", target)
-
-		return nil
-	}
-
-	config, err := c.config()
-	if err != nil {
-		return err
-	}
-
-	if err := operator.Setup(ctx, config, c.BatchDir); err != nil {
-		return err
-	}
-
-	fmt.Println("Chopstick infrastructure is ready. Start chop-ingest, chop-process, and chop-web.")
-
-	return nil
-}
-
-func (options infrastructureOptions) config() (appconfig.Config, error) {
-	config, err := appconfig.FromEnvironment()
-	if err != nil {
-		return appconfig.Config{}, operator.ConfigurationError(err)
-	}
-
-	options.applyInfrastructure(&config)
-
-	return config, nil
-}
-
-func (options infrastructureOptions) applyInfrastructure(config *appconfig.Config) {
-	config.NATSURL = options.NATSURL
-	config.PollingDB = options.PollingDB
-	config.NewsDB = options.NewsDB
-	config.AnalysisDB = options.AnalysisDB
-	config.OwnershipDB = options.OwnershipDB
-	config.FilingsDirectory = options.FilingsDir
-	config.ParsedDirectory = options.ParsedDir
-}
-
-func (c *statusCLI) Run(ctx context.Context) error {
-	return operator.PrintStatus(ctx, operator.StatusConfig{
-		Address: c.CommandAddress,
-	})
-}
-
-func (c *failuresListCLI) Run(ctx context.Context) error {
-	return operator.PrintFailures(ctx, operator.FailureListConfig{
-		Address: c.CommandAddress, Stage: c.Stage, Limit: c.Limit,
-	})
-}
-
-func (c *failuresRetryCLI) Run(ctx context.Context) error {
-	return operator.RetryFailureStage(ctx, operator.FailureRetryConfig{
-		Address: c.CommandAddress, Stage: c.Stage,
-	})
 }

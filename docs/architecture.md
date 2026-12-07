@@ -10,11 +10,11 @@ stores the views served by web.
 The executables share one Go module. Nested `internal` directories let Go
 enforce each app's private implementation boundary.
 
-- `cmd/chop-ingest` wires `internal/ingest`. Its private EDGAR packages own
-  Atom, quarterly-index import, reconciliation, selection, submission
-  acquisition, and the polling store. Setup and processing access the
-  polling database through ingest's API. Yahoo, ECB, and constituent jobs
-  have their own packages under ingest, with private adapters and stores.
+- `cmd/chop-ingest` wires `internal/ingest`. The `edgar`, `forex`, `prices`,
+  and `constituents` packages sit alongside each other under `ingest`.
+  `internal/ingest/edgar` owns Atom, quarterly-index import, reconciliation,
+  selection, submission acquisition, and the polling store. Setup and
+  processing access the polling database through ingest's API.
 - `internal/ingest/daemon` defines the commands and JSON payloads used by
   `chop`, `chop-web`, and `chop-ingest`. `internal/platform/transport`
   handles the TCP exchange.
@@ -24,7 +24,10 @@ enforce each app's private implementation boundary.
 - `cmd/chop-web` starts `internal/web`, which configures and runs the HTTP
   server. The `site` package assembles its routes.
 - `cmd/chop` starts `internal/operator/cli`. The operator's private
-  maintenance package provisions stores and coordinates offline workflows.
+  maintenance package provisions stores, checks dependencies, and coordinates
+  EDGAR backfill and rebuild. The CLI renders diagnostic and daemon reports.
+  `internal/ingest/forex` selects pairs, resolves date windows, and runs sync
+  and reprocess, reporting each completed pair to the CLI.
 - `internal/edgar/events` owns the shared JetStream contract and bindings.
   The rest of `internal/edgar` contains the shared SEC client, parsers,
   models, and stores. `internal/platform` contains infrastructure support.

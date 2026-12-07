@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"
 	"wingman.com/chopstick/internal/ingest"
@@ -19,7 +20,7 @@ import (
 
 // Backfill downloads the historical index, publishes discoveries, and drains
 // the finite selection, download, and processing workload.
-func Backfill(ctx context.Context, config Config, logger *slog.Logger) error {
+func Backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger) error {
 	if err := CheckInfrastructure(ctx, config); err != nil {
 		return err
 	}
@@ -33,7 +34,7 @@ func Backfill(ctx context.Context, config Config, logger *slog.Logger) error {
 	return backfill(ctx, config, logger)
 }
 
-func backfill(ctx context.Context, config Config, logger *slog.Logger) error {
+func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger) error {
 	if err := config.Validate(); err != nil {
 		return err
 	}
@@ -150,7 +151,7 @@ func runBackfillStage(logger *slog.Logger, stage string, run func() error) error
 
 // Rebuild removes rebuildable EDGAR state, resets retained pipeline events,
 // and restores the requested historical scope from retained inputs and SEC.
-func Rebuild(ctx context.Context, config Config, logger *slog.Logger) error {
+func Rebuild(ctx context.Context, config appconfig.Config, logger *slog.Logger) error {
 	if err := config.Validate(); err != nil {
 		return err
 	}

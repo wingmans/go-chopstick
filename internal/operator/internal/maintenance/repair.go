@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/platform/sqlite"
 )
@@ -20,7 +21,7 @@ type InfrastructureRepair struct {
 }
 
 // PlanInfrastructureRepair inspects the resources setup would provision.
-func PlanInfrastructureRepair(ctx context.Context, config Config) InfrastructureRepair {
+func PlanInfrastructureRepair(ctx context.Context, config appconfig.Config) InfrastructureRepair {
 	var plan InfrastructureRepair
 
 	missingNews := false
@@ -54,7 +55,7 @@ func PlanInfrastructureRepair(ctx context.Context, config Config) Infrastructure
 	return plan
 }
 
-func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config Config, missingNews bool) {
+func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config appconfig.Config, missingNews bool) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 

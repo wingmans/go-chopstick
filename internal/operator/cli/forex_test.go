@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -96,65 +95,6 @@ func TestForexStatusListsStoredPairsAndDateRanges(t *testing.T) {
 	if !strings.Contains(report.String(), "    Observations in window 2\n      Missing 2026-11-23") ||
 		strings.Contains(report.String(), "GBP/EUR") {
 		t.Errorf("unexpected filtered details:\n%s", &report)
-	}
-}
-
-func TestForexSyncUsesLatestStoredRateAsDefaultStart(t *testing.T) {
-	t.Setenv("ECB_START_PERIOD", "")
-	t.Setenv("ECB_END_PERIOD", "")
-
-	path := filepath.Join(t.TempDir(), "forex.db")
-	if err := forex.Setup(t.Context(), path); err != nil {
-		t.Fatal(err)
-	}
-
-	db, err := sql.Open("sqlite3", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() { _ = db.Close() }()
-
-	if _, err := db.ExecContext(t.Context(), `INSERT INTO forex_rates VALUES
-		('USD', 'EUR', '2026-01-02', 1.1), ('GBP', 'EUR', '2026-11-23', 0.85)`); err != nil {
-		t.Fatal(err)
-	}
-
-	now := time.Date(2026, time.November, 24, 17, 0, 0, 0, time.UTC)
-
-	for _, test := range []struct{ name, currency, from, want string }{
-		{name: "resume after a long gap", currency: "USD", want: "2026-01-02"},
-		{name: "explicit backfill", currency: "USD", from: "2025-12-31", want: "2025-12-31"},
-		{name: "new pair starts with a month", currency: "BRL", want: "2026-10-24"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			var command forexSyncCLI
-
-			command.forexOptions = forexOptions{
-				Database: path, Currency: test.currency, CurrencyDenom: "EUR", From: test.from,
-			}
-
-			config, err := command.syncConfig(t.Context(), now)
-			if err != nil || config.StartPeriod != test.want || config.EndPeriod != "2026-11-24" {
-				t.Fatalf("sync config = %+v, error = %v, want %s through 2026-11-24", config, err, test.want)
-			}
-		})
-	}
-}
-
-func TestForexPairSelection(t *testing.T) {
-	available := []forex.Pair{{Currency: "BRL", Denomination: "EUR"}, {Currency: "USD", Denomination: "EUR"}}
-	if got := selectForexPairs(forex.Config{}, available); !slices.Equal(got, available) {
-		t.Fatalf("default pairs = %+v, want %+v", got, available)
-	}
-
-	if got := selectForexPairs(forex.Config{Currency: "BRL"}, available); !slices.Equal(got, available[:1]) {
-		t.Fatalf("filtered pairs = %+v, want BRL/EUR", got)
-	}
-
-	newPair := []forex.Pair{{Currency: "GBP", Denomination: "EUR"}}
-	if got := selectForexPairs(forex.Config{Currency: "GBP"}, available); !slices.Equal(got, newPair) {
-		t.Fatalf("new pair = %+v, want GBP/EUR", got)
 	}
 }
 

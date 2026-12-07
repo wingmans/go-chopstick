@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -89,5 +91,14 @@ func validConfig(t *testing.T) Config {
 		FormTypes:         []string{"10-K"},
 		FromYear:          sec.EarliestPipelineYear,
 		MaxAttempts:       5,
+	}
+}
+
+func TestConfigurationReportsMissingSet(t *testing.T) {
+	t.Setenv(appdata.EnvName, t.TempDir())
+	t.Setenv("EDGAR_SET", "missing")
+
+	if _, err := FromEnvironment(); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("resolve configuration: got %v, want missing set error", err)
 	}
 }

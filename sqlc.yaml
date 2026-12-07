@@ -27,12 +27,12 @@ sql:
           underlying_isin: UnderlyingISIN
   - name: polling
     engine: sqlite
-    schema: internal/ingest/internal/edgar/polling/store/sql/schema.sql
-    queries: internal/ingest/internal/edgar/polling/store/sql/queries.sql
+    schema: internal/ingest/edgar/polling/store/sql/schema.sql
+    queries: internal/ingest/edgar/polling/store/sql/queries.sql
     gen:
       go:
         package: dbgen
-        out: internal/ingest/internal/edgar/polling/store/dbgen
+        out: internal/ingest/edgar/polling/store/dbgen
         sql_package: database/sql
         emit_empty_slices: true
         emit_prepared_queries: true

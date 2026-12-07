@@ -1,4 +1,4 @@
-package operator
+package maintenance
 
 import (
 	"context"
@@ -11,7 +11,14 @@ import (
 	"wingman.com/chopstick/internal/platform/outbound"
 )
 
-func checkUpstreams(ctx context.Context, report *doctorReport, addresses []string, userAgent string) {
+// UpstreamProbe reports whether one configured URL was reachable.
+type UpstreamProbe struct {
+	OK     bool
+	Detail string
+}
+
+// ProbeUpstreams checks each configured URL and reports its result.
+func ProbeUpstreams(ctx context.Context, addresses []string, userAgent string, report func(UpstreamProbe)) {
 	if len(addresses) == 0 {
 		return
 	}
@@ -26,23 +33,21 @@ func checkUpstreams(ctx context.Context, report *doctorReport, addresses []strin
 	for _, address := range addresses {
 		target, err := url.Parse(address)
 		if err != nil || target.Scheme != "https" || target.Hostname() == "" || target.User != nil {
-			report.check("FAIL", "upstream", "provide an HTTPS URL without embedded credentials")
+			report(UpstreamProbe{Detail: "provide an HTTPS URL without embedded credentials"})
 
 			continue
 		}
 
-		probeUpstream(ctx, client, report, target, userAgent)
+		report(probeUpstream(ctx, client, target, userAgent))
 	}
 }
 
-func probeUpstream(ctx context.Context, client *http.Client, report *doctorReport, target *url.URL, userAgent string) {
+func probeUpstream(ctx context.Context, client *http.Client, target *url.URL, userAgent string) UpstreamProbe {
 	label := target.Host + target.EscapedPath()
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
-		report.check("FAIL", "upstream", label+": could not build request")
-
-		return
+		return UpstreamProbe{Detail: label + ": could not build request"}
 	}
 
 	request.Header.Set("User-Agent", userAgent)
@@ -53,17 +58,12 @@ func probeUpstream(ctx context.Context, client *http.Client, report *doctorRepor
 			err = requestErr.Err
 		}
 
-		report.check("FAIL", "upstream", fmt.Sprintf("%s: %v", label, err))
-
-		return
+		return UpstreamProbe{Detail: fmt.Sprintf("%s: %v", label, err)}
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	level := "OK"
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		level = "FAIL"
+	return UpstreamProbe{
+		OK:     response.StatusCode >= 200 && response.StatusCode < 300,
+		Detail: fmt.Sprintf("%s returned HTTP %d via the gateway", label, response.StatusCode),
 	}
-
-	report.check(level, "upstream", fmt.Sprintf("%s returned HTTP %d via the gateway", label,
-		response.StatusCode))
 }

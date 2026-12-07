@@ -16,8 +16,6 @@ import (
 	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
 	"wingman.com/chopstick/internal/edgar/ownership"
 	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/daemon"
-	"wingman.com/chopstick/internal/operator/internal/maintenance"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 	"wingman.com/chopstick/internal/platform/xerr"
@@ -68,77 +66,6 @@ func Artifacts(ctx context.Context, cfg ArtifactsConfig) error {
 		artifactsDir: cfg.ArtifactsDir, address: cfg.Address,
 		types: cfg.Types, filenames: cfg.Filenames, all: cfg.All,
 	})
-}
-
-// DoctorConfig contains paths and dependencies checked by Doctor.
-type DoctorConfig struct {
-	maintenance.Config
-
-	Verbose   bool
-	Upstreams []string
-}
-
-// Doctor validates local configuration and dependencies.
-func Doctor(ctx context.Context, cfg DoctorConfig) error {
-	return runDoctor(ctx, cfg)
-}
-
-// StatusConfig identifies the running application command endpoint.
-type StatusConfig struct {
-	Address string
-}
-
-// PrintStatus requests and renders live application status.
-func PrintStatus(ctx context.Context, cfg StatusConfig) error {
-	return runStatus(ctx, cfg)
-}
-
-// FailureListConfig selects unresolved pipeline failures to render.
-type FailureListConfig struct {
-	Address string
-	Stage   string
-	Limit   int
-}
-
-// PrintFailures requests and renders unresolved pipeline failures.
-func PrintFailures(ctx context.Context, cfg FailureListConfig) error {
-	if cfg.Limit <= 0 {
-		return errors.New("--limit must be positive")
-	}
-
-	if err := validateFailureStage(cfg.Stage, false); err != nil {
-		return err
-	}
-
-	return runListFailures(ctx, cfg)
-}
-
-// FailureRetryConfig selects one pipeline stage to requeue.
-type FailureRetryConfig struct {
-	Address string
-	Stage   string
-}
-
-// RetryFailureStage requeues unresolved failures for one stage.
-func RetryFailureStage(ctx context.Context, cfg FailureRetryConfig) error {
-	if err := validateFailureStage(cfg.Stage, true); err != nil {
-		return err
-	}
-
-	return runRetryFailures(ctx, cfg)
-}
-
-func validateFailureStage(stage string, required bool) error {
-	if required && stage == "" {
-		return errors.New("--stage is required")
-	}
-
-	if stage != "" && stage != "download" && stage != "process" &&
-		stage != "ownership" {
-		return errors.New("--stage must be download, process, or ownership")
-	}
-
-	return nil
 }
 
 // OwnershipConfig selects an ownership backfill or status operation.
@@ -370,63 +297,6 @@ func applyYears(filter *sec.IndexFilter, year string,
 
 	filter.FromYear = fromYear
 	filter.ToYear = toYear
-
-	return nil
-}
-
-// IndexImportConfig selects an index import handled by chop-ingest.
-type IndexImportConfig struct {
-	Address  string
-	File     string
-	Latest   bool
-	Year     int
-	FromYear int
-	ToYear   int
-	DryRun   bool
-}
-
-// SubmitIndexImport asks chop-ingest to ingest local quarterly indexes.
-func SubmitIndexImport(ctx context.Context, cfg IndexImportConfig) error {
-	response, err := daemon.Send(ctx, cfg.Address, daemon.Request{
-		Command: daemon.CommandImportIndex,
-		IndexImport: &daemon.IndexImportRequest{
-			File: cfg.File, Latest: cfg.Latest, Year: cfg.Year,
-			FromYear: cfg.FromYear, ToYear: cfg.ToYear, DryRun: cfg.DryRun,
-		},
-	})
-	if err != nil {
-		return err
-	}
-
-	if response.IndexImport == nil || !response.IndexImport.Accepted {
-		return errors.New("chop-ingest did not accept the index import")
-	}
-
-	fmt.Println("Index import accepted by chop-ingest.")
-	fmt.Println("Use 'chop status' to inspect pipeline progress.")
-
-	return nil
-}
-
-// IndexStatusConfig identifies the running application's command endpoint.
-type IndexStatusConfig struct {
-	Address string
-}
-
-// PrintIndexStatus prints local index inventory reported by chop-ingest.
-func PrintIndexStatus(ctx context.Context, cfg IndexStatusConfig) error {
-	response, err := daemon.Send(ctx, cfg.Address, daemon.Request{
-		Command: daemon.CommandIndexStatus,
-	})
-	if err != nil {
-		return err
-	}
-
-	if response.IndexStatus == nil {
-		return errors.New("chop-ingest returned an empty index status")
-	}
-
-	renderIndexStatus(*response.IndexStatus)
 
 	return nil
 }

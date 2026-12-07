@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
+	"wingman.com/chopstick/internal/ingest/edgar/polling/store"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 )
 

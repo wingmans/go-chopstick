@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling/store/dbgen"
+	"wingman.com/chopstick/internal/ingest/edgar/polling/store/dbgen"
 )
 
 type DeadLetter struct {

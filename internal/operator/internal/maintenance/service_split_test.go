@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/edgar/events"
 	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
 	news "wingman.com/chopstick/internal/edgar/news/store"
@@ -32,7 +33,7 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	t.Setenv("EDGAR_SET", "")
 	t.Setenv("EDGAR_NATS_URL", startTestJetStream(t))
 
-	cfg, err := ConfigFromEnvironment()
+	cfg, err := appconfig.FromEnvironment()
 	if err != nil {
 		t.Fatal(err)
 	}

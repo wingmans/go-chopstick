@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
-	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
+	"wingman.com/chopstick/internal/ingest/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/edgar/polling/store"
 
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/edgar/sec"

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sync"
 
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling/store/dbgen"
+	"wingman.com/chopstick/internal/ingest/edgar/polling/store/dbgen"
 	"wingman.com/chopstick/internal/platform/sqlite"
 )
 

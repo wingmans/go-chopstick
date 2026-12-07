@@ -10,14 +10,14 @@ import (
 	"time"
 
 	appconfig "wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/ingest/internal/edgar/polling"
-	pollingstore "wingman.com/chopstick/internal/ingest/internal/edgar/polling/store"
+	"wingman.com/chopstick/internal/ingest/edgar/polling"
+	pollingstore "wingman.com/chopstick/internal/ingest/edgar/polling/store"
 
 	"github.com/nats-io/nats.go"
 
 	"wingman.com/chopstick/internal/edgar/events"
 	"wingman.com/chopstick/internal/ingest/daemon"
-	"wingman.com/chopstick/internal/ingest/internal/edgar"
+	"wingman.com/chopstick/internal/ingest/edgar"
 )
 
 type adminHandler struct {

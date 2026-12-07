@@ -3,8 +3,6 @@ package operator
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -15,66 +13,9 @@ import (
 	ownershipimporter "wingman.com/chopstick/internal/edgar/ownership/importer"
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
 	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/daemon"
-	"wingman.com/chopstick/internal/operator/internal/maintenance"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/ctxlog"
 )
-
-// ErrEmptyStatus indicates that chop-ingest returned no status payload.
-var ErrEmptyStatus = errors.New("chop-ingest returned an empty status")
-
-// BackfillConfig selects a finite historical pipeline run.
-type BackfillConfig struct {
-	SetName  string
-	FromYear int
-	NATSURL  string
-}
-
-// RebuildConfig selects the retained inputs used to rebuild EDGAR state.
-type RebuildConfig struct {
-	SetName  string
-	FromYear int
-	NATSURL  string
-}
-
-// Backfill runs the finite historical pipeline.
-func Backfill(ctx context.Context, cfg BackfillConfig, logger *slog.Logger) error {
-	config, err := applicationConfig(cfg.SetName, cfg.FromYear, cfg.NATSURL)
-	if err != nil {
-		return err
-	}
-
-	return maintenance.Backfill(ctx, config, logger)
-}
-
-// Rebuild restores disposable EDGAR state from retained inputs.
-func Rebuild(ctx context.Context, cfg RebuildConfig, logger *slog.Logger) error {
-	config, err := applicationConfig(cfg.SetName, cfg.FromYear, cfg.NATSURL)
-	if err != nil {
-		return err
-	}
-
-	return maintenance.Rebuild(ctx, config, logger)
-}
-
-func applicationConfig(setName string, fromYear int,
-	natsURL string,
-) (maintenance.Config, error) {
-	config, err := maintenance.ConfigFromEnvironment()
-	if err != nil {
-		return maintenance.Config{}, err
-	}
-
-	config.NATSURL = natsURL
-	config.FromYear = fromYear
-
-	if err := config.LoadConstituentSet(setName); err != nil {
-		return maintenance.Config{}, err
-	}
-
-	return config, nil
-}
 
 // ParseConfig selects local filing submissions for parsing.
 type ParseConfig struct {
@@ -198,48 +139,6 @@ func ProcessFilings(
 	)
 
 	return err
-}
-
-// Status requests live application state from chop-ingest.
-func Status(ctx context.Context, address string) (daemon.Status, error) {
-	response, err := daemon.Send(ctx, address, daemon.Request{
-		Command: daemon.CommandStatus,
-	})
-	if err != nil {
-		return daemon.Status{}, err
-	}
-
-	if response.Status == nil {
-		return daemon.Status{}, ErrEmptyStatus
-	}
-
-	return *response.Status, nil
-}
-
-// ListFailures requests unresolved pipeline failures from chop-ingest.
-func ListFailures(
-	ctx context.Context,
-	address string,
-	stage string,
-	limit int,
-) ([]daemon.Failure, error) {
-	response, err := daemon.Send(ctx, address, daemon.Request{
-		Command: daemon.CommandListFailures,
-		Stage:   stage,
-		Limit:   limit,
-	})
-
-	return response.Failures, err
-}
-
-// RetryFailures asks chop-ingest to requeue unresolved failures.
-func RetryFailures(ctx context.Context, address, stage string) (int, error) {
-	response, err := daemon.Send(ctx, address, daemon.Request{
-		Command: daemon.CommandRetryFailures,
-		Stage:   stage,
-	})
-
-	return response.Retried, err
 }
 
 // ImportOwnership runs the finite ownership import workflow.

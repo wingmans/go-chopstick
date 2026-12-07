@@ -1,4 +1,4 @@
-package operator
+package cli
 
 import (
 	"context"
@@ -8,9 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 	"unicode/utf8"
 
+	appconfig "wingman.com/chopstick/internal/config"
 	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
 	"wingman.com/chopstick/internal/edgar/sec"
 	"wingman.com/chopstick/internal/operator/internal/maintenance"
@@ -19,20 +19,29 @@ import (
 	"wingman.com/chopstick/internal/platform/xerr"
 )
 
+func (c *doctorCheckCLI) Run(ctx context.Context, runtime *commandRuntime, doctor *doctorCLI) error {
+	config, err := appconfig.ConfigForSet(doctor.Set)
+	if err != nil {
+		return maintenance.ConfigurationError(err)
+	}
+
+	doctor.applyInfrastructure(&config)
+
+	config.MasterPath = c.Master
+
+	return runDoctor(ctx, config, runtime.Verbose, c.Upstream)
+}
+
 type doctorReport struct {
-	ok       int
 	warnings int
 	failures int
 }
 
-// doctorReport represents the results of running the "doctor" subcommand,
-// including counts of OK checks, warnings, and failures.
+// check prints a diagnostic and counts warnings and failures.
 func (r *doctorReport) check(level, component, message string) {
 	fmt.Printf("%-7s %-14s %s\n", "["+level+"]", component, message)
 
 	switch level {
-	case "OK":
-		r.ok++
 	case "WARN":
 		r.warnings++
 	case "FAIL":
@@ -40,30 +49,30 @@ func (r *doctorReport) check(level, component, message string) {
 	}
 }
 
-func runDoctor(ctx context.Context, cfg DoctorConfig) error {
+func runDoctor(ctx context.Context, cfg appconfig.Config, verbose bool, upstreams []string) error {
 	fmt.Println("Chop doctor")
 	fmt.Println()
 
 	report := doctorReport{}
 
-	if cfg.Verbose {
+	if verbose {
 		fmt.Println("Infrastructure")
 	}
 
-	infrastructureErr := maintenance.CheckInfrastructure(ctx, cfg.Config)
+	infrastructureErr := maintenance.CheckInfrastructure(ctx, cfg)
 	if infrastructureErr == nil {
 		report.check("OK", "infrastructure", "SQLite, NATS, and JetStream are ready")
 	} else {
 		report.check("FAIL", "infrastructure", "see errors and hints below")
 	}
 
-	if !cfg.Verbose {
+	if !verbose {
 		checkConstituentSet(&report, cfg.SetName)
 	}
 
 	if _, err := os.Stat(cfg.MasterPath); err == nil {
 		detail := cfg.MasterPath
-		if cfg.Verbose {
+		if verbose {
 			detail = "available"
 		}
 
@@ -80,9 +89,16 @@ func runDoctor(ctx context.Context, cfg DoctorConfig) error {
 		report.check("OK", "gateway", "health and credentials verified")
 	}
 
-	checkUpstreams(ctx, &report, cfg.Upstreams, cfg.UserAgent)
+	maintenance.ProbeUpstreams(ctx, upstreams, cfg.UserAgent, func(probe maintenance.UpstreamProbe) {
+		level := "OK"
+		if !probe.OK {
+			level = "FAIL"
+		}
 
-	if cfg.Verbose {
+		report.check(level, "upstream", probe.Detail)
+	})
+
+	if verbose {
 		printInfrastructureSettings(cfg)
 		printStorageUsage(os.Stdout, cfg)
 
@@ -119,14 +135,14 @@ func checkConstituentSet(report *doctorReport, name string) {
 	report.check("OK", "constituent set", name)
 }
 
-func printInfrastructureSettings(cfg DoctorConfig) {
+func printInfrastructureSettings(cfg appconfig.Config) {
 	fmt.Println()
 	fmt.Printf("  NATS              %s\n", maintenance.NATSAddress(cfg.NATSURL))
 	fmt.Printf("  web URL           %s (served by chop-web)\n", httpURL(cfg.HTTPAddress))
 	fmt.Printf("  log level         %s\n", environmentValue("LOGLEVEL", "info"))
 }
 
-func printFunctionalSettings(cfg DoctorConfig) {
+func printFunctionalSettings(cfg appconfig.Config) {
 	baseURL := cfg.BaseURL
 	if baseURL == "" {
 		baseURL = sec.DefaultBaseURL
@@ -139,7 +155,7 @@ func printFunctionalSettings(cfg DoctorConfig) {
 	fmt.Printf("  SEC user agent    %s\n", cfg.UserAgent)
 }
 
-func printStorageUsage(output io.Writer, cfg DoctorConfig) {
+func printStorageUsage(output io.Writer, cfg appconfig.Config) {
 	type storagePath struct{ label, path string }
 
 	entries := []storagePath{
@@ -237,41 +253,6 @@ func formatBytes(bytes int64) string {
 		"KMGTPE"[exponent])
 }
 
-func runStatus(ctx context.Context, cfg StatusConfig) error {
-	status, err := Status(ctx, cfg.Address)
-	if err != nil {
-		return err
-	}
-
-	fmt.Println("Chop status")
-	fmt.Println()
-	fmt.Printf("  %-22s%s\n", "started", status.StartedAt.Format(time.RFC3339))
-	fmt.Printf("  %-22s%s\n", "web URL", httpURL(status.HTTPAddress))
-	fmt.Printf("  %-22s%d\n", "accessions", status.Pipeline.Accessions)
-	fmt.Printf("  %-22s%d\n", "outbox pending", status.Pipeline.OutboxPending)
-	fmt.Printf("  %-22s%d\n", "outbox published", status.Pipeline.OutboxPublished)
-	fmt.Printf("  %-22s%d\n", "failures", status.Pipeline.Failures)
-	fmt.Printf("  %-22s%d\n", "stream messages", status.StreamMessages)
-	fmt.Printf("  %-22s%d\n", "stream bytes", status.StreamBytes)
-
-	if status.IndexImport != nil {
-		fmt.Printf("  %-22s%s (%s)\n", "index import",
-			status.IndexImport.State, status.IndexImport.Phase)
-		fmt.Printf("  %-22sfiles=%d examined=%d queued=%d duplicates=%d\n",
-			"import progress",
-			status.IndexImport.Files, status.IndexImport.Examined,
-			status.IndexImport.Queued, status.IndexImport.Duplicates)
-	}
-
-	for _, consumer := range status.Consumers {
-		fmt.Printf("  %-22sremaining=%d pending=%d in_flight=%d\n",
-			consumer.Name, consumer.Pending+uint64(max(consumer.InFlight, 0)),
-			consumer.Pending, consumer.InFlight)
-	}
-
-	return nil
-}
-
 func httpURL(address string) string {
 	if strings.HasPrefix(address, "http://") ||
 		strings.HasPrefix(address, "https://") {
@@ -279,39 +260,4 @@ func httpURL(address string) string {
 	}
 
 	return "http://" + address
-}
-
-// runListFailures retrieves unresolved work failures through chop-ingest.
-func runListFailures(ctx context.Context, cfg FailureListConfig) error {
-	rows, err := ListFailures(ctx, cfg.Address, cfg.Stage, cfg.Limit)
-	if err != nil {
-		return err
-	}
-
-	if len(rows) == 0 {
-		fmt.Println("No unresolved pipeline failures.")
-
-		return nil
-	}
-
-	fmt.Printf("%-10s %-22s %-8s %-19s %s\n", "STAGE", "ACCESSION", "ATTEMPTS", "LAST FAILURE", "ERROR")
-
-	for _, row := range rows {
-		fmt.Printf("%-10s %-22s %-8d %-19s %s\n", row.Stage,
-			row.AccessionNumber, row.Attempts,
-			row.LastFailedAt.Format(time.RFC3339), row.LastError)
-	}
-
-	return nil
-}
-
-func runRetryFailures(ctx context.Context, cfg FailureRetryConfig) error {
-	count, err := RetryFailures(ctx, cfg.Address, cfg.Stage)
-	if err != nil {
-		return err
-	}
-
-	fmt.Printf("Requeued %d %s failure(s)\n", count, cfg.Stage)
-
-	return nil
 }

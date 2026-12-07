@@ -1,20 +1,33 @@
-package operator
+package cli
 
 import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
+	appconfig "wingman.com/chopstick/internal/config"
 	"wingman.com/chopstick/internal/operator/internal/maintenance"
 	"wingman.com/chopstick/internal/platform/appdata"
 	"wingman.com/chopstick/internal/platform/xerr"
 )
 
-// RunDoctorRepair previews or creates missing infrastructure after reporting the
+func (c *doctorRepairCLI) Run(ctx context.Context, doctor *doctorCLI) error {
+	config, err := appconfig.ConfigForSet(doctor.Set)
+	doctor.applyInfrastructure(&config)
+
+	if err == nil {
+		err = config.Validate()
+	}
+
+	return runDoctorRepair(ctx, os.Stdout, config, doctor.Set != nil, c.DryRun, err)
+}
+
+// runDoctorRepair previews or creates missing infrastructure after reporting the
 // resolved settings.
-func RunDoctorRepair(ctx context.Context, output io.Writer, config maintenance.Config, setOverride, dryRun bool, settingsErr error) error {
+func runDoctorRepair(ctx context.Context, output io.Writer, config appconfig.Config, setOverride, dryRun bool, settingsErr error) error {
 	plan := maintenance.PlanInfrastructureRepair(ctx, config)
 
 	fmt.Fprintln(output, "Infrastructure")
@@ -69,7 +82,7 @@ func RunDoctorRepair(ctx context.Context, output io.Writer, config maintenance.C
 	return nil
 }
 
-func writeRepairSettings(output io.Writer, config maintenance.Config, setOverride bool, settingsErr error) {
+func writeRepairSettings(output io.Writer, config appconfig.Config, setOverride bool, settingsErr error) {
 	fmt.Fprintln(output, "\nSettings")
 
 	source := "default"
