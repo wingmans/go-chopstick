@@ -3,9 +3,9 @@ package store
 import (
 	_ "embed"
 
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/sqlite"
-	"wingman.com/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 const schemaVersion = 2

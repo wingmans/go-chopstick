@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/envfile"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/envfile"
 )
 
 // CheckGateway verifies gateway configuration, HTTP health, and authentication

@@ -7,14 +7,14 @@ import (
 	"log/slog"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/events"
 
 	"github.com/nats-io/nats.go"
 
-	"wingman.com/chopstick/internal/constituents"
-	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
-	"wingman.com/chopstick/internal/edgar/ownership"
-	"wingman.com/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/constituents"
+	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
+	"wingmans/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 // SelectionConfig defines the intentionally small automatic processing scope.

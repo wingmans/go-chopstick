@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"wingman.com/chopstick/internal/platform/sqlite"
-	"wingman.com/chopstick/internal/register/dbgen"
+	"wingmans/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/register/dbgen"
 )
 
 type BatchStatus struct {

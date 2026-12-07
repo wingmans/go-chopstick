@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/ingest/edgar/polling/store"
-	"wingman.com/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/ingest/edgar/polling/store"
+	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 // PublishPending publishes every pending row and marks it only after PubAck.

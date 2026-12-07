@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wingman.com/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/daemon"
 )
 
 func TestSubmitIndexImportSendsTypedRequest(t *testing.T) {

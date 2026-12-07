@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
 )
 
 func TestCSVBatchStoreRoundTrip(t *testing.T) {

@@ -14,8 +14,8 @@ import (
 
 	"github.com/mattn/go-sqlite3"
 
-	"wingman.com/chopstick/internal/platform/ctxlog"
-	"wingman.com/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 // ErrUninitialized identifies a SQLite file without a feature schema.

@@ -7,9 +7,9 @@ import (
 	"log/slog"
 	"time"
 
-	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
-	sourceyahoo "wingman.com/chopstick/internal/ingest/prices/internal/yahoo"
-	"wingman.com/chopstick/internal/platform/ctxlog"
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
+	sourceyahoo "wingmans/chopstick/internal/ingest/prices/internal/yahoo"
+	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 const (

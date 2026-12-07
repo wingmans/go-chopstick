@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/forex/internal/ecb"
-	"wingman.com/chopstick/internal/ingest/forex/internal/store"
-	"wingman.com/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/ingest/forex/internal/ecb"
+	"wingmans/chopstick/internal/ingest/forex/internal/store"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 // RetainedPairs lists the pairs in the ECB cache, including after a database reset.

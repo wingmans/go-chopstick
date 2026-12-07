@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	"wingman.com/chopstick/internal/edgar/parser"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 const (

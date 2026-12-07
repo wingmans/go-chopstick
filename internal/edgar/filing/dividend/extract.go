@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 const datePattern = `(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}`

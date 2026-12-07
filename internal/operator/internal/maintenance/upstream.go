@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"time"
 
-	"wingman.com/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/outbound"
 )
 
 // UpstreamProbe reports whether one configured URL was reachable.

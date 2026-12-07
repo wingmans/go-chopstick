@@ -6,11 +6,11 @@ import (
 	"os"
 	"strings"
 
-	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/outbound"
-	"wingman.com/chopstick/internal/platform/sqlite"
-	"wingman.com/chopstick/internal/platform/xerr"
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 // Setup creates local market storage without contacting NATS or Yahoo.

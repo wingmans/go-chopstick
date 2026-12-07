@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/ingest/edgar/polling/store/dbgen"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/ingest/edgar/polling/store/dbgen"
 )
 
 type DeadLetter struct {

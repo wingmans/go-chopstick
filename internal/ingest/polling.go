@@ -4,7 +4,7 @@ import (
 	"context"
 	"io"
 
-	pollingstore "wingman.com/chopstick/internal/ingest/edgar/polling/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 // FailureStore is the processing worker's view of the polling database.

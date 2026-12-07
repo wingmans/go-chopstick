@@ -10,13 +10,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	appconfig "wingman.com/chopstick/internal/config"
-	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/operator/internal/maintenance"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/outbound"
-	"wingman.com/chopstick/internal/platform/xerr"
+	appconfig "wingmans/chopstick/internal/config"
+	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/operator/internal/maintenance"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 func (c *doctorCheckCLI) Run(ctx context.Context, runtime *commandRuntime, doctor *doctorCLI) error {

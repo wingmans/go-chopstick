@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/forex"
-	"wingman.com/chopstick/internal/platform/ctxlog"
-	"wingman.com/chopstick/internal/platform/outbound"
-	"wingman.com/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/ingest/forex"
+	"wingmans/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 type forexCLI struct {

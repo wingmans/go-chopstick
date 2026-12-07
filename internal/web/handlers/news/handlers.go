@@ -8,11 +8,11 @@ import (
 	"net/http"
 	"strings"
 
-	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
-	newsstore "wingman.com/chopstick/internal/edgar/news/store"
-	"wingman.com/chopstick/internal/web/response"
-	"wingman.com/chopstick/internal/web/templates/base"
-	newspages "wingman.com/chopstick/internal/web/templates/pages/news"
+	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
+	newsstore "wingmans/chopstick/internal/edgar/news/store"
+	"wingmans/chopstick/internal/web/response"
+	"wingmans/chopstick/internal/web/templates/base"
+	newspages "wingmans/chopstick/internal/web/templates/pages/news"
 )
 
 // DownloadRequester submits one explicit filing acquisition request.

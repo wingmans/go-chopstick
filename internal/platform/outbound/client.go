@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/envfile"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/envfile"
 )
 
 const (

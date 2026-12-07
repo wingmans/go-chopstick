@@ -11,14 +11,14 @@ import (
 	"strconv"
 	"strings"
 
-	"wingman.com/chopstick/internal/constituents"
-	"wingman.com/chopstick/internal/edgar/events"
-	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
-	"wingman.com/chopstick/internal/edgar/ownership"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/ctxlog"
-	"wingman.com/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/edgar/events"
+	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
+	"wingmans/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 // ArtifactsConfig identifies one filing and an artifact operation.

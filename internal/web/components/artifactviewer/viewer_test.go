@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/artifacts"
+	"wingmans/chopstick/internal/edgar/artifacts"
 )
 
 func TestViewerServesBundleAndAssets(t *testing.T) {

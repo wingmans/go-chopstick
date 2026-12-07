@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"wingman.com/chopstick/internal/operator/cli"
+	"wingmans/chopstick/internal/operator/cli"
 )
 
 func main() {

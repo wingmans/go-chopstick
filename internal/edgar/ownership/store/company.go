@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"wingman.com/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/constituents"
 )
 
 // CompanyOwnership contains the bounded beneficial and insider ownership

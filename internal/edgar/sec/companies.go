@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"wingman.com/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/constituents"
 )
 
 const DefaultCompanyTickersURL = "https://www.sec.gov/files/company_tickers.json"

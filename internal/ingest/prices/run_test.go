@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
-	sourceyahoo "wingman.com/chopstick/internal/ingest/prices/internal/yahoo"
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
+	sourceyahoo "wingmans/chopstick/internal/ingest/prices/internal/yahoo"
 )
 
 func TestDefaultTargetDateUsesNewYorkWallClock(t *testing.T) {

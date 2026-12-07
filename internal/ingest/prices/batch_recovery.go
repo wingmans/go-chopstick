@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
 )
 
 // batchRecovery contains observations reconstructed from retained batches.

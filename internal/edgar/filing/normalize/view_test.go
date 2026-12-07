@@ -3,8 +3,8 @@ package normalize
 import (
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/filing"
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 const testUSGAAPNamespace = "http://fasb.org/us-gaap/2024-01-31"

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/prices"
-	"wingman.com/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 func TestIngestStatusReadsLocalCoverage(t *testing.T) {

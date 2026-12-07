@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 func TestClassifyErrorIdentifiesNATSPublishTimeout(t *testing.T) {

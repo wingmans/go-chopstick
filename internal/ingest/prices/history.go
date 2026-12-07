@@ -3,7 +3,7 @@ package prices
 import (
 	"context"
 
-	"wingman.com/chopstick/internal/ingest/prices/internal/store"
+	"wingmans/chopstick/internal/ingest/prices/internal/store"
 )
 
 // Security identifies one provider symbol and its current SEC issuer.

@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"os"
 
-	"wingman.com/chopstick/internal/edgar/ownership"
-	ownershipimporter "wingman.com/chopstick/internal/edgar/ownership/importer"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/edgar/ownership"
+	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 type ownershipCommandConfig struct {

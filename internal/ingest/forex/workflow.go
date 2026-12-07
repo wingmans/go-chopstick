@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/forex/internal/store"
-	"wingman.com/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/ingest/forex/internal/store"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 // SeriesStatus combines the full downloaded history and a coverage window.

@@ -1,8 +1,8 @@
 package edgar
 
 import (
-	"wingman.com/chopstick/internal/edgar/ownership"
-	"wingman.com/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 // AutomaticOwnershipFormTypes returns the issuer-scoped ownership forms that

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/register"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/register"
 )
 
 type registerCLI struct {

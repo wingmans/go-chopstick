@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 func TestAddsBarDetailsToExistingMarketDatabase(t *testing.T) {

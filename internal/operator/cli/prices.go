@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/prices"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 type pricesCLI struct {

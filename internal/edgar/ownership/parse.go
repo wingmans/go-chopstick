@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 var ErrUnsupported = errors.New("ownership form parser is not implemented")

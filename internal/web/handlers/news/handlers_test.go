@@ -10,9 +10,9 @@ import (
 
 	uitest "github.com/wingmans/htmx-linter"
 
-	newsstore "wingman.com/chopstick/internal/edgar/news/store"
-	"wingman.com/chopstick/internal/web/templates/base"
-	newspages "wingman.com/chopstick/internal/web/templates/pages/news"
+	newsstore "wingmans/chopstick/internal/edgar/news/store"
+	"wingmans/chopstick/internal/web/templates/base"
+	newspages "wingmans/chopstick/internal/web/templates/pages/news"
 )
 
 const testAccession = "0001193125-26-027207"

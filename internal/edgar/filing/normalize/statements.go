@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/filing"
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 type statementAccumulator struct {

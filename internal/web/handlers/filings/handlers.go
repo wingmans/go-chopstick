@@ -7,13 +7,13 @@ import (
 	"os"
 	"strings"
 
-	"wingman.com/chopstick/internal/constituents"
-	filingview "wingman.com/chopstick/internal/edgar/filing"
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	"wingman.com/chopstick/internal/edgar/parser"
-	"wingman.com/chopstick/internal/web/response"
-	"wingman.com/chopstick/internal/web/templates/base"
-	filingpages "wingman.com/chopstick/internal/web/templates/pages/filings"
+	"wingmans/chopstick/internal/constituents"
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/web/response"
+	"wingmans/chopstick/internal/web/templates/base"
+	filingpages "wingmans/chopstick/internal/web/templates/pages/filings"
 )
 
 type handler struct {

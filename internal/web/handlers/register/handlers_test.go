@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"wingman.com/chopstick/internal/register"
+	"wingmans/chopstick/internal/register"
 )
 
 func TestSecuritiesRegisterRoute(t *testing.T) {

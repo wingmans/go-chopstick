@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 const (

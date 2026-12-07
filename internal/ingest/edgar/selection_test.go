@@ -3,7 +3,7 @@ package edgar
 import (
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/events"
 )
 
 func TestSelectionDecision(t *testing.T) {

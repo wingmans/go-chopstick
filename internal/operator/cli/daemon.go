@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/daemon"
 )
 
 func (c *statusCLI) Run(ctx context.Context) error {

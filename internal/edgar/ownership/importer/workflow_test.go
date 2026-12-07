@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
-	"wingman.com/chopstick/internal/edgar/sec"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 type rejectingTransport struct {

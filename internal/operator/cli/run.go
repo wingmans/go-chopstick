@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/daemon"
-	"wingman.com/chopstick/internal/ingest/prices"
-	operator "wingman.com/chopstick/internal/operator"
-	"wingman.com/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/prices"
+	operator "wingmans/chopstick/internal/operator"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 const defaultUserAgent = "wingman paul@wingmen.io"

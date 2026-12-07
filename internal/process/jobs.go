@@ -4,9 +4,9 @@ import (
 	"context"
 	"log/slog"
 
-	"wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/process/internal/edgar"
+	"wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/process/internal/edgar"
 )
 
 // DrainExtraction processes the retained financial filings queued for backfill.

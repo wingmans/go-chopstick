@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/ingest/edgar"
+	"wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/ingest/edgar"
 )
 
 // IndexedFiling is a filing matched by the local index coverage check.

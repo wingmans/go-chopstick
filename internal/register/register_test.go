@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"wingman.com/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 const (

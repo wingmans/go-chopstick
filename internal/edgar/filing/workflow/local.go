@@ -6,8 +6,8 @@ import (
 	"io"
 	"os"
 
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 // ProcessLocalSubmissions never downloads; individual failures do not stop a batch.

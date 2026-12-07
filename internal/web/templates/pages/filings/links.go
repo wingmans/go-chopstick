@@ -5,7 +5,7 @@ import (
 	"strconv"
 
 	templpkg "github.com/a-h/templ"
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 func filingCompany(filers []parser.SubmissionFiler) string {

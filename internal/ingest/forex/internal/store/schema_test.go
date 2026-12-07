@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 func TestUnversionedForexRequiresTheKnownRateTable(t *testing.T) {

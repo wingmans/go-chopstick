@@ -16,8 +16,8 @@ import (
 
 	"golang.org/x/net/html/charset"
 
-	"wingman.com/chopstick/internal/platform/ctxlog"
-	"wingman.com/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/platform/outbound"
 )
 
 // Atom Feed XML Schema Mapping.

@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"wingman.com/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/constituents"
 )
 
 const DefaultURL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"

@@ -5,9 +5,9 @@ import (
 	"io"
 	"sort"
 
-	"wingman.com/chopstick/internal/ingest/prices"
-	"wingman.com/chopstick/internal/web/components/chart"
-	chartpages "wingman.com/chopstick/internal/web/templates/pages/charts"
+	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/web/components/chart"
+	chartpages "wingmans/chopstick/internal/web/templates/pages/charts"
 )
 
 func (d plotLoader) comparePrices(

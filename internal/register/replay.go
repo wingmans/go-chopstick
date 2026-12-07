@@ -8,7 +8,7 @@ import (
 	"io"
 	"time"
 
-	"wingman.com/chopstick/internal/register/dbgen"
+	"wingmans/chopstick/internal/register/dbgen"
 )
 
 func (r Register) Import(ctx context.Context, path string, output io.Writer) error {

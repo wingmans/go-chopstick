@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"wingman.com/chopstick/internal/constituents"
-	"wingman.com/chopstick/internal/edgar/ownership"
-	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/edgar/ownership"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
 func TestOwnershipViewerUsesSelectedCompanySet(t *testing.T) {

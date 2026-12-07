@@ -7,10 +7,10 @@ import (
 
 	"github.com/nats-io/nats.go"
 
-	"wingman.com/chopstick/internal/edgar/events"
-	ownershipimporter "wingman.com/chopstick/internal/edgar/ownership/importer"
-	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
-	"wingman.com/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/edgar/events"
+	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 // RunOwnership consumes acquisition outcomes and applies them from local files.

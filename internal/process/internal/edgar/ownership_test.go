@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/events"
 
-	ownershipimporter "wingman.com/chopstick/internal/edgar/ownership/importer"
-	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
-	"wingman.com/chopstick/internal/edgar/sec"
+	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 func TestProcessOwnershipEventUsesConfiguredCache(t *testing.T) {

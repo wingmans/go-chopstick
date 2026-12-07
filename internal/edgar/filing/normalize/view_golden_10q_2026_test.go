@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/filing"
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 func TestGolden10Q2026ParsedCorpus(t *testing.T) {

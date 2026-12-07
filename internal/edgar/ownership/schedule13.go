@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 func parseSchedule13(ctx context.Context, path string,

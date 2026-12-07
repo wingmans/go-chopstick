@@ -8,12 +8,12 @@ import (
 	"log/slog"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/events"
 
 	"github.com/nats-io/nats.go"
 
-	news "wingman.com/chopstick/internal/edgar/news/store"
-	"wingman.com/chopstick/internal/edgar/sec"
+	news "wingmans/chopstick/internal/edgar/news/store"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 // RunNewsProjection consumes selection events and updates the news database.

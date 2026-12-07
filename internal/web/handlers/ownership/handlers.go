@@ -5,13 +5,13 @@ import (
 	"net/http"
 	"strings"
 
-	"wingman.com/chopstick/internal/constituents"
-	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
-	"wingman.com/chopstick/internal/web/response"
-	"wingman.com/chopstick/internal/web/templates/base"
+	"wingmans/chopstick/internal/constituents"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/web/response"
+	"wingmans/chopstick/internal/web/templates/base"
 
-	"wingman.com/chopstick/internal/edgar/ownership"
-	ownershippages "wingman.com/chopstick/internal/web/templates/pages/ownership"
+	"wingmans/chopstick/internal/edgar/ownership"
+	ownershippages "wingmans/chopstick/internal/web/templates/pages/ownership"
 )
 
 type handler struct {

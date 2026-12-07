@@ -9,13 +9,13 @@ import (
 	"path/filepath"
 	"time"
 
-	appconfig "wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/outbound"
-	"wingman.com/chopstick/internal/process"
+	appconfig "wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/process"
 )
 
 // Backfill downloads the historical index, publishes discoveries, and drains

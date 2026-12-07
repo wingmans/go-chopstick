@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/events"
-	pollingstore "wingman.com/chopstick/internal/ingest/edgar/polling/store"
+	"wingmans/chopstick/internal/edgar/events"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 type recordingPublisher struct {

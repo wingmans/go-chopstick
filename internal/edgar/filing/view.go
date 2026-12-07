@@ -1,7 +1,7 @@
 // Package filing defines the persisted, normalized filing read model.
 package filing
 
-import "wingman.com/chopstick/internal/edgar/parser"
+import "wingmans/chopstick/internal/edgar/parser"
 
 const SchemaVersion = 1
 

@@ -1,7 +1,7 @@
 package ownership
 
 import (
-	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
 type DirectoryView struct {

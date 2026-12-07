@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"wingman.com/chopstick/internal/ingest/forex"
-	"wingman.com/chopstick/internal/ingest/prices"
-	"wingman.com/chopstick/internal/web/components/chart"
+	"wingmans/chopstick/internal/ingest/forex"
+	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/web/components/chart"
 )
 
 func chartMarketFixture(t *testing.T) string {

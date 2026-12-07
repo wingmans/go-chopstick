@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	appconfig "wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/daemon"
-	"wingman.com/chopstick/internal/ingest/edgar"
+	appconfig "wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/edgar"
 )
 
 func TestAdminHandlerRejectsUnknownCommand(t *testing.T) {

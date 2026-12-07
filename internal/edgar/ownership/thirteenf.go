@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 func parse13F(ctx context.Context, path string, documents []parser.SubmissionDocument, filing *Filing) error {

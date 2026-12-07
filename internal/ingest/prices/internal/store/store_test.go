@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 func TestRegisterSecuritiesUpdatesIssuerMetadata(t *testing.T) {

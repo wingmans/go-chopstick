@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
-	"wingman.com/chopstick/internal/ingest/forex/internal/store/dbgen"
-	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/ingest/forex/internal/store/dbgen"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 // Store holds the database and prepared forex queries for one command.

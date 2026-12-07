@@ -11,9 +11,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"wingman.com/chopstick/internal/platform/buildinfo"
-	"wingman.com/chopstick/internal/platform/ctxlog"
-	"wingman.com/chopstick/internal/platform/envfile"
+	"wingmans/chopstick/internal/platform/buildinfo"
+	"wingmans/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/platform/envfile"
 )
 
 type Runner func(context.Context, *slog.Logger) error

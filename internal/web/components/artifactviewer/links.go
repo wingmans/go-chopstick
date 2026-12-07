@@ -1,6 +1,6 @@
 package artifactviewer
 
-import "wingman.com/chopstick/internal/constituents"
+import "wingmans/chopstick/internal/constituents"
 
 // Route is the site path for viewing a retained filing bundle.
 const Route = "/viewer/"

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"wingman.com/chopstick/internal/web/components/artifactviewer"
+	"wingmans/chopstick/internal/web/components/artifactviewer"
 )
 
 // artifactViewer extracts one retained compound filing into its disposable

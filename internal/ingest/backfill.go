@@ -4,11 +4,11 @@ import (
 	"context"
 	"log/slog"
 
-	"wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/edgar"
-	pollingstore "wingman.com/chopstick/internal/ingest/edgar/polling/store"
+	"wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest/edgar"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 // Backfill provides the ingest stages of an offline EDGAR backfill.

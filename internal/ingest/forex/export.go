@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/forex/internal/ecb"
+	"wingmans/chopstick/internal/ingest/forex/internal/ecb"
 )
 
 // RequestTimeout is the timeout used for requests to the ECB.

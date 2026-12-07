@@ -3,7 +3,7 @@ package normalize
 import (
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 // unitMap creates a mapping from unit IDs to their normalized string representations.

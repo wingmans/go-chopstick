@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 const SchemaVersion = 1

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/daemon"
 )
 
 func renderIndexStatus(status daemon.IndexStatusResponse) {

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 const (

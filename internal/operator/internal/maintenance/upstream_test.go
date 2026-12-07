@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/outbound"
 )
 
 func TestUpstreamProbeReportsHTTPStatusThroughGateway(t *testing.T) {

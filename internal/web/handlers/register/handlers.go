@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"strings"
 
-	"wingman.com/chopstick/internal/platform/sqlite"
-	"wingman.com/chopstick/internal/register"
-	"wingman.com/chopstick/internal/web/response"
-	"wingman.com/chopstick/internal/web/templates/base"
-	registerpages "wingman.com/chopstick/internal/web/templates/pages/register"
+	"wingmans/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/register"
+	"wingmans/chopstick/internal/web/response"
+	"wingmans/chopstick/internal/web/templates/base"
+	registerpages "wingmans/chopstick/internal/web/templates/pages/register"
 )
 
 type registerPage struct {

@@ -13,13 +13,13 @@ import (
 
 	uitest "github.com/wingmans/htmx-linter"
 
-	"wingman.com/chopstick/internal/constituents"
-	filingview "wingman.com/chopstick/internal/edgar/filing"
-	dividendview "wingman.com/chopstick/internal/edgar/filing/dividend"
-	filingnormalize "wingman.com/chopstick/internal/edgar/filing/normalize"
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	"wingman.com/chopstick/internal/edgar/parser"
-	"wingman.com/chopstick/internal/web/site"
+	"wingmans/chopstick/internal/constituents"
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
+	filingnormalize "wingmans/chopstick/internal/edgar/filing/normalize"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/web/site"
 )
 
 func initializeAnalysis(t *testing.T, root string) {

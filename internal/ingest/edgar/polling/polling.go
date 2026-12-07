@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/ingest/edgar/polling/store"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 // RecordDiscoveries normalizes new discoveries before storing them in the outbox.

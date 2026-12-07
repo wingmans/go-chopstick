@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"wingman.com/chopstick/internal/constituents"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/membership/internal/wikipedia"
-	"wingman.com/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest/membership/internal/wikipedia"
+	"wingmans/chopstick/internal/platform/outbound"
 )
 
 // DefaultWikipediaURL is the current S&P 500 constituent source.

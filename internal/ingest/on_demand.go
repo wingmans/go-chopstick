@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/events"
-	news "wingman.com/chopstick/internal/edgar/news/store"
+	"wingmans/chopstick/internal/edgar/events"
+	news "wingmans/chopstick/internal/edgar/news/store"
 )
 
 func (h *adminHandler) requestDownload(ctx context.Context, accession string) error {

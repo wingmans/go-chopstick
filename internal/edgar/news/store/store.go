@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 
-	"wingman.com/chopstick/internal/edgar/news/store/dbgen"
-	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/edgar/news/store/dbgen"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 const maxSQLiteInteger = uint64(1<<63 - 1)

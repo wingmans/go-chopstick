@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	filingview "wingman.com/chopstick/internal/edgar/filing"
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	filingpages "wingman.com/chopstick/internal/web/templates/pages/filings"
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	filingpages "wingmans/chopstick/internal/web/templates/pages/filings"
 )
 
 // dashboardData prepares the data needed to render the dashboard page based on the current request.

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/ownership"
-	"wingman.com/chopstick/internal/edgar/ownership/store/dbgen"
-	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/edgar/ownership/store/dbgen"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 const institutionalPositionBatchSize = 50

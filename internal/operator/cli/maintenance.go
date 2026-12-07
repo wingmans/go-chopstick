@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	appconfig "wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/operator"
-	"wingman.com/chopstick/internal/operator/internal/maintenance"
+	appconfig "wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/operator"
+	"wingmans/chopstick/internal/operator/internal/maintenance"
 )
 
 func (c *backfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {

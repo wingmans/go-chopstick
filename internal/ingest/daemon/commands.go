@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"wingman.com/chopstick/internal/platform/transport"
+	"wingmans/chopstick/internal/platform/transport"
 )
 
 const (

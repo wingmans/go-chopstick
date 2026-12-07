@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	filingview "wingman.com/chopstick/internal/edgar/filing"
-	"wingman.com/chopstick/internal/edgar/parser"
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 // metricPresence checks which metrics are present in the filing view and which are missing according to the taxonomy.

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	newsstore "wingman.com/chopstick/internal/edgar/news/store"
-	"wingman.com/chopstick/internal/web/components/chart"
-	"wingman.com/chopstick/internal/web/templates/base"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	newsstore "wingmans/chopstick/internal/edgar/news/store"
+	"wingmans/chopstick/internal/web/components/chart"
+	"wingmans/chopstick/internal/web/templates/base"
 )
 
 func newEmptyTestServer(t *testing.T) *Server {

@@ -3,7 +3,7 @@ package quality
 import (
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/filing"
 )
 
 func TestCheckIdentitiesReportsFailure(t *testing.T) {

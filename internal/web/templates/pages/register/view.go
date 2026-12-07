@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"wingman.com/chopstick/internal/register"
-	"wingman.com/chopstick/internal/web/templates/base"
+	"wingmans/chopstick/internal/register"
+	"wingmans/chopstick/internal/web/templates/base"
 )
 
 type View struct {

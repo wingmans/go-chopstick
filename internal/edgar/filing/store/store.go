@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	filingview "wingman.com/chopstick/internal/edgar/filing"
-	dividendview "wingman.com/chopstick/internal/edgar/filing/dividend"
-	"wingman.com/chopstick/internal/edgar/filing/store/dbgen"
-	"wingman.com/chopstick/internal/platform/sqlite"
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
+	"wingmans/chopstick/internal/edgar/filing/store/dbgen"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 // Store is the SQLite-backed read model for normalized filing data.

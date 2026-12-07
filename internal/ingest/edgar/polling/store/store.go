@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"sync"
 
-	"wingman.com/chopstick/internal/ingest/edgar/polling/store/dbgen"
-	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/ingest/edgar/polling/store/dbgen"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 // Store owns the polling SQLite database and its prepared queries.

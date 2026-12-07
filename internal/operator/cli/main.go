@@ -12,13 +12,13 @@ import (
 
 	"github.com/alecthomas/kong"
 
-	operator "wingman.com/chopstick/internal/operator"
-	"wingman.com/chopstick/internal/operator/internal/maintenance"
-	"wingman.com/chopstick/internal/platform/buildinfo"
-	"wingman.com/chopstick/internal/platform/ctxlog"
-	"wingman.com/chopstick/internal/platform/envfile"
-	"wingman.com/chopstick/internal/platform/outbound"
-	"wingman.com/chopstick/internal/platform/xerr"
+	operator "wingmans/chopstick/internal/operator"
+	"wingmans/chopstick/internal/operator/internal/maintenance"
+	"wingmans/chopstick/internal/platform/buildinfo"
+	"wingmans/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/platform/envfile"
+	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 // Run executes the operator CLI and returns its exit code.

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 )
 
 func processingConfig(t *testing.T) ProcessingConfig {

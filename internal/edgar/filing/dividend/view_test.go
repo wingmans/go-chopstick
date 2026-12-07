@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 func TestRebuildExtractsAnnouncementAndEvidence(t *testing.T) {

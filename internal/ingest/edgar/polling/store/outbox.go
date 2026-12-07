@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	"wingman.com/chopstick/internal/ingest/edgar/polling/store/dbgen"
+	"wingmans/chopstick/internal/ingest/edgar/polling/store/dbgen"
 )
 
 // OutboxMessage is a discovery queued for delivery.

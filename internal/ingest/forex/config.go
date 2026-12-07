@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/forex/internal/ecb"
+	"wingmans/chopstick/internal/ingest/forex/internal/ecb"
 )
 
 // Config describes an exchange rate series, period, and export format.

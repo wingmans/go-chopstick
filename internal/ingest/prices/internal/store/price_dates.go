@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	"wingman.com/chopstick/internal/ingest/prices/internal/store/dbgen"
+	"wingmans/chopstick/internal/ingest/prices/internal/store/dbgen"
 )
 
 // PriceDates describes actual stored observations for a provider symbol.

@@ -7,11 +7,11 @@ import (
 	"os"
 	"path/filepath"
 
-	filingview "wingman.com/chopstick/internal/edgar/filing"
-	dividendview "wingman.com/chopstick/internal/edgar/filing/dividend"
-	filingnormalize "wingman.com/chopstick/internal/edgar/filing/normalize"
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	"wingman.com/chopstick/internal/edgar/parser"
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
+	filingnormalize "wingmans/chopstick/internal/edgar/filing/normalize"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 func persistSubmission(ctx context.Context, source string, cfg ProcessingConfig,

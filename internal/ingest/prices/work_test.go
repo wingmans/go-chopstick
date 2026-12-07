@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
 )
 
 func TestWorkLifecycle(t *testing.T) {

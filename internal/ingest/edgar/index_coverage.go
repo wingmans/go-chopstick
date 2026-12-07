@@ -10,9 +10,9 @@ import (
 	"slices"
 	"time"
 
-	appconfig "wingman.com/chopstick/internal/config"
+	appconfig "wingmans/chopstick/internal/config"
 
-	"wingman.com/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 // IndexCoverage reports raw filing availability for the current quarter.

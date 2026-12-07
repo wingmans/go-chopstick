@@ -7,10 +7,10 @@ import (
 	"slices"
 	"testing"
 
-	filingforms "wingman.com/chopstick/internal/edgar/filing/forms"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/ingest/daemon"
-	"wingman.com/chopstick/internal/platform/appdata"
+	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 func TestConfigFromEnvironment(t *testing.T) {

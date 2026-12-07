@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/forex"
+	"wingmans/chopstick/internal/ingest/forex"
 )
 
 func TestForexExportKeepsLegacyOptionsAndDefaults(t *testing.T) {

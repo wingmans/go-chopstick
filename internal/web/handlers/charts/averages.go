@@ -5,10 +5,10 @@ import (
 	"slices"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/prices"
-	"wingman.com/chopstick/internal/web/components/chart"
-	"wingman.com/chopstick/internal/web/templates/base"
-	chartpages "wingman.com/chopstick/internal/web/templates/pages/charts"
+	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/web/components/chart"
+	"wingmans/chopstick/internal/web/templates/base"
+	chartpages "wingmans/chopstick/internal/web/templates/pages/charts"
 )
 
 func configureAverages(

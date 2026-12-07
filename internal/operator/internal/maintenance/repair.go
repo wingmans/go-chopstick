@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
-	appconfig "wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/platform/sqlite"
+	appconfig "wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 // InfrastructureRepair describes safe creations and issues requiring manual

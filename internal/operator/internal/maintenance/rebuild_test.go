@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wingman.com/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 func TestResetDerivedStatePreservesRetainedInputs(t *testing.T) {

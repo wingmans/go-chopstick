@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	. "wingman.com/chopstick/internal/edgar/sec"
+	. "wingmans/chopstick/internal/edgar/sec"
 )
 
 func workflowConfig(t *testing.T) (FilingDownloadConfig, ProcessingConfig) {

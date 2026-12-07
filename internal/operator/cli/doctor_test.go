@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	appconfig "wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/platform/appdata"
+	appconfig "wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 func TestPathSizeAndFormatBytes(t *testing.T) {

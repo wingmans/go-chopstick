@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"wingman.com/chopstick/internal/web/response"
-	"wingman.com/chopstick/internal/web/templates/base"
-	statuspages "wingman.com/chopstick/internal/web/templates/pages/status"
+	"wingmans/chopstick/internal/web/response"
+	"wingmans/chopstick/internal/web/templates/base"
+	statuspages "wingmans/chopstick/internal/web/templates/pages/status"
 )
 
 // Register mounts the operational status page.

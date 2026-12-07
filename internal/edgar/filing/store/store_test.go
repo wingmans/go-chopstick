@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	filingview "wingman.com/chopstick/internal/edgar/filing"
-	dividendview "wingman.com/chopstick/internal/edgar/filing/dividend"
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
 )
 
 func testStore(t *testing.T) *Store {

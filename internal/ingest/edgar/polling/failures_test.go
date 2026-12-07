@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	pollingstore "wingman.com/chopstick/internal/ingest/edgar/polling/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 func TestWorkFailureLifecycle(t *testing.T) {

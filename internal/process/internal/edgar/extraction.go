@@ -4,12 +4,12 @@ import (
 	"context"
 	"log/slog"
 
-	"wingman.com/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/events"
 
 	"github.com/nats-io/nats.go"
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	"wingman.com/chopstick/internal/edgar/filing/workflow"
-	"wingman.com/chopstick/internal/edgar/sec"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	"wingmans/chopstick/internal/edgar/filing/workflow"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 // RunExtraction parses acquired submissions and stores normalized results.

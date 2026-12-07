@@ -3,7 +3,7 @@ package normalize
 import (
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/filing"
 )
 
 func TestDeriveMissingLiabilitiesUsesSameContextAndUnit(t *testing.T) {

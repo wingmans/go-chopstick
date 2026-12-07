@@ -7,9 +7,9 @@ import (
 	"sort"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/filing"
-	"wingman.com/chopstick/internal/edgar/filing/quality"
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/filing/quality"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 // Build constructs the persisted filing read model from parsed source data.

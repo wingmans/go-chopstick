@@ -6,11 +6,11 @@ import (
 	"log/slog"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/events"
 
 	"github.com/nats-io/nats.go"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/platform/outbound"
 )
 
 const submissionTimeout = 30 * time.Second

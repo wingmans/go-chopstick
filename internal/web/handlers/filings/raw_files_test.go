@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 func TestRawFilesLoadsFilingAndSourcePath(t *testing.T) {

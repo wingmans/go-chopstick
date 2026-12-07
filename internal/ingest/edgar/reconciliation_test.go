@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 func TestDiscoveryScopeSeparatesFinancialAndOwnershipForms(t *testing.T) {

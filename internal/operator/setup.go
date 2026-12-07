@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	"wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/ingest/forex"
-	"wingman.com/chopstick/internal/ingest/prices"
-	"wingman.com/chopstick/internal/operator/internal/maintenance"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/register"
+	"wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/ingest/forex"
+	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/operator/internal/maintenance"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/register"
 )
 
 // Setup provisions the application databases and JetStream resources.

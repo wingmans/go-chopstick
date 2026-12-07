@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 const (

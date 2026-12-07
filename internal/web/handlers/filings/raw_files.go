@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 type rawFiles struct {

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"wingman.com/chopstick/internal/ingest/prices/internal/store/dbgen"
+	"wingmans/chopstick/internal/ingest/prices/internal/store/dbgen"
 )
 
 // DailyPrice contains the closing prices stored for one trading date.

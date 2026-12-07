@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	appconfig "wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/operator/internal/maintenance"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/xerr"
+	appconfig "wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/operator/internal/maintenance"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 func (c *doctorRepairCLI) Run(ctx context.Context, doctor *doctorCLI) error {

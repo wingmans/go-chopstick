@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
 )
 
 // pendingWork reads the current state and schedules incomplete work in priority order.

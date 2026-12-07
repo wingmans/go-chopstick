@@ -17,8 +17,8 @@ import (
 	"sort"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/artifacts"
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/artifacts"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 const viewerAssets = "/viewer-assets/"

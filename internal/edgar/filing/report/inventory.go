@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"wingman.com/chopstick/internal/constituents"
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	"wingman.com/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/constituents"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 // inspectFiling inspects a single filing and returns its status and metrics.

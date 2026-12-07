@@ -6,10 +6,10 @@ import (
 	"net/url"
 	"strings"
 
-	"wingman.com/chopstick/internal/web/components/chart"
-	"wingman.com/chopstick/internal/web/response"
-	"wingman.com/chopstick/internal/web/templates/base"
-	chartpages "wingman.com/chopstick/internal/web/templates/pages/charts"
+	"wingmans/chopstick/internal/web/components/chart"
+	"wingmans/chopstick/internal/web/response"
+	"wingmans/chopstick/internal/web/templates/base"
+	chartpages "wingmans/chopstick/internal/web/templates/pages/charts"
 )
 
 type chartPage struct {

@@ -8,13 +8,13 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"wingman.com/chopstick/internal/constituents"
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	newsstore "wingman.com/chopstick/internal/edgar/news/store"
-	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
-	"wingman.com/chopstick/internal/platform/sqlite"
-	"wingman.com/chopstick/internal/platform/xerr"
-	"wingman.com/chopstick/internal/web/handlers/news"
+	"wingmans/chopstick/internal/constituents"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	newsstore "wingmans/chopstick/internal/edgar/news/store"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/web/handlers/news"
 )
 
 // Config selects the read models and company set served by the site.

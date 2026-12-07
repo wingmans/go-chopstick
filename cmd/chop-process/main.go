@@ -7,9 +7,9 @@ import (
 	"log/slog"
 	"os"
 
-	"wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/platform/servicecli"
-	"wingman.com/chopstick/internal/process"
+	"wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/platform/servicecli"
+	"wingmans/chopstick/internal/process"
 )
 
 func main() {

@@ -9,9 +9,9 @@ import (
 	"net/http"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/forex/internal/ecb"
-	"wingman.com/chopstick/internal/ingest/forex/internal/store"
-	"wingman.com/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/ingest/forex/internal/ecb"
+	"wingmans/chopstick/internal/ingest/forex/internal/store"
+	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 // Pair identifies a currency and its denomination.

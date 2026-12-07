@@ -18,7 +18,7 @@ import (
 	"reflect"
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 const (

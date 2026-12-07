@@ -4,9 +4,9 @@ import (
 	"sort"
 	"time"
 
-	filingview "wingman.com/chopstick/internal/edgar/filing"
-	dividendview "wingman.com/chopstick/internal/edgar/filing/dividend"
-	"wingman.com/chopstick/internal/edgar/parser"
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
 type FilingSummary struct {

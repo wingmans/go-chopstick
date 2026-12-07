@@ -5,9 +5,9 @@ import (
 	"slices"
 	"time"
 
-	pricestore "wingman.com/chopstick/internal/ingest/prices/internal/store"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/sqlite"
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 // Freshness reports the stored Yahoo observations for the selected manifest.

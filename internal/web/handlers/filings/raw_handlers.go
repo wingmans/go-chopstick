@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
-	"wingman.com/chopstick/internal/edgar/parser"
-	"wingman.com/chopstick/internal/web/components/artifactviewer"
-	"wingman.com/chopstick/internal/web/response"
-	filingpages "wingman.com/chopstick/internal/web/templates/pages/filings"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/web/components/artifactviewer"
+	"wingmans/chopstick/internal/web/response"
+	filingpages "wingmans/chopstick/internal/web/templates/pages/filings"
 )
 
 type rawHandler struct {

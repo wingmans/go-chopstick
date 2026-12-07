@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	appconfig "wingman.com/chopstick/internal/config"
-	"wingman.com/chopstick/internal/ingest/edgar/polling"
-	pollingstore "wingman.com/chopstick/internal/ingest/edgar/polling/store"
+	appconfig "wingmans/chopstick/internal/config"
+	"wingmans/chopstick/internal/ingest/edgar/polling"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 
-	"wingman.com/chopstick/internal/edgar/events"
-	"wingman.com/chopstick/internal/edgar/sec"
-	"wingman.com/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 const reconciliationProgressEvery = 5 * time.Second

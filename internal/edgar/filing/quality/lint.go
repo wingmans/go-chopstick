@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/filing"
 )
 
 type LintTerm struct {

@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	newsstore "wingman.com/chopstick/internal/edgar/news/store"
-	"wingman.com/chopstick/internal/ingest/daemon"
-	"wingman.com/chopstick/internal/ingest/forex"
-	"wingman.com/chopstick/internal/ingest/prices"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/register"
-	"wingman.com/chopstick/internal/web/site"
+	newsstore "wingmans/chopstick/internal/edgar/news/store"
+	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/forex"
+	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/register"
+	"wingmans/chopstick/internal/web/site"
 )
 
 // Config contains the web listener, read models, and ingest command endpoint.

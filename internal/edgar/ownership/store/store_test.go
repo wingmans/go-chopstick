@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wingman.com/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/edgar/ownership"
 )
 
 func TestStoreBatchesInstitutionalPositions(t *testing.T) {

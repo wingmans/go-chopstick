@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/edgar/polling/store/dbgen"
+	"wingmans/chopstick/internal/ingest/edgar/polling/store/dbgen"
 )
 
 // WorkFailure is the current failure state for one pipeline item.

@@ -3,10 +3,10 @@ package forex
 import (
 	"context"
 
-	"wingman.com/chopstick/internal/ingest/forex/internal/store"
-	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/sqlite"
-	"wingman.com/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/ingest/forex/internal/store"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 // Setup initializes the forex database without contacting ECB.

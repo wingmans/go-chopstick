@@ -14,11 +14,11 @@ import (
 
 	"github.com/a-h/templ"
 
-	"wingman.com/chopstick/internal/ingest/forex"
-	"wingman.com/chopstick/internal/ingest/prices"
-	"wingman.com/chopstick/internal/platform/sqlite"
-	"wingman.com/chopstick/internal/web/components/chart"
-	chartpages "wingman.com/chopstick/internal/web/templates/pages/charts"
+	"wingmans/chopstick/internal/ingest/forex"
+	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/platform/sqlite"
+	"wingmans/chopstick/internal/web/components/chart"
+	chartpages "wingmans/chopstick/internal/web/templates/pages/charts"
 )
 
 type plotLoader struct {

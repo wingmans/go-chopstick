@@ -6,14 +6,14 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"wingman.com/chopstick/internal/constituents"
-	"wingman.com/chopstick/internal/web/components/chart"
-	"wingman.com/chopstick/internal/web/handlers/charts"
-	"wingman.com/chopstick/internal/web/handlers/filings"
-	"wingman.com/chopstick/internal/web/handlers/news"
-	"wingman.com/chopstick/internal/web/handlers/ownership"
-	"wingman.com/chopstick/internal/web/handlers/register"
-	"wingman.com/chopstick/internal/web/handlers/status"
+	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/web/components/chart"
+	"wingmans/chopstick/internal/web/handlers/charts"
+	"wingmans/chopstick/internal/web/handlers/filings"
+	"wingmans/chopstick/internal/web/handlers/news"
+	"wingmans/chopstick/internal/web/handlers/ownership"
+	"wingmans/chopstick/internal/web/handlers/register"
+	"wingmans/chopstick/internal/web/handlers/status"
 )
 
 //go:embed static

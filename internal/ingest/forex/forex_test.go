@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/forex/internal/store"
+	"wingmans/chopstick/internal/ingest/forex/internal/store"
 )
 
 func TestSyncRetriesMissingDatesAndSkipsCompleteRange(t *testing.T) {

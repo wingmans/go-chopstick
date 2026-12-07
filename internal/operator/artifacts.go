@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"wingman.com/chopstick/internal/edgar/artifacts"
-	"wingman.com/chopstick/internal/edgar/parser"
-	"wingman.com/chopstick/internal/web/components/artifactviewer"
+	"wingmans/chopstick/internal/edgar/artifacts"
+	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/web/components/artifactviewer"
 )
 
 type artifactCommandConfig struct {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/mattn/go-sqlite3"
 
-	"wingman.com/chopstick/internal/register/dbgen"
+	"wingmans/chopstick/internal/register/dbgen"
 )
 
 func applyBatch(ctx context.Context, queries *dbgen.Queries, data batch, progress func()) error {

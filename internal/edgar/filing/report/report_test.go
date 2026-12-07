@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	filingview "wingman.com/chopstick/internal/edgar/filing"
-	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
-	"wingman.com/chopstick/internal/edgar/parser"
-	"wingman.com/chopstick/internal/edgar/sec"
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/sec"
 )
 
 func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
