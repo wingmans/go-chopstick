@@ -18,14 +18,28 @@ enforce each app's private implementation boundary.
 - `cmd/chop-process` wires `internal/process` for financial extraction,
   ownership processing, and news projection. The workers are private to
   processing. The operator runs backfill through the ingest and process APIs.
-- `cmd/chop-web` starts `internal/web`. The private site package contains
-  handlers, templates, SQLite readers, and the viewer. Web exposes an
-  artifact handler for `chop artifacts serve`.
+- `cmd/chop-web` starts `internal/web`, which configures and runs the HTTP
+  server. The `site` package assembles its routes.
 - `cmd/chop` starts `internal/operator/cli`. The operator's private
   maintenance package provisions stores and coordinates offline workflows.
 - `internal/edgar/events` owns the shared JetStream contract and bindings.
   The rest of `internal/edgar` contains the shared SEC client, parsers,
   models, and stores. `internal/platform` contains infrastructure support.
+
+The web directories are siblings under `internal/web`.
+
+```text
+internal/web/
+├── webserver.go   HTTP lifecycle and News handler setup
+├── site/          Router, analysis and ownership stores, shared assets
+├── handlers/      HTTP handlers grouped by feature
+├── templates/     Shared shell, feature pages, and partials
+├── components/    Chart and artifact viewers with their own assets
+└── response/      HTML, JSON, and HTMX response helpers
+```
+
+The filing inspector and `chop artifacts serve` both use the artifact viewer
+component.
 
 ## EDGAR handoff
 

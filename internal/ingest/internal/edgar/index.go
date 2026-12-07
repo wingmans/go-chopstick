@@ -1,4 +1,5 @@
-// Package ingest discovers filings from concrete external sources.
+// Package edgar implements EDGAR discovery, selection, and financial and
+// ownership filing acquisition for the ingest service.
 package edgar
 
 import (

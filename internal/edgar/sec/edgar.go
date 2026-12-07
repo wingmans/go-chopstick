@@ -1,4 +1,5 @@
-// Package edgar downloads the SEC EDGAR quarterly filing indexes.
+// Package sec reads SEC EDGAR feeds and company data and manages downloads
+// and local copies of filing indexes and submissions.
 package sec
 
 import (

@@ -1,4 +1,5 @@
-// Package news maintains the disposable read model used by the news page.
+// Package store persists the disposable SQLite news projection built from
+// EDGAR filing selection events.
 package store
 
 import (

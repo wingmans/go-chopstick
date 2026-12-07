@@ -1,5 +1,5 @@
-// Package pipeline owns durable event delivery and the serial application
-// steps driven by those events.
+// Package events defines EDGAR pipeline events and manages JetStream
+// provisioning, publication, and consumption.
 package events
 
 import (

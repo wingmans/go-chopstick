@@ -1,4 +1,5 @@
-// Package filingstore persists the normalized filing read models.
+// Package store persists normalized financial filing views and company
+// dividend views in SQLite.
 package store
 
 import (
