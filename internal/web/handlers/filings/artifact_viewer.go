@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"wingman.com/chopstick/internal/edgar/artifacts"
 	"wingman.com/chopstick/internal/web/components/artifactviewer"
 )
 
@@ -65,23 +64,10 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 
 	s.artifactMu.Lock()
 
-	var exists bool
-
-	exists, err = artifacts.HasManifest(destination)
-	if err == nil && !exists {
-		_, err = artifacts.Extract(r.Context(), filing, source, destination,
-			artifacts.Selection{All: true})
-	}
+	handler, err := artifactviewer.Open(r.Context(), destination, filing.Metadata.CIK,
+		filing.Metadata.Accession, filing, source)
 	s.artifactMu.Unlock()
 
-	if err != nil {
-		writeError(w, r, s.logger, err)
-
-		return
-	}
-
-	handler, err := artifactviewer.Viewer(destination, filing.Metadata.CIK,
-		filing.Metadata.Accession)
 	if err != nil {
 		writeError(w, r, s.logger, err)
 

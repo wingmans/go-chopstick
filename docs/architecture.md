@@ -22,7 +22,8 @@ enforce each app's private implementation boundary.
   ownership processing, and news projection. The workers are private to
   processing. The operator runs backfill through the ingest and process APIs.
 - `cmd/chop-web` starts `internal/web`, which configures and runs the HTTP
-  server. The `site` package assembles its routes.
+  server. The `site` package assembles its routes and owns the read-only
+  analysis, news, and ownership stores.
 - `cmd/chop` starts `internal/operator/cli`. The operator's private
   maintenance package provisions stores, checks dependencies, and coordinates
   EDGAR backfill and rebuild. The CLI renders diagnostic and daemon reports.
@@ -36,16 +37,19 @@ The web directories are siblings under `internal/web`.
 
 ```text
 internal/web/
-├── webserver.go   HTTP lifecycle and News handler setup
-├── site/          Router, analysis and ownership stores, shared assets
+├── webserver.go   HTTP lifecycle and startup checks
+├── site/          Router, read-only stores, shared assets
 ├── handlers/      HTTP handlers grouped by feature
 ├── templates/     Shared shell, feature pages, and partials
 ├── components/    Chart and artifact viewers with their own assets
 └── response/      HTML, JSON, and HTMX response helpers
 ```
 
-The filing inspector and `chop artifacts serve` both use the artifact viewer
-component.
+The filing inspector and `chop artifacts serve` both open bundles through the
+artifact viewer component. The dashboard reads filing summaries from SQLite,
+and company history reads the issuer's annual filing payloads. The Charts page
+loads the chart's own stylesheet and script. HTMX swaps the plot panel within
+that page.
 
 ## EDGAR handoff
 

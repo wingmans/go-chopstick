@@ -125,9 +125,20 @@ FROM filing_views
 WHERE cik = sqlc.arg(cik)
   AND accession = sqlc.arg(accession);
 
--- name: ListFilingViewPayloads :many
+-- name: ListAnnualFilingViewPayloads :many
 SELECT payload
 FROM filing_views
+WHERE cik = sqlc.arg(cik)
+  AND form_type IN ('10-K', '10-K/A')
+ORDER BY filing_date DESC, accession DESC;
+
+-- name: ListFilingSummaries :many
+SELECT cik, accession, form_type, filing_date, report_date, company, status, facts
+FROM filing_views
+WHERE (CAST(sqlc.arg(ciks_json) AS TEXT) = '[]'
+       OR cik IN (SELECT value FROM json_each(sqlc.arg(ciks_json))))
+  AND (CAST(sqlc.arg(form_type) AS TEXT) = '' OR form_type = sqlc.arg(form_type) COLLATE NOCASE)
+  AND substr(filing_date, 1, length(CAST(sqlc.arg(date_prefix) AS TEXT))) = sqlc.arg(date_prefix)
 ORDER BY filing_date DESC, accession DESC;
 
 -- name: DividendViewPayload :one

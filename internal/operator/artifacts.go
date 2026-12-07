@@ -111,7 +111,7 @@ func validateViewerAddress(address string) error {
 func serveArtifacts(ctx context.Context, cfg artifactCommandConfig,
 	destination string,
 ) error {
-	handler, err := artifactviewer.Viewer(destination, cfg.cik, cfg.accession)
+	handler, err := artifactviewer.Open(ctx, destination, cfg.cik, cfg.accession, nil, "")
 	if err != nil {
 		return err
 	}

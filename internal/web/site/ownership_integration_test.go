@@ -61,7 +61,7 @@ func TestOwnershipViewerUsesSelectedCompanySet(t *testing.T) {
 	server := openFixtureServer(t, Config{
 		DataDir: root, ParsedDir: filepath.Join(root, "parsed"),
 		OwnershipDB: ownershipPath, SetDir: setDir, SetName: "test",
-	}, nil)
+	})
 
 	directory := requestServer(t, server, "/ownership?q=acme")
 	requireResponse(t, directory, "Acme Corporation")

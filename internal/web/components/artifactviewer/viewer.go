@@ -2,6 +2,7 @@
 package artifactviewer
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"strings"
 
 	"wingman.com/chopstick/internal/edgar/artifacts"
+	"wingman.com/chopstick/internal/edgar/parser"
 )
 
 const viewerAssets = "/viewer-assets/"
@@ -42,8 +44,35 @@ type viewerDocument struct {
 	Image       bool
 }
 
-// Viewer returns a local HTTP handler for one generated artifact bundle.
-func Viewer(directory, cik, accession string) (http.Handler, error) {
+// Open serves an artifact bundle, building it from the filing when provided
+// and the bundle is missing.
+func Open(ctx context.Context, directory, cik, accession string, filing *parser.ParsedFiling, source string) (http.Handler, error) {
+	if filing == nil {
+		return openBundle(directory, cik, accession)
+	}
+
+	exists, err := artifacts.HasManifest(directory)
+	if err != nil {
+		return nil, err
+	}
+
+	if exists {
+		return openBundle(directory, cik, accession)
+	}
+
+	if _, err := artifacts.Extract(ctx, filing, source, directory, artifacts.Selection{All: true}); err != nil {
+		// A concurrent request can publish the bundle while extraction runs.
+		if handler, openErr := openBundle(directory, cik, accession); openErr == nil {
+			return handler, nil
+		}
+
+		return nil, err
+	}
+
+	return openBundle(directory, cik, accession)
+}
+
+func openBundle(directory, cik, accession string) (http.Handler, error) {
 	viewerTemplate, err := template.ParseFS(viewerFiles, "viewer/index.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse embedded viewer template: %w", err)

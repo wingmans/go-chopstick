@@ -48,8 +48,11 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.insertDividendObservationStmt, err = db.PrepareContext(ctx, insertDividendObservation); err != nil {
 		return nil, fmt.Errorf("error preparing query InsertDividendObservation: %w", err)
 	}
-	if q.listFilingViewPayloadsStmt, err = db.PrepareContext(ctx, listFilingViewPayloads); err != nil {
-		return nil, fmt.Errorf("error preparing query ListFilingViewPayloads: %w", err)
+	if q.listAnnualFilingViewPayloadsStmt, err = db.PrepareContext(ctx, listAnnualFilingViewPayloads); err != nil {
+		return nil, fmt.Errorf("error preparing query ListAnnualFilingViewPayloads: %w", err)
+	}
+	if q.listFilingSummariesStmt, err = db.PrepareContext(ctx, listFilingSummaries); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFilingSummaries: %w", err)
 	}
 	if q.upsertDividendViewStmt, err = db.PrepareContext(ctx, upsertDividendView); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertDividendView: %w", err)
@@ -102,9 +105,14 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing insertDividendObservationStmt: %w", cerr)
 		}
 	}
-	if q.listFilingViewPayloadsStmt != nil {
-		if cerr := q.listFilingViewPayloadsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listFilingViewPayloadsStmt: %w", cerr)
+	if q.listAnnualFilingViewPayloadsStmt != nil {
+		if cerr := q.listAnnualFilingViewPayloadsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listAnnualFilingViewPayloadsStmt: %w", cerr)
+		}
+	}
+	if q.listFilingSummariesStmt != nil {
+		if cerr := q.listFilingSummariesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFilingSummariesStmt: %w", cerr)
 		}
 	}
 	if q.upsertDividendViewStmt != nil {
@@ -154,35 +162,37 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db                             DBTX
-	tx                             *sql.Tx
-	deleteDividendEventsStmt       *sql.Stmt
-	deleteDividendObservationsStmt *sql.Stmt
-	dividendViewPayloadStmt        *sql.Stmt
-	filingViewPayloadStmt          *sql.Stmt
-	filingViewStatusStmt           *sql.Stmt
-	hasFilingViewStmt              *sql.Stmt
-	insertDividendEventStmt        *sql.Stmt
-	insertDividendObservationStmt  *sql.Stmt
-	listFilingViewPayloadsStmt     *sql.Stmt
-	upsertDividendViewStmt         *sql.Stmt
-	upsertFilingViewStmt           *sql.Stmt
+	db                               DBTX
+	tx                               *sql.Tx
+	deleteDividendEventsStmt         *sql.Stmt
+	deleteDividendObservationsStmt   *sql.Stmt
+	dividendViewPayloadStmt          *sql.Stmt
+	filingViewPayloadStmt            *sql.Stmt
+	filingViewStatusStmt             *sql.Stmt
+	hasFilingViewStmt                *sql.Stmt
+	insertDividendEventStmt          *sql.Stmt
+	insertDividendObservationStmt    *sql.Stmt
+	listAnnualFilingViewPayloadsStmt *sql.Stmt
+	listFilingSummariesStmt          *sql.Stmt
+	upsertDividendViewStmt           *sql.Stmt
+	upsertFilingViewStmt             *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:                             tx,
-		tx:                             tx,
-		deleteDividendEventsStmt:       q.deleteDividendEventsStmt,
-		deleteDividendObservationsStmt: q.deleteDividendObservationsStmt,
-		dividendViewPayloadStmt:        q.dividendViewPayloadStmt,
-		filingViewPayloadStmt:          q.filingViewPayloadStmt,
-		filingViewStatusStmt:           q.filingViewStatusStmt,
-		hasFilingViewStmt:              q.hasFilingViewStmt,
-		insertDividendEventStmt:        q.insertDividendEventStmt,
-		insertDividendObservationStmt:  q.insertDividendObservationStmt,
-		listFilingViewPayloadsStmt:     q.listFilingViewPayloadsStmt,
-		upsertDividendViewStmt:         q.upsertDividendViewStmt,
-		upsertFilingViewStmt:           q.upsertFilingViewStmt,
+		db:                               tx,
+		tx:                               tx,
+		deleteDividendEventsStmt:         q.deleteDividendEventsStmt,
+		deleteDividendObservationsStmt:   q.deleteDividendObservationsStmt,
+		dividendViewPayloadStmt:          q.dividendViewPayloadStmt,
+		filingViewPayloadStmt:            q.filingViewPayloadStmt,
+		filingViewStatusStmt:             q.filingViewStatusStmt,
+		hasFilingViewStmt:                q.hasFilingViewStmt,
+		insertDividendEventStmt:          q.insertDividendEventStmt,
+		insertDividendObservationStmt:    q.insertDividendObservationStmt,
+		listAnnualFilingViewPayloadsStmt: q.listAnnualFilingViewPayloadsStmt,
+		listFilingSummariesStmt:          q.listFilingSummariesStmt,
+		upsertDividendViewStmt:           q.upsertDividendViewStmt,
+		upsertFilingViewStmt:             q.upsertFilingViewStmt,
 	}
 }

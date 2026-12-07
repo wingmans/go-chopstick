@@ -11,7 +11,6 @@ import (
 	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
 	newsstore "wingman.com/chopstick/internal/edgar/news/store"
 	"wingman.com/chopstick/internal/web/components/chart"
-	"wingman.com/chopstick/internal/web/handlers/news"
 	"wingman.com/chopstick/internal/web/templates/base"
 )
 
@@ -21,10 +20,10 @@ func newEmptyTestServer(t *testing.T) *Server {
 	root := t.TempDir()
 	initializeAnalysis(t, root)
 
-	return openFixtureServer(t, Config{ParsedDir: filepath.Join(root, "parsed")}, nil)
+	return openFixtureServer(t, Config{ParsedDir: filepath.Join(root, "parsed")})
 }
 
-func openFixtureServer(t *testing.T, cfg Config, newsPage *news.Handler) *Server {
+func openFixtureServer(t *testing.T, cfg Config) *Server {
 	t.Helper()
 
 	if cfg.AnalysisDB == "" {
@@ -35,7 +34,7 @@ func openFixtureServer(t *testing.T, cfg Config, newsPage *news.Handler) *Server
 		cfg.DataDir = filepath.Dir(cfg.ParsedDir)
 	}
 
-	server, err := Open(t.Context(), cfg, newsPage, nil)
+	server, err := Open(t.Context(), cfg, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,8 +106,8 @@ func TestIndexPageIncludesSearchBreadcrumb(t *testing.T) {
 		}
 	}
 
-	if count := strings.Count(body, `rel="stylesheet"`); count != 2 {
-		t.Errorf("index stylesheets = %d, want 2", count)
+	if count := strings.Count(body, `rel="stylesheet"`); count != 1 {
+		t.Errorf("index stylesheets = %d, want 1", count)
 	}
 }
 
@@ -152,14 +151,18 @@ func TestApplicationRoutesModulesOnOneHandler(t *testing.T) {
 	root := t.TempDir()
 	initializeAnalysis(t, root)
 
-	store, _, err := newsstore.Initialize(t.Context(), filepath.Join(root, "news.db"))
+	newsPath := filepath.Join(root, "news.db")
+
+	store, _, err := newsstore.Initialize(t.Context(), newsPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() { _ = store.Close() })
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
 
-	server := openFixtureServer(t, Config{DataDir: root, ParsedDir: filepath.Join(root, "parsed")}, news.NewHandler(store, nil, nil))
+	server := openFixtureServer(t, Config{DataDir: root, ParsedDir: filepath.Join(root, "parsed"), NewsDB: newsPath})
 	for _, path := range base.ModulePaths() {
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		if _, pattern := server.mux.Handler(request); pattern == "" {
@@ -168,11 +171,21 @@ func TestApplicationRoutesModulesOnOneHandler(t *testing.T) {
 
 		body := requestServer(t, server, path).Body.String()
 		for _, asset := range []string{
-			`href="/assets/css/chopstick.css"`, `href="` + chart.Stylesheet + `"`,
-			`src="/assets/js/htmx.min.js"`, `src="` + chart.Script + `"`,
+			`href="/assets/css/chopstick.css"`, `src="/assets/js/htmx.min.js"`,
 		} {
 			if count := strings.Count(body, asset); count != 1 {
 				t.Errorf("GET %s declares %s %d times, want one", path, asset, count)
+			}
+		}
+
+		for _, asset := range []string{`href="` + chart.Stylesheet + `"`, `src="` + chart.Script + `"`} {
+			want := 0
+			if path == base.ChartsPath {
+				want = 1
+			}
+
+			if count := strings.Count(body, asset); count != want {
+				t.Errorf("GET %s declares %s %d times, want %d", path, asset, count, want)
 			}
 		}
 
@@ -192,6 +205,19 @@ func TestApplicationRoutesModulesOnOneHandler(t *testing.T) {
 	}
 
 	requireResponse(t, requestServer(t, server, "/status"), "News is available.")
+
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/charts/plot?symbol=AAPL", nil)
+	request.Header.Set("Hx-Request", "true")
+	request.Header.Set("Hx-Target", "chart-panel")
+
+	fragment := httptest.NewRecorder()
+	server.ServeHTTP(fragment, request)
+	requireResponse(t, fragment, "Set up the market database")
+
+	if body := fragment.Body.String(); strings.Contains(body, chart.Script) || strings.Contains(body, chart.Stylesheet) ||
+		strings.Contains(body, "<!doctype html>") {
+		t.Fatalf("chart fragment declared page assets: %s", body)
+	}
 }
 
 func TestServerServesAssets(t *testing.T) {

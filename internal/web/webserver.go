@@ -15,10 +15,7 @@ import (
 	"wingman.com/chopstick/internal/ingest/forex"
 	"wingman.com/chopstick/internal/ingest/prices"
 	"wingman.com/chopstick/internal/platform/appdata"
-	"wingman.com/chopstick/internal/platform/sqlite"
-	"wingman.com/chopstick/internal/platform/xerr"
 	"wingman.com/chopstick/internal/register"
-	"wingman.com/chopstick/internal/web/handlers/news"
 	"wingman.com/chopstick/internal/web/site"
 )
 
@@ -52,25 +49,21 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 		return errors.New("ownership database path is required")
 	}
 
+	if cfg.NewsDB == "" {
+		return errors.New("news database path is required")
+	}
+
 	unlock, err := appdata.AcquireServiceLocks("chop-web")
 	if err != nil {
 		return err
 	}
 	defer func() { _ = unlock() }()
 
-	store, err := newsstore.OpenReadOnly(ctx, cfg.NewsDB)
-	if err != nil {
-		return sqlite.SetupError(err, "News", cfg.NewsDB, "./bin/chop setup --news-db "+xerr.ShellArg(cfg.NewsDB))
-	}
-	defer func() { _ = store.Close() }()
-
-	newsPage := news.NewHandler(store, downloadRequester{address: cfg.CommandAddress}, logger)
-
 	application, err := site.Open(ctx, site.Config{
 		DataDir: appdata.Root(), ParsedDir: cfg.ParsedDirectory,
-		AnalysisDB: cfg.AnalysisDB, OwnershipDB: cfg.OwnershipDB,
+		AnalysisDB: cfg.AnalysisDB, OwnershipDB: cfg.OwnershipDB, NewsDB: cfg.NewsDB,
 		SetDir: appdata.Path("sets"), SetName: cfg.SetName,
-	}, newsPage, logger)
+	}, downloadRequester{address: cfg.CommandAddress}, logger)
 	if err != nil {
 		return err
 	}

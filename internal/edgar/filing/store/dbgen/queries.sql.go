@@ -233,14 +233,16 @@ func (q *Queries) InsertDividendObservation(ctx context.Context, arg InsertDivid
 	return err
 }
 
-const listFilingViewPayloads = `-- name: ListFilingViewPayloads :many
+const listAnnualFilingViewPayloads = `-- name: ListAnnualFilingViewPayloads :many
 SELECT payload
 FROM filing_views
+WHERE cik = ?1
+  AND form_type IN ('10-K', '10-K/A')
 ORDER BY filing_date DESC, accession DESC
 `
 
-func (q *Queries) ListFilingViewPayloads(ctx context.Context) ([][]byte, error) {
-	rows, err := q.query(ctx, q.listFilingViewPayloadsStmt, listFilingViewPayloads)
+func (q *Queries) ListAnnualFilingViewPayloads(ctx context.Context, cik string) ([][]byte, error) {
+	rows, err := q.query(ctx, q.listAnnualFilingViewPayloadsStmt, listAnnualFilingViewPayloads, cik)
 	if err != nil {
 		return nil, err
 	}
@@ -252,6 +254,65 @@ func (q *Queries) ListFilingViewPayloads(ctx context.Context) ([][]byte, error) 
 			return nil, err
 		}
 		items = append(items, payload)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFilingSummaries = `-- name: ListFilingSummaries :many
+SELECT cik, accession, form_type, filing_date, report_date, company, status, facts
+FROM filing_views
+WHERE (CAST(?1 AS TEXT) = '[]'
+       OR cik IN (SELECT value FROM json_each(?1)))
+  AND (CAST(?2 AS TEXT) = '' OR form_type = ?2 COLLATE NOCASE)
+  AND substr(filing_date, 1, length(CAST(?3 AS TEXT))) = ?3
+ORDER BY filing_date DESC, accession DESC
+`
+
+type ListFilingSummariesParams struct {
+	CiksJson   string
+	FormType   string
+	DatePrefix string
+}
+
+type ListFilingSummariesRow struct {
+	CIK        string
+	Accession  string
+	FormType   string
+	FilingDate string
+	ReportDate string
+	Company    string
+	Status     string
+	Facts      int64
+}
+
+func (q *Queries) ListFilingSummaries(ctx context.Context, arg ListFilingSummariesParams) ([]ListFilingSummariesRow, error) {
+	rows, err := q.query(ctx, q.listFilingSummariesStmt, listFilingSummaries, arg.CiksJson, arg.FormType, arg.DatePrefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFilingSummariesRow{}
+	for rows.Next() {
+		var i ListFilingSummariesRow
+		if err := rows.Scan(
+			&i.CIK,
+			&i.Accession,
+			&i.FormType,
+			&i.FilingDate,
+			&i.ReportDate,
+			&i.Company,
+			&i.Status,
+			&i.Facts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

@@ -64,6 +64,44 @@ func TestFilingViewRoundTripAndReplacement(t *testing.T) {
 	}
 }
 
+func TestFilingListsReadOnlyTheRequiredData(t *testing.T) {
+	store := testStore(t)
+	ctx := t.Context()
+
+	for _, item := range []filingview.Metadata{
+		{CIK: "1", Accession: "annual", FormType: "10-K", FilingDate: "2026-02-01"},
+		{CIK: "1", Accession: "amendment", FormType: "10-K/A", FilingDate: "2026-03-01"},
+		{CIK: "1", Accession: "quarter", FormType: "10-Q", FilingDate: "2026-05-01"},
+		{CIK: "2", Accession: "other", FormType: "10-K", FilingDate: "2026-04-01"},
+		{CIK: "3", Accession: "older", FormType: "10-Q", FilingDate: "2025-05-01"},
+	} {
+		if err := store.SaveFilingView(ctx, filingview.View{
+			Metadata: item, Counts: filingview.Counts{Facts: 4, Status: "complete"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := store.db.ExecContext(ctx, `UPDATE filing_views SET payload = 'broken'
+		WHERE accession IN ('quarter', 'other')`); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := store.ListFilingSummaries(ctx, FilingFilter{
+		CIKs: []string{"1", "3"}, FormType: "10-q", DatePrefix: "2026",
+	})
+	if err != nil || len(rows) != 1 || rows[0].Metadata.Accession != "quarter" ||
+		rows[0].Status != "complete" || rows[0].Facts != 4 {
+		t.Fatalf("filing summaries = %+v, %v", rows, err)
+	}
+
+	views, err := store.ListAnnualFilingViews(ctx, "1")
+	if err != nil || len(views) != 2 || views[0].Metadata.Accession != "amendment" ||
+		views[1].Metadata.Accession != "annual" {
+		t.Fatalf("annual filing views = %+v, %v", views, err)
+	}
+}
+
 func TestDividendViewRoundTripAndIndexes(t *testing.T) {
 	store := testStore(t)
 	view := dividendview.View{

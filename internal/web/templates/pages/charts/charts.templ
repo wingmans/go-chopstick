@@ -4,12 +4,13 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"wingman.com/chopstick/internal/web/components/chart"
 	"wingman.com/chopstick/internal/web/templates/base"
 	"wingman.com/chopstick/internal/web/templates/partials"
 )
 
 templ Page(ctx context.Context, view View, search SearchResults, pairs []string) {
-	@base.Shell(base.Page{Title: "Charts · Chopstick", ActivePath: base.ChartsPath}) {
+	@base.Shell(base.Page{Title: "Charts · Chopstick", ActivePath: base.ChartsPath, Head: chartAssets()}) {
 		<section id="workspace" class="workspace charts-workspace">
 			<header class="module-header">
 				<h1>Charts</h1>
@@ -64,4 +65,9 @@ templ Page(ctx context.Context, view View, search SearchResults, pairs []string)
 			</main>
 		</section>
 	}
+}
+
+templ chartAssets() {
+	<link rel="stylesheet" href={ chart.Stylesheet }/>
+	<script src={ chart.Script } defer></script>
 }

@@ -19,7 +19,7 @@ import (
 //go:embed static
 var staticFiles embed.FS
 
-func (s *Server) routes(cfg Config, set constituents.Set, newsPage *news.Handler) *http.ServeMux {
+func (s *Server) routes(cfg Config, set constituents.Set, requester news.DownloadRequester) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	filings.Register(mux, s.analysis, set, s.logger)
@@ -28,11 +28,11 @@ func (s *Server) routes(cfg Config, set constituents.Set, newsPage *news.Handler
 	charts.Register(mux, filepath.Join(cfg.DataDir, "market.db"), filepath.Join(cfg.DataDir, "forex.db"), s.logger)
 	register.Register(mux, cfg.DataDir, s.logger)
 
-	if newsPage != nil {
-		newsPage.Register(mux)
+	if s.news != nil {
+		news.NewHandler(s.news, requester, s.logger).Register(mux)
 	}
 
-	status.Register(mux, newsPage != nil, s.logger)
+	status.Register(mux, s.news != nil, s.logger)
 	chart.RegisterAssets(mux)
 
 	publicFiles, _ := fs.Sub(staticFiles, "static") // The embed directive requires this directory.

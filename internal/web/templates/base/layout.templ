@@ -4,6 +4,7 @@ type Page struct {
 	Title      string
 	BodyClass  string
 	ActivePath string
+	Head       templ.Component
 }
 
 templ Shell(page Page) {
@@ -15,9 +16,10 @@ templ Shell(page Page) {
 			<title>{ page.Title }</title>
 			<link rel="icon" href="/assets/image/chopstick.svg" type="image/svg+xml"/>
 			<link rel="stylesheet" href="/assets/css/chopstick.css"/>
-			<link rel="stylesheet" href="/assets/chart/chart.css"/>
 			<script src="/assets/js/htmx.min.js"></script>
-			<script src="/assets/chart/chart.js" defer></script>
+			if page.Head != nil {
+				@page.Head
+			}
 		</head>
 		<body class={ page.BodyClass }>
 			<header class="app-header">

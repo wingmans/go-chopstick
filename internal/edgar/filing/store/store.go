@@ -325,11 +325,11 @@ func (s *Store) LoadFilingView(ctx context.Context, cik, accession string) (fili
 	return view, nil
 }
 
-// ListFilingViews returns normalized views ordered newest first.
-func (s *Store) ListFilingViews(ctx context.Context) ([]filingview.View, error) {
-	payloads, err := s.queries.ListFilingViewPayloads(ctx)
+// ListAnnualFilingViews returns one issuer's annual filings, newest first.
+func (s *Store) ListAnnualFilingViews(ctx context.Context, cik string) ([]filingview.View, error) {
+	payloads, err := s.queries.ListAnnualFilingViewPayloads(ctx, padNumericCIK(cik))
 	if err != nil {
-		return nil, fmt.Errorf("list filing views: %w", err)
+		return nil, fmt.Errorf("list annual filing views: %w", err)
 	}
 
 	views := make([]filingview.View, 0, len(payloads))

@@ -2,11 +2,14 @@ package filings
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	filingview "wingman.com/chopstick/internal/edgar/filing"
+	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
 	filingpages "wingman.com/chopstick/internal/web/templates/pages/filings"
 )
 
@@ -18,68 +21,67 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 
 	year := strings.TrimSpace(r.URL.Query().Get("year"))
 
-	hasFilters := cik != "" || query != "" || formType != "" || year != ""
+	data := filingpages.DashboardView{
+		Query: query, FormType: formType, Year: year,
+		SetName: s.set.Name, SetAsOf: s.set.AsOf, ReturnTo: "/",
+		Filings: []filingpages.FilingSummary{},
+	}
 	if cik == "" && query == "" && formType == "" && year == "" {
-		return filingpages.DashboardView{
-			FilingCount: 0, Company: "", CIK: "", Query: "",
-			FormType: "", Year: "", HasFilters: false, ReturnTo: "/",
-			SetName: s.set.Name, SetAsOf: s.set.AsOf,
-			Filings: []filingpages.FilingSummary{},
-		}, nil
+		return data, nil
 	}
 
-	stored, err := s.store.ListFilingViews(r.Context())
+	data.HasFilters = true
+	data.ReturnTo = r.URL.RequestURI()
+
+	queryCIKs := s.matchingCIKs(query)
+	explicitCIK := canonicalCIK(cik)
+
+	data.CIK = explicitCIK
+	if data.CIK == "" && len(queryCIKs) == 1 {
+		for match := range queryCIKs {
+			data.CIK = match
+		}
+	}
+
+	filter := filingstore.FilingFilter{FormType: strings.ToLower(formType), DatePrefix: year}
+
+	switch {
+	case cik != "":
+		if explicitCIK == "" || (query != "" && !queryCIKs[explicitCIK]) {
+			return data, nil
+		}
+
+		filter.CIKs = []string{explicitCIK}
+	case query != "":
+		if len(queryCIKs) == 0 {
+			return data, nil
+		}
+
+		filter.CIKs = slices.Collect(maps.Keys(queryCIKs))
+	}
+
+	summaries, err := s.store.ListFilingSummaries(r.Context(), filter)
 	if err != nil {
 		return filingpages.DashboardView{}, err
 	}
 
-	filings := s.filingSummaries(stored)
-
-	queryCIKs := s.matchingCIKs(query)
-	filtered := make([]filingpages.FilingSummary, 0, len(filings))
-	company := ""
-
-	selectedCIK := canonicalCIK(cik)
-	if selectedCIK == "" && len(queryCIKs) == 1 {
-		for match := range queryCIKs {
-			selectedCIK = match
+	for _, summary := range summaries {
+		meta := summary.Metadata
+		if data.Company == "" {
+			data.Company = meta.Company
 		}
+
+		data.Filings = append(data.Filings, filingpages.FilingSummary{
+			CIK: meta.CIK, Ticker: s.memberByCIK[meta.CIK].Ticker,
+			Company: meta.Company, Accession: meta.Accession,
+			FormType: meta.FormType, FilingDate: meta.FilingDate,
+			ReportDate: meta.ReportDate, Status: summary.Status, Facts: summary.Facts,
+		})
 	}
 
-	for _, filing := range filings {
-		if cik != "" && canonicalCIK(filing.CIK) != canonicalCIK(cik) {
-			continue
-		}
+	data.FilingCount = len(data.Filings)
 
-		if query != "" && len(queryCIKs) == 0 {
-			continue
-		}
-
-		if len(queryCIKs) > 0 && !queryCIKs[canonicalCIK(filing.CIK)] {
-			continue
-		}
-
-		if formType != "" && !strings.EqualFold(filing.FormType, formType) {
-			continue
-		}
-
-		if year != "" && !strings.HasPrefix(filing.FilingDate, year) {
-			continue
-		}
-
-		if company == "" {
-			company = filing.Company
-		}
-
-		filtered = append(filtered, filing)
-	}
-
-	return filingpages.DashboardView{
-		FilingCount: len(filtered), Company: company, CIK: selectedCIK,
-		Query: query, FormType: formType, Year: year, SetName: s.set.Name,
-		SetAsOf: s.set.AsOf, HasFilters: hasFilters, ReturnTo: r.URL.RequestURI(),
-		Filings: filtered,
-	}, nil
+	return data, nil
 }
 
 func (s handler) matchingCIKs(query string) map[string]bool {
@@ -103,45 +105,15 @@ func (s handler) matchingCIKs(query string) map[string]bool {
 	return matches
 }
 
-func (s handler) filingSummaries(stored []filingview.View) []filingpages.FilingSummary {
-	filings := make([]filingpages.FilingSummary, 0, len(stored))
-	for _, summary := range stored {
-		meta := summary.Metadata
-		cik := canonicalCIK(meta.CIK)
-
-		filings = append(filings, filingpages.FilingSummary{
-			CIK:        meta.CIK,
-			Ticker:     s.memberByCIK[cik].Ticker,
-			Company:    meta.Company,
-			Accession:  meta.Accession,
-			FormType:   meta.FormType,
-			FilingDate: meta.FilingDate,
-			ReportDate: meta.ReportDate,
-			Status:     summary.Counts.Status,
-			Facts:      summary.Counts.Facts,
-		})
-	}
-
-	return filings
-}
-
 func (s handler) companyHistory(ctx context.Context, cik string) (filingview.CompanyHistory, error) {
-	views, err := s.store.ListFilingViews(ctx)
+	views, err := s.store.ListAnnualFilingViews(ctx, cik)
 	if err != nil {
 		return filingview.CompanyHistory{}, err
 	}
 
-	var companyViews []filingview.View
-
-	for _, view := range views {
-		if canonicalCIK(view.Metadata.CIK) == cik {
-			companyViews = append(companyViews, view)
-		}
-	}
-
-	if len(companyViews) == 0 {
+	if len(views) == 0 {
 		return filingview.CompanyHistory{}, os.ErrNotExist
 	}
 
-	return filingview.BuildCompanyHistory(companyViews, cik)
+	return filingview.BuildCompanyHistory(views, cik)
 }

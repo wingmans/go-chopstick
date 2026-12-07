@@ -10,7 +10,10 @@ import (
 
 	"wingman.com/chopstick/internal/constituents"
 	filingstore "wingman.com/chopstick/internal/edgar/filing/store"
+	newsstore "wingman.com/chopstick/internal/edgar/news/store"
 	ownershipstore "wingman.com/chopstick/internal/edgar/ownership/store"
+	"wingman.com/chopstick/internal/platform/sqlite"
+	"wingman.com/chopstick/internal/platform/xerr"
 	"wingman.com/chopstick/internal/web/handlers/news"
 )
 
@@ -19,6 +22,7 @@ type Config struct {
 	DataDir     string
 	ParsedDir   string
 	AnalysisDB  string
+	NewsDB      string
 	OwnershipDB string
 	SetDir      string
 	SetName     string
@@ -27,13 +31,14 @@ type Config struct {
 // Server owns the router and read-only databases used by the site.
 type Server struct {
 	analysis  *filingstore.Store
+	news      *newsstore.Store
 	ownership *ownershipstore.Store
 	logger    *slog.Logger
 	mux       *http.ServeMux
 }
 
 // Open assembles the local site from provisioned databases.
-func Open(ctx context.Context, cfg Config, newsPage *news.Handler, logger *slog.Logger) (*Server, error) {
+func Open(ctx context.Context, cfg Config, requester news.DownloadRequester, logger *slog.Logger) (*Server, error) {
 	var set constituents.Set
 
 	if cfg.SetName != "" {
@@ -65,16 +70,30 @@ func Open(ctx context.Context, cfg Config, newsPage *news.Handler, logger *slog.
 		}
 	}
 
-	server.mux = server.routes(cfg, set, newsPage)
+	if cfg.NewsDB != "" {
+		server.news, err = newsstore.OpenReadOnly(ctx, cfg.NewsDB)
+		if err != nil {
+			_ = server.Close()
+
+			return nil, sqlite.SetupError(err, "News", cfg.NewsDB, "./bin/chop setup --news-db "+xerr.ShellArg(cfg.NewsDB))
+		}
+	}
+
+	server.mux = server.routes(cfg, set, requester)
 
 	return server, nil
 }
 
 // Close releases the read-only databases.
 func (s *Server) Close() error {
-	if s.ownership == nil {
-		return s.analysis.Close()
+	err := s.analysis.Close()
+	if s.ownership != nil {
+		err = errors.Join(err, s.ownership.Close())
 	}
 
-	return errors.Join(s.analysis.Close(), s.ownership.Close())
+	if s.news != nil {
+		err = errors.Join(err, s.news.Close())
+	}
+
+	return err
 }

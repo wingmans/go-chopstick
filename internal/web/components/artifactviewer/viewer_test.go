@@ -40,7 +40,7 @@ func TestViewerServesBundleAndAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	handler, err := Viewer(directory, manifest.CIK, manifest.Accession)
+	handler, err := Open(t.Context(), directory, manifest.CIK, manifest.Accession, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

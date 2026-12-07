@@ -88,7 +88,7 @@ try {
   assert.deepEqual(controls[0].appearance, controls[2].appearance);
   assert.ok(controls[0].width > controls[2].width);
   assert.deepEqual(await run(`[...document.querySelectorAll('link[rel=stylesheet]')]
-    .map(link => link.getAttribute('href'))`), ['/assets/css/chopstick.css', '/assets/chart/chart.css']);
+    .map(link => link.getAttribute('href'))`), ['/assets/css/chopstick.css']);
   assert.equal(await run('document.querySelector(".module-link[aria-current=page]").pathname'), '/');
 
   const ticker = await run('document.querySelector(\'#filings a[data-ticker]:not([data-ticker=""])\').dataset.ticker');
@@ -120,8 +120,23 @@ try {
       document.querySelector('#feed').textContent.includes('No filings match') &&
       new URLSearchParams(location.search).get('q') === ${JSON.stringify(query)}`), 'one replaced News feed for ' + query);
   }
-  assert.deepEqual(errors, []);
   console.log('Two consecutive News filters each replaced one feed section and updated the URL.');
+
+  await run('document.querySelector(\'.module-link[href="/charts"]\').click()');
+  await waitFor(() => run(`location.pathname === '/charts' && customElements.get('price-chart') !== undefined`), 'Charts assets');
+  assert.deepEqual(await run(`[...document.querySelectorAll('link[rel=stylesheet]')]
+    .map(link => link.getAttribute('href'))`), ['/assets/css/chopstick.css', '/assets/chart/chart.css']);
+  assert.equal(await run('document.querySelectorAll(\'script[src="/assets/chart/chart.js"]\').length'), 1);
+
+  await send('Page.navigate', { url: origin + '/charts?symbol=AAPL' });
+  await waitFor(() => run(`document.querySelector('.price-chart-ranges a[hx-get*="range=5D"]') !== null`), 'chart range controls');
+  await run(`window.previousPlot = document.querySelector('#chart-panel price-chart');
+    document.querySelector('.price-chart-ranges a[hx-get*="range=5D"]').click();`);
+  await waitFor(() => run(`window.previousPlot && window.previousPlot !== document.querySelector('#chart-panel price-chart') &&
+    new URLSearchParams(location.search).get('range') === '5D'`), 'HTMX chart panel swap');
+  assert.equal(await run('document.querySelectorAll(\'script[src="/assets/chart/chart.js"]\').length'), 1);
+  assert.deepEqual(errors, []);
+  console.log('Sidebar navigation loads the chart assets once, and an HTMX range change replaces the plot.');
 } finally {
   socket?.close();
   if (chrome.exitCode === null && chrome.signalCode === null) {

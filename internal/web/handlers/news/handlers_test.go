@@ -32,8 +32,8 @@ func TestNewsPageAndFeed(t *testing.T) {
 		`class="button button-compact"`, `action="/news/actions/download/`+testAccession+`"`,
 	)
 
-	if count := strings.Count(page.Body.String(), `rel="stylesheet"`); count != 2 {
-		t.Errorf("news stylesheets = %d, want 2 from the shell", count)
+	if count := strings.Count(page.Body.String(), `rel="stylesheet"`); count != 1 {
+		t.Errorf("news stylesheets = %d, want 1 from the shell", count)
 	}
 
 	uitest.ParsePage(t, page.Code, page.Header(), page.Body.String()).Lint(uitest.DefaultLintConfig())

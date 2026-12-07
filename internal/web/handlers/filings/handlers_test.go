@@ -84,7 +84,7 @@ func TestGoldenDetailPagePreservesSummaryValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	analysis, err := filingstore.Initialize(context.Background(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
+	analysis, err := filingstore.Initialize(t.Context(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,12 +287,12 @@ func TestCompanyPageRealNVIDIASmoke(t *testing.T) {
 		t.Skip("local NVIDIA analysis database is not available")
 	}
 
-	analysis, err := filingstore.Initialize(context.Background(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
+	analysis, err := filingstore.OpenReadOnly(t.Context(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
 	if err != nil {
 		t.Skip("local NVIDIA analysis database cannot be opened")
 	}
 
-	views, err := analysis.ListFilingViews(t.Context())
+	views, err := analysis.ListAnnualFilingViews(t.Context(), "0001045810")
 	_ = analysis.Close()
 
 	if err != nil {
@@ -378,7 +378,7 @@ func newCIKTestServer(t *testing.T) *site.Server {
 		t.Fatalf("filingview.Save returned error: %v", err)
 	}
 
-	analysis, err := filingstore.Initialize(context.Background(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
+	analysis, err := filingstore.Initialize(t.Context(), filepath.Join(filepath.Dir(parsedDir), "analysis.db"))
 	if err != nil {
 		t.Fatalf("filingstore.Open returned error: %v", err)
 	}
