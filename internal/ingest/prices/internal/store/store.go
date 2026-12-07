@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
 	"strings"
 	"time"
 
@@ -80,19 +79,21 @@ type Store struct {
 	barDetails bool
 }
 
-// syncState represents the synchronization state of a security with a provider.
-type syncState struct {
-	bootstrapComplete      bool
-	coveredFrom            string
-	coveredThrough         string
-	observedThrough        string
-	reconciliationRequired bool
-	nextAttempt            time.Time
-	leaseUntil             time.Time
-	failureCount           int
-	lastError              string
-	repairFrom             sql.NullString
-	repairThrough          sql.NullString
+// SyncState reports stored coverage, pending repairs, and the last attempt.
+type SyncState struct {
+	HasPrices              bool
+	BootstrapComplete      bool
+	CoveredFrom            string
+	CoveredThrough         string
+	ObservedThrough        string
+	ReconciliationRequired bool
+	NextAttempt            time.Time
+	LeaseUntil             time.Time
+	FailureCount           int
+	LastError              string
+	RepairPending          bool
+	RepairFrom             string
+	RepairThrough          string
 }
 
 // Initialize prepares the market database for use by setup.
@@ -225,113 +226,6 @@ func (store *Store) RegisterSecurities(ctx context.Context, provider string, sec
 	}
 
 	return nil
-}
-
-// PendingWork returns incomplete work for the supplied desired universe.
-func (store *Store) PendingWork(
-	ctx context.Context,
-	provider string,
-	securities []Security,
-	bootstrapFrom time.Time,
-	through time.Time,
-) ([]WorkItem, error) {
-	if through.Before(bootstrapFrom) {
-		return nil, errors.New("work target precedes bootstrap start")
-	}
-
-	items := make([]WorkItem, 0, len(securities))
-
-	for _, security := range securities {
-		item, pending, err := pendingSecurity(
-			ctx, store, provider, security, bootstrapFrom, through,
-		)
-		if err != nil {
-			return nil, err
-		}
-
-		if pending {
-			items = append(items, item)
-		}
-	}
-
-	sort.Slice(items, func(left, right int) bool {
-		leftPriority := workPriority(items[left].Kind)
-		rightPriority := workPriority(items[right].Kind)
-
-		if leftPriority != rightPriority {
-			return leftPriority < rightPriority
-		}
-
-		if !items[left].EligibleAt.Equal(items[right].EligibleAt) {
-			return items[left].EligibleAt.Before(items[right].EligibleAt)
-		}
-
-		return items[left].Security.Symbol < items[right].Security.Symbol
-	})
-
-	return items, nil
-}
-
-// pendingSecurity determines if there is pending work for a given security and returns the corresponding work item if applicable.
-func pendingSecurity(
-	ctx context.Context,
-	store *Store,
-	provider string,
-	security Security,
-	bootstrapFrom time.Time,
-	through time.Time,
-) (WorkItem, bool, error) {
-	state, err := store.loadSyncState(ctx, provider, security.Symbol)
-	if err != nil {
-		return WorkItem{}, false, err
-	}
-
-	hasPrices, err := store.hasPrices(ctx, provider, security.Symbol)
-	if err != nil {
-		return WorkItem{}, false, err
-	}
-
-	item := WorkItem{
-		Provider:     provider,
-		Security:     security,
-		Through:      through,
-		EligibleAt:   state.nextAttempt,
-		LeaseUntil:   state.leaseUntil,
-		FailureCount: state.failureCount,
-		LastError:    state.lastError,
-	}
-
-	switch {
-	case !hasPrices || !state.bootstrapComplete:
-		item.Kind = WorkBootstrap
-		item.From = bootstrapFrom
-	case state.coveredFrom == "" ||
-		state.coveredFrom > formatDate(bootstrapFrom):
-		item.Kind = WorkBootstrap
-		item.From = bootstrapFrom
-	case state.reconciliationRequired:
-		item.Kind = WorkReconcile
-		item.From = bootstrapFrom
-	case state.repairFrom.Valid:
-		item.Kind = WorkRepair
-		item.From = dateOrZero(state.repairFrom.String)
-		item.Through = dateOrZero(state.repairThrough.String)
-	case state.coveredThrough == "" || state.coveredThrough < formatDate(through):
-		item.Kind = WorkIncremental
-		item.From = bootstrapFrom
-
-		if state.observedThrough != "" {
-			// Re-fetch the most recent observation. This catches a provider
-			// correction or a candle that was incomplete when first seen.
-			item.From = dateOrZero(state.observedThrough)
-		} else if state.coveredThrough != "" {
-			item.From = dateOrZero(state.coveredThrough)
-		}
-	default:
-		return WorkItem{}, false, nil
-	}
-
-	return item, true, nil
 }
 
 // Claim obtains a temporary lease for one work item.
@@ -597,11 +491,8 @@ func (store *Store) RecordWorkFailure(
 	ctx context.Context,
 	item WorkItem,
 	workErr error,
-	now time.Time,
+	now, nextAttempt time.Time,
 ) error {
-	failureCount := item.FailureCount + 1
-	delay := retryDelay(failureCount)
-
 	message := workErr.Error()
 	if len(message) > 1000 {
 		message = message[:1000]
@@ -610,8 +501,8 @@ func (store *Store) RecordWorkFailure(
 	err := store.queries.RecordFailure(ctx, dbgen.RecordFailureParams{
 		Provider:      item.Provider,
 		Symbol:        item.Security.Symbol,
-		NextAttemptAt: validString(formatTime(now.Add(delay))),
-		FailureCount:  int64(failureCount),
+		NextAttemptAt: validString(formatTime(nextAttempt)),
+		FailureCount:  int64(item.FailureCount + 1),
 		LastError:     validString(message),
 		UpdatedAt:     formatTime(now),
 	})
@@ -642,80 +533,46 @@ func (store *Store) QueueRepair(ctx context.Context, provider string, security S
 	return nil
 }
 
-// loadSyncState loads the current synchronization state for a given provider and provider symbol.
-func (store *Store) loadSyncState(ctx context.Context, provider string, symbol string) (syncState, error) {
-	stored, err := store.queries.LoadSyncState(
-		ctx,
-		dbgen.LoadSyncStateParams{
-			Provider: provider,
-			Symbol:   symbol,
-		},
-	)
-	if errors.Is(err, sql.ErrNoRows) {
-		return store.syncStateWithRepair(ctx, syncState{}, provider,
-			symbol)
+// ReadSyncState reads the recorded progress for a provider symbol.
+func (store *Store) ReadSyncState(ctx context.Context, provider, symbol string) (SyncState, error) {
+	stored, err := store.queries.LoadSyncState(ctx, dbgen.LoadSyncStateParams{
+		Provider: provider, Symbol: symbol,
+	})
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return SyncState{}, fmt.Errorf("load market sync state: %w", err)
 	}
 
-	if err != nil {
-		return syncState{}, fmt.Errorf("load market sync state: %w", err)
+	repair, err := store.queries.PendingRepair(ctx, dbgen.PendingRepairParams{
+		Provider: provider, Symbol: symbol,
+	})
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return SyncState{}, fmt.Errorf("load pending market repair: %w", err)
 	}
 
-	state := syncState{
-		bootstrapComplete:      stored.BootstrapComplete != 0,
-		coveredFrom:            stored.CoveredFrom.String,
-		coveredThrough:         stored.CoveredThrough.String,
-		observedThrough:        stored.ObservedThrough.String,
-		reconciliationRequired: stored.ReconciliationRequired != 0,
-		nextAttempt:            parseOptionalTime(stored.NextAttemptAt.String),
-		leaseUntil:             parseOptionalTime(stored.LeaseUntil.String),
-		failureCount:           int(stored.FailureCount),
-		lastError:              stored.LastError.String,
-	}
+	repairPending := err == nil
 
-	return store.syncStateWithRepair(ctx, state, provider, symbol)
-}
-
-func (store *Store) syncStateWithRepair(
-	ctx context.Context,
-	state syncState,
-	provider string,
-	symbol string,
-) (syncState, error) {
-	repair, err := store.queries.PendingRepair(
-		ctx,
-		dbgen.PendingRepairParams{
-			Provider: provider,
-			Symbol:   symbol,
-		},
-	)
-	if errors.Is(err, sql.ErrNoRows) {
-		return state, nil
-	}
-
-	if err != nil {
-		return syncState{}, fmt.Errorf("load pending market repair: %w", err)
-	}
-
-	state.repairFrom = validString(repair.FromDate)
-	state.repairThrough = validString(repair.ThroughDate)
-
-	return state, nil
-}
-
-func (store *Store) hasPrices(
-	ctx context.Context,
-	provider string,
-	symbol string,
-) (bool, error) {
-	exists, err := store.queries.HasPrices(ctx, dbgen.HasPricesParams{
-		Provider: provider,
-		Symbol:   symbol,
+	hasPrices, err := store.queries.HasPrices(ctx, dbgen.HasPricesParams{
+		Provider: provider, Symbol: symbol,
 	})
 	if err != nil {
-		return false, fmt.Errorf("check stored market prices: %w", err)
+		return SyncState{}, fmt.Errorf("check stored market prices: %w", err)
 	}
 
-	return exists, nil
+	return SyncState{
+		HasPrices:              hasPrices,
+		BootstrapComplete:      stored.BootstrapComplete != 0,
+		CoveredFrom:            stored.CoveredFrom.String,
+		CoveredThrough:         stored.CoveredThrough.String,
+		ObservedThrough:        stored.ObservedThrough.String,
+		ReconciliationRequired: stored.ReconciliationRequired != 0,
+		NextAttempt:            parseOptionalTime(stored.NextAttemptAt.String),
+		LeaseUntil:             parseOptionalTime(stored.LeaseUntil.String),
+		FailureCount:           int(stored.FailureCount),
+		LastError:              stored.LastError.String,
+		RepairPending:          repairPending,
+		RepairFrom:             repair.FromDate,
+		RepairThrough:          repair.ThroughDate,
+	}, nil
 }
 
 func validateSecurity(security Security) error {
@@ -817,27 +674,6 @@ func coverageStart(item WorkItem) sql.NullString {
 	return sql.NullString{}
 }
 
-func workPriority(kind WorkKind) int {
-	switch kind {
-	case WorkBootstrap:
-		return 0
-	case WorkRepair:
-		return 1
-	case WorkReconcile:
-		return 2
-	case WorkIncremental:
-		return 3
-	default:
-		return 4
-	}
-}
-
-func retryDelay(failureCount int) time.Duration {
-	shift := min(max(failureCount-1, 0), 6)
-
-	return time.Minute * time.Duration(1<<shift)
-}
-
 func nullableNumber(value float64) sql.NullFloat64 {
 	if value == 0 {
 		return sql.NullFloat64{}
@@ -892,12 +728,6 @@ func formatTime(value time.Time) string {
 
 func parseOptionalTime(value string) time.Time {
 	parsed, _ := time.Parse(time.RFC3339Nano, value)
-
-	return parsed
-}
-
-func dateOrZero(value string) time.Time {
-	parsed, _ := time.Parse(dateLayout, value)
 
 	return parsed
 }

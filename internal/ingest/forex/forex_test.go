@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"wingman.com/chopstick/internal/ingest/forex/internal/ecb"
 	"wingman.com/chopstick/internal/ingest/forex/internal/store"
 )
 
@@ -19,7 +18,7 @@ func TestSyncRetriesMissingDatesAndSkipsCompleteRange(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "forex.db")
 	cache := filepath.Join(root, "cache")
-	config := ecb.Config{
+	config := Config{
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2026-11-20", EndPeriod: "2026-11-24",
 	}
 	ctx := t.Context()
@@ -84,7 +83,7 @@ func TestSyncRetriesMissingDatesAndSkipsCompleteRange(t *testing.T) {
 
 func TestSyncRejectsInvalidBatchWithoutStoringRates(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "forex.db")
-	config := ecb.Config{
+	config := Config{
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2026-11-23", EndPeriod: "2026-11-24",
 	}
 	client := &http.Client{Transport: &fixtureTransport{responses: []string{
@@ -111,7 +110,7 @@ func TestSyncRejectsInvalidBatchWithoutStoringRates(t *testing.T) {
 func TestRetainedXMLSurvivesDatabaseWriteFailure(t *testing.T) {
 	root := t.TempDir()
 	cache := filepath.Join(root, "cache")
-	config := ecb.Config{
+	config := Config{
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2026-11-23", EndPeriod: "2026-11-23",
 	}
 
@@ -168,7 +167,7 @@ func TestDefaultTargetDateUsesFrankfurtCutoff(t *testing.T) {
 
 func TestStatusSkipsTARGETClosures(t *testing.T) {
 	root := t.TempDir()
-	config := ecb.Config{
+	config := Config{
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2025-04-17", EndPeriod: "2025-04-22",
 	}
 
@@ -186,7 +185,7 @@ func TestStatusSkipsTARGETClosures(t *testing.T) {
 }
 
 func TestMissingRangesBoundHistoricalRequests(t *testing.T) {
-	config := ecb.Config{
+	config := Config{
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2020-01-02", EndPeriod: "2022-01-06",
 	}
 	path := filepath.Join(t.TempDir(), "forex.db")
@@ -232,7 +231,7 @@ func TestHistoricalTARGETClosures(t *testing.T) {
 
 func TestSyncLeavesGapOnEmptyResponse(t *testing.T) {
 	root := t.TempDir()
-	config := ecb.Config{
+	config := Config{
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2025-04-22", EndPeriod: "2025-04-22",
 	}
 	client := &http.Client{Transport: &fixtureTransport{responses: []string{""}}}
@@ -250,7 +249,7 @@ func TestForexRequiresSetupBeforeReadingOrSyncing(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "missing.db")
 	cache := filepath.Join(root, "cache")
-	config := ecb.Config{
+	config := Config{
 		Currency: "USD", CurrencyDenom: "EUR", StartPeriod: "2025-04-22", EndPeriod: "2025-04-22",
 	}
 	transport := &fixtureTransport{}

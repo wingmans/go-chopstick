@@ -16,9 +16,6 @@ import (
 	"wingman.com/chopstick/internal/platform/appdata"
 )
 
-// Pair identifies a currency and its denomination.
-type Pair = store.Pair
-
 // RetainedPairs lists the pairs in the ECB cache, including after a database reset.
 func RetainedPairs(root string) ([]Pair, error) {
 	entries, err := os.ReadDir(root)
@@ -34,7 +31,7 @@ func RetainedPairs(root string) ([]Pair, error) {
 
 	for _, entry := range entries {
 		currency, denomination, ok := strings.Cut(entry.Name(), "-")
-		if entry.IsDir() && ok && ecb.IsCurrencyCode(currency) && ecb.IsCurrencyCode(denomination) {
+		if entry.IsDir() && ok && IsCurrencyCode(currency) && IsCurrencyCode(denomination) {
 			pairs = append(pairs, Pair{Currency: currency, Denomination: denomination})
 		}
 	}
@@ -42,12 +39,12 @@ func RetainedPairs(root string) ([]Pair, error) {
 	return pairs, nil
 }
 
-func lockCache(root string, config ecb.Config) (string, *appdata.Lock, error) {
+func lockCache(root string, config Config) (string, *appdata.Lock, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", nil, errors.New("forex cache directory is required")
 	}
 
-	if !ecb.IsCurrencyCode(config.Currency) || !ecb.IsCurrencyCode(config.CurrencyDenom) {
+	if !IsCurrencyCode(config.Currency) || !IsCurrencyCode(config.CurrencyDenom) {
 		return "", nil, errors.New("forex cache requires two three-letter currency codes")
 	}
 
@@ -61,7 +58,7 @@ func lockCache(root string, config ecb.Config) (string, *appdata.Lock, error) {
 	return directory, lock, nil
 }
 
-func writeCache(directory string, config ecb.Config, raw []byte) error {
+func writeCache(directory string, config Config, raw []byte) error {
 	path := filepath.Join(directory, config.StartPeriod+"_"+config.EndPeriod+".xml")
 
 	file, err := os.CreateTemp(directory, ".incoming-*")
@@ -84,7 +81,7 @@ func writeCache(directory string, config ecb.Config, raw []byte) error {
 	return os.Rename(temporary, path)
 }
 
-func importCachedObservations(ctx context.Context, db *store.Store, directory string, config ecb.Config, skip map[string]struct{}) (int, error) {
+func importCachedObservations(ctx context.Context, db *store.Store, directory string, config Config, skip map[string]struct{}) (int, error) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return 0, err
@@ -136,14 +133,14 @@ func importCachedObservations(ctx context.Context, db *store.Store, directory st
 	return len(recovered), nil
 }
 
-func readCache(path string, config ecb.Config) ([]ecb.Observation, error) {
+func readCache(path string, config Config) ([]ecb.Observation, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = file.Close() }()
 
-	observations, err := ecb.ParseObservations(file, config)
+	observations, err := ecb.ParseObservations(file, config.ecbRequest())
 	if err != nil {
 		return nil, fmt.Errorf("read ECB cache %s: %w", path, err)
 	}
@@ -158,6 +155,6 @@ func validCacheRange(from, through string) bool {
 	return fromErr == nil && throughErr == nil && from <= through
 }
 
-func outsideRange(from, through string, config ecb.Config) bool {
+func outsideRange(from, through string, config Config) bool {
 	return through < config.StartPeriod || (config.EndPeriod != "" && from > config.EndPeriod)
 }

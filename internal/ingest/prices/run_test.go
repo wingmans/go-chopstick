@@ -145,7 +145,7 @@ func TestReprocessAndSyncUseRetainedPricesWithoutGateway(t *testing.T) {
 		t.Fatalf("reprocessed rows = %+v, %v", rows, err)
 	}
 
-	work, err := db.PendingWork(t.Context(), providerYahoo, []pricestore.Security{item.Security}, from, through)
+	work, err := pendingWork(t.Context(), db, providerYahoo, []pricestore.Security{item.Security}, from, through)
 	if err != nil || len(work) != 1 || work[0].Kind != pricestore.WorkBootstrap {
 		t.Fatalf("reprocess changed online coverage: %+v, %v", work, err)
 	}
@@ -163,7 +163,7 @@ func TestReprocessAndSyncUseRetainedPricesWithoutGateway(t *testing.T) {
 		t.Fatalf("sync did not use retained data: %s", &output)
 	}
 
-	work, err = db.PendingWork(t.Context(), providerYahoo, []pricestore.Security{item.Security}, from, through)
+	work, err = pendingWork(t.Context(), db, providerYahoo, []pricestore.Security{item.Security}, from, through)
 	if err != nil || len(work) != 0 {
 		t.Fatalf("retained coverage still pending: %+v, %v", work, err)
 	}
@@ -268,8 +268,8 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 		t.Fatalf("daily bar after fetch, CSV replay, and SQLite save = %+v", rows)
 	}
 
-	pending, err := store.PendingWork(
-		t.Context(), providerYahoo, []pricestore.Security{security},
+	pending, err := pendingWork(
+		t.Context(), store, providerYahoo, []pricestore.Security{security},
 		cfg.from, cfg.to,
 	)
 	if err != nil {

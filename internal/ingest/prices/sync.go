@@ -120,8 +120,8 @@ func (runner syncRunner) Sync(ctx context.Context, cfg syncConfig) (syncSummary,
 			return total, err
 		}
 
-		items, err := runner.Store.PendingWork(
-			ctx,
+		items, err := pendingWork(
+			ctx, runner.Store,
 			cfg.Provider,
 			cfg.Securities,
 			cfg.BootstrapFrom,
@@ -141,8 +141,8 @@ func (runner syncRunner) Sync(ctx context.Context, cfg syncConfig) (syncSummary,
 func (runner syncRunner) runBatch(ctx context.Context, cfg syncConfig, retryCutoff time.Time) (syncSummary, error) {
 	startedAt := runner.now()
 
-	items, err := runner.Store.PendingWork(
-		ctx,
+	items, err := pendingWork(
+		ctx, runner.Store,
 		cfg.Provider,
 		cfg.Securities,
 		cfg.BootstrapFrom,
@@ -498,7 +498,8 @@ func (runner syncRunner) fail(
 		summary.Failed++
 	}
 
-	if err := runner.Store.RecordWorkFailure(ctx, item, workErr, now); err != nil {
+	nextAttempt := now.Add(retryDelay(item.FailureCount + 1))
+	if err := runner.Store.RecordWorkFailure(ctx, item, workErr, now, nextAttempt); err != nil {
 		return err
 	}
 

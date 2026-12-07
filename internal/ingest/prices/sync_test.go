@@ -99,8 +99,8 @@ func TestSyncCompletesRequestedUniverse(t *testing.T) {
 		t.Errorf("per-ticker debug logs missing: %s", &logs)
 	}
 
-	items, err := store.PendingWork(
-		ctx,
+	items, err := pendingWork(
+		ctx, store,
 		cfg.Provider,
 		[]pricestore.Security{security},
 		cfg.BootstrapFrom,
@@ -250,8 +250,8 @@ func TestRunBatchRejectsSuspiciousPriceGap(t *testing.T) {
 		t.Fatalf("invalid prices reached batch storage: %+v", batches.result)
 	}
 
-	items, err := store.PendingWork(
-		t.Context(), cfg.Provider, []pricestore.Security{security},
+	items, err := pendingWork(
+		t.Context(), store, cfg.Provider, []pricestore.Security{security},
 		cfg.BootstrapFrom, cfg.Through,
 	)
 	if err != nil {

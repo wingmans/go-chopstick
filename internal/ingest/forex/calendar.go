@@ -2,6 +2,7 @@ package forex
 
 import "time"
 
+// publicationDay returns true if the given date is a TARGET publication day.
 func publicationDay(date time.Time) bool {
 	if date.Weekday() == time.Saturday || date.Weekday() == time.Sunday {
 		return false

@@ -15,6 +15,27 @@ import (
 	"wingman.com/chopstick/internal/platform/ctxlog"
 )
 
+// Pair identifies a currency and its denomination.
+type Pair struct {
+	Currency     string
+	Denomination string
+}
+
+// Series describes the downloaded date range of a currency pair.
+type Series struct {
+	Currency     string
+	Denomination string
+	First        string
+	Latest       string
+	Observations int
+}
+
+// Observation is one published daily rate for a currency pair.
+type Observation struct {
+	Date  string
+	Value float64
+}
+
 // Coverage describes the stored observations and possible publication gaps.
 type Coverage struct {
 	Latest   string
@@ -43,29 +64,49 @@ func DefaultTargetDate(now time.Time) time.Time {
 }
 
 // Inventory lists the downloaded ranges for the currency pairs in the database.
-func Inventory(ctx context.Context, path string) ([]store.Series, error) {
+func Inventory(ctx context.Context, path string) ([]Series, error) {
 	db, err := store.OpenReadOnly(ctx, path)
 	if err != nil {
 		return nil, databaseError(path, err)
 	}
 	defer func() { _ = db.Close() }()
 
-	return db.Inventory(ctx)
+	rows, err := db.Inventory(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	series := make([]Series, len(rows))
+	for index, row := range rows {
+		series[index] = Series(row)
+	}
+
+	return series, nil
 }
 
 // ReadObservations reads a stored currency series without contacting ECB.
-func ReadObservations(ctx context.Context, path, currency, denomination string) ([]store.Observation, error) {
+func ReadObservations(ctx context.Context, path, currency, denomination string) ([]Observation, error) {
 	db, err := store.OpenReadOnly(ctx, path)
 	if err != nil {
 		return nil, databaseError(path, err)
 	}
 	defer func() { _ = db.Close() }()
 
-	return db.ReadObservations(ctx, store.Pair{Currency: currency, Denomination: denomination})
+	rows, err := db.ReadObservations(ctx, store.Pair{Currency: currency, Denomination: denomination})
+	if err != nil {
+		return nil, err
+	}
+
+	observations := make([]Observation, len(rows))
+	for index, row := range rows {
+		observations[index] = Observation(row)
+	}
+
+	return observations, nil
 }
 
 // Status reads the database without creating it or contacting ECB.
-func Status(ctx context.Context, path string, config ecb.Config) (Coverage, error) {
+func Status(ctx context.Context, path string, config Config) (Coverage, error) {
 	db, err := store.OpenReadOnly(ctx, path)
 	if err != nil {
 		return Coverage{}, databaseError(path, err)
@@ -75,7 +116,7 @@ func Status(ctx context.Context, path string, config ecb.Config) (Coverage, erro
 	return status(ctx, db, config)
 }
 
-func status(ctx context.Context, db *store.Store, config ecb.Config) (Coverage, error) {
+func status(ctx context.Context, db *store.Store, config Config) (Coverage, error) {
 	from, fromErr := time.Parse(time.DateOnly, config.StartPeriod)
 
 	through, throughErr := time.Parse(time.DateOnly, config.EndPeriod)
@@ -100,11 +141,11 @@ func status(ctx context.Context, db *store.Store, config ecb.Config) (Coverage, 
 	return result, nil
 }
 
-func pairFor(config ecb.Config) store.Pair {
+func pairFor(config Config) store.Pair {
 	return store.Pair{Currency: config.Currency, Denomination: config.CurrencyDenom}
 }
 
-func saveObservations(ctx context.Context, db *store.Store, config ecb.Config, observations []ecb.Observation) error {
+func saveObservations(ctx context.Context, db *store.Store, config Config, observations []ecb.Observation) error {
 	stored := make([]store.Observation, len(observations))
 	for index, observation := range observations {
 		stored[index] = store.Observation(observation)
@@ -114,7 +155,7 @@ func saveObservations(ctx context.Context, db *store.Store, config ecb.Config, o
 }
 
 // Sync restores cached observations before requesting dates still missing.
-func Sync(ctx context.Context, client *http.Client, path, cacheRoot string, config ecb.Config) (Coverage, int, error) {
+func Sync(ctx context.Context, client *http.Client, path, cacheRoot string, config Config) (Coverage, int, error) {
 	db, err := store.OpenExisting(ctx, path)
 	if err != nil {
 		return Coverage{}, 0, databaseError(path, err)
@@ -164,7 +205,7 @@ func Sync(ctx context.Context, client *http.Client, path, cacheRoot string, conf
 }
 
 // Reprocess imports retained ECB responses without using the network.
-func Reprocess(ctx context.Context, path, cacheRoot string, config ecb.Config) (int, error) {
+func Reprocess(ctx context.Context, path, cacheRoot string, config Config) (int, error) {
 	db, err := store.OpenExisting(ctx, path)
 	if err != nil {
 		return 0, databaseError(path, err)
@@ -180,19 +221,21 @@ func Reprocess(ctx context.Context, path, cacheRoot string, config ecb.Config) (
 	return importCachedObservations(ctx, db, directory, config, nil)
 }
 
-func fetchAndStore(ctx context.Context, client *http.Client, db *store.Store, directory string, request ecb.Config) (int, error) {
+func fetchAndStore(ctx context.Context, client *http.Client, db *store.Store, directory string, request Config) (int, error) {
 	logger := ctxlog.FromContext(ctx)
 	logger.DebugContext(ctx, "fetching ECB rates", "currency", request.Currency,
 		"denomination", request.CurrencyDenom, "from", request.StartPeriod, "through", request.EndPeriod)
 
-	raw, err := ecb.FetchXML(ctx, client, request)
+	providerRequest := request.ecbRequest()
+
+	raw, err := ecb.FetchXML(ctx, client, providerRequest)
 	if err != nil {
 		return 0, err
 	}
 
 	var observations []ecb.Observation
 	if raw != nil {
-		observations, err = ecb.ParseObservations(bytes.NewReader(raw), request)
+		observations, err = ecb.ParseObservations(bytes.NewReader(raw), providerRequest)
 		if err != nil {
 			return 0, err
 		}
@@ -254,7 +297,7 @@ func nextCoverageDate(previous string, observed map[string]struct{}) string {
 }
 
 // PrintCoverage writes the freshness summary for a single currency pair.
-func PrintCoverage(out io.Writer, config ecb.Config, coverage Coverage, verbose bool) {
+func PrintCoverage(out io.Writer, config Config, coverage Coverage, verbose bool) {
 	latest := coverage.Latest
 	if latest == "" {
 		latest = "none"

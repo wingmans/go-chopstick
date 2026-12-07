@@ -1,23 +1,15 @@
-package ecb
+package forex
 
 import (
 	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"wingman.com/chopstick/internal/ingest/forex/internal/ecb"
 )
 
-const (
-	// Dataset is the fixed ECB exchange-rate dataflow.
-	Dataset = "EXR"
-
-	dateLayout = "2006-01-02"
-)
-
-// RequestTimeout is the fixed timeout for ECB requests.
-const RequestTimeout = 30 * time.Second
-
-// Config contains the application inputs used to request ECB data.
+// Config describes an exchange rate series, period, and export format.
 type Config struct {
 	Currency      string
 	CurrencyDenom string
@@ -59,16 +51,16 @@ func (cfg Config) ValidateRange() error {
 	)
 
 	if cfg.StartPeriod != "" {
-		start, err = time.Parse(dateLayout, cfg.StartPeriod)
+		start, err = time.Parse(time.DateOnly, cfg.StartPeriod)
 		if err != nil {
-			return fmt.Errorf("invalid start date %q: must use %s", cfg.StartPeriod, dateLayout)
+			return fmt.Errorf("invalid start date %q: must use %s", cfg.StartPeriod, time.DateOnly)
 		}
 	}
 
 	if cfg.EndPeriod != "" {
-		end, err = time.Parse(dateLayout, cfg.EndPeriod)
+		end, err = time.Parse(time.DateOnly, cfg.EndPeriod)
 		if err != nil {
-			return fmt.Errorf("invalid end date %q: must use %s", cfg.EndPeriod, dateLayout)
+			return fmt.Errorf("invalid end date %q: must use %s", cfg.EndPeriod, time.DateOnly)
 		}
 	}
 
@@ -77,4 +69,11 @@ func (cfg Config) ValidateRange() error {
 	}
 
 	return nil
+}
+
+func (cfg Config) ecbRequest() ecb.Request {
+	return ecb.Request{
+		Currency: cfg.Currency, CurrencyDenom: cfg.CurrencyDenom,
+		StartPeriod: cfg.StartPeriod, EndPeriod: cfg.EndPeriod,
+	}
 }

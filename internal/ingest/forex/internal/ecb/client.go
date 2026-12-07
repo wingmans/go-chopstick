@@ -15,9 +15,23 @@ import (
 	"wingman.com/chopstick/internal/platform/xerr"
 )
 
-const defaultBaseURL = "https://data-api.ecb.europa.eu"
+const (
+	dataset = "EXR"
 
-const defaultSeriesPattern = "D.%s.%s.SP00.A"
+	// RequestTimeout is the fixed timeout for ECB requests.
+	RequestTimeout = 30 * time.Second
+
+	defaultBaseURL       = "https://data-api.ecb.europa.eu"
+	defaultSeriesPattern = "D.%s.%s.SP00.A"
+)
+
+// Request identifies the ECB series and date bounds to retrieve.
+type Request struct {
+	Currency      string
+	CurrencyDenom string
+	StartPeriod   string
+	EndPeriod     string
+}
 
 type upstreamError struct {
 	Code    int
@@ -29,7 +43,7 @@ func (e *upstreamError) Error() string {
 	return fmt.Sprintf("unexpected HTTP status %s: %s", e.Status, e.Message)
 }
 
-func buildRequestURL(cfg Config) string {
+func buildRequestURL(cfg Request) string {
 	query := url.Values{}
 	if cfg.StartPeriod != "" {
 		query.Set("startPeriod", cfg.StartPeriod)
@@ -42,7 +56,7 @@ func buildRequestURL(cfg Config) string {
 	requestURL := fmt.Sprintf(
 		"%s/service/data/%s/%s",
 		defaultBaseURL,
-		url.PathEscape(Dataset),
+		url.PathEscape(dataset),
 		url.PathEscape(fmt.Sprintf(defaultSeriesPattern, cfg.Currency, cfg.CurrencyDenom)),
 	)
 
@@ -99,7 +113,7 @@ type Observation struct {
 
 // FetchXML retrieves the ECB response for a daily series. A 404 or an empty
 // response means no data.
-func FetchXML(ctx context.Context, client *http.Client, cfg Config) ([]byte, error) {
+func FetchXML(ctx context.Context, client *http.Client, cfg Request) ([]byte, error) {
 	body, err := fetchXML(ctx, client, buildRequestURL(cfg))
 	if err != nil {
 		if upstream, ok := errors.AsType[*upstreamError](err); ok && upstream.Code == http.StatusNotFound {
@@ -117,7 +131,7 @@ func FetchXML(ctx context.Context, client *http.Client, cfg Config) ([]byte, err
 }
 
 // ParseObservations validates the daily series and the requested date bounds.
-func ParseObservations(source io.Reader, cfg Config) ([]Observation, error) {
+func ParseObservations(source io.Reader, cfg Request) ([]Observation, error) {
 	parsed, err := parseGenericData(source)
 	if err != nil {
 		return nil, err
@@ -140,7 +154,7 @@ func ParseObservations(source io.Reader, cfg Config) ([]Observation, error) {
 	seen := make(map[string]struct{}, len(series.Obs))
 	for _, item := range series.Obs {
 		date := strings.TrimSpace(observationTime(item))
-		if _, err := time.Parse(dateLayout, date); err != nil || date < cfg.StartPeriod || date > cfg.EndPeriod {
+		if _, err := time.Parse(time.DateOnly, date); err != nil || date < cfg.StartPeriod || date > cfg.EndPeriod {
 			return nil, fmt.Errorf("ECB observation date %q is outside the requested range or invalid", date)
 		}
 
@@ -155,8 +169,8 @@ func ParseObservations(source io.Reader, cfg Config) ([]Observation, error) {
 	return observations, nil
 }
 
-// FetchAndWrite fetches ECB data and writes it in the configured format.
-func FetchAndWrite(ctx context.Context, client *http.Client, cfg Config, stdout io.Writer) error {
+// FetchAndWrite fetches ECB data and writes it in the selected format.
+func FetchAndWrite(ctx context.Context, client *http.Client, cfg Request, format string, stdout io.Writer) error {
 	data, err := fetchXML(ctx, client, buildRequestURL(cfg))
 	if err != nil {
 		return classifyFetchError(ctx, cfg, err)
@@ -167,16 +181,16 @@ func FetchAndWrite(ctx context.Context, client *http.Client, cfg Config, stdout 
 		return classifyFetchError(ctx, cfg, err)
 	}
 
-	if err := parsed.writeOutput(stdout, Dataset, cfg.Output); err != nil {
+	if err := parsed.writeOutput(stdout, dataset, format); err != nil {
 		return xerr.Wrap(xerr.Internal, "OUTPUT_FAILED", "failed to write output", err)
 	}
 
 	return nil
 }
 
-func classifyFetchError(ctx context.Context, cfg Config, err error) error {
+func classifyFetchError(ctx context.Context, cfg Request, err error) error {
 	details := map[string]any{
-		"dataset":        Dataset,
+		"dataset":        dataset,
 		"currency":       cfg.Currency,
 		"currency_denom": cfg.CurrencyDenom,
 	}

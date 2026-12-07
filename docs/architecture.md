@@ -44,7 +44,10 @@ component.
 ## EDGAR handoff
 
 Atom and index discoveries deduplicate by accession in `polling.db`.
-Ingest marks outbox rows published after JetStream acknowledges them.
+`polling/store` owns SQLite connections and writes each new accession and its
+outbox message in one transaction. `polling` normalizes discoveries, publishes
+pending messages, and queues retries. The store marks outbox rows published
+after JetStream acknowledges them.
 The existing discovery, selection, financial download, financial extraction,
 and news consumers retain their subject filters and durable names.
 

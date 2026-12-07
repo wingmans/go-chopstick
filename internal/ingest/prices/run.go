@@ -266,8 +266,8 @@ func reportStatus(
 	cfg config,
 	now time.Time,
 ) error {
-	items, err := store.PendingWork(
-		ctx, providerYahoo, securities, cfg.from, cfg.to,
+	items, err := pendingWork(
+		ctx, store, providerYahoo, securities, cfg.from, cfg.to,
 	)
 	if err != nil {
 		return err

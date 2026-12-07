@@ -1,4 +1,4 @@
-package ecb
+package forex
 
 import "testing"
 
