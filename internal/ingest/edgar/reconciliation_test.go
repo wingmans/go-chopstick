@@ -51,3 +51,33 @@ func TestDiscoveryScopeSeparatesFinancialAndOwnershipForms(t *testing.T) {
 		})
 	}
 }
+
+func TestNewsSeedUsesRecentFilingDates(t *testing.T) {
+	t.Parallel()
+
+	through := time.Date(2027, time.January, 15, 0, 0, 0, 0, time.UTC)
+	from := through.AddDate(0, 0, 1-newsSeedDays)
+
+	for _, test := range []struct {
+		form, date string
+		want       bool
+	}{
+		{"S-1", "2026-10-17", false},
+		{"S-1", "2026-10-18", true},
+		{"F-1/A", "2027-01-15", true},
+		{"10-12B/A", "2027-01-15", true},
+		{"10-12B", "2027-01-16", false},
+		{"424B4", "2027-01-15", false},
+		{"8-K", "2027-01-15", false},
+	} {
+		date, err := time.Parse(time.DateOnly, test.date)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		record := sec.EdgarIndex{FormType: test.form, DateFiled: date, CIK: "999"}
+		if got := matchesNewsSeed(record, from, through); got != test.want {
+			t.Errorf("include %s filed %s = %t, want %t", test.form, test.date, got, test.want)
+		}
+	}
+}

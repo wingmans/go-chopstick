@@ -2,6 +2,7 @@ package news
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -29,6 +30,7 @@ func TestNewsPageAndFeed(t *testing.T) {
 	requireHTML(t, page,
 		`action="/news"`, `href="/ownership"`, `href="/status"`, `/assets/css/chopstick.css`,
 		`hx-target="#feed"`, `hx-swap="outerHTML"`,
+		`<a class="button" href="/news" aria-label="Clear filters">Clear</a>`,
 		`href="https://www.sec.gov/Archives/0001193125-26-027207.txt"`,
 		`href="/viewer/0000789019/`+testAccession+`/"`,
 		`class="button button-compact"`,
@@ -40,21 +42,105 @@ func TestNewsPageAndFeed(t *testing.T) {
 
 	uitest.ParsePage(t, page.Code, page.Header(), page.Body.String()).Lint(uitest.DefaultLintConfig())
 
-	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, base.NewsPath+"?q=Microsoft", nil)
-	request.Header.Set("Hx-Request", "true")
-	request.Header.Set("Hx-Target", "feed")
+	for _, target := range []string{"section#feed", "feed"} {
+		t.Run(target, func(t *testing.T) {
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, base.NewsPath+"?q=Microsoft", nil)
+			request.Header.Set("Hx-Request", "true")
+			request.Header.Set("Hx-Target", target)
 
-	fragment := httptest.NewRecorder()
-	mux.ServeHTTP(fragment, request)
-	requireHTML(t, fragment, `<section id="feed"`, "Microsoft Corporation")
+			fragment := httptest.NewRecorder()
+			mux.ServeHTTP(fragment, request)
+			requireHTML(t, fragment, `<section id="feed"`, "Microsoft Corporation")
 
-	if fragment.Header().Get("Vary") != "HX-Request, HX-Target" {
-		t.Fatalf("news Vary header = %q", fragment.Header().Get("Vary"))
+			if fragment.Header().Get("Vary") != "HX-Request, HX-Target" {
+				t.Fatalf("news Vary header = %q", fragment.Header().Get("Vary"))
+			}
+
+			body := strings.TrimSpace(fragment.Body.String())
+			if !strings.HasPrefix(body, `<section id="feed"`) || strings.Count(body, `id="feed"`) != 1 {
+				t.Fatal("news filter must return one feed section for the outer swap")
+			}
+		})
+	}
+}
+
+func TestNewsFiltersFilingCandidates(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	store, err := pollingstore.Initialize(t.Context(), filepath.Join(root, "polling.db"))
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	if strings.Count(fragment.Body.String(), `id="feed"`) != 1 ||
-		strings.Contains(fragment.Body.String(), "<!doctype html>") {
-		t.Fatal("news filter must return one feed section for the outer swap")
+	t.Cleanup(func() { _ = store.Close() })
+
+	forms := []string{"S-1", "S-1/A", "F-1", "F-1/A", "10-12B", "10-12B/A", "424B4", "8-K"}
+	filings := make([]events.Event, 0, 108)
+
+	for i, form := range forms {
+		accession := fmt.Sprintf("0000000001-26-%06d", i+1)
+		filings = append(filings, events.Event{
+			EventID: "filing.discovered:" + accession, AccessionNumber: accession, CIK: "101",
+			FormType: form, CompanyName: form + " sample", FilingDate: "2026-10-01",
+		})
+	}
+
+	// Put 100 unrelated filings ahead of the candidates in the unfiltered feed.
+	for i := range 100 {
+		accession := fmt.Sprintf("0000000002-26-%06d", i+1)
+		filings = append(filings, events.Event{
+			EventID: "filing.discovered:" + accession, AccessionNumber: accession, CIK: "201",
+			FormType: []string{"424B4", "8-K"}[i%2], CompanyName: "Unrelated sample", FilingDate: "2026-10-02",
+		})
+	}
+
+	if _, err := store.SaveDiscoveries(t.Context(), filings); err != nil {
+		t.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+	NewHandler(store, root, nil, nil).Register(mux)
+
+	for _, test := range []struct {
+		name, query, label string
+		want, absent       []string
+	}{
+		{
+			name: "IPO", query: "?topic=ipo", label: "IPO candidate",
+			want:   []string{"S-1 sample", "S-1/A sample", "F-1 sample", "F-1/A sample"},
+			absent: []string{"10-12B", "424B4 sample", "8-K sample", "Unrelated sample", "Spin-off candidate"},
+		},
+		{
+			name: "spin-off", query: "?topic=spinoff", label: "Spin-off candidate",
+			want:   []string{"10-12B sample", "10-12B/A sample"},
+			absent: []string{"S-1 sample", "F-1 sample", "424B4 sample", "8-K sample", "Unrelated sample"},
+		},
+		{
+			name: "combined", query: "?topic=ipo&form=f-1/a&q=sample&cik=101&from=2026-10-01&to=2026-10-01",
+			label: "IPO candidate", want: []string{"F-1/A sample"},
+			absent: []string{"F-1 sample", "S-1 sample", "10-12B sample", "Unrelated sample"},
+		},
+		{
+			name: "no topic", label: "Unrelated sample",
+			absent: []string{"IPO candidate", "Spin-off candidate"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, base.NewsPath+test.query, nil)
+			request.Header.Set("Hx-Request", "true")
+			request.Header.Set("Hx-Target", "section#feed")
+
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, request)
+			requireHTML(t, response, append([]string{`<section id="feed"`, test.label}, test.want...)...)
+
+			for _, marker := range test.absent {
+				if strings.Contains(response.Body.String(), marker) {
+					t.Errorf("filtered feed unexpectedly contains %q", marker)
+				}
+			}
+		})
 	}
 }
 

@@ -49,6 +49,7 @@ templ DashboardPage(renderCtx context.Context, data DashboardView) {
 						aria-label="Filing year"
 					/>
 					@partials.Submit("Search")
+					<a class="button" href={ templ.URL(base.FilingsPath) } aria-label="Clear filters">Clear</a>
 				</form>
 			</header>
 			<main class="module-content">

@@ -466,9 +466,18 @@ func TestRawFilingInspectorReportsMissingRawData(t *testing.T) {
 }
 
 func TestServerRendersDashboard(t *testing.T) {
-	record := requestServer(t, newCIKTestServer(t), "/?q=MSFT")
+	server := newCIKTestServer(t)
+	record := requestServer(t, server, "/?q=MSFT")
 	requireResponse(t, record, "id=\"dashboard\"", "value=\"MSFT\"",
-		"0001193125-26-027207")
+		"0001193125-26-027207",
+		`<a class="button" href="/" aria-label="Clear filters">Clear</a>`)
+
+	cleared := requestServer(t, server, "/")
+	requireResponse(t, cleared, "Enter a ticker, company, CIK, form, or year to search.")
+
+	if strings.Contains(cleared.Body.String(), "0001193125-26-027207") {
+		t.Fatal("clearing the filters left the filing in the results")
+	}
 }
 
 func requestServer(t *testing.T, server http.Handler, path string) *httptest.ResponseRecorder {

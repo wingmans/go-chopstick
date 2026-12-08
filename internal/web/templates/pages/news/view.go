@@ -12,6 +12,7 @@ const DownloadPrefix = base.NewsPath + "/actions/download/"
 type View struct {
 	Items          []Item
 	Filter         pollingstore.FilingFilter
+	Topic          string
 	SupportedForms []string
 }
 
@@ -19,4 +20,5 @@ type Item struct {
 	pollingstore.Filing
 
 	Cached bool
+	Topic  string
 }

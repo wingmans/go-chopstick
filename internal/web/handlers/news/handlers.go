@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/web/response"
@@ -50,12 +51,20 @@ func (s *Handler) Register(mux *http.ServeMux) {
 }
 
 func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	topic := strings.TrimSpace(query.Get("topic"))
+	topicForms := sec.NewsCandidateForms(topic)
+	if len(topicForms) == 0 {
+		topic = ""
+	}
+
 	filter := pollingstore.FilingFilter{
-		Query:    strings.TrimSpace(r.URL.Query().Get("q")),
-		CIK:      strings.TrimSpace(r.URL.Query().Get("cik")),
-		FormType: strings.TrimSpace(r.URL.Query().Get("form")),
-		From:     strings.TrimSpace(r.URL.Query().Get("from")),
-		To:       strings.TrimSpace(r.URL.Query().Get("to")),
+		Query:      strings.TrimSpace(query.Get("q")),
+		CIK:        strings.TrimSpace(query.Get("cik")),
+		FormType:   strings.TrimSpace(query.Get("form")),
+		TopicForms: topicForms,
+		From:       strings.TrimSpace(query.Get("from")),
+		To:         strings.TrimSpace(query.Get("to")),
 	}
 
 	filings, err := s.store.ListFilings(r.Context(), filter)
@@ -67,7 +76,9 @@ func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 
 	data := newspages.View{
 		Items: make([]newspages.Item, 0, len(filings)), Filter: filter,
-		SupportedForms: filingforms.SupportedFormTypes(),
+		Topic: topic,
+		SupportedForms: slices.Concat(filingforms.SupportedFormTypes(),
+			sec.NewsCandidateForms(sec.IPOCandidates), sec.NewsCandidateForms(sec.SpinoffCandidates)),
 	}
 	for _, filing := range filings {
 		path, pathErr := sec.LocalFilingPath(s.filingsDir, filing.AccessionNumber+".txt")
@@ -79,13 +90,16 @@ func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 			cached = statErr == nil && info.Mode().IsRegular()
 		}
 
-		data.Items = append(data.Items, newspages.Item{Filing: filing, Cached: cached})
+		data.Items = append(data.Items, newspages.Item{
+			Filing: filing, Cached: cached, Topic: sec.NewsCandidateTopic(filing.FormType),
+		})
 	}
 
 	ctx := r.Context()
 
 	component := newspages.Page(ctx, data)
-	if response.HTMXTarget(r) == "feed" {
+	switch response.HTMXTarget(r) {
+	case "feed", "section#feed":
 		component = newspages.Feed(ctx, data)
 	}
 

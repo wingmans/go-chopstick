@@ -18,7 +18,7 @@ func moduleLinks() []moduleLink {
 	return []moduleLink{
 		{FilingsPath, "Filings", "Companies and filing detail"},
 		{OwnershipPath, "Ownership", "Beneficial and insider filings"},
-		{NewsPath, "Filing news", "Recently discovered filings"},
+		{NewsPath, "News", "Recently discovered filings"},
 		{StatusPath, "Status", "Application availability"},
 		{ChartsPath, "Charts", "Stored stock prices and exchange rates"},
 		{RegisterPath, "Register", "Securities and issuer identifiers"},

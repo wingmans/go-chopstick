@@ -3,6 +3,7 @@ package news
 import (
 	"context"
 	templpkg "github.com/a-h/templ"
+	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/web/components/artifactviewer"
 	"wingmans/chopstick/internal/web/templates/partials"
 )
@@ -12,7 +13,7 @@ templ Queued() {
 }
 
 templ Feed(renderCtx context.Context, data View) {
-	<section id="feed" class="panel" aria-label="Filing news" aria-live="polite">
+	<section id="feed" class="panel" aria-label="News" aria-live="polite">
 		if len(data.Items) == 0 {
 			<p class="empty">No filings match these filters.</p>
 		} else {
@@ -30,6 +31,12 @@ templ Feed(renderCtx context.Context, data View) {
 										}
 									</a>
 									<span class="badge badge-muted">{ item.FormType }</span>
+									switch item.Topic {
+										case sec.IPOCandidates:
+											<span class="badge badge-muted">IPO candidate</span>
+										case sec.SpinoffCandidates:
+											<span class="badge badge-muted">Spin-off candidate</span>
+									}
 								</div>
 								<div class="muted">
 									filed { item.FilingDate } · CIK { item.CIK } ·

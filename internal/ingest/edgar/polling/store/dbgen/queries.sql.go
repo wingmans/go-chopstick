@@ -98,16 +98,19 @@ WHERE (
 )
     AND (?2 = '' OR cik = ?2)
     AND (?3 = '' OR upper(form_type) = ?3)
-    AND (?4 = '' OR filing_date >= ?4)
-    AND (?5 = '' OR filing_date <= ?5)
+    AND (?4 = '[]'
+        OR upper(form_type) IN (SELECT value FROM json_each(?4)))
+    AND (?5 = '' OR filing_date >= ?5)
+    AND (?6 = '' OR filing_date <= ?6)
 ORDER BY filing_date DESC, accession_number DESC
-LIMIT ?6
+LIMIT ?7
 `
 
 type ListFilingsParams struct {
 	QueryPattern interface{}
 	FilterCIK    interface{}
 	FilterForm   interface{}
+	TopicForms   interface{}
 	FromDate     interface{}
 	ToDate       interface{}
 	RowLimit     int64
@@ -118,6 +121,7 @@ func (q *Queries) ListFilings(ctx context.Context, arg ListFilingsParams) ([]Pro
 		arg.QueryPattern,
 		arg.FilterCIK,
 		arg.FilterForm,
+		arg.TopicForms,
 		arg.FromDate,
 		arg.ToDate,
 		arg.RowLimit,

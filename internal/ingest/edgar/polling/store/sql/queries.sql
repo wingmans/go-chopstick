@@ -40,6 +40,8 @@ WHERE (
 )
     AND (sqlc.arg(filter_cik) = '' OR cik = sqlc.arg(filter_cik))
     AND (sqlc.arg(filter_form) = '' OR upper(form_type) = sqlc.arg(filter_form))
+    AND (sqlc.arg(topic_forms) = '[]'
+        OR upper(form_type) IN (SELECT value FROM json_each(sqlc.arg(topic_forms))))
     AND (sqlc.arg(from_date) = '' OR filing_date >= sqlc.arg(from_date))
     AND (sqlc.arg(to_date) = '' OR filing_date <= sqlc.arg(to_date))
 ORDER BY filing_date DESC, accession_number DESC

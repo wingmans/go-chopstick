@@ -21,7 +21,10 @@ import (
 	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
-const reconciliationProgressEvery = 5 * time.Second
+const (
+	reconciliationProgressEvery = 5 * time.Second
+	newsSeedDays                = 90
+)
 
 func EnsureMasterIndex(ctx context.Context, client *http.Client,
 	config appconfig.Config, logger *slog.Logger, requestGate *sec.RequestGate,
@@ -58,13 +61,6 @@ func EnsureMasterIndex(ctx context.Context, client *http.Client,
 func ReconcileMasterIndex(ctx context.Context, config appconfig.Config,
 	logger *slog.Logger,
 ) error {
-	if config.SetName == "" || len(config.CIKs) == 0 {
-		logger.Warn("skipping master index reconciliation",
-			"reason", "EDGAR_SET is not configured")
-
-		return nil
-	}
-
 	bus, err := events.Connect(ctx, config.NATSURL)
 	if err != nil {
 		return err
@@ -77,24 +73,26 @@ func ReconcileMasterIndex(ctx context.Context, config appconfig.Config,
 	}
 	defer func() { _ = store.Close() }()
 
-	return Discover(ctx, bus, store, config, logger)
+	today := time.Now().UTC().Truncate(24 * time.Hour)
+
+	return discover(ctx, bus, store, config, logger, false, today)
 }
 
 func Discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
 	logger *slog.Logger,
 ) error {
-	return discover(ctx, bus, store, config, logger, false)
+	return discover(ctx, bus, store, config, logger, false, time.Time{})
 }
 
 // ReplayDiscoveries requeues the existing historical scope after a rebuild.
 func ReplayDiscoveries(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
 	logger *slog.Logger,
 ) error {
-	return discover(ctx, bus, store, config, logger, true)
+	return discover(ctx, bus, store, config, logger, true, time.Time{})
 }
 
 func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
-	logger *slog.Logger, replay bool,
+	logger *slog.Logger, replay bool, newsThrough time.Time,
 ) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
 
@@ -109,12 +107,21 @@ func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 	}
 	defer func() { _ = file.Close() }()
 
-	reader := sec.NewIndexReader(file, sec.IndexFilter{
-		FromYear: config.FromYear,
-	})
+	fromYear := config.FromYear
+
+	var newsFrom time.Time
+
+	if !newsThrough.IsZero() {
+		newsFrom = newsThrough.AddDate(0, 0, 1-newsSeedDays)
+		fromYear = min(fromYear, newsFrom.Year())
+	}
+
+	reader := sec.NewIndexReader(file, sec.IndexFilter{FromYear: fromYear})
 	financialFilter := sec.IndexFilter{
 		CIKs: config.CIKs, FormTypes: config.FormTypes,
 	}
+	hasDiscoveryScope := newsThrough.IsZero() || (config.SetName != "" && len(config.CIKs) > 0)
+
 	batch := make([]events.Event, 0, 1000)
 	examined := 0
 	selected := 0
@@ -164,7 +171,9 @@ func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 			reportProgress()
 		}
 
-		if !shouldDiscover(record, financialFilter) {
+		inDiscoveryScope := hasDiscoveryScope && record.DateFiled.Year() >= config.FromYear &&
+			shouldDiscover(record, financialFilter)
+		if !inDiscoveryScope && !matchesNewsSeed(record, newsFrom, newsThrough) {
 			continue
 		}
 
@@ -193,4 +202,9 @@ func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 func shouldDiscover(record sec.EdgarIndex, financialFilter sec.IndexFilter) bool {
 	return sec.MatchesIndexFilter(record, financialFilter) ||
 		matchesAutomaticOwnershipScope(record, financialFilter.CIKs)
+}
+
+func matchesNewsSeed(record sec.EdgarIndex, from, through time.Time) bool {
+	return !through.IsZero() && !record.DateFiled.Before(from) && !record.DateFiled.After(through) &&
+		sec.NewsCandidateTopic(record.FormType) != ""
 }

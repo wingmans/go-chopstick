@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
@@ -25,8 +26,130 @@ import (
 	appconfig "wingmans/chopstick/internal/config"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	ingestedgar "wingmans/chopstick/internal/ingest/edgar"
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
+
+func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
+	t.Setenv(appdata.EnvName, t.TempDir())
+	t.Setenv("EDGAR_SET", "")
+	t.Setenv("EDGAR_NATS_URL", startTestJetStream(t))
+
+	cfg, err := appconfig.FromEnvironment()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg.CommandAddress, cfg.HTTPAddress = availableAddress(t), availableAddress(t)
+	cfg.Interval = time.Hour
+
+	now := time.Now().UTC()
+	cfg.FromYear = now.Year()
+
+	const candidate = "0000000900-26-000001"
+
+	var downloads atomic.Int32
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if filepath.Base(r.URL.Path) != candidate+".txt" {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		downloads.Add(1)
+		_, _ = fmt.Fprintf(w, "<SEC-DOCUMENT>%s.txt\n<SEC-HEADER>header\n"+
+			"ACCESSION NUMBER: %s\nCONFORMED SUBMISSION TYPE: F-1\nCENTRAL INDEX KEY: 0000000900\n"+
+			"FILED AS OF DATE: %s\n</SEC-HEADER>\n<DOCUMENT>\n<TYPE>F-1\n<SEQUENCE>1\n"+
+			"<FILENAME>prospectus.htm\n<TEXT>\n<html>Example prospectus</html>\n</TEXT>\n</DOCUMENT>\n",
+			candidate, candidate, now.Format("20060102"))
+	}))
+	t.Cleanup(upstream.Close)
+	t.Setenv(outbound.GatewayURLEnv, upstream.URL)
+	t.Setenv(outbound.GatewayUserEnv, "fixture")
+	t.Setenv(outbound.GatewayPassEnv, "fixture")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+
+	if err := Setup(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(cfg.MasterPath), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	index := fmt.Sprintf("900|Outside-set candidate|F-1|%s|edgar/data/900/%s.txt\n"+
+		"901|Older candidate|10-12B|%s|edgar/data/901/0000000901-26-000002.txt\n",
+		now.Format(time.DateOnly), candidate, now.AddDate(0, 0, -90).Format(time.DateOnly))
+	if err := os.WriteFile(cfg.MasterPath, []byte(index), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	logger := slog.New(slog.DiscardHandler)
+	for range 2 {
+		if err := ingestedgar.ReconcileMasterIndex(ctx, cfg, logger); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	catalog, err := pollingstore.OpenReadOnly(ctx, cfg.PollingDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = catalog.Close() }()
+
+	stats, err := catalog.Stats(ctx)
+	if err != nil || stats.Accessions != 1 || stats.OutboxPublished != 1 || downloads.Load() != 0 {
+		t.Fatalf("seed stats = %+v, downloads = %d, error = %v", stats, downloads.Load(), err)
+	}
+
+	filing, err := catalog.GetFiling(ctx, candidate)
+	if err != nil || filing.CIK != "900" || filing.FormType != "F-1" {
+		t.Fatalf("seeded filing = %+v, error = %v", filing, err)
+	}
+
+	cfg.SetName, cfg.CIKs = "fixture", []string{"0000789019"}
+	runTestService(t, ctx, cfg, ingest.Run)
+
+	bus, err := events.Connect(ctx, cfg.NATSURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.CloseImmediately()
+
+	waitForService(t, ctx, "candidate selection", func() bool {
+		info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.SelectionDurable)
+		return err == nil && info.Delivered.Consumer > 0 && info.NumAckPending == 0
+	})
+
+	info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.SubmissionDurable)
+	if err != nil || info.NumPending != 0 || info.Delivered.Consumer != 0 || downloads.Load() != 0 {
+		t.Fatalf("candidate was scheduled for automatic download: %+v, requests = %d, error = %v", info, downloads.Load(), err)
+	}
+
+	setupViewerDatabases(t)
+
+	webConfig := web.Defaults()
+	webConfig.HTTPAddress, webConfig.CommandAddress = cfg.HTTPAddress, cfg.CommandAddress
+	runTestService(t, ctx, webConfig, web.Run)
+
+	url := "http://" + webConfig.HTTPAddress
+	waitForService(t, ctx, "candidate News page", func() bool {
+		return requestStatus(ctx, http.MethodGet, url+"/news?topic=ipo") == http.StatusOK
+	})
+	waitForService(t, ctx, "candidate download request", func() bool {
+		return requestStatus(ctx, http.MethodPost, url+"/news/actions/download/"+candidate) == http.StatusOK
+	})
+	waitForService(t, ctx, "candidate Viewer", func() bool {
+		return requestStatus(ctx, http.MethodGet, url+"/viewer/0000000900/"+candidate+"/") == http.StatusOK
+	})
+
+	if downloads.Load() != 1 {
+		t.Fatalf("download requests = %d, want 1", downloads.Load())
+	}
+}
 
 func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())

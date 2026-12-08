@@ -149,7 +149,7 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 												(derivative)
 											}
 										</td>
-										<td class="num">{ item.Amount }</td>
+									<td class="num">{ formatHoldingAmount(item.Amount) }</td>
 										<td>{ item.DirectOrIndirect }</td>
 										<td>
 											@ownershipFilingLink(renderCtx, data.Member.CIK, item.SourceURL, item.FormType,

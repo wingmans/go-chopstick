@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -72,11 +73,12 @@ type Filing = dbgen.ProcessedAccession
 
 // FilingFilter controls the filing catalog listing.
 type FilingFilter struct {
-	Query    string
-	CIK      string
-	FormType string
-	From     string
-	To       string
+	Query      string
+	CIK        string
+	FormType   string
+	TopicForms []string
+	From       string
+	To         string
 }
 
 // GetFiling returns the retained reference for an accession.
@@ -91,10 +93,16 @@ func (s *Store) ListFilings(ctx context.Context, filter FilingFilter) ([]Filing,
 		pattern = "%" + filter.Query + "%"
 	}
 
+	topicForms, err := json.Marshal(append([]string{}, filter.TopicForms...))
+	if err != nil {
+		return nil, err
+	}
+
 	return s.queries.ListFilings(ctx, dbgen.ListFilingsParams{
 		QueryPattern: pattern,
 		FilterCIK:    filter.CIK,
 		FilterForm:   strings.ToUpper(filter.FormType),
+		TopicForms:   string(topicForms),
 		FromDate:     filter.From,
 		ToDate:       filter.To,
 		RowLimit:     100,

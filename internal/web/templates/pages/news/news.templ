@@ -2,6 +2,7 @@ package news
 
 import (
 	"context"
+	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/web/templates/base"
 	"wingmans/chopstick/internal/web/templates/partials"
 )
@@ -30,6 +31,14 @@ templ Page(renderCtx context.Context, data View) {
 						<input type="search" name="q" value={ data.Filter.Query } placeholder="Company, accession, or CIK"/>
 					</label>
 					<label class="filter-field">
+						Topic
+						<select name="topic">
+							<option value="" selected?={ data.Topic == "" }>All filings</option>
+							<option value={ sec.IPOCandidates } selected?={ data.Topic == sec.IPOCandidates }>IPO candidates</option>
+							<option value={ sec.SpinoffCandidates } selected?={ data.Topic == sec.SpinoffCandidates }>Spin-off candidates</option>
+						</select>
+					</label>
+					<label class="filter-field">
 						Form
 						<input name="form" value={ data.Filter.FormType } placeholder="10-K" list="supported-forms"/>
 					</label>
@@ -51,6 +60,7 @@ templ Page(renderCtx context.Context, data View) {
 						<input type="date" name="to" value={ data.Filter.To }/>
 					</label>
 					@partials.Submit("Filter")
+					<a class="button" href={ templ.URL(base.NewsPath) } aria-label="Clear filters">Clear</a>
 				</form>
 				@Feed(renderCtx, data)
 			</main>
