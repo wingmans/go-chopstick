@@ -44,7 +44,7 @@ WHERE (
         OR upper(form_type) IN (SELECT value FROM json_each(sqlc.arg(topic_forms))))
     AND (sqlc.arg(from_date) = '' OR filing_date >= sqlc.arg(from_date))
     AND (sqlc.arg(to_date) = '' OR filing_date <= sqlc.arg(to_date))
-ORDER BY filing_date DESC, accession_number DESC
+ORDER BY filing_date DESC, processed_at DESC, accession_number DESC
 LIMIT sqlc.arg(row_limit);
 
 -- name: SaveOutboxMessage :execresult

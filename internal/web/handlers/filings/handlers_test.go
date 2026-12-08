@@ -126,7 +126,7 @@ func TestGoldenDetailPagePreservesSummaryValues(t *testing.T) {
 	record := httptest.NewRecorder()
 	request := httptest.NewRequestWithContext(context.Background(),
 		http.MethodGet, "/filings/789019/"+expected.Accession+
-			"?return_to=%2F%3Fq%3DMSFT", nil)
+			"?return_to=%2Ffilings%3Fq%3DMSFT", nil)
 	server.ServeHTTP(record, request)
 
 	if record.Code != http.StatusOK {
@@ -151,7 +151,7 @@ func TestGoldenDetailPagePreservesSummaryValues(t *testing.T) {
 		"USD 0.83",
 		"<link rel=\"stylesheet\" href=\"/assets/css/chopstick.css\">",
 		"<link rel=\"icon\" href=\"/assets/image/chopstick.svg\" type=\"image/svg+xml\">",
-		"href=\"/?q=MSFT\"",
+		"href=\"/filings?q=MSFT\"",
 		"data-testid=\"metric-RevenueFromContractWithCustomerExcludingAssessedTax-FY2026\"",
 		"Revenue",
 		"$331.8B",
@@ -234,7 +234,7 @@ func requireGoldenGroups(t *testing.T, view filingview.View,
 func TestContextualPagesAreLinkedFromParents(t *testing.T) {
 	server := newCIKTestServer(t)
 
-	dashboard := requestServer(t, server, "/?q=MSFT").Body.String()
+	dashboard := requestServer(t, server, "/filings?q=MSFT").Body.String()
 	requireMarkers(t, dashboard,
 		`href="/companies/0000789019"`,
 		`href="/filings/0000789019/0001193125-26-027207`,
@@ -266,7 +266,7 @@ func TestIndexPageWithoutFiltersDoesNotLoadFilings(t *testing.T) {
 
 	server := openFixtureServer(t, parsedDir, "", "")
 	record := httptest.NewRecorder()
-	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/filings", nil)
 
 	server.ServeHTTP(record, request)
 
@@ -467,12 +467,12 @@ func TestRawFilingInspectorReportsMissingRawData(t *testing.T) {
 
 func TestServerRendersDashboard(t *testing.T) {
 	server := newCIKTestServer(t)
-	record := requestServer(t, server, "/?q=MSFT")
+	record := requestServer(t, server, "/filings?q=MSFT")
 	requireResponse(t, record, "id=\"dashboard\"", "value=\"MSFT\"",
 		"0001193125-26-027207",
-		`<a class="button" href="/" aria-label="Clear filters">Clear</a>`)
+		`<a class="button" href="/filings" aria-label="Clear filters">Clear</a>`)
 
-	cleared := requestServer(t, server, "/")
+	cleared := requestServer(t, server, "/filings")
 	requireResponse(t, cleared, "Enter a ticker, company, CIK, form, or year to search.")
 
 	if strings.Contains(cleared.Body.String(), "0001193125-26-027207") {
@@ -536,7 +536,7 @@ func openFixtureServer(t *testing.T, parsedDir, setDir, setName string) *site.Se
 func TestServerRendersHTMX(t *testing.T) {
 	server := newCIKTestServer(t)
 	cfg := uitest.DefaultLintConfig()
-	fullPage := uitest.NewHarness(t, server).GetPage("/?q=MSFT").AssertStatus(http.StatusOK).Lint(cfg)
+	fullPage := uitest.NewHarness(t, server).GetPage("/filings?q=MSFT").AssertStatus(http.StatusOK).Lint(cfg)
 
 	for _, test := range []struct {
 		name, target, marker string
@@ -549,7 +549,7 @@ func TestServerRendersHTMX(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			record := httptest.NewRecorder()
-			request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/?q=MSFT", nil)
+			request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/filings?q=MSFT", nil)
 			request.Header.Set("Hx-Request", "true")
 			request.Header.Set("Hx-Target", test.target)
 			server.ServeHTTP(record, request)

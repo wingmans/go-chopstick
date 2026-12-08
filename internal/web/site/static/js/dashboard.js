@@ -15,7 +15,7 @@ function searchTrailEntry(query, form, year) {
     key: suffix,
     label: [query.toUpperCase(), form, year].filter(Boolean).join(" / ") ||
       "All filings",
-    href: suffix ? "/?" + suffix : "/",
+    href: suffix ? "/filings?" + suffix : "/filings",
     query, form, year
   };
 }

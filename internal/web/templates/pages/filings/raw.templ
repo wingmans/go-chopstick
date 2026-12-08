@@ -9,7 +9,7 @@ templ RawInspectorPage(renderCtx context.Context, data RawInspectorView) {
 	@base.Shell(base.Page{Title: "Raw Filing Inspector", ActivePath: base.FilingsPath, BodyClass: "raw-page"}) {
 		<section id="workspace" class="workspace raw-workspace">
 			<header class="module-header">
-				<a class="back" href="/">← Filing search</a>
+				<a class="back" href={ templ.URL(base.FilingsPath) }>← Filing search</a>
 			</header>
 			<main class="module-content" id="raw-filing-inspector">
 				<section class="heading">

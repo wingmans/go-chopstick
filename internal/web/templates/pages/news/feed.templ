@@ -5,6 +5,7 @@ import (
 	templpkg "github.com/a-h/templ"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/web/components/artifactviewer"
+	"wingmans/chopstick/internal/web/templates/base"
 	"wingmans/chopstick/internal/web/templates/partials"
 )
 
@@ -13,7 +14,17 @@ templ Queued() {
 }
 
 templ Feed(renderCtx context.Context, data View) {
-	<section id="feed" class="panel" aria-label="News" aria-live="polite">
+	<section
+		id="feed"
+		class="panel"
+		aria-label="News"
+		aria-live="polite"
+		hx-get={ base.NewsPath }
+		hx-trigger="every 60s"
+		hx-include="#news-filters"
+		hx-sync="#news-filters:drop"
+		hx-swap="outerHTML"
+	>
 		if len(data.Items) == 0 {
 			<p class="empty">No filings match these filters.</p>
 		} else {
@@ -52,7 +63,7 @@ templ Feed(renderCtx context.Context, data View) {
 										rel="noopener"
 									>View</a>
 								} else {
-									<div id={ "download-" + item.AccessionNumber }>
+									<div id={ "download-" + item.AccessionNumber } hx-preserve="true">
 										<form
 											method="post"
 											action={ downloadURL(item.AccessionNumber) }

@@ -10,6 +10,7 @@ import (
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	"wingmans/chopstick/internal/web/templates/base"
 	filingpages "wingmans/chopstick/internal/web/templates/pages/filings"
 )
 
@@ -23,7 +24,7 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 
 	data := filingpages.DashboardView{
 		Query: query, FormType: formType, Year: year,
-		SetName: s.set.Name, SetAsOf: s.set.AsOf, ReturnTo: "/",
+		SetName: s.set.Name, SetAsOf: s.set.AsOf, ReturnTo: base.FilingsPath,
 		Filings: []filingpages.FilingSummary{},
 	}
 	if cik == "" && query == "" && formType == "" && year == "" {

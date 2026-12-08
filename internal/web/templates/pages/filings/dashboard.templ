@@ -16,8 +16,8 @@ templ DashboardPage(renderCtx context.Context, data DashboardView) {
 					id="search"
 					role="search"
 					method="get"
-					action="/"
-					hx-get="/"
+					action={ base.FilingsPath }
+					hx-get={ base.FilingsPath }
 					hx-target="#dashboard"
 					hx-swap="outerHTML"
 					hx-sync="this:replace"

@@ -67,12 +67,26 @@ func requireMarkers(t *testing.T, body string, markers ...string) {
 	}
 }
 
+func TestRootRedirectsToFilings(t *testing.T) {
+	t.Parallel()
+
+	server := newEmptyTestServer(t)
+	for _, query := range []string{"", "?q=Microsoft%20Corp&form_type=10-K"} {
+		record := httptest.NewRecorder()
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/"+query, nil)
+		server.ServeHTTP(record, request)
+		if location := record.Header().Get("Location"); record.Code != http.StatusFound || location != "/filings"+query {
+			t.Errorf("GET %s: status=%d location=%q", request.URL, record.Code, location)
+		}
+	}
+}
+
 func TestIndexPageIncludesSearchBreadcrumb(t *testing.T) {
 	t.Parallel()
 
 	server := newEmptyTestServer(t)
 	record := httptest.NewRecorder()
-	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)
+	request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/filings", nil)
 
 	server.ServeHTTP(record, request)
 
@@ -85,13 +99,14 @@ func TestIndexPageIncludesSearchBreadcrumb(t *testing.T) {
 		"class=\"application-shell\"",
 		"class=\"module-sidebar\"",
 		"aria-label=\"Web modules\"",
+		"href=\"/filings\"",
 		"href=\"/ownership\"",
 		"href=\"/news\"",
 		"href=\"/status\"",
 		"id=\"search-breadcrumb\"",
 		"aria-label=\"Search breadcrumb\"",
 		"All filings",
-		"hx-get=\"/\"",
+		"hx-get=\"/filings\"",
 		"hx-target=\"#dashboard\"",
 		"class=\"button button-primary\" type=\"submit\"",
 		"<table class=\"data-table\">",
@@ -114,7 +129,7 @@ func TestIndexPageIncludesSearchBreadcrumb(t *testing.T) {
 func TestPublicModulesArePrimaryNavigation(t *testing.T) {
 	t.Parallel()
 
-	record := requestServer(t, newEmptyTestServer(t), "/")
+	record := requestServer(t, newEmptyTestServer(t), base.FilingsPath)
 	body := record.Body.String()
 
 	start := strings.Index(body, `<aside class="module-sidebar"`)

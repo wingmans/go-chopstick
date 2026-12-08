@@ -2,7 +2,7 @@
 package base
 
 const (
-	FilingsPath   = "/"
+	FilingsPath   = "/filings"
 	OwnershipPath = "/ownership"
 	NewsPath      = "/news"
 	StatusPath    = "/status"

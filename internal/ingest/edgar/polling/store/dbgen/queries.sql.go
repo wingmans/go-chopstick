@@ -102,7 +102,7 @@ WHERE (
         OR upper(form_type) IN (SELECT value FROM json_each(?4)))
     AND (?5 = '' OR filing_date >= ?5)
     AND (?6 = '' OR filing_date <= ?6)
-ORDER BY filing_date DESC, accession_number DESC
+ORDER BY filing_date DESC, processed_at DESC, accession_number DESC
 LIMIT ?7
 `
 

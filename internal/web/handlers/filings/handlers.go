@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
@@ -30,7 +31,11 @@ func Register(mux *http.ServeMux, store *filingstore.Store, set constituents.Set
 		page.memberByCIK[member.CIK] = member
 	}
 
-	mux.HandleFunc("GET "+base.FilingsPath+"{$}", page.index)
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		target := url.URL{Path: base.FilingsPath, RawQuery: r.URL.RawQuery}
+		http.Redirect(w, r, target.RequestURI(), http.StatusFound)
+	})
+	mux.HandleFunc("GET "+base.FilingsPath, page.index)
 	mux.HandleFunc("GET /companies/{cik}", page.company)
 	mux.HandleFunc("GET /filings/{cik}/{accession}", page.detail)
 	mux.HandleFunc("GET /api/filings", page.apiFilings)
@@ -144,7 +149,7 @@ func (s handler) detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	backURL := "/"
+	backURL := base.FilingsPath
 	if candidate := r.URL.Query().Get("return_to"); validReturnURL(candidate) {
 		backURL = candidate
 	}

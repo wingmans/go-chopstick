@@ -29,7 +29,7 @@ func TestNewsPageAndFeed(t *testing.T) {
 
 	requireHTML(t, page,
 		`action="/news"`, `href="/ownership"`, `href="/status"`, `/assets/css/chopstick.css`,
-		`hx-target="#feed"`, `hx-swap="outerHTML"`,
+		`id="news-filters"`, `hx-target="#feed"`, `hx-swap="outerHTML"`,
 		`<a class="button" href="/news" aria-label="Clear filters">Clear</a>`,
 		`href="https://www.sec.gov/Archives/0001193125-26-027207.txt"`,
 		`href="/viewer/0000789019/`+testAccession+`/"`,
@@ -50,7 +50,8 @@ func TestNewsPageAndFeed(t *testing.T) {
 
 			fragment := httptest.NewRecorder()
 			mux.ServeHTTP(fragment, request)
-			requireHTML(t, fragment, `<section id="feed"`, "Microsoft Corporation")
+			requireHTML(t, fragment, `<section id="feed"`, `hx-trigger="every 60s"`,
+				`hx-include="#news-filters"`, "Microsoft Corporation")
 
 			if fragment.Header().Get("Vary") != "HX-Request, HX-Target" {
 				t.Fatalf("news Vary header = %q", fragment.Header().Get("Vary"))

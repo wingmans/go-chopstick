@@ -10,7 +10,7 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 	@base.Shell(base.Page{Title: data.Title, ActivePath: base.FilingsPath, BodyClass: "company-page"}) {
 		<section id="workspace" class="workspace company-history">
 			<header class="module-header">
-				<a class="back" href="/">← Filing search</a>
+				<a class="back" href={ templ.URL(base.FilingsPath) }>← Filing search</a>
 			</header>
 			<main class="module-content" id="company-history" data-cik={ data.History.CIK }>
 				<section class="heading">
