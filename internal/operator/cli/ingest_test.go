@@ -52,7 +52,7 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writeIngestFixture(t, filepath.Join(root, "cache", "filings", "edgar/data/1/found.txt"), "filing")
+	writeIngestFixture(t, filepath.Join(root, "cache", "filings", "found.txt"), "filing")
 
 	command := ingestStatusCLI{Manifest: &manifest, MarketDB: filepath.Join(root, "market.db")}
 	seedIngestPrices(t, command.MarketDB, stamp)

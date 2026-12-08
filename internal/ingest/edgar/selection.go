@@ -6,15 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-
+	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/edgar/sec"
 
 	"github.com/nats-io/nats.go"
 
-	"wingmans/chopstick/internal/constituents"
 	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
-	"wingmans/chopstick/internal/edgar/ownership"
-	"wingmans/chopstick/internal/edgar/sec"
 )
 
 // SelectionConfig defines the intentionally small automatic processing scope.
@@ -59,41 +58,29 @@ func RunSelection(ctx context.Context, bus *events.NATS, cfg SelectionConfig,
 		func(message *nats.Msg, event events.Event) (string, error) {
 			selected, reason := selectionDecision(event, cfg.SetName, ciks,
 				forms)
-			event.Selected = &selected
-			event.SelectionReason = reason
-			event.SelectionMode = "automatic"
-			event.SelectionSet = cfg.SetName
-
-			payload, marshalErr := json.Marshal(event)
-			if marshalErr != nil {
-				return "", marshalErr
-			}
-
-			base := events.SkippedSubject
-			if selected {
-				base = events.SelectedSubject
-			}
-
-			subject := events.SubjectFor(base, event.FormType)
-
-			messageID := fmt.Sprintf("filing.selection:%s:%t",
-				event.AccessionNumber, selected)
-			if publishErr := bus.Publish(ctx, subject, messageID,
-				payload); publishErr != nil {
-				return "", publishErr
-			}
-
 			logger.Debug("filing selection decided",
 				"accession", event.AccessionNumber,
 				"form_type", event.FormType,
 				"selected", selected, "reason", reason)
 
-			outcome := "rejected"
-			if selected {
-				outcome = "selected"
+			if !selected {
+				return "rejected", message.Ack()
 			}
 
-			return outcome, message.Ack()
+			event.SelectionMode = "automatic"
+			event.EventID = "filing.selection:" + event.AccessionNumber
+
+			payload, err := json.Marshal(event)
+			if err != nil {
+				return "", err
+			}
+
+			subject := events.SubjectFor(events.SelectedSubject, event.FormType)
+			if err := bus.Publish(ctx, subject, event.EventID, payload); err != nil {
+				return "", err
+			}
+
+			return "selected", message.Ack()
 		})
 }
 
@@ -102,7 +89,7 @@ func selectionDecision(event events.Event, setName string,
 ) (bool, string) {
 	form := strings.ToUpper(strings.TrimSpace(event.FormType))
 	if ownership.RecognizesForm(form) {
-		return false, fmt.Sprintf(
+		return true, fmt.Sprintf(
 			"form type %q is handled by the ownership pipeline", form)
 	}
 

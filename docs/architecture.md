@@ -20,14 +20,14 @@ enforce each app's private implementation boundary.
 - `internal/ingest/daemon` defines the commands and JSON payloads used by
   `chop`, `chop-web`, and `chop-ingest`. `internal/platform/transport`
   handles the TCP exchange.
-- `cmd/chop-process` wires `internal/process` for financial extraction,
-  ownership processing, and news projection. The workers are private to
+- `cmd/chop-process` wires `internal/process` for financial extraction
+  and ownership processing. The workers are private to
   processing. The operator runs backfill through the ingest and process APIs.
   Financial extraction and operator filing commands share the submission
   workflow in `internal/edgar/filing/workflow`.
 - `cmd/chop-web` starts `internal/web`, which configures and runs the HTTP
   server. The `site` package assembles its routes and owns the read-only
-  analysis, news, and ownership stores.
+  analysis, polling, and ownership stores.
 - `cmd/chop` starts `internal/operator/cli`. The operator's private
   maintenance package provisions stores, checks dependencies, and coordinates
   EDGAR backfill and rebuild. The CLI renders diagnostic and daemon reports.
@@ -57,25 +57,18 @@ that page.
 
 ## EDGAR handoff
 
-Atom and index discoveries deduplicate by accession in `polling.db`.
-`polling/store` owns SQLite connections and writes each new accession and its
-outbox message in one transaction. `polling` normalizes discoveries, publishes
-pending messages, and queues retries. The store marks outbox rows published
-after JetStream acknowledges them.
-The existing discovery, selection, financial download, financial extraction,
-and news consumers retain their subject filters and durable names.
+Atom and index discoveries populate the filing catalog in `polling.db`.
+`polling/store` writes each new accession and its outbox message in one
+transaction. `polling` normalizes discoveries, publishes pending messages,
+and queues retries. The store marks outbox rows published after JetStream
+acknowledges them.
 
-Ingest finalizes the raw file before publishing a successful acquisition
-outcome. Financial extraction consumes the existing downloaded event.
-Ownership acquisition keeps the existing ownership discovery cursor and
-publishes acquisition outcomes to a separate durable consumer. Processing
-reads local raw files and records ownership download failures from the
-outcome event.
-
-Processing writes the financial and ownership views and builds news from
-both selected and skipped events. It commits output before acknowledging
-work. The existing failure ledger remains in `polling.db`, and ingest uses
-a read-only ownership lookup to preserve the completed-filing check.
+One serial ingest worker saves submissions as `cache/filings/<accession>.txt`
+and records download failures in `polling.db`. Automatic ownership requests
+check the existing import outcome before downloading. Ingest finalizes the raw
+file before publishing the financial or ownership completion event.
+Processing reads local submissions, writes the corresponding views, and
+commits output before acknowledging work.
 
 All continuous SEC readers share the ingest process's request gate. The
 outbound gateway enforces the aggregate upstream request budget. Acquisition
@@ -93,9 +86,9 @@ starting its workers or listener and prints the database path and the setup
 command. Run that command, then restart the service. Services open existing
 databases only.
 
-- `chop-ingest` requires polling, ownership, and news.
-- `chop-process` requires polling, analysis, ownership, and news.
-- `chop-web` requires analysis, ownership, news, market, forex, and Register.
+- `chop-ingest` requires polling and ownership.
+- `chop-process` requires polling, analysis, and ownership.
+- `chop-web` requires polling, analysis, ownership, market, forex, and Register.
 
 EDGAR setup, backfill, and rebuild take the maintenance lock exclusively.
 Live services share that lock and hold a separate exclusive lock per role.
@@ -115,9 +108,10 @@ test -z "$(git status --porcelain -- ':(glob)internal/**/dbgen/*.go')"
 
 The web service opens its databases read-only.
 Its filings, ownership, news, and status pages use the existing routes.
-The viewer reads local files and generates disposable bundles. The news
-download action forwards the accession over local TCP to ingest, which
-publishes the on-demand selection event.
+News lists filings from polling and offers to view a cached submission or
+request a download. The viewer reads local files and generates disposable
+bundles. The News download action forwards the accession over local TCP to
+ingest, which queues the request for the shared downloader.
 
 SEC submissions and index ZIPs are retained. Atom XML is transient. Yahoo
 retains normalized CSV batches, ECB retains SDMX XML, and constituent

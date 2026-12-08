@@ -20,7 +20,6 @@ func configure(flags *flag.FlagSet) servicecli.Runner {
 	cfg := config.Defaults()
 	flags.StringVar(&cfg.NATSURL, "nats-url", cfg.NATSURL, "NATS event broker URL")
 	flags.StringVar(&cfg.PollingDB, "polling-db", cfg.PollingDB, "shared pipeline failure ledger")
-	flags.StringVar(&cfg.NewsDB, "news-db", cfg.NewsDB, "news database")
 	flags.StringVar(&cfg.AnalysisDB, "analysis-db", cfg.AnalysisDB, "analysis database")
 	flags.StringVar(&cfg.OwnershipDB, "ownership-db", cfg.OwnershipDB, "ownership database")
 	flags.StringVar(&cfg.FilingsDirectory, "filings-dir", cfg.FilingsDirectory, "retained filing directory")

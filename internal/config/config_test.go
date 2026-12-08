@@ -77,7 +77,6 @@ func validConfig(t *testing.T) Config {
 		NATSURL:           "nats://127.0.0.1:4222",
 		CommandAddress:    daemon.DefaultAddress,
 		PollingDB:         filepath.Join(root, "polling.db"),
-		NewsDB:            filepath.Join(root, "feed.db"),
 		FilingsDirectory:  filepath.Join(root, "filings"),
 		ParsedDirectory:   filepath.Join(root, "parsed"),
 		AnalysisDB:        filepath.Join(root, "analysis.db"),

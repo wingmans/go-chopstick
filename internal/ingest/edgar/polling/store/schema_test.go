@@ -38,9 +38,9 @@ func TestPollingSchemaRecordsCurrentVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if version != 1 {
+	if version != 2 {
 		t.Fatalf("schema version = %d, want %d", version,
-			1)
+			2)
 	}
 }
 

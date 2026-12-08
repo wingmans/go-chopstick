@@ -73,7 +73,7 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 	}
 
 	plan := PlanInfrastructureRepair(ctx, config)
-	if len(plan.Manual) != 0 || len(plan.Create) != 7 {
+	if len(plan.Manual) != 0 || len(plan.Create) != 6 {
 		t.Fatalf("unexpected fresh repair plan: %+v", plan)
 	}
 
@@ -111,7 +111,7 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatalf("repair: %v", err)
 	}
 
-	before, err := bus.JetStream().ConsumerInfo(events.StreamName, events.NewsDurable)
+	before, err := bus.JetStream().ConsumerInfo(events.StreamName, events.SubmissionDurable)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,9 +120,9 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatalf("repeat setup: %v", err)
 	}
 
-	after, err := bus.JetStream().ConsumerInfo(events.StreamName, events.NewsDurable)
+	after, err := bus.JetStream().ConsumerInfo(events.StreamName, events.SubmissionDurable)
 	if err != nil || !before.Created.Equal(after.Created) {
-		t.Fatalf("repeat setup replaced news consumer: before=%v after=%v error=%v", before, after, err)
+		t.Fatalf("repeat setup replaced download consumer: before=%v after=%v error=%v", before, after, err)
 	}
 
 	if err := CheckInfrastructure(ctx, config); err != nil {
@@ -132,60 +132,6 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 	setupViewerDatabases(t)
 	verifyServicesRejectMissingDatabases(t, config, logger)
 	verifyViewerStarts(t, web.Defaults(), logger)
-}
-
-func TestMissingNewsWithConsumerProgressPointsToSetup(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv("EDGAR_SET", "")
-	t.Setenv("EDGAR_NATS_URL", startTestJetStream(t))
-
-	config, err := appconfig.FromEnvironment()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ctx := t.Context()
-	if err := Setup(ctx, config); err != nil {
-		t.Fatal(err)
-	}
-
-	bus, err := events.Connect(ctx, config.NATSURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer bus.CloseImmediately()
-
-	subscription, err := bus.JetStream().PullSubscribe(events.SelectionSubject+".>", events.NewsDurable,
-		nats.Bind(events.StreamName, events.NewsDurable))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := bus.JetStream().Publish(events.SubjectFor(events.SelectionSubject, "10-K"), []byte("{}")); err != nil {
-		t.Fatal(err)
-	}
-
-	messages, err := subscription.Fetch(1, nats.MaxWait(time.Second))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := messages[0].AckSync(); err != nil {
-		t.Fatal(err)
-	}
-
-	config.NewsDB = appdata.Path("replacement feed.db")
-	want := "./bin/chop setup --news-db '" + config.NewsDB + "'"
-
-	if err := CheckInfrastructure(ctx, config); err == nil || !strings.Contains(err.Error(), want) ||
-		strings.Contains(err.Error(), "doctor repair") {
-		t.Fatalf("doctor error = %v, want setup instructions", err)
-	}
-
-	plan := PlanInfrastructureRepair(ctx, config)
-	if len(plan.Manual) != 1 || !strings.Contains(plan.Manual[0], want) {
-		t.Fatalf("manual actions = %v, want setup instructions", plan.Manual)
-	}
 }
 
 func setupViewerDatabases(t *testing.T) {
@@ -217,13 +163,13 @@ func verifyServicesRejectMissingDatabases(t *testing.T, cfg appconfig.Config, lo
 		name, path, command string
 		start               func(context.Context) error
 	}{
-		{"web news", webCfg.NewsDB, "./bin/chop setup --news-db", startWeb},
+		{"web catalog", webCfg.PollingDB, "./bin/chop setup --polling-db", startWeb},
 		{"web analysis", webCfg.AnalysisDB, "./bin/chop setup", startWeb},
 		{"web ownership", webCfg.OwnershipDB, "./bin/chop setup", startWeb},
 		{"web market", appdata.Path("market.db"), "./bin/chop setup --market", startWeb},
 		{"web forex", appdata.Path("forex.db"), "./bin/chop setup --forex", startWeb},
 		{"web register", appdata.Path("register.db"), "./bin/chop setup --register", startWeb},
-		{"ingest news", cfg.NewsDB, "./bin/chop setup --news-db", startIngest},
+		{"ingest catalog", cfg.PollingDB, "./bin/chop setup --polling-db", startIngest},
 		{"processing analysis", cfg.AnalysisDB, "./bin/chop setup --analysis-db", startProcess},
 	} {
 		t.Run(test.name, func(t *testing.T) {

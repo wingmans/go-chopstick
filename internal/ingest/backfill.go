@@ -36,6 +36,15 @@ func (b *Backfill) Discover(ctx context.Context, logger *slog.Logger) error {
 	return edgar.Discover(ctx, b.bus, b.store, b.cfg, logger)
 }
 
+// Replay replaces the queued discovery work with the retained rebuild scope.
+func (b *Backfill) Replay(ctx context.Context, logger *slog.Logger) error {
+	if err := b.store.ResetWork(ctx); err != nil {
+		return err
+	}
+
+	return edgar.ReplayDiscoveries(ctx, b.bus, b.store, b.cfg, logger)
+}
+
 // Select drains the filing selection backlog.
 func (b *Backfill) Select(ctx context.Context, logger *slog.Logger) error {
 	return edgar.RunSelection(ctx, b.bus, edgar.SelectionConfig{
@@ -44,14 +53,9 @@ func (b *Backfill) Select(ctx context.Context, logger *slog.Logger) error {
 	}, logger)
 }
 
-// DownloadFinancialFilings drains the financial filing download backlog.
-func (b *Backfill) DownloadFinancialFilings(ctx context.Context, logger *slog.Logger) error {
+// Download drains the shared filing download backlog.
+func (b *Backfill) Download(ctx context.Context, logger *slog.Logger) error {
 	return edgar.RunSubmission(ctx, b.bus, b.submissionConfig(), logger)
-}
-
-// DownloadOwnershipFilings drains the ownership filing download backlog.
-func (b *Backfill) DownloadOwnershipFilings(ctx context.Context, logger *slog.Logger) error {
-	return edgar.RunOwnershipAcquisition(ctx, b.bus, b.submissionConfig(), b.cfg.OwnershipDB, logger)
 }
 
 // Failures lets processing stages record and resolve backfill failures.
@@ -75,6 +79,6 @@ func (b *Backfill) submissionConfig() edgar.SubmissionConfig {
 	return edgar.SubmissionConfig{
 		Directory: b.cfg.FilingsDirectory, UserAgent: b.cfg.UserAgent,
 		BaseURL: b.cfg.BaseURL, Drain: true, MaxAttempts: b.cfg.MaxAttempts,
-		Failures: b.store, RequestGate: b.gate,
+		Store: b.store, OwnershipDB: b.cfg.OwnershipDB, RequestGate: b.gate,
 	}
 }

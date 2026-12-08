@@ -3,7 +3,6 @@ set -uo pipefail
 
 data_dir="${CHOPSTICK_DATA_DIR:-./data}"
 polling_db="${data_dir}/polling.db"
-feed_db="${data_dir}/feed.db"
 market_db="${data_dir}/market.db"
 market_batches="${data_dir}/market/yahoo/batches"
 refresh_seconds="${OVERVIEW_INTERVAL_SECONDS:-60}"
@@ -91,61 +90,23 @@ LIMIT 6;
 SQL
 }
 
-feed_overview() {
+news_overview() {
   echo
-  echo "NEWS FEED"
-  if ! has_table "${feed_db}" "feed_items"; then
-    echo "  ${feed_db} has not been initialized"
+  echo "EDGAR NEWS"
+  has_column "${polling_db}" "processed_accessions" "filing_date" || {
+    echo "  The filing catalog needs setup"
     return
-  fi
-
-  if ! has_column "${feed_db}" "feed_items" "selected"; then
-    sqlite3 -cmd ".timeout 2000" -cmd "PRAGMA query_only=ON" \
-      "${feed_db}" <<'SQL'
-.headers off
-.mode column
-.width 27 12
-SELECT 'Feed items', printf('%d', COUNT(*)) FROM feed_items
-UNION ALL
-SELECT 'Latest stream sequence', printf('%d', COALESCE(MAX(stream_sequence), 0))
-FROM feed_items;
-.print '  Selection columns will appear after the news service starts.'
-SQL
-    return
-  fi
+  }
 
   sqlite3 -cmd ".timeout 2000" -cmd "PRAGMA query_only=ON" \
-    "${feed_db}" <<'SQL'
-.headers off
-.mode column
-.width 27 12
-SELECT 'Feed items', printf('%d', COUNT(*))
-FROM feed_items
-UNION ALL
-SELECT 'Selected / observed only', printf('%d / %d',
-  SUM(CASE WHEN selected = 1 THEN 1 ELSE 0 END),
-  SUM(CASE WHEN selected = 0 THEN 1 ELSE 0 END))
-FROM feed_items
-UNION ALL
-SELECT 'On-demand selections', printf('%d', COUNT(*))
-FROM feed_items
-WHERE selection_mode = 'on-demand'
-UNION ALL
-SELECT 'Latest stream sequence', printf('%d', COALESCE(MAX(stream_sequence), 0))
-FROM feed_items
-UNION ALL
-SELECT 'Latest filing date', COALESCE(MAX(filing_date), '-')
-FROM feed_items;
-
-.print ''
-.print 'Latest decisions'
+    "${polling_db}" <<'SQL'
 .headers on
-.width 11 7 10 32
-SELECT filing_date AS filed, form_type AS form,
-  CASE WHEN selected = 1 THEN selection_mode ELSE 'observed' END AS decision,
+.mode column
+.width 11 7 9 32
+SELECT filing_date AS filed, form_type AS form, source_feed AS source,
   substr(company_name, 1, 32) AS company
-FROM feed_items
-ORDER BY stream_sequence DESC
+FROM processed_accessions
+ORDER BY filing_date DESC, accession_number DESC
 LIMIT 5;
 SQL
 }
@@ -279,7 +240,7 @@ while true; do
   printf 'Refresh: %ss  Data: %s\n\n' "${refresh_seconds}" "${data_dir}"
 
   polling_overview
-  feed_overview
+  news_overview
   market_overview
 
   if [[ "${once}" == true ]]; then

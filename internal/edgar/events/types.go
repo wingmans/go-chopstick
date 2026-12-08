@@ -9,10 +9,8 @@ const (
 	SelectionDurable        = "edgar-selection-v1"
 	SubmissionDurable       = "edgar-download-v2"
 	ExtractionDurable       = "edgar-process-v1"
-	OwnershipDurable        = "edgar-ownership-v1"
 	OwnershipProcessStage   = "ownership-process"
 	OwnershipProcessDurable = "edgar-ownership-process-v1"
-	NewsDurable             = "edgar-news-v2"
 	defaultAttempts         = 5
 	progressEvery           = 5 * time.Second
 )

@@ -167,7 +167,6 @@ func printStorageUsage(output io.Writer, cfg appconfig.Config) {
 		{"temp artifacts", appdata.Path("tmp", "artifacts")},
 		{"constituent sets", appdata.Path("sets")},
 		{"polling DB", cfg.PollingDB},
-		{"news DB", cfg.NewsDB},
 		{"analysis DB", cfg.AnalysisDB},
 		{"ownership DB", cfg.OwnershipDB},
 		{"NATS storage", appdata.Path("nats")},

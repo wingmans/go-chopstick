@@ -73,7 +73,6 @@ func (d commandDefaults) vars(version string) map[string]string {
 		"command_address":  d.CommandAddress,
 		"http_address":     d.HTTPAddress,
 		"polling_db":       appdata.Path("polling.db"),
-		"news_db":          appdata.Path("feed.db"),
 		"analysis_db":      appdata.Path("analysis.db"),
 		"ownership_db":     appdata.Path("ownership.db"),
 		"market_db":        appdata.Path("market.db"),

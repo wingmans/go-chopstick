@@ -19,7 +19,7 @@ func configure(flags *flag.FlagSet) servicecli.Runner {
 	cfg := web.Defaults()
 	flags.StringVar(&cfg.HTTPAddress, "address", cfg.HTTPAddress, "HTTP listen address")
 	flags.StringVar(&cfg.CommandAddress, "command-address", cfg.CommandAddress, "ingest command address")
-	flags.StringVar(&cfg.NewsDB, "news-db", cfg.NewsDB, "news database")
+	flags.StringVar(&cfg.PollingDB, "polling-db", cfg.PollingDB, "polling database")
 	flags.StringVar(&cfg.AnalysisDB, "analysis-db", cfg.AnalysisDB, "analysis database")
 	flags.StringVar(&cfg.OwnershipDB, "ownership-db", cfg.OwnershipDB, "ownership database")
 	flags.StringVar(&cfg.ParsedDirectory, "parsed-dir", cfg.ParsedDirectory, "parsed filing directory")

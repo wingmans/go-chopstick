@@ -1,10 +1,17 @@
 CREATE TABLE processed_accessions (
     accession_number TEXT PRIMARY KEY,
     cik TEXT NOT NULL,
+    company_name TEXT NOT NULL,
     form_type TEXT NOT NULL,
+    filing_date TEXT NOT NULL,
+    filing_path TEXT NOT NULL,
+    filing_url TEXT NOT NULL,
     source_feed TEXT NOT NULL,
-    processed_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    processed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX processed_accessions_filing_date
+    ON processed_accessions (filing_date DESC, accession_number DESC);
 
 CREATE TABLE polling_dead_letters (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

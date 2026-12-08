@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	newsstore "wingmans/chopstick/internal/edgar/news/store"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/ingest/prices"
@@ -23,7 +22,7 @@ import (
 type Config struct {
 	HTTPAddress     string
 	CommandAddress  string
-	NewsDB          string
+	PollingDB       string
 	AnalysisDB      string
 	OwnershipDB     string
 	ParsedDirectory string
@@ -35,7 +34,7 @@ func Defaults() Config {
 	return Config{
 		HTTPAddress:     value("127.0.0.1:8083", "EDGAR_HTTP_ADDRESS", "EDGAR_FILINGS_ADDRESS", "EDGAR_NEWS_ADDRESS"),
 		CommandAddress:  value(daemon.DefaultAddress, "CHOP_COMMAND_ADDRESS"),
-		NewsDB:          appdata.Path("feed.db"),
+		PollingDB:       appdata.Path("polling.db"),
 		AnalysisDB:      appdata.Path("analysis.db"),
 		OwnershipDB:     appdata.Path("ownership.db"),
 		ParsedDirectory: appdata.Path("parsed"),
@@ -49,8 +48,8 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 		return errors.New("ownership database path is required")
 	}
 
-	if cfg.NewsDB == "" {
-		return errors.New("news database path is required")
+	if cfg.PollingDB == "" {
+		return errors.New("polling database path is required")
 	}
 
 	unlock, err := appdata.AcquireServiceLocks("chop-web")
@@ -61,7 +60,7 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 
 	application, err := site.Open(ctx, site.Config{
 		DataDir: appdata.Root(), ParsedDir: cfg.ParsedDirectory,
-		AnalysisDB: cfg.AnalysisDB, OwnershipDB: cfg.OwnershipDB, NewsDB: cfg.NewsDB,
+		AnalysisDB: cfg.AnalysisDB, OwnershipDB: cfg.OwnershipDB, PollingDB: cfg.PollingDB,
 		SetDir: appdata.Path("sets"), SetName: cfg.SetName,
 	}, downloadRequester{address: cfg.CommandAddress}, logger)
 	if err != nil {
@@ -126,12 +125,12 @@ type downloadRequester struct {
 	address string
 }
 
-func (r downloadRequester) RequestDownload(ctx context.Context, item newsstore.Item) error {
+func (r downloadRequester) RequestDownload(ctx context.Context, accession string) error {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 
 	_, err := daemon.Send(ctx, r.address, daemon.Request{
-		Command: daemon.CommandDownload, Accession: item.AccessionNumber,
+		Command: daemon.CommandDownload, Accession: accession,
 	})
 
 	return err

@@ -2,7 +2,6 @@ package filings
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -12,11 +11,12 @@ import (
 	"strconv"
 	"sync"
 	"time"
-
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/web/components/artifactviewer"
 	"wingmans/chopstick/internal/web/response"
+
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	filingpages "wingmans/chopstick/internal/web/templates/pages/filings"
 )
 
@@ -29,9 +29,9 @@ type rawHandler struct {
 }
 
 // RegisterRaw mounts the source inspector and artifact viewer.
-func RegisterRaw(mux *http.ServeMux, parsedDir string, ownership *ownershipstore.Store, logger *slog.Logger) {
+func RegisterRaw(mux *http.ServeMux, parsedDir, filingsDir string, ownership *ownershipstore.Store, logger *slog.Logger) {
 	page := &rawHandler{
-		files: newRawFiles(parsedDir), ownership: ownership, logger: logger,
+		files: newRawFiles(parsedDir, filingsDir), ownership: ownership, logger: logger,
 		artifactsDir: filepath.Join(filepath.Dir(parsedDir), "tmp", "artifacts"),
 	}
 	mux.HandleFunc("GET /debug/raw/api/filings/{cik}/{accession}", page.rawAPIFiling)
@@ -147,18 +147,30 @@ func (s *rawHandler) loadOrParseFiling(r *http.Request, cik, accession string) (
 	}
 
 	filing, err := s.files.loadParsedFiling(r.Context(), cik, accession)
-	if err == nil || !errors.Is(err, os.ErrNotExist) || s.ownership == nil {
+	if err == nil || !errors.Is(err, os.ErrNotExist) {
 		return filing, err
 	}
 
-	sourcePath, err := s.ownership.FilingSourcePath(r.Context(), accession)
+	path, err := sec.LocalFilingPath(s.files.filingsDir, accession+".txt")
 	if err != nil {
 		return nil, err
 	}
 
-	absolutePath, err := filepath.Abs(sourcePath)
+	source := &parser.ParsedFiling{SourceBase: "filings", SourcePath: filepath.Base(path)}
+
+	absolutePath, err := s.files.resolveSourcePath(r.Context(), source)
+	if errors.Is(err, os.ErrNotExist) && s.ownership != nil {
+		source.SourcePath, err = s.ownership.FilingSourcePath(r.Context(), accession)
+		if err != nil {
+			return nil, err
+		}
+
+		source.SourceBase = "absolute"
+		absolutePath, err = s.files.resolveSourcePath(r.Context(), source)
+	}
+
 	if err != nil {
-		return nil, fmt.Errorf("resolve ownership filing source: %w", err)
+		return nil, err
 	}
 
 	filing, err = parser.ParseSubmission(r.Context(), absolutePath)
@@ -166,8 +178,8 @@ func (s *rawHandler) loadOrParseFiling(r *http.Request, cik, accession string) (
 		return nil, err
 	}
 
-	filing.SourceBase = "absolute"
-	filing.SourcePath = absolutePath
+	filing.SourceBase = source.SourceBase
+	filing.SourcePath = source.SourcePath
 
 	return filing, nil
 }

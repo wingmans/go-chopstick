@@ -246,7 +246,7 @@ func ProcessOneWithTimings(ctx context.Context, store *ownershipstore.Store,
 
 // ProcessRetained applies an acquisition outcome using the local filing cache.
 func ProcessRetained(ctx context.Context, store *ownershipstore.Store, directory string,
-	record sec.EdgarIndex, acquisitionError string,
+	record sec.EdgarIndex,
 ) (Decision, Timings, error) {
 	var timings Timings
 
@@ -257,14 +257,6 @@ func ProcessRetained(ctx context.Context, store *ownershipstore.Store, directory
 
 	if !needed {
 		return DecisionReused, timings, nil
-	}
-
-	if acquisitionError != "" {
-		started := time.Now()
-		err := recordFailure(ctx, store, record, outcome, errors.New(acquisitionError))
-		timings.Store = time.Since(started)
-
-		return DecisionFailed, timings, err
 	}
 
 	path, err := sec.LocalFilingPath(directory, record.FilingPath)

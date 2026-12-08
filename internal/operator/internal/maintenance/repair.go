@@ -24,15 +24,12 @@ type InfrastructureRepair struct {
 func PlanInfrastructureRepair(ctx context.Context, config appconfig.Config) InfrastructureRepair {
 	var plan InfrastructureRepair
 
-	missingNews := false
-
 	for _, database := range databases(config) {
 		err := database.inspect(ctx, database.path)
 		switch {
 		case sqlite.NeedsSetup(err):
 			plan.Create = append(plan.Create, fmt.Sprintf("%s SQLite database at %s",
 				database.label, database.path))
-			missingNews = missingNews || database.label == "news"
 		case err != nil:
 			plan.Manual = append(plan.Manual, fmt.Sprintf("inspect %s: %v", database.path, err))
 		}
@@ -50,12 +47,12 @@ func PlanInfrastructureRepair(ctx context.Context, config appconfig.Config) Infr
 		}
 	}
 
-	plan.inspectJetStream(ctx, config, missingNews)
+	plan.inspectJetStream(ctx, config)
 
 	return plan
 }
 
-func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config appconfig.Config, missingNews bool) {
+func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config appconfig.Config) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
@@ -80,17 +77,6 @@ func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config a
 		default:
 			plan.Manual = append(plan.Manual, fmt.Sprintf("JetStream at %s: %v",
 				NATSAddress(config.NATSURL), issue.Err))
-		}
-	}
-
-	if missingNews {
-		info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.NewsDurable, nats.Context(ctx))
-		switch {
-		case err == nil && info.Delivered.Stream > 0:
-			plan.Manual = append(plan.Manual, events.ErrNewsReplayRequired.Error()+
-				". With the live services stopped, run "+setupCommand(config))
-		case err != nil && !errors.Is(err, nats.ErrStreamNotFound) && !errors.Is(err, nats.ErrConsumerNotFound):
-			plan.Manual = append(plan.Manual, fmt.Sprintf("inspect news consumer before creating its database: %v", err))
 		}
 	}
 }

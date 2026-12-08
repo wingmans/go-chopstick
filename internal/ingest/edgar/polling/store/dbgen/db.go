@@ -24,8 +24,20 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.clearOutboxStmt, err = db.PrepareContext(ctx, clearOutbox); err != nil {
+		return nil, fmt.Errorf("error preparing query ClearOutbox: %w", err)
+	}
+	if q.clearWorkFailuresStmt, err = db.PrepareContext(ctx, clearWorkFailures); err != nil {
+		return nil, fmt.Errorf("error preparing query ClearWorkFailures: %w", err)
+	}
+	if q.getFilingStmt, err = db.PrepareContext(ctx, getFiling); err != nil {
+		return nil, fmt.Errorf("error preparing query GetFiling: %w", err)
+	}
 	if q.insertDiscoveredAccessionStmt, err = db.PrepareContext(ctx, insertDiscoveredAccession); err != nil {
 		return nil, fmt.Errorf("error preparing query InsertDiscoveredAccession: %w", err)
+	}
+	if q.listFilingsStmt, err = db.PrepareContext(ctx, listFilings); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFilings: %w", err)
 	}
 	if q.markOutboxPublishedStmt, err = db.PrepareContext(ctx, markOutboxPublished); err != nil {
 		return nil, fmt.Errorf("error preparing query MarkOutboxPublished: %w", err)
@@ -41,6 +53,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.pollingStatsStmt, err = db.PrepareContext(ctx, pollingStats); err != nil {
 		return nil, fmt.Errorf("error preparing query PollingStats: %w", err)
+	}
+	if q.preferIndexPathStmt, err = db.PrepareContext(ctx, preferIndexPath); err != nil {
+		return nil, fmt.Errorf("error preparing query PreferIndexPath: %w", err)
 	}
 	if q.recordOutboxPublishFailureStmt, err = db.PrepareContext(ctx, recordOutboxPublishFailure); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordOutboxPublishFailure: %w", err)
@@ -68,9 +83,29 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
+	if q.clearOutboxStmt != nil {
+		if cerr := q.clearOutboxStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing clearOutboxStmt: %w", cerr)
+		}
+	}
+	if q.clearWorkFailuresStmt != nil {
+		if cerr := q.clearWorkFailuresStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing clearWorkFailuresStmt: %w", cerr)
+		}
+	}
+	if q.getFilingStmt != nil {
+		if cerr := q.getFilingStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getFilingStmt: %w", cerr)
+		}
+	}
 	if q.insertDiscoveredAccessionStmt != nil {
 		if cerr := q.insertDiscoveredAccessionStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing insertDiscoveredAccessionStmt: %w", cerr)
+		}
+	}
+	if q.listFilingsStmt != nil {
+		if cerr := q.listFilingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFilingsStmt: %w", cerr)
 		}
 	}
 	if q.markOutboxPublishedStmt != nil {
@@ -96,6 +131,11 @@ func (q *Queries) Close() error {
 	if q.pollingStatsStmt != nil {
 		if cerr := q.pollingStatsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing pollingStatsStmt: %w", cerr)
+		}
+	}
+	if q.preferIndexPathStmt != nil {
+		if cerr := q.preferIndexPathStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing preferIndexPathStmt: %w", cerr)
 		}
 	}
 	if q.recordOutboxPublishFailureStmt != nil {
@@ -172,12 +212,17 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                             DBTX
 	tx                             *sql.Tx
+	clearOutboxStmt                *sql.Stmt
+	clearWorkFailuresStmt          *sql.Stmt
+	getFilingStmt                  *sql.Stmt
 	insertDiscoveredAccessionStmt  *sql.Stmt
+	listFilingsStmt                *sql.Stmt
 	markOutboxPublishedStmt        *sql.Stmt
 	markWorkFailureRetryQueuedStmt *sql.Stmt
 	pendingOutboxCountStmt         *sql.Stmt
 	pendingOutboxMessagesStmt      *sql.Stmt
 	pollingStatsStmt               *sql.Stmt
+	preferIndexPathStmt            *sql.Stmt
 	recordOutboxPublishFailureStmt *sql.Stmt
 	recordWorkFailureStmt          *sql.Stmt
 	resolveWorkFailureStmt         *sql.Stmt
@@ -191,12 +236,17 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                             tx,
 		tx:                             tx,
+		clearOutboxStmt:                q.clearOutboxStmt,
+		clearWorkFailuresStmt:          q.clearWorkFailuresStmt,
+		getFilingStmt:                  q.getFilingStmt,
 		insertDiscoveredAccessionStmt:  q.insertDiscoveredAccessionStmt,
+		listFilingsStmt:                q.listFilingsStmt,
 		markOutboxPublishedStmt:        q.markOutboxPublishedStmt,
 		markWorkFailureRetryQueuedStmt: q.markWorkFailureRetryQueuedStmt,
 		pendingOutboxCountStmt:         q.pendingOutboxCountStmt,
 		pendingOutboxMessagesStmt:      q.pendingOutboxMessagesStmt,
 		pollingStatsStmt:               q.pollingStatsStmt,
+		preferIndexPathStmt:            q.preferIndexPathStmt,
 		recordOutboxPublishFailureStmt: q.recordOutboxPublishFailureStmt,
 		recordWorkFailureStmt:          q.recordWorkFailureStmt,
 		resolveWorkFailureStmt:         q.resolveWorkFailureStmt,

@@ -83,7 +83,25 @@ func ReconcileMasterIndex(ctx context.Context, config appconfig.Config,
 func Discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
 	logger *slog.Logger,
 ) error {
+	return discover(ctx, bus, store, config, logger, false)
+}
+
+// ReplayDiscoveries requeues the existing historical scope after a rebuild.
+func ReplayDiscoveries(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
+	logger *slog.Logger,
+) error {
+	return discover(ctx, bus, store, config, logger, true)
+}
+
+func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
+	logger *slog.Logger, replay bool,
+) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
+
+	save := store.SaveDiscoveries
+	if replay {
+		save = store.ReplayDiscoveries
+	}
 
 	file, err := os.Open(config.MasterPath)
 	if err != nil {
@@ -110,7 +128,7 @@ func Discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 	}
 	flush := func() error {
 		if len(batch) > 0 {
-			newEvents, saveErr := polling.RecordDiscoveries(ctx, store, batch)
+			newEvents, saveErr := save(ctx, batch)
 			if saveErr != nil {
 				return saveErr
 			}
@@ -153,6 +171,7 @@ func Discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 		accession := strings.TrimSuffix(filepath.Base(record.FilingPath),
 			filepath.Ext(record.FilingPath))
 		batch = append(batch, events.Event{
+			SchemaVersion: events.EventSchemaVersion, EventID: "filing.discovered:" + accession,
 			AccessionNumber: accession, CIK: record.CIK,
 			CompanyName: record.CompanyName, FormType: record.FormType,
 			FilingDate: record.DateFiled.Format("2006-01-02"),

@@ -1,7 +1,7 @@
 package news
 
 import (
-	newsstore "wingmans/chopstick/internal/edgar/news/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	"wingmans/chopstick/internal/web/templates/base"
 )
 
@@ -10,7 +10,13 @@ const DownloadPrefix = base.NewsPath + "/actions/download/"
 
 // View contains the News filters and matching filings.
 type View struct {
-	Items          []newsstore.Item
-	Filter         newsstore.Filter
+	Items          []Item
+	Filter         pollingstore.FilingFilter
 	SupportedForms []string
+}
+
+type Item struct {
+	pollingstore.Filing
+
+	Cached bool
 }

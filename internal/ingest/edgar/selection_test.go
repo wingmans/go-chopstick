@@ -33,7 +33,7 @@ func TestSelectionDecision(t *testing.T) {
 		{
 			name: "ownership", event: events.Event{
 				CIK: "320193", FormType: "4",
-			}, selected: false,
+			}, selected: true,
 			reason: "form type \"4\" is handled by the ownership pipeline",
 		},
 		{

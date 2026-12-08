@@ -14,35 +14,26 @@ import (
 // settings that would prevent Chopstick from delivering or receiving events.
 var ErrIncompatibleResources = errors.New("incompatible JetStream configuration")
 
-// ErrNewsReplayRequired indicates that an existing consumer has a cursor
-// that cannot be used with a replacement news database.
-var ErrNewsReplayRequired = errors.New("existing news consumer needs replay for the replacement database")
-
 func consumerConfigs() []nats.ConsumerConfig {
 	configs := []nats.ConsumerConfig{
 		{Durable: SelectionDurable, FilterSubject: DiscoverySubject + ".>"},
 		{Durable: SubmissionDurable, FilterSubject: SelectedSubject + ".>"},
 		{Durable: ExtractionDurable, FilterSubject: DownloadedSubject + ".>"},
-		{Durable: OwnershipDurable, FilterSubject: DiscoverySubject + ".>"},
 		{Durable: OwnershipProcessDurable, FilterSubject: OwnershipAcquiredSubject + ".>"},
-		{Durable: NewsDurable, FilterSubject: SelectionSubject + ".>"},
 	}
 
 	for i := range configs {
 		configs[i].AckPolicy = nats.AckExplicitPolicy
 
 		configs[i].DeliverPolicy = nats.DeliverAllPolicy
-		if configs[i].Durable != NewsDurable {
-			configs[i].AckWait = 30 * time.Minute
-		}
+		configs[i].AckWait = 30 * time.Minute
 	}
 
 	return configs
 }
 
 // Provision creates the EDGAR stream and any missing durable consumers.
-// Replay news when provisioning a replacement for a missing projection.
-func Provision(ctx context.Context, url string, missingNews, allowNewsReplay bool) error {
+func Provision(ctx context.Context, url string) error {
 	bus, err := Connect(ctx, url)
 	if err != nil {
 		return err
@@ -59,17 +50,6 @@ func Provision(ctx context.Context, url string, missingNews, allowNewsReplay boo
 
 	for _, cfg := range consumerConfigs() {
 		info, err := bus.jetstream.ConsumerInfo(StreamName, cfg.Durable, nats.Context(ctx))
-		if err == nil && cfg.Durable == NewsDurable && missingNews && info.Delivered.Stream > 0 {
-			if !allowNewsReplay {
-				return ErrNewsReplayRequired
-			}
-
-			if err := bus.jetstream.DeleteConsumer(StreamName, NewsDurable, nats.Context(ctx)); err != nil {
-				return fmt.Errorf("reset news consumer for replay: %w", err)
-			}
-
-			err = nats.ErrConsumerNotFound
-		}
 
 		if errors.Is(err, nats.ErrConsumerNotFound) {
 			info, err = bus.jetstream.AddConsumer(StreamName, &cfg, nats.Context(ctx))

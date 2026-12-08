@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"wingmans/chopstick/internal/edgar/events"
-	news "wingmans/chopstick/internal/edgar/news/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 func (h *adminHandler) requestDownload(ctx context.Context, accession string) error {
@@ -15,13 +16,13 @@ func (h *adminHandler) requestDownload(ctx context.Context, accession string) er
 		return errors.New("filing accession is required")
 	}
 
-	store, err := news.OpenReadOnly(ctx, h.config.NewsDB)
+	store, err := pollingstore.OpenReadOnly(ctx, h.config.PollingDB)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = store.Close() }()
 
-	item, err := store.Get(ctx, accession)
+	item, err := store.GetFiling(ctx, accession)
 	if err != nil {
 		return err
 	}
@@ -36,12 +37,12 @@ func (h *adminHandler) requestDownload(ctx context.Context, accession string) er
 }
 
 func publishNewsDownload(ctx context.Context, publisher events.Publisher,
-	item news.Item,
+	item pollingstore.Filing,
 ) error {
-	selected := true
+	now := time.Now().UTC()
 	event := events.Event{
 		SchemaVersion:   events.EventSchemaVersion,
-		EventID:         "filing.requested:" + item.AccessionNumber,
+		EventID:         fmt.Sprintf("filing.requested:%s:%d", item.AccessionNumber, now.UnixNano()),
 		AccessionNumber: item.AccessionNumber,
 		CIK:             item.CIK,
 		CompanyName:     item.CompanyName,
@@ -50,11 +51,8 @@ func publishNewsDownload(ctx context.Context, publisher events.Publisher,
 		FilingPath:      item.FilingPath,
 		FilingURL:       item.FilingURL,
 		SourceFeed:      item.SourceFeed,
-		Timestamp:       time.Now().UTC(),
-		Selected:        &selected,
-		SelectionReason: "requested from the news feed",
+		Timestamp:       now,
 		SelectionMode:   "on-demand",
-		SelectionSet:    item.SelectionSet,
 	}
 
 	payload, err := json.Marshal(event)

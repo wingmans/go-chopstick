@@ -11,7 +11,6 @@ import (
 
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
-	newsstore "wingmans/chopstick/internal/edgar/news/store"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar"
@@ -58,7 +57,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		reconcileAtStartup(ctx, cfg, logger.With("role", "reconcile"), gate)
 	})
 
-	for _, role := range []string{"atom", "selection", "submission", "ownership"} {
+	for _, role := range []string{"atom", "selection", "submission"} {
 		running.Go(func() {
 			workers.Supervise(ctx, role, logger, func() error {
 				return runRole(ctx, role, cfg, logger, gate)
@@ -91,7 +90,6 @@ func checkDependencies(ctx context.Context, cfg config.Config) error {
 	}{
 		{"Polling", cfg.PollingDB, "--polling-db", pollingstore.InspectSchema},
 		{"Ownership", cfg.OwnershipDB, "--ownership-db", ownershipstore.InspectSchema},
-		{"News", cfg.NewsDB, "--news-db", newsstore.InspectSchema},
 	} {
 		if err := db.inspect(ctx, db.path); err != nil {
 			return sqlite.SetupError(err, db.label, db.path, "./bin/chop setup "+db.flag+" "+xerr.ShellArg(db.path))
@@ -105,14 +103,8 @@ func checkDependencies(ctx context.Context, cfg config.Config) error {
 	defer bus.CloseImmediately()
 
 	if err := bus.CheckResources(ctx, events.SelectionDurable,
-		events.SubmissionDurable, events.OwnershipDurable); err != nil {
+		events.SubmissionDurable, events.OwnershipProcessDurable); err != nil {
 		return fmt.Errorf("ingest JetStream resources: %w; inspect with ./bin/chop doctor", err)
-	}
-
-	// Check that the handoff is provisioned before advancing the existing
-	// ownership discovery cursor.
-	if err := bus.CheckResources(ctx, events.OwnershipProcessDurable); err != nil {
-		return fmt.Errorf("ownership handoff: %w; run ./bin/chop setup", err)
 	}
 
 	return nil
@@ -141,20 +133,17 @@ func runRole(ctx context.Context, role string, cfg config.Config,
 		return edgar.RunSelection(ctx, bus, edgar.SelectionConfig{
 			SetName: cfg.SetName, CIKs: cfg.CIKs, FormTypes: cfg.FormTypes,
 		}, logger)
-	case "submission", "ownership":
-		failures, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
+	case "submission":
+		store, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
 		if err != nil {
 			return err
 		}
-		defer func() { _ = failures.Close() }()
+		defer func() { _ = store.Close() }()
 
 		acquisition := edgar.SubmissionConfig{
 			Directory: cfg.FilingsDirectory, UserAgent: cfg.UserAgent,
 			BaseURL: cfg.BaseURL, MaxAttempts: cfg.MaxAttempts,
-			Failures: failures, RequestGate: gate,
-		}
-		if role == "ownership" {
-			return edgar.RunOwnershipAcquisition(ctx, bus, acquisition, cfg.OwnershipDB, logger)
+			Store: store, OwnershipDB: cfg.OwnershipDB, RequestGate: gate,
 		}
 
 		return edgar.RunSubmission(ctx, bus, acquisition, logger)

@@ -12,7 +12,6 @@ import (
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	news "wingmans/chopstick/internal/edgar/news/store"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/platform/appdata"
@@ -42,7 +41,6 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		{"Polling", cfg.PollingDB, "--polling-db", ingest.InspectPolling},
 		{"Analysis", cfg.AnalysisDB, "--analysis-db", filingstore.InspectSchema},
 		{"Ownership", cfg.OwnershipDB, "--ownership-db", ownershipstore.InspectSchema},
-		{"News", cfg.NewsDB, "--news-db", news.InspectSchema},
 	} {
 		if err := store.inspect(ctx, store.path); err != nil {
 			return sqlite.SetupError(err, store.label, store.path, "./bin/chop setup "+store.flag+" "+xerr.ShellArg(store.path))
@@ -55,7 +53,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 
 	err = bus.CheckResources(ctx, events.ExtractionDurable,
-		events.OwnershipProcessDurable, events.NewsDurable)
+		events.OwnershipProcessDurable)
 	bus.CloseImmediately()
 
 	if err != nil {
@@ -65,7 +63,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	logger.Info("starting processing", "filings", cfg.FilingsDirectory)
 
 	var running sync.WaitGroup
-	for _, role := range []string{"process", "ownership", "news"} {
+	for _, role := range []string{"process", "ownership"} {
 		running.Go(func() {
 			workers.Supervise(ctx, role, logger, func() error {
 				return runRole(ctx, role, cfg, logger.With("role", role))
@@ -87,16 +85,6 @@ func runRole(ctx context.Context, role string, cfg config.Config, logger *slog.L
 	}
 
 	defer func() { _ = bus.Close() }()
-
-	if role == "news" {
-		store, err := news.OpenExisting(ctx, cfg.NewsDB)
-		if err != nil {
-			return err
-		}
-		defer closeStore(store)
-
-		return edgar.RunNewsProjection(ctx, bus, store, logger)
-	}
 
 	failures, err := ingest.OpenFailureStore(ctx, cfg.PollingDB)
 	if err != nil {

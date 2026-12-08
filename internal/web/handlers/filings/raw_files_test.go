@@ -25,7 +25,7 @@ func TestRawFilesLoadsFilingAndSourcePath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	store := newRawFiles(parsedDir)
+	store := newRawFiles(parsedDir, filepath.Join(root, "cache", "filings"))
 	filing := parsedFiling("0001193125-26-000001", "10-K")
 	filing.SourceBase = "filings"
 	filing.SourcePath = "sample.txt"
@@ -84,7 +84,7 @@ func TestRawFilesRejectsSymlinkedSourceOutsideRoot(t *testing.T) {
 	filing.SourceBase = "filings"
 	filing.SourcePath = "linked.txt"
 
-	_, err := newRawFiles(parsedDir).resolveSourcePath(t.Context(), filing)
+	_, err := newRawFiles(parsedDir, filepath.Join(root, "cache", "filings")).resolveSourcePath(t.Context(), filing)
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("SourcePath error = %v, want os.ErrNotExist", err)
 	}

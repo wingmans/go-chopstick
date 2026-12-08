@@ -31,10 +31,10 @@ func Backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger)
 	}
 	defer func() { _ = lock.Close() }()
 
-	return backfill(ctx, config, logger)
+	return backfill(ctx, config, logger, false)
 }
 
-func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger) error {
+func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger, rebuild bool) error {
 	if err := config.Validate(); err != nil {
 		return err
 	}
@@ -67,7 +67,7 @@ func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger)
 		return fmt.Errorf("index stage: %w", err)
 	}
 
-	bus, err := events.ConnectAndEnsureStream(ctx, config.NATSURL)
+	bus, err := events.Connect(ctx, config.NATSURL)
 	if err != nil {
 		return err
 	}
@@ -82,6 +82,9 @@ func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger)
 	failures := acquisition.Failures()
 
 	if err := runBackfillStage(logger, "discovery", func() error {
+		if rebuild {
+			return acquisition.Replay(ctx, logger.With("role", "discover"))
+		}
 		return acquisition.Discover(ctx, logger.With("role", "discover"))
 	}); err != nil {
 		return fmt.Errorf("discover stage: %w", err)
@@ -94,7 +97,7 @@ func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger)
 	}
 
 	if err := runBackfillStage(logger, "download", func() error {
-		return acquisition.DownloadFinancialFilings(ctx, logger.With("role", "download"))
+		return acquisition.Download(ctx, logger.With("role", "download"))
 	}); err != nil {
 		return fmt.Errorf("download stage: %w", err)
 	}
@@ -103,12 +106,6 @@ func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger)
 		return process.DrainExtraction(ctx, bus, config, failures, logger.With("role", "process"))
 	}); err != nil {
 		return fmt.Errorf("process stage: %w", err)
-	}
-
-	if err := runBackfillStage(logger, "ownership acquisition", func() error {
-		return acquisition.DownloadOwnershipFilings(ctx, logger.With("role", "ownership-acquisition"))
-	}); err != nil {
-		return fmt.Errorf("ownership acquisition stage: %w", err)
 	}
 
 	if err := runBackfillStage(logger, "ownership", func() error {
@@ -174,11 +171,11 @@ func Rebuild(ctx context.Context, config appconfig.Config, logger *slog.Logger) 
 		return err
 	}
 
-	if err := initializeInfrastructure(ctx, config, true); err != nil {
+	if err := initializeInfrastructure(ctx, config); err != nil {
 		return err
 	}
 
-	return backfill(ctx, config, logger)
+	return backfill(ctx, config, logger, true)
 }
 
 func resetDerivedState() error {
@@ -212,10 +209,8 @@ func resetDerivedState() error {
 		filepath.Join(root, "cache", "indexes", "import-state.json"),
 	}
 
-	for _, name := range []string{"polling.db", "analysis.db", "feed.db"} {
-		for _, suffix := range []string{"", "-shm", "-wal", "-journal"} {
-			files = append(files, filepath.Join(root, name+suffix))
-		}
+	for _, suffix := range []string{"", "-shm", "-wal", "-journal"} {
+		files = append(files, filepath.Join(root, "analysis.db"+suffix))
 	}
 
 	for _, path := range files {

@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 
@@ -14,10 +13,10 @@ type rawFiles struct {
 	filingsDir string
 }
 
-func newRawFiles(parsedDir string) rawFiles {
+func newRawFiles(parsedDir, filingsDir string) rawFiles {
 	return rawFiles{
 		parsedDir:  parsedDir,
-		filingsDir: filepath.Join(filepath.Dir(parsedDir), "cache", "filings"),
+		filingsDir: filingsDir,
 	}
 }
 
@@ -54,17 +53,18 @@ func (s rawFiles) resolveSourcePath(ctx context.Context, filing *parser.ParsedFi
 
 	var source string
 
+	root := filepath.Dir(s.parsedDir)
+
 	switch filing.SourceBase {
 	case "absolute":
 		source = filing.SourcePath
 	case "filings":
+		root = s.filingsDir
 		source = filepath.Join(s.filingsDir,
 			filepath.FromSlash(filing.SourcePath))
 	default:
 		return "", os.ErrNotExist
 	}
-
-	root := filepath.Dir(s.parsedDir)
 
 	resolvedRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {

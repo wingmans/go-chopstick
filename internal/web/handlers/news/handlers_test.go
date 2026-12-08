@@ -4,14 +4,16 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/web/templates/base"
 
 	uitest "github.com/wingmans/htmx-linter"
 
-	newsstore "wingmans/chopstick/internal/edgar/news/store"
-	"wingmans/chopstick/internal/web/templates/base"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	newspages "wingmans/chopstick/internal/web/templates/pages/news"
 )
 
@@ -20,16 +22,16 @@ const testAccession = "0001193125-26-027207"
 func TestNewsPageAndFeed(t *testing.T) {
 	t.Parallel()
 
-	mux := newsRoutes(t, nil)
+	mux := newsRoutes(t, nil, true)
 	page := httptest.NewRecorder()
 	mux.ServeHTTP(page, httptest.NewRequestWithContext(t.Context(), http.MethodGet, base.NewsPath, nil))
 
 	requireHTML(t, page,
 		`action="/news"`, `href="/ownership"`, `href="/status"`, `/assets/css/chopstick.css`,
 		`hx-target="#feed"`, `hx-swap="outerHTML"`,
-		`href="https://www.sec.gov/Archives/test.txt"`,
+		`href="https://www.sec.gov/Archives/0001193125-26-027207.txt"`,
 		`href="/viewer/0000789019/`+testAccession+`/"`,
-		`class="button button-compact"`, `action="/news/actions/download/`+testAccession+`"`,
+		`class="button button-compact"`,
 	)
 
 	if count := strings.Count(page.Body.String(), `rel="stylesheet"`); count != 1 {
@@ -61,12 +63,12 @@ func TestDownloadAction(t *testing.T) {
 
 	var requested []string
 
-	requester := downloadFunc(func(_ context.Context, item newsstore.Item) error {
-		requested = append(requested, item.AccessionNumber)
+	requester := downloadFunc(func(_ context.Context, accession string) error {
+		requested = append(requested, accession)
 
 		return nil
 	})
-	mux := newsRoutes(t, requester)
+	mux := newsRoutes(t, requester, false)
 	path := newspages.DownloadPrefix + testAccession
 
 	wrongMethod := httptest.NewRecorder()
@@ -95,33 +97,42 @@ func TestDownloadAction(t *testing.T) {
 	}
 }
 
-type downloadFunc func(context.Context, newsstore.Item) error
+type downloadFunc func(context.Context, string) error
 
-func (fn downloadFunc) RequestDownload(ctx context.Context, item newsstore.Item) error {
-	return fn(ctx, item)
+func (fn downloadFunc) RequestDownload(ctx context.Context, accession string) error {
+	return fn(ctx, accession)
 }
 
-func newsRoutes(t *testing.T, requester DownloadRequester) *http.ServeMux {
+func newsRoutes(t *testing.T, requester DownloadRequester, cached bool) *http.ServeMux {
 	t.Helper()
 
-	store, _, err := newsstore.Initialize(t.Context(), filepath.Join(t.TempDir(), "news.db"))
+	root := t.TempDir()
+
+	store, err := pollingstore.Initialize(t.Context(), filepath.Join(root, "polling.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	t.Cleanup(func() { _ = store.Close() })
 
-	if err := store.Apply(t.Context(), 1, "filing.news:test", newsstore.Item{
+	if _, err := store.SaveDiscoveries(t.Context(), []events.Event{{
+		EventID:         "filing.discovered:" + testAccession,
 		AccessionNumber: testAccession, CIK: "789019",
 		CompanyName: "Microsoft Corporation", FormType: "10-K",
-		FilingDate: "2026-01-01", FilingURL: "https://www.sec.gov/Archives/test.txt",
-		SourceFeed: "test",
-	}); err != nil {
+		FilingDate: "2026-01-01", FilingURL: "https://www.sec.gov/Archives/0001193125-26-027207.txt",
+		SourceFeed: "ATOM", FilingPath: "edgar/data/789019/" + testAccession + ".txt",
+	}}); err != nil {
 		t.Fatal(err)
 	}
 
+	if cached {
+		if err := os.WriteFile(filepath.Join(root, testAccession+".txt"), []byte("filing"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	mux := http.NewServeMux()
-	NewHandler(store, requester, nil).Register(mux)
+	NewHandler(store, root, requester, nil).Register(mux)
 
 	return mux
 }

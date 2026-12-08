@@ -10,8 +10,8 @@ import (
 
 	"wingmans/chopstick/internal/constituents"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	newsstore "wingmans/chopstick/internal/edgar/news/store"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/platform/xerr"
 	"wingmans/chopstick/internal/web/handlers/news"
@@ -22,7 +22,7 @@ type Config struct {
 	DataDir     string
 	ParsedDir   string
 	AnalysisDB  string
-	NewsDB      string
+	PollingDB   string
 	OwnershipDB string
 	SetDir      string
 	SetName     string
@@ -31,7 +31,7 @@ type Config struct {
 // Server owns the router and read-only databases used by the site.
 type Server struct {
 	analysis  *filingstore.Store
-	news      *newsstore.Store
+	news      *pollingstore.Store
 	ownership *ownershipstore.Store
 	logger    *slog.Logger
 	mux       *http.ServeMux
@@ -70,12 +70,12 @@ func Open(ctx context.Context, cfg Config, requester news.DownloadRequester, log
 		}
 	}
 
-	if cfg.NewsDB != "" {
-		server.news, err = newsstore.OpenReadOnly(ctx, cfg.NewsDB)
+	if cfg.PollingDB != "" {
+		server.news, err = pollingstore.OpenReadOnly(ctx, cfg.PollingDB)
 		if err != nil {
 			_ = server.Close()
 
-			return nil, sqlite.SetupError(err, "News", cfg.NewsDB, "./bin/chop setup --news-db "+xerr.ShellArg(cfg.NewsDB))
+			return nil, sqlite.SetupError(err, "Polling", cfg.PollingDB, "./bin/chop setup --polling-db "+xerr.ShellArg(cfg.PollingDB))
 		}
 	}
 

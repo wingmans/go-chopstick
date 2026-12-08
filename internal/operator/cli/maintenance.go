@@ -117,7 +117,6 @@ func (options infrastructureOptions) config() (appconfig.Config, error) {
 func (options infrastructureOptions) applyInfrastructure(config *appconfig.Config) {
 	config.NATSURL = options.NATSURL
 	config.PollingDB = options.PollingDB
-	config.NewsDB = options.NewsDB
 	config.AnalysisDB = options.AnalysisDB
 	config.OwnershipDB = options.OwnershipDB
 	config.FilingsDirectory = options.FilingsDir

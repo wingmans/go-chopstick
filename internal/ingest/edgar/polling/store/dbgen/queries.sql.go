@@ -11,20 +11,67 @@ import (
 	"time"
 )
 
+const clearOutbox = `-- name: ClearOutbox :exec
+DELETE FROM polling_outbox
+`
+
+func (q *Queries) ClearOutbox(ctx context.Context) error {
+	_, err := q.exec(ctx, q.clearOutboxStmt, clearOutbox)
+	return err
+}
+
+const clearWorkFailures = `-- name: ClearWorkFailures :exec
+DELETE FROM work_failures
+`
+
+func (q *Queries) ClearWorkFailures(ctx context.Context) error {
+	_, err := q.exec(ctx, q.clearWorkFailuresStmt, clearWorkFailures)
+	return err
+}
+
+const getFiling = `-- name: GetFiling :one
+SELECT accession_number, cik, company_name, form_type, filing_date, filing_path, filing_url, source_feed, processed_at FROM processed_accessions WHERE accession_number = ?
+`
+
+func (q *Queries) GetFiling(ctx context.Context, accessionNumber string) (ProcessedAccession, error) {
+	row := q.queryRow(ctx, q.getFilingStmt, getFiling, accessionNumber)
+	var i ProcessedAccession
+	err := row.Scan(
+		&i.AccessionNumber,
+		&i.CIK,
+		&i.CompanyName,
+		&i.FormType,
+		&i.FilingDate,
+		&i.FilingPath,
+		&i.FilingURL,
+		&i.SourceFeed,
+		&i.ProcessedAt,
+	)
+	return i, err
+}
+
 const insertDiscoveredAccession = `-- name: InsertDiscoveredAccession :execresult
 INSERT INTO processed_accessions (
     accession_number,
     cik,
+    company_name,
     form_type,
+    filing_date,
+    filing_path,
+    filing_url,
     source_feed
-) VALUES (?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(accession_number) DO NOTHING
 `
 
 type InsertDiscoveredAccessionParams struct {
 	AccessionNumber string
 	CIK             string
+	CompanyName     string
 	FormType        string
+	FilingDate      string
+	FilingPath      string
+	FilingURL       string
 	SourceFeed      string
 }
 
@@ -32,9 +79,78 @@ func (q *Queries) InsertDiscoveredAccession(ctx context.Context, arg InsertDisco
 	return q.exec(ctx, q.insertDiscoveredAccessionStmt, insertDiscoveredAccession,
 		arg.AccessionNumber,
 		arg.CIK,
+		arg.CompanyName,
 		arg.FormType,
+		arg.FilingDate,
+		arg.FilingPath,
+		arg.FilingURL,
 		arg.SourceFeed,
 	)
+}
+
+const listFilings = `-- name: ListFilings :many
+SELECT accession_number, cik, company_name, form_type, filing_date, filing_path, filing_url, source_feed, processed_at FROM processed_accessions
+WHERE (
+    ?1 = ''
+    OR company_name LIKE ?1
+    OR accession_number LIKE ?1
+    OR cik LIKE ?1
+)
+    AND (?2 = '' OR cik = ?2)
+    AND (?3 = '' OR upper(form_type) = ?3)
+    AND (?4 = '' OR filing_date >= ?4)
+    AND (?5 = '' OR filing_date <= ?5)
+ORDER BY filing_date DESC, accession_number DESC
+LIMIT ?6
+`
+
+type ListFilingsParams struct {
+	QueryPattern interface{}
+	FilterCIK    interface{}
+	FilterForm   interface{}
+	FromDate     interface{}
+	ToDate       interface{}
+	RowLimit     int64
+}
+
+func (q *Queries) ListFilings(ctx context.Context, arg ListFilingsParams) ([]ProcessedAccession, error) {
+	rows, err := q.query(ctx, q.listFilingsStmt, listFilings,
+		arg.QueryPattern,
+		arg.FilterCIK,
+		arg.FilterForm,
+		arg.FromDate,
+		arg.ToDate,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProcessedAccession{}
+	for rows.Next() {
+		var i ProcessedAccession
+		if err := rows.Scan(
+			&i.AccessionNumber,
+			&i.CIK,
+			&i.CompanyName,
+			&i.FormType,
+			&i.FilingDate,
+			&i.FilingPath,
+			&i.FilingURL,
+			&i.SourceFeed,
+			&i.ProcessedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markOutboxPublished = `-- name: MarkOutboxPublished :exec
@@ -150,6 +266,42 @@ func (q *Queries) PollingStats(ctx context.Context) (PollingStatsRow, error) {
 	return i, err
 }
 
+const preferIndexPath = `-- name: PreferIndexPath :exec
+UPDATE processed_accessions
+SET cik = ?1,
+    company_name = ?2,
+    form_type = ?3,
+    filing_date = ?4,
+    filing_path = ?5,
+    filing_url = ?6
+WHERE accession_number = ?7
+    AND source_feed = 'BATCH'
+    AND filing_path > ?5
+`
+
+type PreferIndexPathParams struct {
+	CIK             string
+	CompanyName     string
+	FormType        string
+	FilingDate      string
+	FilingPath      string
+	FilingURL       string
+	AccessionNumber string
+}
+
+func (q *Queries) PreferIndexPath(ctx context.Context, arg PreferIndexPathParams) error {
+	_, err := q.exec(ctx, q.preferIndexPathStmt, preferIndexPath,
+		arg.CIK,
+		arg.CompanyName,
+		arg.FormType,
+		arg.FilingDate,
+		arg.FilingPath,
+		arg.FilingURL,
+		arg.AccessionNumber,
+	)
+	return err
+}
+
 const recordOutboxPublishFailure = `-- name: RecordOutboxPublishFailure :exec
 UPDATE polling_outbox
 SET attempts = attempts + 1,
@@ -250,7 +402,7 @@ func (q *Queries) SaveDeadLetter(ctx context.Context, arg SaveDeadLetterParams) 
 	return err
 }
 
-const saveOutboxMessage = `-- name: SaveOutboxMessage :exec
+const saveOutboxMessage = `-- name: SaveOutboxMessage :execresult
 INSERT INTO polling_outbox (event_id, subject, payload)
 VALUES (?, ?, ?)
 ON CONFLICT(event_id) DO NOTHING
@@ -262,9 +414,8 @@ type SaveOutboxMessageParams struct {
 	Payload []byte
 }
 
-func (q *Queries) SaveOutboxMessage(ctx context.Context, arg SaveOutboxMessageParams) error {
-	_, err := q.exec(ctx, q.saveOutboxMessageStmt, saveOutboxMessage, arg.EventID, arg.Subject, arg.Payload)
-	return err
+func (q *Queries) SaveOutboxMessage(ctx context.Context, arg SaveOutboxMessageParams) (sql.Result, error) {
+	return q.exec(ctx, q.saveOutboxMessageStmt, saveOutboxMessage, arg.EventID, arg.Subject, arg.Payload)
 }
 
 const workFailureAttempts = `-- name: WorkFailureAttempts :one

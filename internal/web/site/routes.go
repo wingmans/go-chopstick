@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"net/http"
 	"path/filepath"
-
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/web/components/chart"
 	"wingmans/chopstick/internal/web/handlers/charts"
@@ -23,13 +22,15 @@ func (s *Server) routes(cfg Config, set constituents.Set, requester news.Downloa
 	mux := http.NewServeMux()
 
 	filings.Register(mux, s.analysis, set, s.logger)
-	filings.RegisterRaw(mux, cfg.ParsedDir, s.ownership, s.logger)
+
+	filingsDir := filepath.Join(cfg.DataDir, "cache", "filings")
+	filings.RegisterRaw(mux, cfg.ParsedDir, filingsDir, s.ownership, s.logger)
 	ownership.Register(mux, s.ownership, set, s.logger)
 	charts.Register(mux, filepath.Join(cfg.DataDir, "market.db"), filepath.Join(cfg.DataDir, "forex.db"), s.logger)
 	register.Register(mux, cfg.DataDir, s.logger)
 
 	if s.news != nil {
-		news.NewHandler(s.news, requester, s.logger).Register(mux)
+		news.NewHandler(s.news, filingsDir, requester, s.logger).Register(mux)
 	}
 
 	status.Register(mux, s.news != nil, s.logger)

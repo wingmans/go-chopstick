@@ -197,7 +197,6 @@ type taxonomyCoverageCLI struct {
 type infrastructureOptions struct {
 	NATSURL     string `default:"${nats_url}"     help:"NATS server URL."             name:"nats-url"    placeholder:"url"`
 	PollingDB   string `default:"${polling_db}"   help:"Pipeline state database."     placeholder:"path"`
-	NewsDB      string `default:"${news_db}"      help:"Disposable news database."    placeholder:"path"`
 	AnalysisDB  string `default:"${analysis_db}"  help:"Analysis database."           placeholder:"path"`
 	OwnershipDB string `default:"${ownership_db}" help:"Ownership database."          placeholder:"path"`
 	FilingsDir  string `default:"${filings_dir}"  help:"Downloaded filing directory." placeholder:"path"`

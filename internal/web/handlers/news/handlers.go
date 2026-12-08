@@ -6,35 +6,39 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
-
-	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
-	newsstore "wingmans/chopstick/internal/edgar/news/store"
+	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/web/response"
 	"wingmans/chopstick/internal/web/templates/base"
+
+	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	newspages "wingmans/chopstick/internal/web/templates/pages/news"
 )
 
 // DownloadRequester submits one explicit filing acquisition request.
 type DownloadRequester interface {
-	RequestDownload(ctx context.Context, item newsstore.Item) error
+	RequestDownload(ctx context.Context, accession string) error
 }
 
-// Handler serves the stream-backed EDGAR news page and its download action.
+// Handler serves the filing catalog and its download action.
 type Handler struct {
-	store     *newsstore.Store
-	logger    *slog.Logger
-	requester DownloadRequester
+	store      *pollingstore.Store
+	filingsDir string
+	logger     *slog.Logger
+	requester  DownloadRequester
 }
 
-// NewHandler creates a news page backed by a disposable read model.
-func NewHandler(store *newsstore.Store, requester DownloadRequester,
+// NewHandler creates a news page backed by the filing catalog.
+func NewHandler(store *pollingstore.Store, filingsDir string, requester DownloadRequester,
 	logger *slog.Logger,
 ) *Handler {
 	return &Handler{
-		store:     store,
-		logger:    logger,
-		requester: requester,
+		store:      store,
+		filingsDir: filingsDir,
+		logger:     logger,
+		requester:  requester,
 	}
 }
 
@@ -46,17 +50,15 @@ func (s *Handler) Register(mux *http.ServeMux) {
 }
 
 func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
-	filter := newsstore.Filter{
-		Query:     strings.TrimSpace(r.URL.Query().Get("q")),
-		CIK:       strings.TrimSpace(r.URL.Query().Get("cik")),
-		FormType:  strings.TrimSpace(r.URL.Query().Get("form")),
-		Selection: strings.TrimSpace(r.URL.Query().Get("selection")),
-		From:      strings.TrimSpace(r.URL.Query().Get("from")),
-		To:        strings.TrimSpace(r.URL.Query().Get("to")),
-		Limit:     100,
+	filter := pollingstore.FilingFilter{
+		Query:    strings.TrimSpace(r.URL.Query().Get("q")),
+		CIK:      strings.TrimSpace(r.URL.Query().Get("cik")),
+		FormType: strings.TrimSpace(r.URL.Query().Get("form")),
+		From:     strings.TrimSpace(r.URL.Query().Get("from")),
+		To:       strings.TrimSpace(r.URL.Query().Get("to")),
 	}
 
-	items, err := s.store.List(r.Context(), filter)
+	filings, err := s.store.ListFilings(r.Context(), filter)
 	if err != nil {
 		response.Error(w, r, s.logger, http.StatusInternalServerError, "could not read news", err)
 
@@ -64,8 +66,20 @@ func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := newspages.View{
-		Items: items, Filter: filter,
+		Items: make([]newspages.Item, 0, len(filings)), Filter: filter,
 		SupportedForms: filingforms.SupportedFormTypes(),
+	}
+	for _, filing := range filings {
+		path, pathErr := sec.LocalFilingPath(s.filingsDir, filing.AccessionNumber+".txt")
+
+		var cached bool
+
+		if pathErr == nil {
+			info, statErr := os.Lstat(path)
+			cached = statErr == nil && info.Mode().IsRegular()
+		}
+
+		data.Items = append(data.Items, newspages.Item{Filing: filing, Cached: cached})
 	}
 
 	ctx := r.Context()
@@ -94,7 +108,7 @@ func (s *Handler) requestDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item, err := s.store.Get(r.Context(), accession)
+	_, err := s.store.GetFiling(r.Context(), accession)
 	if errors.Is(err, sql.ErrNoRows) {
 		http.NotFound(w, r)
 
@@ -108,7 +122,7 @@ func (s *Handler) requestDownload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.requester.RequestDownload(
-		context.WithoutCancel(r.Context()), item,
+		context.WithoutCancel(r.Context()), accession,
 	); err != nil {
 		response.Error(w, r, s.logger, http.StatusServiceUnavailable, "could not queue filing", err)
 

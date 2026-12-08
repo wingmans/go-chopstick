@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/events"
+
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
@@ -76,13 +76,23 @@ func TestRecordDiscoveriesCreatesOneOutboxMessagePerAccession(t *testing.T) {
 
 	event := events.Event{
 		AccessionNumber: "0000000001-26-000001",
-		CIK:             "1",
+		CIK:             "2",
 		FormType:        "10-K",
-		SourceFeed:      "ATOM",
+		FilingPath:      "edgar/data/2/0000000001-26-000001.txt",
+		SourceFeed:      "BATCH",
 	}
+	other := event
+	other.CIK = "1"
+
+	other.FilingPath = "edgar/data/1/0000000001-26-000001.txt"
 	if _, err := RecordDiscoveries(t.Context(), store,
-		[]events.Event{event, event}); err != nil {
+		[]events.Event{event, other, event}); err != nil {
 		t.Fatal(err)
+	}
+
+	filing, err := store.GetFiling(t.Context(), event.AccessionNumber)
+	if err != nil || filing.FilingPath != other.FilingPath || filing.CIK != other.CIK {
+		t.Fatalf("catalog did not select the first index path: %+v, %v", filing, err)
 	}
 
 	pending, err := store.PendingOutbox(t.Context())

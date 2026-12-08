@@ -6,15 +6,55 @@ VALUES (?, ?, ?, ?, ?);
 INSERT INTO processed_accessions (
     accession_number,
     cik,
+    company_name,
     form_type,
+    filing_date,
+    filing_path,
+    filing_url,
     source_feed
-) VALUES (?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(accession_number) DO NOTHING;
 
--- name: SaveOutboxMessage :exec
+-- name: PreferIndexPath :exec
+UPDATE processed_accessions
+SET cik = sqlc.arg(cik),
+    company_name = sqlc.arg(company_name),
+    form_type = sqlc.arg(form_type),
+    filing_date = sqlc.arg(filing_date),
+    filing_path = sqlc.arg(filing_path),
+    filing_url = sqlc.arg(filing_url)
+WHERE accession_number = sqlc.arg(accession_number)
+    AND source_feed = 'BATCH'
+    AND filing_path > sqlc.arg(filing_path);
+
+-- name: GetFiling :one
+SELECT * FROM processed_accessions WHERE accession_number = ?;
+
+-- name: ListFilings :many
+SELECT * FROM processed_accessions
+WHERE (
+    sqlc.arg(query_pattern) = ''
+    OR company_name LIKE sqlc.arg(query_pattern)
+    OR accession_number LIKE sqlc.arg(query_pattern)
+    OR cik LIKE sqlc.arg(query_pattern)
+)
+    AND (sqlc.arg(filter_cik) = '' OR cik = sqlc.arg(filter_cik))
+    AND (sqlc.arg(filter_form) = '' OR upper(form_type) = sqlc.arg(filter_form))
+    AND (sqlc.arg(from_date) = '' OR filing_date >= sqlc.arg(from_date))
+    AND (sqlc.arg(to_date) = '' OR filing_date <= sqlc.arg(to_date))
+ORDER BY filing_date DESC, accession_number DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: SaveOutboxMessage :execresult
 INSERT INTO polling_outbox (event_id, subject, payload)
 VALUES (?, ?, ?)
 ON CONFLICT(event_id) DO NOTHING;
+
+-- name: ClearOutbox :exec
+DELETE FROM polling_outbox;
+
+-- name: ClearWorkFailures :exec
+DELETE FROM work_failures;
 
 -- name: PendingOutboxMessages :many
 SELECT id, event_id, subject, payload

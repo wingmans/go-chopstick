@@ -20,7 +20,7 @@ import (
 const maxNormalizedFilingSize = 1 << 30
 
 // FilingDownloadConfig contains the settings for downloading filing files.
-// Directory is the local root under which SEC-relative paths are preserved.
+// Directory holds complete submissions named by accession.
 type FilingDownloadConfig struct {
 	Directory   string
 	UserAgent   string
@@ -333,7 +333,12 @@ func localFilingPath(directory, relativePath string) (string, error) {
 		return "", fmt.Errorf("invalid archive path %q", relativePath)
 	}
 
-	return filepath.Join(directory, cleanPath), nil
+	name := filepath.Base(cleanPath)
+	if filepath.Ext(name) != ".txt" || name == ".txt" {
+		return "", fmt.Errorf("invalid submission filename %q", name)
+	}
+
+	return filepath.Join(directory, name), nil
 }
 
 // LocalFilingPath returns the on-disk path for an SEC-relative archive path.

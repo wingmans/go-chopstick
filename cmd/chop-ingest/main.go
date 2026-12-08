@@ -21,7 +21,6 @@ func configure(flags *flag.FlagSet) servicecli.Runner {
 	flags.StringVar(&cfg.CommandAddress, "command-address", cfg.CommandAddress, "local command address")
 	flags.StringVar(&cfg.NATSURL, "nats-url", cfg.NATSURL, "NATS event broker URL")
 	flags.StringVar(&cfg.PollingDB, "polling-db", cfg.PollingDB, "polling database")
-	flags.StringVar(&cfg.NewsDB, "news-db", cfg.NewsDB, "news read model for download requests")
 	flags.StringVar(&cfg.OwnershipDB, "ownership-db", cfg.OwnershipDB, "ownership completion lookup")
 	flags.StringVar(&cfg.FilingsDirectory, "filings-dir", cfg.FilingsDirectory, "retained filing directory")
 	flags.StringVar(&cfg.UserAgent, "user-agent", cfg.UserAgent, "SEC request user agent")

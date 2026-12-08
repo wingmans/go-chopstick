@@ -62,8 +62,8 @@ func TestDownloadFilingSkipsExistingFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	indexPath, err := localFilingPath(directory, record.IndexPath)
-	if err != nil {
+	indexPath := filepath.Join(directory, filepath.FromSlash(record.IndexPath))
+	if err := os.MkdirAll(filepath.Dir(indexPath), 0o750); err != nil {
 		t.Fatal(err)
 	}
 
@@ -202,24 +202,35 @@ func TestDownloadFilingIgnoresLegacySynthesizedIndexPath(t *testing.T) {
 		Timeout:       0,
 	}
 
-	if err := DownloadFiling(context.Background(), client, FilingDownloadConfig{
+	cfg := FilingDownloadConfig{
 		Directory: directory,
 		UserAgent: "Example contact@example.test",
 		BaseURL:   "https://example.test/Archives",
 		Noop:      false,
-	}, record); err != nil {
+	}
+
+	downloader, err := NewFilingDownloader(client, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := downloader.Download(t.Context(), record); err != nil {
 		t.Fatalf("DownloadFiling returned error: %v", err)
+	}
+
+	other := record
+	other.CIK = "2"
+
+	other.FilingPath = "edgar/data/2/filing.txt"
+	if err := downloader.Download(t.Context(), other); err != nil {
+		t.Fatalf("reuse through another SEC path: %v", err)
 	}
 
 	if requests != 1 {
 		t.Fatalf("expected 1 request, got %d", requests)
 	}
 
-	path, err := localFilingPath(directory, record.FilingPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	path := filepath.Join(directory, "filing.txt")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -229,11 +240,7 @@ func TestDownloadFilingIgnoresLegacySynthesizedIndexPath(t *testing.T) {
 		t.Fatalf("unexpected content for %s: %q", record.FilingPath, data)
 	}
 
-	indexPath, err := localFilingPath(directory, record.IndexPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	indexPath := filepath.Join(directory, filepath.FromSlash(record.IndexPath))
 	if _, err := os.Stat(indexPath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("legacy synthesized index was downloaded: %v", err)
 	}

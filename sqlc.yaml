@@ -40,6 +40,8 @@ sql:
         rename:
           cik: CIK
           feed_url: FeedURL
+          filing_url: FilingURL
+          filter_cik: FilterCIK
   - name: market
     engine: sqlite
     schema:
@@ -62,20 +64,6 @@ sql:
       go:
         package: dbgen
         out: internal/edgar/filing/store/dbgen
-        sql_package: database/sql
-        emit_empty_slices: true
-        emit_prepared_queries: true
-        omit_unused_structs: true
-        rename:
-          cik: CIK
-  - name: news
-    engine: sqlite
-    schema: internal/edgar/news/store/sql/schema.sql
-    queries: internal/edgar/news/store/sql/queries.sql
-    gen:
-      go:
-        package: dbgen
-        out: internal/edgar/news/store/dbgen
         sql_package: database/sql
         emit_empty_slices: true
         emit_prepared_queries: true

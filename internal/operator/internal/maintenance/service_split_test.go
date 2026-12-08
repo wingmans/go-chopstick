@@ -2,7 +2,6 @@ package maintenance
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,18 +13,19 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
-	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	news "wingmans/chopstick/internal/edgar/news/store"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest"
+	"wingmans/chopstick/internal/ingest/edgar/polling"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/process"
 	"wingmans/chopstick/internal/web"
+
+	appconfig "wingmans/chopstick/internal/config"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
@@ -41,6 +41,7 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	cfg.SetName, cfg.CIKs = "fixture", []string{"0000789019"}
 	cfg.CommandAddress, cfg.HTTPAddress = availableAddress(t), availableAddress(t)
 	cfg.Interval = time.Hour
+	cfg.MaxAttempts = 1
 
 	const (
 		financial   = "0001193125-26-191457"
@@ -89,6 +90,12 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	}
 	defer bus.CloseImmediately()
 
+	catalog, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = catalog.Close() }()
+
 	stopIngest := runTestService(t, ctx, cfg, ingest.Run)
 
 	fixtures := []events.Event{
@@ -101,15 +108,14 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 		event.EventID = "filing.discovered:" + event.AccessionNumber
 		event.FilingPath = "edgar/data/" + strings.TrimLeft(event.CIK, "0") + "/" + event.AccessionNumber + ".txt"
 		event.SourceFeed = "ATOM"
+	}
 
-		body, err := json.Marshal(event)
-		if err != nil {
-			t.Fatal(err)
-		}
+	if _, err := polling.RecordDiscoveries(ctx, catalog, fixtures); err != nil {
+		t.Fatal(err)
+	}
 
-		if err := bus.Publish(ctx, events.SubjectFor(events.DiscoverySubject, event.FormType), event.EventID, body); err != nil {
-			t.Fatal(err)
-		}
+	if err := polling.PublishPending(ctx, catalog, bus); err != nil {
+		t.Fatal(err)
 	}
 
 	waitForService(t, ctx, "acquisition backlog", func() bool {
@@ -120,7 +126,13 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 
 		ownershipWork, err := bus.JetStream().ConsumerInfo(events.StreamName, events.OwnershipProcessDurable)
 
-		return err == nil && ownershipWork.NumPending == 2
+		if err != nil || ownershipWork.NumPending != 1 {
+			return false
+		}
+
+		failures, err := catalog.WorkFailures(ctx, "download")
+
+		return err == nil && len(failures) == 1 && failures[0].AccessionNumber == failedOwner
 	})
 
 	for _, event := range fixtures[:2] {
@@ -137,52 +149,9 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	stopIngest()
 	gateway.Close()
 
-	stopProcess := runTestService(t, ctx, cfg, process.Run)
-
-	analysis, err := filingstore.OpenReadOnly(ctx, cfg.AnalysisDB)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(filepath.Join(cfg.FilingsDirectory, failedOwner+".txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed download left a final file: %v", err)
 	}
-
-	defer func() { _ = analysis.Close() }()
-
-	ownership, err := ownershipstore.OpenReadOnly(ctx, cfg.OwnershipDB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = ownership.Close() }()
-
-	feed, err := news.OpenReadOnly(ctx, cfg.NewsDB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = feed.Close() }()
-
-	waitForService(t, ctx, "financial, ownership, and news projections", func() bool {
-		if _, err := analysis.LoadFilingView(ctx, fixtures[0].CIK, financial); err != nil {
-			return false
-		}
-
-		completed, err := ownership.Status(ctx, owner)
-		if err != nil || completed.Status != "processed" {
-			return false
-		}
-
-		failed, err := ownership.Status(ctx, failedOwner)
-		if err != nil || failed.Status != "failed" {
-			return false
-		}
-
-		selected, err := feed.Get(ctx, financial)
-		if err != nil || !selected.Selected {
-			return false
-		}
-
-		skipped, err := feed.Get(ctx, owner)
-
-		return err == nil && !skipped.Selected
-	})
-	stopProcess()
 
 	setupViewerDatabases(t)
 
@@ -198,6 +167,36 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	waitForService(t, ctx, "web news page", func() bool {
 		return requestStatus(ctx, http.MethodGet, url+"/news") == http.StatusOK
 	})
+
+	if status := requestStatus(ctx, http.MethodGet, url+"/viewer/"+fixtures[0].CIK+"/"+financial+"/"); status != http.StatusOK {
+		t.Fatalf("open cached filing before processing: status=%d", status)
+	}
+
+	stopProcess := runTestService(t, ctx, cfg, process.Run)
+
+	analysis, err := filingstore.OpenReadOnly(ctx, cfg.AnalysisDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = analysis.Close() }()
+
+	ownership, err := ownershipstore.OpenReadOnly(ctx, cfg.OwnershipDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ownership.Close() }()
+
+	waitForService(t, ctx, "financial and ownership imports", func() bool {
+		if _, err := analysis.LoadFilingView(ctx, fixtures[0].CIK, financial); err != nil {
+			return false
+		}
+
+		completed, err := ownership.Status(ctx, owner)
+
+		return err == nil && completed.Status == "processed"
+	})
+	stopProcess()
 
 	action := url + "/news/actions/download/" + financial
 	if status := requestStatus(ctx, http.MethodPost, action); status != http.StatusServiceUnavailable {

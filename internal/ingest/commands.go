@@ -149,8 +149,7 @@ func (h *adminHandler) status(ctx context.Context) (daemon.Status, error) {
 
 	for _, durable := range []string{
 		events.SelectionDurable, events.SubmissionDurable,
-		events.ExtractionDurable, events.OwnershipDurable, events.OwnershipProcessDurable,
-		events.NewsDurable,
+		events.ExtractionDurable, events.OwnershipProcessDurable,
 	} {
 		consumer, consumerErr := bus.JetStream().ConsumerInfo(
 			events.StreamName, durable,

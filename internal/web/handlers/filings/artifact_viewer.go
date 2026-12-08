@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
 	"wingmans/chopstick/internal/web/components/artifactviewer"
 )
 
@@ -42,6 +41,9 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
+		if r.URL.Path == basePath && s.serveCachedSubmission(w, r, accession) {
+			return
+		}
 		writeError(w, r, s.logger, err)
 
 		return
@@ -69,6 +71,9 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 	s.artifactMu.Unlock()
 
 	if err != nil {
+		if r.URL.Path == basePath && s.serveCachedSubmission(w, r, accession) {
+			return
+		}
 		writeError(w, r, s.logger, err)
 
 		return
@@ -78,6 +83,28 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 	request.URL.Path = "/" + strings.TrimPrefix(r.URL.Path, basePath)
 
 	handler.ServeHTTP(w, request)
+}
+
+func (s *rawHandler) serveCachedSubmission(w http.ResponseWriter, r *http.Request, accession string) bool {
+	name := accession + ".txt"
+
+	file, err := os.OpenInRoot(s.files.filingsDir, name)
+	if err != nil {
+		return false
+	}
+
+	defer func() { _ = file.Close() }()
+
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, name, info.ModTime(), file)
+
+	return true
 }
 
 func artifactViewerTarget(path string) (string, string, string, bool) {

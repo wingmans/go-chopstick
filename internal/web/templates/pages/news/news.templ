@@ -39,23 +39,6 @@ templ Page(renderCtx context.Context, data View) {
 						}
 					</datalist>
 					<label class="filter-field">
-						Processing
-						<select name="selection">
-							<option
-								value=""
-								selected?={ data.Filter.Selection == "" }
-							>All</option>
-							<option
-								value="selected"
-								selected?={ data.Filter.Selection == "selected" }
-							>Selected</option>
-							<option
-								value="skipped"
-								selected?={ data.Filter.Selection == "skipped" }
-							>Observed only</option>
-						</select>
-					</label>
-					<label class="filter-field">
 						CIK
 						<input name="cik" value={ data.Filter.CIK } inputmode="numeric"/>
 					</label>

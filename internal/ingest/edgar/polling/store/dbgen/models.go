@@ -3,3 +3,19 @@
 //   sqlc v1.31.1
 
 package dbgen
+
+import (
+	"time"
+)
+
+type ProcessedAccession struct {
+	AccessionNumber string
+	CIK             string
+	CompanyName     string
+	FormType        string
+	FilingDate      string
+	FilingPath      string
+	FilingURL       string
+	SourceFeed      string
+	ProcessedAt     time.Time
+}

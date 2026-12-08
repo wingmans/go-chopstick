@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/ingest/edgar/polling/store/dbgen"
 )
@@ -32,6 +31,15 @@ func (s *Store) SaveDeadLetter(ctx context.Context, letter DeadLetter) error {
 func (s *Store) SaveDiscoveries(ctx context.Context,
 	discoveries []events.Event,
 ) ([]events.Event, error) {
+	return s.saveDiscoveries(ctx, discoveries, false)
+}
+
+// ReplayDiscoveries queues discoveries in the historical rebuild scope.
+func (s *Store) ReplayDiscoveries(ctx context.Context, discoveries []events.Event) ([]events.Event, error) {
+	return s.saveDiscoveries(ctx, discoveries, true)
+}
+
+func (s *Store) saveDiscoveries(ctx context.Context, discoveries []events.Event, replay bool) ([]events.Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -51,7 +59,11 @@ func (s *Store) SaveDiscoveries(ctx context.Context,
 			dbgen.InsertDiscoveredAccessionParams{
 				AccessionNumber: event.AccessionNumber,
 				CIK:             event.CIK,
+				CompanyName:     event.CompanyName,
 				FormType:        event.FormType,
+				FilingDate:      event.FilingDate,
+				FilingPath:      event.FilingPath,
+				FilingURL:       event.FilingURL,
 				SourceFeed:      event.SourceFeed,
 			},
 		)
@@ -64,8 +76,21 @@ func (s *Store) SaveDiscoveries(ctx context.Context,
 			return nil, err
 		}
 
-		// Queue an event only when its accession was newly inserted.
-		if rowsAffected > 0 {
+		if rowsAffected == 0 && event.SourceFeed == "BATCH" {
+			if err := queries.PreferIndexPath(ctx, dbgen.PreferIndexPathParams{
+				AccessionNumber: event.AccessionNumber,
+				CIK:             event.CIK,
+				CompanyName:     event.CompanyName,
+				FormType:        event.FormType,
+				FilingDate:      event.FilingDate,
+				FilingPath:      event.FilingPath,
+				FilingURL:       event.FilingURL,
+			}); err != nil {
+				return nil, err
+			}
+		}
+
+		if rowsAffected > 0 || replay {
 			payload, err := json.Marshal(event)
 			if err != nil {
 				return nil, fmt.Errorf("encode discovery event: %w", err)
@@ -73,18 +98,27 @@ func (s *Store) SaveDiscoveries(ctx context.Context,
 
 			subject := events.SubjectFor(events.DiscoverySubject,
 				event.FormType)
-			if err := queries.SaveOutboxMessage(
+
+			queued, err := queries.SaveOutboxMessage(
 				ctx,
 				dbgen.SaveOutboxMessageParams{
 					EventID: event.EventID,
 					Subject: subject,
 					Payload: payload,
 				},
-			); err != nil {
+			)
+			if err != nil {
 				return nil, fmt.Errorf("enqueue discovery event: %w", err)
 			}
 
-			newEvents = append(newEvents, event)
+			count, err := queued.RowsAffected()
+			if err != nil {
+				return nil, err
+			}
+
+			if count > 0 {
+				newEvents = append(newEvents, event)
+			}
 		}
 	}
 

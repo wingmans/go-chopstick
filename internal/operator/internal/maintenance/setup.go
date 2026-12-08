@@ -15,7 +15,6 @@ import (
 	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	news "wingmans/chopstick/internal/edgar/news/store"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/platform/appdata"
@@ -25,16 +24,6 @@ import (
 
 // Setup provisions the application databases and JetStream resources.
 func Setup(ctx context.Context, config appconfig.Config) error {
-	return setup(ctx, config, true)
-}
-
-// RepairInfrastructure provisions missing resources and preserves existing
-// JetStream consumers and their progress.
-func RepairInfrastructure(ctx context.Context, config appconfig.Config) error {
-	return setup(ctx, config, false)
-}
-
-func setup(ctx context.Context, config appconfig.Config, allowNewsReplay bool) error {
 	if err := config.Validate(); err != nil {
 		return ConfigurationError(err)
 	}
@@ -45,7 +34,7 @@ func setup(ctx context.Context, config appconfig.Config, allowNewsReplay bool) e
 	}
 	defer func() { _ = lock.Close() }()
 
-	if err := initializeInfrastructure(ctx, config, allowNewsReplay); err != nil {
+	if err := initializeInfrastructure(ctx, config); err != nil {
 		if errors.Is(err, events.ErrIncompatibleResources) {
 			report := infrastructureError(config, []string{err.Error()}, false, err)
 			report.Title = "Chopstick setup failed"
@@ -67,11 +56,12 @@ func setup(ctx context.Context, config appconfig.Config, allowNewsReplay bool) e
 	return CheckInfrastructure(ctx, config)
 }
 
-func initializeInfrastructure(ctx context.Context, config appconfig.Config, allowNewsReplay bool) error {
-	// Reset a stale news cursor before creating a replacement projection. If
-	// setup stops between the two operations, a subsequent setup can retry.
-	var missingNews bool
+// RepairInfrastructure provisions missing resources and preserves consumer progress.
+func RepairInfrastructure(ctx context.Context, config appconfig.Config) error {
+	return Setup(ctx, config)
+}
 
+func initializeInfrastructure(ctx context.Context, config appconfig.Config) error {
 	var pending []database
 
 	for _, database := range databases(config) {
@@ -84,17 +74,13 @@ func initializeInfrastructure(ctx context.Context, config appconfig.Config, allo
 			return fmt.Errorf("inspect %s database at %s: %w", database.label, database.path, err)
 		}
 
-		if database.label == "news" {
-			missingNews = true
-		}
-
 		pending = append(pending, database)
 	}
 
 	natsCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
-	if err := events.Provision(natsCtx, config.NATSURL, missingNews, allowNewsReplay); err != nil {
+	if err := events.Provision(natsCtx, config.NATSURL); err != nil {
 		return fmt.Errorf("provision JetStream at %s: %w", NATSAddress(config.NATSURL), err)
 	}
 
@@ -123,7 +109,6 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 	var problems []string
 
 	missingStorage := false
-	missingNews := false
 	resetRequired := false
 
 	for _, database := range databases(config) {
@@ -131,7 +116,6 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 			problems = append(problems, fmt.Sprintf("%s SQLite database at %s: %v",
 				database.label, database.path, err))
 			missingStorage = missingStorage || sqlite.NeedsSetup(err)
-			missingNews = missingNews || (database.label == "news" && sqlite.NeedsSetup(err))
 			resetRequired = resetRequired || sqlite.NeedsReset(err)
 		}
 	}
@@ -147,14 +131,7 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 	}
 
 	if len(problems) != 0 {
-		report := infrastructureError(config, problems, missingStorage && !missingNews, nil)
-		if missingNews && !resetRequired {
-			report.Hints = append([]string{
-				"With the live services stopped, provision the news database and enable replay if needed:",
-				"  " + setupCommand(config),
-			}, report.Hints...)
-		}
-
+		report := infrastructureError(config, problems, missingStorage, nil)
 		if resetRequired {
 			report.Hints = append(report.Hints,
 				"After an authorized reset, provision the databases and JetStream:",
@@ -272,16 +249,9 @@ type database struct {
 func databases(config appconfig.Config) []database {
 	return []database{
 		{"polling", config.PollingDB, opener(ingest.OpenFailureStore), ingest.InitializePolling, ingest.InspectPolling},
-		{"news", config.NewsDB, opener(news.OpenExisting), initializeNews, news.InspectSchema},
 		{"analysis", config.AnalysisDB, opener(filingstore.OpenExisting), opener(filingstore.Initialize), filingstore.InspectSchema},
 		{"ownership", config.OwnershipDB, opener(ownershipstore.OpenExisting), opener(ownershipstore.Initialize), ownershipstore.InspectSchema},
 	}
-}
-
-func initializeNews(ctx context.Context, path string) (io.Closer, error) {
-	projection, _, err := news.Initialize(ctx, path)
-
-	return projection, err
 }
 
 func opener[T io.Closer](open func(context.Context, string) (T, error)) func(context.Context, string) (io.Closer, error) {
@@ -328,7 +298,6 @@ func infrastructureFlags(config appconfig.Config) string {
 
 	for _, setting := range []struct{ name, path, defaultPath string }{
 		{"polling-db", config.PollingDB, appdata.Path("polling.db")},
-		{"news-db", config.NewsDB, appdata.Path("feed.db")},
 		{"analysis-db", config.AnalysisDB, appdata.Path("analysis.db")},
 		{"ownership-db", config.OwnershipDB, appdata.Path("ownership.db")},
 		{"filings-dir", config.FilingsDirectory, appdata.Path("cache", "filings")},

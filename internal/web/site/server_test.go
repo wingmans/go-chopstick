@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	newsstore "wingmans/chopstick/internal/edgar/news/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	"wingmans/chopstick/internal/web/components/chart"
 	"wingmans/chopstick/internal/web/templates/base"
 )
@@ -151,9 +151,9 @@ func TestApplicationRoutesModulesOnOneHandler(t *testing.T) {
 	root := t.TempDir()
 	initializeAnalysis(t, root)
 
-	newsPath := filepath.Join(root, "news.db")
+	pollingPath := filepath.Join(root, "polling.db")
 
-	store, _, err := newsstore.Initialize(t.Context(), newsPath)
+	store, err := pollingstore.Initialize(t.Context(), pollingPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestApplicationRoutesModulesOnOneHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	server := openFixtureServer(t, Config{DataDir: root, ParsedDir: filepath.Join(root, "parsed"), NewsDB: newsPath})
+	server := openFixtureServer(t, Config{DataDir: root, ParsedDir: filepath.Join(root, "parsed"), PollingDB: pollingPath})
 	for _, path := range base.ModulePaths() {
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 		if _, pattern := server.mux.Handler(request); pattern == "" {

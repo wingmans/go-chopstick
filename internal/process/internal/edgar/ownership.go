@@ -56,7 +56,7 @@ func applyOwnership(ctx context.Context, store *ownershipstore.Store,
 	}
 
 	decision, _, err := ownershipimporter.ProcessRetained(
-		ctx, store, directory, record, event.AcquisitionError)
+		ctx, store, directory, record)
 
 	return decision, err
 }

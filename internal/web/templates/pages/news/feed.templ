@@ -35,30 +35,16 @@ templ Feed(renderCtx context.Context, data View) {
 									filed { item.FilingDate } · CIK { item.CIK } ·
 									{ partials.ShortAccession(item.AccessionNumber) } · { item.SourceFeed }
 								</div>
-								<div class="muted">
-									if item.Selected {
-										<span class="badge">
-											if item.SelectionMode == "on-demand" {
-												on demand
-											} else {
-												selected
-											}
-										</span>
-									} else {
-										<span class="badge badge-muted">observed only</span>
-									}
-									{ item.SelectionReason }
-								</div>
 							</div>
 							<div class="news-action">
-								<a
-									class="button button-compact"
-									href={ templpkg.SafeURL(artifactviewer.URL(item.CIK, item.AccessionNumber)) }
-									target="_blank"
-									rel="noopener"
-									title="Open the locally cached filing"
-								>Viewer</a>
-								if !item.Selected {
+								if item.Cached {
+									<a
+										class="button button-compact"
+										href={ templpkg.SafeURL(artifactviewer.URL(item.CIK, item.AccessionNumber)) }
+										target="_blank"
+										rel="noopener"
+									>View</a>
+								} else {
 									<div id={ "download-" + item.AccessionNumber }>
 										<form
 											method="post"
@@ -67,7 +53,7 @@ templ Feed(renderCtx context.Context, data View) {
 											hx-target={ "#download-" + item.AccessionNumber }
 											hx-swap="innerHTML"
 										>
-											<button class="button button-compact" type="submit">Download and parse</button>
+											<button class="button button-compact" type="submit">Download</button>
 										</form>
 									</div>
 								}

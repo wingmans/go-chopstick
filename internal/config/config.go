@@ -27,7 +27,6 @@ type Config struct {
 	NATSURL           string
 	CommandAddress    string
 	PollingDB         string
-	NewsDB            string
 	FilingsDirectory  string
 	ParsedDirectory   string
 	AnalysisDB        string
@@ -94,7 +93,6 @@ func Defaults() Config {
 		NATSURL:           environmentValue("EDGAR_NATS_URL", events.DefaultURL),
 		CommandAddress:    environmentValue("CHOP_COMMAND_ADDRESS", daemon.DefaultAddress),
 		PollingDB:         appdata.Path("polling.db"),
-		NewsDB:            appdata.Path("feed.db"),
 		FilingsDirectory:  appdata.Path("cache", "filings"),
 		ParsedDirectory:   appdata.Path("parsed"),
 		AnalysisDB:        appdata.Path("analysis.db"),
@@ -163,7 +161,6 @@ func (c *Config) Validate() error {
 
 	for name, path := range map[string]string{
 		"polling database":   c.PollingDB,
-		"news database":      c.NewsDB,
 		"filings directory":  c.FilingsDirectory,
 		"parsed directory":   c.ParsedDirectory,
 		"analysis database":  c.AnalysisDB,

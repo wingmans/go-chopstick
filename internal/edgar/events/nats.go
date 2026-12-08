@@ -19,9 +19,7 @@ const (
 	StreamName               = "EDGAR_EVENTS"
 	StreamSubjects           = "sec.filing.>"
 	DiscoverySubject         = "sec.filing.discovered"
-	SelectionSubject         = "sec.filing.selection"
 	SelectedSubject          = "sec.filing.selection.selected"
-	SkippedSubject           = "sec.filing.selection.skipped"
 	OwnershipAcquiredSubject = "sec.filing.ownership.acquired"
 	DownloadedSubject        = "sec.filing.downloaded"
 	publishAckTimeout        = 10 * time.Second

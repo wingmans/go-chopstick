@@ -98,14 +98,14 @@ go run ./cmd/chop rebuild edgar --confirm
 ```
 
 Backfill reports each sequential stage, elapsed time, quarterly-index progress,
-master-index discovery counts, and the existing consumer backlog counters. This
-is process-local progress reporting, not a persistent job or scheduler model.
+master-index discovery counts, and consumer backlog. It drains the shared
+download queue once, then processes the financial and ownership queues.
 
-The rebuild preserves downloaded filings, quarterly indexes, index ZIP files,
-constituent sets, ownership data, and market data. It removes rebuildable
-filing-analysis state, resets the EDGAR JetStream stream, and runs a finite
-backfill. Keep NATS running and stop the live services. Run
-`./bin/chop setup` after the rebuild to prepare the news projection.
+Rebuild preserves the polling catalog, downloaded filings, quarterly indexes,
+index ZIP files, constituent sets, ownership data, and market data. It clears
+the EDGAR work queue and failure records, removes filing-analysis state, and
+replays discovery for the configured historical scope. Keep NATS running and
+stop the live services for the rebuild.
 
 Atom and quarterly-index ingestion are application operations. The continuous
 Atom poller belongs to `chop-ingest`. Submit a quarterly-index import to
