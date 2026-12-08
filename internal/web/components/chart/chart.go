@@ -42,10 +42,11 @@ type Rate struct {
 	Value float64 `json:"rate"`
 }
 
-// Price is a closing price on an ISO trading date.
+// Price is a closing price and optional volume on an ISO trading date.
 type Price struct {
-	Date  string  `json:"date"`
-	Value float64 `json:"price"`
+	Date   string  `json:"date"`
+	Value  float64 `json:"price"`
+	Volume *int64  `json:"volume,omitempty"`
 }
 
 // Candle is one daily observation. Missing fields remain separate from zero.
@@ -137,6 +138,7 @@ type dailyReadout struct {
 	Date   string
 	Value  float64
 	Digits int
+	Volume *int64
 }
 
 // OHLCV renders bars in time order, with the latest bar last.
@@ -175,7 +177,7 @@ func (r *Renderer) Prices(w io.Writer, prices []Price, label, currency string, o
 	latest := prices[len(prices)-1]
 
 	return r.render(w, plot{Mode: "price", Options: opts, Daily: dailyReadout{
-		Key: "price", Label: label, Units: currency, Date: latest.Date, Value: latest.Value, Digits: 2,
+		Key: "price", Label: label, Units: currency, Date: latest.Date, Value: latest.Value, Digits: 2, Volume: latest.Volume,
 	}}, prices)
 }
 

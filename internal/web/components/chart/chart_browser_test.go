@@ -83,7 +83,7 @@ func writeBrowserFixture(t *testing.T) string {
 		{Date: "2026-11-12", Value: 346},
 		{Date: "2026-11-13", Value: 351},
 		{Date: "2026-11-16", Value: 354.07},
-		{Date: "2026-11-17", Value: 355.58},
+		{Date: "2026-11-17", Value: 355.58, Volume: new(int64(3_000_000))},
 	}
 
 	var page bytes.Buffer
@@ -156,6 +156,23 @@ func writeBrowserFixture(t *testing.T) string {
 	}}
 
 	if err := renderer.Compare(&page, comparison, "AAPL", "MSFT", comparisonOptions); err != nil {
+		t.Fatal(err)
+	}
+
+	page.WriteString(`</div><div id="calendar" style="width:720px">`)
+
+	var history []Price
+	end := time.Date(2024, time.January, 9, 0, 0, 0, 0, time.UTC)
+	for day := end.AddDate(-20, 0, 0); !day.After(end); day = day.AddDate(0, 0, 1) {
+		date := day.Format(time.DateOnly)
+		if day.Weekday() == time.Saturday || day.Weekday() == time.Sunday || date == "2024-01-01" {
+			continue
+		}
+
+		history = append(history, Price{Date: date, Value: 100 + float64(len(history))/50})
+	}
+
+	if err := renderer.Prices(&page, history, "Close", "USD", Options{}); err != nil {
 		t.Fatal(err)
 	}
 

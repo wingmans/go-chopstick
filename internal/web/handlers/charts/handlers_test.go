@@ -85,11 +85,16 @@ func TestChartsReadStoredDailyPrices(t *testing.T) {
 	for _, test := range cases {
 		t.Run(test.query, func(t *testing.T) {
 			recorder := requestServer(t, server, "/charts/plot?symbol=AAPL&"+test.query)
-			requireResponse(t, recorder, "2025-03-31", "110.00 USD", "+10.00 (+10.00%)")
+			requireResponse(t, recorder, "2025-03-31", "110.00 USD", "+10.00 (+10.00%)", `data-readout="volume">1,000,000`)
 
 			points := readChartPoints[chart.Price](t, recorder.Body.String())
 			if len(points) != test.count || points[0].Date != test.start || points[len(points)-1].Value != test.close {
 				t.Fatalf("unexpected stored prices: %v", points)
+			}
+
+			latest := points[len(points)-1]
+			if points[0].Volume != nil || latest.Volume == nil || *latest.Volume != 1_000_000 {
+				t.Fatalf("unexpected line chart volumes: %+v", points)
 			}
 		})
 	}
@@ -179,6 +184,32 @@ func TestChartsRestoreCandlesAndAveragesAfterComparison(t *testing.T) {
 	averages, _ := readChartAverages(t, restored.Body.String())
 	if len(averages) != 1 || len(averages[0].Values) != 5 || averages[0].Values[4] != 105 {
 		t.Fatalf("closing-price SMA was not restored: %+v", averages)
+	}
+}
+
+func TestChartsKeepPlotOnMissingComparison(t *testing.T) {
+	server := chartRoutes(chartMarketFixture(t))
+	const params = "?symbol=AAPL&range=5Y&price=candles"
+	const notice = "No stored prices for HHH in this range."
+	const noticeSlot = `id="chart-comparison-notice" role="status">`
+
+	page := requestServer(t, server, "/charts"+params)
+	requireResponse(t, page, noticeSlot+"</div>", `data-chart="candles"`)
+
+	missing := requestServer(t, server, "/charts/plot"+params+"&compare=HHH")
+	requireResponse(t, missing, "<p>"+notice+"</p>")
+	if missing.Header().Get("HX-Retarget") != "#chart-comparison-notice" ||
+		missing.Header().Get("HX-Replace-Url") != "" || strings.Contains(missing.Body.String(), "<price-chart>") {
+		t.Fatalf("missing comparison should only update its notice: headers=%v body=%s", missing.Header(), missing.Body)
+	}
+
+	fallback := requestServer(t, server, "/charts"+params+"&compare=HHH")
+	requireResponse(t, fallback, noticeSlot+"<p>"+notice+"</p>", `data-chart="candles"`)
+
+	retry := requestServer(t, server, "/charts/plot"+params+"&compare=MSFT")
+	requireResponse(t, retry, noticeSlot+"</div>", `data-chart="comparison"`)
+	if retry.Header().Get("HX-Retarget") != "" || !strings.Contains(retry.Header().Get("HX-Replace-Url"), "compare=MSFT") {
+		t.Fatalf("valid retry should replace the plot: headers=%v", retry.Header())
 	}
 }
 

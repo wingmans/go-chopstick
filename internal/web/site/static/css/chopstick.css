@@ -532,7 +532,10 @@ table.data-table {
 #chart-panel > price-chart > canvas { flex: 1 0 var(--plot-min-height); height: 0; }
 
 .chart-series nav { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.chart-series .filter-form { margin-inline-start: auto; }
+.chart-series .filter-form { align-items: center; margin-inline-start: auto; }
+#chart-comparison-notice { color: var(--color-error); }
+#chart-comparison-notice:empty { position: absolute; }
+#chart-comparison-notice p { margin: 0; }
 
 .news-feed {
   margin: 0;

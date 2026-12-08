@@ -42,7 +42,10 @@
 			<span class="price-chart-base">Base 100 on <time datetime="{{.Comparison.BaseDate}}">{{.Comparison.BaseDate}}</time></span>
 		{{else if .Daily.Key}}
 			<time data-readout="timestamp" datetime="{{.Daily.Date}}">{{.Daily.Date}}</time>
-			<dl><div><dt>{{.Daily.Label}}{{if .Daily.Units}} ({{.Daily.Units}}){{end}}</dt><dd data-readout="{{.Daily.Key}}">{{number .Daily.Value .Daily.Digits}}</dd></div></dl>
+			<dl>
+				<div><dt>{{.Daily.Label}}{{if .Daily.Units}} ({{.Daily.Units}}){{end}}</dt><dd data-readout="{{.Daily.Key}}">{{number .Daily.Value .Daily.Digits}}</dd></div>
+				{{if eq .Mode "price"}}<div><dt>Volume</dt><dd data-readout="volume">{{optionalVolume .Daily.Volume}}</dd></div>{{end}}
+			</dl>
 		{{else if eq .Mode "candles"}}
 			<time data-readout="timestamp" datetime="{{.Candle.Date}}">{{.Candle.Date}}</time>
 			<dl>
@@ -75,7 +78,7 @@
 		{{if .EventsJSON}}<span data-readout="events" hidden></span>{{end}}
 	</div>
 	<canvas data-chart="{{.Mode}}" role="img"
-		aria-label="{{if eq .Mode "comparison"}}Indexed price comparison{{else if eq .Mode "forex"}}Daily reference rates{{else if eq .Mode "candles"}}Daily candles and volume{{else}}Historical closing prices{{end}}"></canvas>
+		aria-label="{{if eq .Mode "comparison"}}Indexed price comparison{{else if eq .Mode "forex"}}Daily reference rates{{else if eq .Mode "candles"}}Daily candles and volume{{else if eq .Mode "price"}}Daily closing prices and volume{{else}}Historical closing prices{{end}}"></canvas>
 	{{if .Message}}<p role="status">{{.Message}}</p>{{end}}
 	<script type="application/json" data-chart-points>{{.JSON}}</script>
 	{{if .AveragesJSON}}<script type="application/json" data-chart-averages>{{.AveragesJSON}}</script>{{end}}

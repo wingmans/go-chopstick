@@ -12,6 +12,24 @@
     }
   };
 
+  const canvasText = new WeakMap();
+  const volumeBars = new WeakMap();
+  const context = CanvasRenderingContext2D.prototype;
+  const { clearRect, fillText, fillRect } = context;
+  context.clearRect = function (...args) {
+    canvasText.set(this.canvas, []);
+    volumeBars.set(this.canvas, []);
+    return clearRect.apply(this, args);
+  };
+  context.fillText = function (text, x, y, ...args) {
+    canvasText.get(this.canvas)?.push({ text, x, y, width: this.measureText(text).width, color: this.fillStyle });
+    return fillText.call(this, text, x, y, ...args);
+  };
+  context.fillRect = function (x, y, width, height) {
+    if (this.globalAlpha < 1 && height > 0) volumeBars.get(this.canvas)?.push(height);
+    return fillRect.call(this, x, y, width, height);
+  };
+
   function assert(condition, message) {
     if (!condition) throw Error(message);
   }
@@ -93,10 +111,19 @@
     assert(forex.querySelector("[data-chart-controls]").hidden, "a two-point chart cannot zoom");
     assert(zoomOut.getAttribute("aria-disabled") === "true", "chart should initially fit its range");
     assert(!wheel(canvas, 0.01, -100, false), "ordinary scrolling should reach the page");
-    readout(daily, { timestamp: "2026-11-17" });
+    readout(daily, { timestamp: "2026-11-17", volume: "3,000,000" });
+    assert(volumeBars.get(canvas).length === 1, "the line chart should draw its reported daily volume");
+    const axis = canvasText.get(canvas);
+    const badge = axis.find(({ text, color }) => text === "355.58" && color === "#ffffff");
+    assert(badge, "the right axis should mark the last stored close");
+    assert(axis.some(({ text, x }) => text === "320.00" && x === badge.x), "price ticks should use round steps");
+    assert(axis.every(({ x, y, color }) => x !== badge.x || color === badge.color || Math.abs(y - badge.y) >= 16),
+      "price ticks and the last close badge should not overlap");
 
     zoomIn.click();
-    readout(daily, { timestamp: "2026-11-13", price: "351.00" });
+    readout(daily, { timestamp: "2026-11-13", price: "351.00", volume: "—" });
+    assert(!canvasText.get(canvas).some(({ text }) => text === "355.58"), "offscreen latest close still showed a badge");
+    assert(volumeBars.get(canvas).length === 0, "offscreen volume still showed on the line chart");
     hover(canvas, 0.01);
     readout(daily, { timestamp: "2026-11-09", price: "348.00" });
     canvas.dispatchEvent(new PointerEvent("pointerleave"));
@@ -143,12 +170,42 @@
     const candleCanvas = candles.querySelector("canvas");
     wheel(candleCanvas, 0.01, -100, true);
     readout(candles, { timestamp: "2026-11-13", open: "342.00", volume: "—", events: "" });
-    assert(coloredPixels(candleCanvas, 0.67, 0.83) === 0, "volume from outside the visible window leaked");
+    assert(volumeBars.get(candleCanvas).length === 0, "volume from outside the visible window leaked");
     wheel(candleCanvas, 0.5, -100, true);
     assert(candles.querySelector("[data-chart-zoom-in]").getAttribute("aria-disabled") === "true",
       "chart should stop zooming with two observations left");
     candleCanvas.dispatchEvent(new KeyboardEvent("keydown", { key: "Home" }));
     readout(candles, { timestamp: "2026-11-17", events: "2:1 split" });
+  }
+
+  async function checkCalendar(chart) {
+    const canvas = chart.querySelector("canvas");
+    const height = canvas.getBoundingClientRect().height;
+    const labels = (offset) => canvasText.get(canvas).filter(({ y }) => Math.abs(y - (height - offset)) < 0.01);
+    const names = (offset) => labels(offset).map(({ text }) => text);
+
+    const wide = names(8);
+    assert(wide.includes("2004") && wide.length > 4 && wide.every((text) => /^\d{4}$/.test(text)),
+      `MAX should label years: ${wide}`);
+
+    chart.parentElement.style.width = "310px";
+    await until(() => canvas.width === 620, "calendar did not resize");
+    const narrow = labels(8);
+    assert(narrow.length < wide.length && narrow.length > 1, "narrow calendar should label fewer years");
+    assert(narrow.every(({ x, width }, index) => !index || x >= narrow[index - 1].x + narrow[index - 1].width + 8),
+      "calendar labels should have space between them");
+
+    chart.parentElement.style.width = "720px";
+    await until(() => canvas.width === 1440, "calendar did not return to full size");
+    for (let i = 0; i < 4; i++) wheel(canvas, 0.99, -100, true);
+    const months = names(22);
+    assert(months.includes("Dec") && months.includes("Jan") && names(8).includes("2024"),
+      `a year of history should label months and the new year: ${months}`);
+
+    for (let i = 0; i < 4; i++) wheel(canvas, 0.99, -100, true);
+    const days = names(22);
+    assert(days.includes("2") && days.includes("8") && names(8).includes("Jan ’24"),
+      `weekly labels should start on Tuesday after New Year's and Monday the next week: ${days}`);
   }
 
   function countColor(canvas, red, green, blue) {
@@ -211,10 +268,10 @@
         open: "101.00", high: "104.00", low: "99.00", close: "102.00", volume: "1,200",
       };
       const lastRate = { timestamp: "2026-11-17", rate: "1.0921" };
-      const lastPrice = { timestamp: "2026-11-17", price: "355.58" };
+      const lastPrice = { timestamp: "2026-11-17", price: "355.58", volume: "3,000,000" };
 
       assert(devicePixelRatio === 2, "browser fixture must run at DPR 2");
-      assert(observers.size === 5, "each chart must have its own observer");
+      assert(observers.size === 6, "each chart must have its own observer");
       assert(stockCanvas.width === 960, "canvas backing width should be twice its CSS width");
       readout(stock, latest);
       readout(forex, lastRate);
@@ -268,6 +325,7 @@
       checkAverages(daily);
       checkNavigation(daily, candles, forex);
       checkComparison(document.querySelector("#comparison price-chart"));
+      await checkCalendar(document.querySelector("#calendar price-chart"));
 
       daily.querySelector("[data-chart-zoom-in]").click();
       daily.parentElement.style.setProperty("--price-chart-primary", "#ac146d");
@@ -290,7 +348,7 @@
       bars[1].close = 104;
       script.textContent = JSON.stringify(bars);
       stock.replaceWith(replacement);
-      await until(() => observers.size === 5, "replacement chart did not attach exactly once");
+      await until(() => observers.size === 6, "replacement chart did not attach exactly once");
       readout(replacement, latest);
       const replacementCanvas = replacement.querySelector("canvas");
       assert(replacementCanvas.width === 680, "replacement canvas did not size to its container");
@@ -303,10 +361,10 @@
       hover(replacementCanvas, 0.5);
       readout(replacement, { close: "104.00" });
       readout(stock, first);
-      assert(observers.size === 5, "chart replacement leaked an observer");
+      assert(observers.size === 6, "chart replacement leaked an observer");
 
       replacement.remove();
-      assert(observers.size === 4, "removing a chart did not disconnect its observer");
+      assert(observers.size === 5, "removing a chart did not disconnect its observer");
       hover(replacementCanvas, 0);
       readout(replacement, { close: "104.00" });
       readout(forex, lastRate);

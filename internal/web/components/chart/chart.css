@@ -16,6 +16,7 @@ price-chart {
   --plot-loss: var(--price-chart-loss, var(--color-error, #b91c1c));
   --plot-marker: var(--price-chart-marker, var(--plot-muted));
   --plot-crosshair: var(--price-chart-crosshair, var(--plot-muted));
+  --plot-latest: var(--price-chart-latest, #047857);
   --plot-control-muted: var(--price-chart-control-muted, var(--plot-muted));
   --plot-control-highlight: var(--price-chart-control-highlight, var(--plot-grid));
   --plot-error: var(--price-chart-error, var(--plot-loss));

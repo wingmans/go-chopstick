@@ -1,6 +1,9 @@
 (() => {
   const volume = new Intl.NumberFormat("en-US");
   const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+  const monthName = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+  const axisFont = "11px system-ui, sans-serif";
+  const dayMillis = 86_400_000;
   const percent = new Intl.NumberFormat("en-US", {
     style: "percent", signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2,
   });
@@ -14,12 +17,15 @@
     const candles = canvas.dataset.chart === "candles";
     const comparison = canvas.dataset.chart === "comparison";
     const dailyField = { forex: "rate", price: "price", comparison: "primary" }[canvas.dataset.chart];
+    const stock = candles || dailyField === "price";
+    const monthRange = panel.querySelector(".price-chart-ranges [aria-current]")?.textContent === "1M";
     const digits = forex ? 4 : 2;
     const price = new Intl.NumberFormat("en-US", {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     });
     const formatAverage = comparison ? returnPercent : (value) => price.format(value);
+    const precision = 10 ** -digits;
     const context = canvas.getContext("2d");
     if (!context) return;
     let points;
@@ -81,6 +87,9 @@
           low = Math.min(low, averageValue);
           high = Math.max(high, averageValue);
         }
+        if (stock && Number.isFinite(point.volume)) {
+          maxVolume = Math.max(maxVolume ?? 0, point.volume);
+        }
         if (!candles) continue;
         if (hasCandle(point)) {
           low = Math.min(low, point.low);
@@ -92,18 +101,21 @@
             high = Math.max(high, point.open);
           }
         }
-        if (Number.isFinite(point.volume)) maxVolume = Math.max(maxVolume ?? 0, point.volume);
       }
 
-      const padding = (high - low) * 0.12 || Math.max(Math.abs(high) * 0.01, 10 ** -digits);
+      const padding = Math.max((high - low) * 0.12 || Math.abs(high) * 0.01, precision);
       const visibleMarkers = [...markers].filter(([index]) => index >= first && index <= last);
-      return { low: low - padding, high: high + padding, maxVolume, incomplete, visibleMarkers };
+      return {
+        low: low >= 0 ? Math.max(0, low - padding) : low - padding,
+        high: high + padding, maxVolume, incomplete, visibleMarkers,
+      };
     }
 
     function readout(index) {
       const bar = points[index];
       const stamp = stamps[index];
       fields.timestamp.dateTime = stamp;
+      if (fields.volume) fields.volume.textContent = Number.isFinite(bar.volume) ? volume.format(bar.volume) : "—";
       for (const average of averages) {
         const averageValue = average.valueAt(index);
         average.readout.textContent = Number.isFinite(averageValue) ? formatAverage(averageValue) : "—";
@@ -128,7 +140,6 @@
       for (const key of ["open", "high", "low", "close"]) {
         fields[key].textContent = Number.isFinite(bar[key]) ? price.format(bar[key]) : "—";
       }
-      fields.volume.textContent = Number.isFinite(bar.volume) ? volume.format(bar.volume) : "—";
     }
 
     function line(x1, y1, x2, y2) {
@@ -152,27 +163,42 @@
       context.stroke();
     }
 
-    function drawCandles(x, y, primaryColor) {
-      const { incomplete, maxVolume } = scale;
-      if (incomplete) drawSeries(x, y, chartColor("incomplete"));
-      const { left, right, bottom, volumeBottom } = plot;
-      const width = clamp((right - left) * 0.72 / (last - first + 1), 1, 12);
-      const volumeHeight = volumeBottom - bottom - 10;
-      if (maxVolume !== null) {
-        context.strokeStyle = chartColor("grid");
-        context.lineWidth = 1;
-        line(left, bottom + 10, right, bottom + 10);
-        context.fillStyle = chartColor("muted");
-        context.textAlign = "left";
-        context.fillText(compact.format(maxVolume), right + 7, bottom + 20);
-      }
+    function candleColor(point) {
+      if (!Number.isFinite(point.open)) return chartColor("no-open");
+      return chartColor(point.close >= point.open ? "primary" : "loss");
+    }
 
-      const noOpenColor = chartColor("no-open");
-      const lossColor = chartColor("loss");
+    function drawVolume(x, width) {
+      const { maxVolume } = scale;
+      if (maxVolume === null) return;
+      const { left, right, bottom, volumeBottom } = plot;
+      const volumeHeight = volumeBottom - bottom - 10;
+      context.strokeStyle = chartColor("grid");
+      context.lineWidth = 1;
+      line(left, bottom + 10, right, bottom + 10);
+      context.fillStyle = chartColor("muted");
+      context.textAlign = "left";
+      context.fillText(compact.format(maxVolume), right + 7, bottom + 20);
+      if (maxVolume === 0) return;
+
+      context.save();
+      context.globalAlpha = candles ? 0.55 : 0.3;
+      for (let index = first; index <= last; index++) {
+        const point = points[index];
+        if (!Number.isFinite(point.volume)) continue;
+        const height = point.volume / maxVolume * volumeHeight;
+        context.fillStyle = candles ? candleColor(point) : chartColor("muted");
+        context.fillRect(x(index) - width / 2, volumeBottom - height, width, height);
+      }
+      context.restore();
+    }
+
+    function drawCandles(x, y, width) {
+      if (scale.incomplete) drawSeries(x, y, chartColor("incomplete"));
       for (let index = first; index <= last; index++) {
         const point = points[index];
         const column = x(index);
-        const color = !Number.isFinite(point.open) ? noOpenColor : point.close >= point.open ? primaryColor : lossColor;
+        const color = candleColor(point);
         context.strokeStyle = color;
         context.lineWidth = 1;
         if (hasCandle(point)) {
@@ -185,14 +211,6 @@
           line(column - width / 2, y(point.open), column, y(point.open));
           line(column, y(point.close), column + width / 2, y(point.close));
         }
-        if (maxVolume > 0 && Number.isFinite(point.volume)) {
-          const height = point.volume / maxVolume * volumeHeight;
-          context.save();
-          context.globalAlpha = 0.55;
-          context.fillStyle = color;
-          context.fillRect(column - width / 2, volumeBottom - height, width, height);
-          context.restore();
-        }
       }
     }
 
@@ -203,30 +221,65 @@
       context.fill();
     }
 
-    function draw() {
-      if (!plot) return;
-      const primaryColor = chartColor("primary");
-      const referenceColor = chartColor("reference");
-      const { width, height, left, top, right, bottom, volumeBottom } = plot;
-      const { low, high, visibleMarkers } = scale;
-      const span = last - first;
-      const x = (index) => span ? left + (index - first) * (right - left) / span : (left + right) / 2;
-      const y = (value) => bottom - (value - low) * (bottom - top) / (high - low);
-      context.clearRect(0, 0, width, height);
-      context.font = "11px system-ui, sans-serif";
+    function columnAt(index) {
+      const { dataLeft, dataRight } = plot;
+      if (first === last) return (dataLeft + dataRight) / 2;
+      return dataLeft + (index - first) * (dataRight - dataLeft) / (last - first);
+    }
+
+    function drawPriceAxis(y) {
+      const { left, right, top, bottom, latestLabel } = plot;
+      const { low, high } = scale;
+      const target = Math.max(1, Math.floor((bottom - top) / 48));
+      const interval = Math.max((high - low) / target, precision);
+      const magnitude = 10 ** Math.floor(Math.log10(interval));
+      const step = ([1, 2, 2.5, 5].find((factor) => factor * magnitude >= interval) ?? 10) * magnitude;
+      const latestRow = latestLabel ? y(primaryAt(latest)) : Infinity;
+
       context.fillStyle = chartColor("muted");
       context.strokeStyle = chartColor("grid");
       context.lineWidth = 1;
       context.textAlign = "left";
-      for (let tick = 0; tick <= 4; tick++) {
-        const rate = low + tick * (high - low) / 4;
-        const row = y(rate);
+      for (let tick = Math.ceil(low / step); tick <= Math.floor(high / step); tick++) {
+        const value = tick * step;
+        const row = y(value);
         line(left, row, right, row);
-        context.fillText(price.format(rate), right + 7, row + 4);
+        if (Math.abs(latestRow - row) >= 16) context.fillText(price.format(value), right + 7, row + 4);
       }
+
+      if (!latestLabel) return;
+      const color = chartColor("latest");
+      context.strokeStyle = color;
+      context.setLineDash([5, 4]);
+      line(left, latestRow, right, latestRow);
+      context.setLineDash([]);
+      context.fillStyle = color;
+      context.beginPath();
+      context.roundRect(right + 2, latestRow - 10, context.measureText(latestLabel).width + 10, 20, 4);
+      context.fill();
+      context.fillStyle = "#fff";
+      context.fillText(latestLabel, right + 7, latestRow + 4);
+    }
+
+    function draw() {
+      if (!plot) return;
+      const primaryColor = chartColor("primary");
+      const referenceColor = chartColor("reference");
+      const { width, height, left, top, right, bottom, volumeBottom, slot } = plot;
+      const { low, high, visibleMarkers } = scale;
+      const span = last - first;
+      const barWidth = candles ? clamp(slot * 0.72, 1, 12) : Math.min(slot * 0.8, 48);
+      const volumeWidth = monthRange ? slot - Math.min(2, slot / 8) : barWidth;
+      const x = columnAt;
+      const y = (value) => bottom - (value - low) * (bottom - top) / (high - low);
+      context.clearRect(0, 0, width, height);
+      context.font = axisFont;
+      drawPriceAxis(y);
+      context.fillStyle = chartColor("muted");
       drawTimeAxis(x, span);
 
-      if (candles) drawCandles(x, y, primaryColor);
+      drawVolume(x, volumeWidth);
+      if (candles) drawCandles(x, y, barWidth);
       else drawSeries(x, y, primaryColor);
       if (comparison) {
         context.setLineDash([5, 3]);
@@ -269,13 +322,64 @@
       }
     }
 
+    function calendarLabels(weekly, yearly) {
+      const { left, right, height } = plot;
+      const ticks = [];
+      const boundaries = [];
+      let period;
+      let boundary;
+      for (let index = first; index <= last; index++) {
+        const stamp = stamps[index].slice(0, 10);
+        const year = stamp.slice(0, 4);
+        const month = stamp.slice(0, 7);
+        const date = weekly ? new Date(stamp) : null;
+        // ISO dates start at midnight UTC. Group weeks from Monday.
+        const key = weekly ? date.getTime() - (date.getUTCDay() + 6) % 7 * dayMillis : yearly ? year : month;
+        if (key !== period) {
+          const label = weekly ? String(date.getUTCDate()) : yearly ? year : monthName.format(Date.parse(stamp));
+          ticks.push({ index, label });
+          period = key;
+        }
+        const group = weekly ? month : year;
+        if (!yearly && group !== boundary) {
+          const label = weekly ? `${monthName.format(date)} ’${year.slice(-2)}` : year;
+          boundaries.push({ index, label });
+          boundary = group;
+        }
+      }
+
+      const labels = [];
+      function place(candidates, row, step = 1) {
+        let edge = left - 8;
+        for (let i = 0; i < candidates.length; i += step) {
+          const { index, label } = candidates[i];
+          const width = context.measureText(label).width;
+          if (width > right - left) continue;
+          const start = clamp(columnAt(index) - width / 2, left, right - width);
+          if (start < edge + 8) continue;
+          labels.push({ label, start, row });
+          edge = start + width;
+        }
+      }
+
+      const step = yearly ? Math.ceil(ticks.length * (context.measureText(ticks[0].label).width + 8) / (right - left)) : 1;
+      place(ticks, height - (yearly ? 8 : 22), step);
+      place(boundaries, height - 8);
+      return labels;
+    }
+
     function drawTimeAxis(x, span) {
-      const { width, height, left, right } = plot;
+      const { width, height, left, right, timeLabels } = plot;
+      if (timeLabels) {
+        context.textAlign = "left";
+        for (const { label, start, row } of timeLabels) context.fillText(label, start, row);
+        return;
+      }
       const sameDay = stamps[first].slice(0, 10) === stamps[last].slice(0, 10);
       const labelAt = (index) => {
         const stamp = stamps[index];
-        if (intraday && sameDay) return stamp.slice(11, 16);
-        if (intraday && width >= 510) return stamp.slice(5, 16).replace("T", " ");
+        if (sameDay) return stamp.slice(11, 16);
+        if (width >= 510) return stamp.slice(5, 16).replace("T", " ");
         return stamp.slice(0, 10);
       };
       const row = height - 8;
@@ -312,9 +416,24 @@
     }
 
     function layout(width, height) {
-      const volumeBottom = height - (scale.visibleMarkers.length ? 43 : 26);
+      const days = (Date.parse(stamps[last].slice(0, 10)) - Date.parse(stamps[first].slice(0, 10))) / dayMillis;
+      const yearly = days > 550;
+      const axisHeight = intraday || yearly ? 26 : 40;
+      const volumeBottom = height - axisHeight - (scale.visibleMarkers.length ? 17 : 0);
       const bottom = volumeBottom - (scale.maxVolume === null ? 0 : Math.min(104, height * 0.26));
-      plot = { width, height, left: 10, top: 15, right: width - 76, bottom, volumeBottom };
+      context.font = axisFont;
+      const latestLabel = stock && last === latest ? price.format(primaryAt(latest)) : "";
+      const gutter = Math.max(76, ...[latestLabel, price.format(scale.low), price.format(scale.high)]
+        .map((label) => context.measureText(label).width + 16));
+      const left = 10;
+      const right = Math.max(14, width - gutter);
+      const slot = (right - left) / (last - first + 1);
+      const inset = monthRange && scale.maxVolume > 0 ? slot / 2 : 0;
+      plot = {
+        width, height, left, right, dataLeft: left + inset, dataRight: right - inset,
+        top: 15, bottom, volumeBottom, latestLabel, slot,
+      };
+      if (!intraday) plot.timeLabels = calendarLabels(days <= 45, yearly);
     }
 
     function resize() {
@@ -362,8 +481,9 @@
     }
 
     function positionAt(clientX) {
+      if (first === last) return 0.5;
       const { left } = canvas.getBoundingClientRect();
-      return clamp((clientX - left - plot.left) / (plot.right - plot.left), 0, 1);
+      return clamp((clientX - left - plot.dataLeft) / (plot.dataRight - plot.dataLeft), 0, 1);
     }
 
     function stopPan(event) {
@@ -417,7 +537,7 @@
       const span = last - first;
       if (drag) {
         if (event.pointerId === drag.id) {
-          const shift = Math.round((drag.x - event.clientX) * span / (plot.right - plot.left));
+          const shift = Math.round((drag.x - event.clientX) * span / (plot.dataRight - plot.dataLeft));
           setView(drag.first + shift, span);
         }
         return;

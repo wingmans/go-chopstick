@@ -41,12 +41,14 @@ templ Panel(ctx context.Context, view View) {
 				if view.HideAverages {
 					<input type="hidden" name="sma_hidden" value="1"/>
 				}
+				<div id={ ComparisonNoticeID } role="status">@ComparisonMessage(view.ComparisonNotice)</div>
 				<input
 					type="text"
 					class="filter-ticker"
 					name="compare"
 					value={ view.Comparison }
 					aria-label="Comparison ticker"
+					aria-describedby={ ComparisonNoticeID }
 					placeholder="Ticker"
 					autocapitalize="characters"
 					spellcheck="false"
@@ -63,4 +65,10 @@ templ Panel(ctx context.Context, view View) {
 		</div>
 	}
 	@view.Chart
+}
+
+templ ComparisonMessage(message string) {
+	if message != "" {
+		<p>{ message }</p>
+	}
 }

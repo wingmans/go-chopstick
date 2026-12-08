@@ -131,7 +131,7 @@ func (d plotLoader) buildChartView(ctx context.Context, selection chartpages.Sel
 	}
 
 	if selection.Comparison == selection.Symbol {
-		view.Notice = "Choose a different ticker to compare."
+		view.ComparisonNotice = "Choose a different ticker to compare."
 
 		return view, plotReady
 	}
@@ -226,7 +226,7 @@ func priceChart(renderer *chart.Renderer, history []prices.DailyPrice, basis, cu
 	}
 
 	for _, row := range history {
-		points = append(points, chart.Price{Date: row.Date, Value: closingPrice(row, adjusted)})
+		points = append(points, chart.Price{Date: row.Date, Value: closingPrice(row, adjusted), Volume: row.Volume})
 	}
 
 	return func(_ context.Context, w io.Writer) error {

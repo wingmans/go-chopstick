@@ -26,7 +26,17 @@ func Register(mux *http.ServeMux, marketDB, forexDB string, logger *slog.Logger)
 
 func (d chartPage) page(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	view, status := d.load(ctx, chartSelectionFromQuery(r.URL.Query()))
+	selection := chartSelectionFromQuery(r.URL.Query())
+	view, status := d.load(ctx, selection)
+	if notice := view.ComparisonNotice; notice != "" {
+		selection.Comparison = ""
+		if selection.ResumeCandles {
+			selection.Basis = "candles"
+			selection.ResumeCandles = false
+		}
+		view, status = d.load(ctx, selection)
+		view.ComparisonNotice = notice
+	}
 	search := d.search(ctx, r.URL.Query().Get("q"))
 
 	symbols := d.currencyPairs(ctx)
@@ -39,6 +49,13 @@ func (d chartPage) fragment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	view, status := d.load(ctx, chartSelectionFromQuery(r.URL.Query()))
+	w.Header().Set("Cache-Control", "no-store")
+	if view.ComparisonNotice != "" {
+		w.Header().Set("HX-Retarget", "#"+chartpages.ComparisonNoticeID)
+		response.HTML(w, r, d.logger, http.StatusOK, chartpages.ComparisonMessage(view.ComparisonNotice))
+		return
+	}
+
 	if status == plotReady && view.Symbol != "" {
 		params := view.Params()
 
@@ -51,7 +68,6 @@ func (d chartPage) fragment(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Hx-Replace-Url", base.ChartsPath+"?"+params.Encode())
 	}
 
-	w.Header().Set("Cache-Control", "no-store")
 	response.HTML(w, r, d.logger, status.httpStatus(), chartpages.Panel(ctx, view))
 }
 

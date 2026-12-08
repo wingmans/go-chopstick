@@ -23,14 +23,14 @@ func (d plotLoader) comparePrices(
 	}
 
 	if len(reference) == 0 {
-		view.Notice = "No stored prices for " + view.Comparison + " in this range."
+		view.ComparisonNotice = "No stored prices for " + view.Comparison + " in this range."
 
 		return view, plotReady
 	}
 
 	points, primaryIndices := alignPricesByDate(history, reference, view.Basis == "adjusted")
 	if len(points) < 2 {
-		view.Notice = view.Symbol + " and " + view.Comparison + " need at least two shared trading dates in this range."
+		view.ComparisonNotice = view.Symbol + " and " + view.Comparison + " need at least two shared trading dates in this range."
 
 		return view, plotReady
 	}

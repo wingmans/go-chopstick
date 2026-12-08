@@ -12,6 +12,9 @@ import (
 // PlotPath serves the plot fragment for a chart selection.
 const PlotPath = base.ChartsPath + "/plot"
 
+// ComparisonNoticeID is the target for feedback from the comparison form.
+const ComparisonNoticeID = "chart-comparison-notice"
+
 // Selection is the current symbol and chart settings.
 type Selection struct {
 	Symbol        string
@@ -27,12 +30,13 @@ type Selection struct {
 type View struct {
 	Selection
 
-	Ranges          []chart.Range
-	Bases           []chart.Range
-	ClearComparison chart.Range
-	Quote           *Quote
-	Chart           templ.ComponentFunc
-	Notice          string
+	Ranges           []chart.Range
+	Bases            []chart.Range
+	ClearComparison  chart.Range
+	Quote            *Quote
+	Chart            templ.ComponentFunc
+	Notice           string
+	ComparisonNotice string
 }
 
 // Quote is a display-ready closing price.
