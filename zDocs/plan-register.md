@@ -43,22 +43,14 @@ source. Keep rows with an unresolved CIK visible. List multiple exchange
 listings under their security so they count once in coverage totals. See the
 [example rows](scripts/register.md#identifier-hierarchy-and-reference-data).
 
-## Setup, commands, and replay
+## Setup and imports
 
-- Provision `register.db` and `register/raw/` under `CHOPSTICK_DATA_DIR` in
-  `chop setup`. Provide `chop setup --register` for standalone setup.
-- `chop register import <file>` retains the exact JSON bytes with a sequence
-  number and SHA-256, then applies the batch. `chop register refresh` processes
-  unapplied files in order. `chop register replay` rebuilds the projection from
-  accepted files in a single transaction.
-- Use one archive writer lock. Validate an imported batch within the database
-  transaction and move the file to the accepted archive before committing the
-  projection and its receipt. Refresh applies accepted files with a missing
-  receipt before handling newer files. Keep rejected files and diagnostics.
-  An interrupted import retries the whole batch. Identical reimports preserve
-  existing data and later corrections.
-- Show live phase and row counts. Persist batch attempts, counts, and the last
-  error for `chop register status` and the web viewer.
+- Use `chop setup --register` to provision the register and its raw archive
+  under `CHOPSTICK_DATA_DIR`.
+- `chop register import <file>` applies reviewed JSON and retains it in
+  `register/raw` with a sequence number and SHA-256. Commit the records and
+  their receipt together. `chop register reprocess` applies retained curated
+  files with missing receipts and reads retained SEC files offline.
 - `chop register lookup --isin <ISIN>` and `lookup --cik <CIK>` show applicable
   records and evidence. `chop register report` counts distinct securities by
   mapping status. Both accept `--as-of YYYY-MM-DD` and default to today's UTC
@@ -67,18 +59,17 @@ listings under their security so they count once in coverage totals. See the
 ## Viewer and acceptance checks
 
 Add a read-only **Register** sidebar entry and `/register` page in `chop-web`.
-Show coverage, recent batch outcomes, and an as-of-date lookup by ISIN or CIK.
+Show coverage and an as-of-date lookup by ISIN or CIK.
 Reuse the CLI queries. Show a useful empty state and setup guidance if needed.
 
 - Cover Alphabet's separate share classes, TSMC ordinary shares and ADSs,
   Magnum's multiple listings, and an unresolved CIK for Nestlé in the pilot.
   Test two different securities sharing the same ticker on different venues.
-- Verify that supplied LEIs and FIGIs survive import and replay, and that
+- Verify that supplied LEIs and FIGIs survive import and reprocessing, and that
   records with missing optional identifiers remain searchable by ISIN or CIK.
-- Test repeat setup and import, an as-of-date correction, rejected batch
-  rollback, and interruption before and after archive acceptance. Verify
-  that replay reproduces the projection and rolls back on failure. Exercise
-  the sidebar, route, and read-only lookup. Run `make test` for the patch.
+- Test repeated setup and import, an as-of correction, invalid input rollback,
+  and restoration from retained files. Exercise the sidebar, route, and
+  read-only lookup.
 
 ## Expanding coverage
 
@@ -139,8 +130,12 @@ market-specific source formats and symbol conventions in their importers.
 
 ## Corporate events and listing history
 
-After the pilot, support reviewed events in retained batches before building
-filing extraction. Give each event stable references to the affected entities,
+The [current register design](register-consolidation-plan.md#delistings) uses
+dated listing closures for confirmed delistings. See the
+[storage boundary for corporate actions][register-actions].
+
+If broader event tracking becomes useful, start with reviewed events in
+retained batches. Give each event stable references to the affected entities,
 securities, and listings. Record the source, announcement date, status, and
 effective date of each action. Apply changes to the register when the evidence
 establishes their effect. Keep the earlier records queryable as of their dates.
@@ -175,6 +170,7 @@ analysis after the event history and replay are verified.
 [8k]: https://www.sec.gov/about/forms/form8-k.pdf
 [13g]: https://www.sec.gov/Archives/edgar/data/1652044/000210011926000137/xslSCHEDULE_13G_X02/primary_doc.xml
 [15]: https://www.sec.gov/about/forms/form15.pdf
+[register-actions]: register-consolidation-plan.md#corporate-actions-and-price-data
 [25]: https://www.sec.gov/about/forms/form25.pdf
 [acwi]: https://www.ishares.com/us/products/239600/ishares-msci-acwi-etf
 [chop]: docs/index.md

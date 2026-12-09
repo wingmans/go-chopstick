@@ -161,20 +161,32 @@ the reviewed pilot without running the other services:
 ./bin/chop register lookup --cik 1652044 --as-of 2026-12-04
 ```
 
-Use **Register** in the `chop-web` sidebar for the same lookups. The pilot is
-a version 1 JSON import example with stable IDs, dated listing and issuer
-associations, and source references. Later batches can add new records that
-reference existing IDs. A `closures` entry names an existing `listing` or
-`association` by `id` and supplies an exclusive `to` date and a `source`.
+Running `chop setup --register` upgrades an existing register in place. With
+the outbound gateway running, synchronize SEC filer profiles and SIC titles.
 
-Raw batches are retained under `register/raw` in the application data root.
-`chop register status` shows their outcomes. Use `chop register refresh` to
-retry interrupted work and `chop register replay` to rebuild the SQLite
-projection from accepted files. Keep the raw archive when backing up the
-register. Submit a new file to correct a rejected batch.
+```sh
+./bin/chop register status
+./bin/chop register sync
+./bin/chop register sync --source sic-codes
+./bin/chop register export --sic 7370 --output csv > sic-7370.csv
+```
 
-Setup, import, refresh, and replay share an exclusive Register lock per data
-directory.
+`register sync` imports retained SEC files before checking for today's files
+under `register/raw/sec`. It stores one submissions ZIP and one SIC HTML file
+per UTC date. `register reprocess` reads retained files offline, including
+curated JSON imports. Use `--source` with `status`, `sync`, or `reprocess` to
+select just `submissions` or `sic-codes`.
+
+`register export` accepts a company name or identifier, `--sic`, and
+`--as-of`. Set CIK and SIC columns to Text when importing into Excel to keep
+leading zeros.
+
+Use **Register** in the `chop-web` sidebar for the same lookups.
+`register import <file>` accepts reviewed version 1 JSON and retains it in
+`register/raw`. A `closures` entry names a listing or association by ID and
+supplies an exclusive `to` date and a source. Setup preserves existing batch
+IDs and moves legacy curated batches into the flat archive.
+
 
 ## Charts
 

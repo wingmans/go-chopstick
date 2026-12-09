@@ -1,5 +1,16 @@
 # Repository Instructions
 
+## Implementation scope
+
+Implement the requested behavior with the smallest readable change that works
+through the existing workflow. Reuse the project's existing code and types.
+Keep changes to flags, tables, configuration, and abstractions to what the
+request requires. Ask before adding optional features or expanding the scope.
+
+Run live imports or rebuilds, and create backups, only when requested. Keep
+verification artifacts in task-owned system temporary directories and remove
+them when verification finishes.
+
 ## Markdown Width
 
 Keep Markdown source lines at a maximum of 80 characters. This is the default
