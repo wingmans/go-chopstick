@@ -243,6 +243,41 @@ func (q *Queries) HasReceipt(ctx context.Context, batchID string) (bool, error) 
 	return column_1, err
 }
 
+const importsBySource = `-- name: ImportsBySource :many
+SELECT source, observed_on, source_url, synced_at, imported_at, last_error, row_count FROM imports WHERE source = ? ORDER BY observed_on
+`
+
+func (q *Queries) ImportsBySource(ctx context.Context, source string) ([]Import, error) {
+	rows, err := q.query(ctx, q.importsBySourceStmt, importsBySource, source)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Import{}
+	for rows.Next() {
+		var i Import
+		if err := rows.Scan(
+			&i.Source,
+			&i.ObservedOn,
+			&i.SourceUrl,
+			&i.SyncedAt,
+			&i.ImportedAt,
+			&i.LastError,
+			&i.RowCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertAssociation = `-- name: InsertAssociation :execrows
 INSERT INTO register_associations
     (id, security_id, entity_id, cik, role, status, valid_from, valid_to, verified_on, source)
@@ -473,6 +508,39 @@ func (q *Queries) Receipts(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const recordImport = `-- name: RecordImport :exec
+INSERT INTO imports (source, observed_on, source_url, synced_at, imported_at, last_error, row_count)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(source, observed_on) DO UPDATE SET
+    synced_at = coalesce(excluded.synced_at, imports.synced_at),
+    imported_at = coalesce(excluded.imported_at, imports.imported_at),
+    last_error = excluded.last_error,
+    row_count = CASE WHEN excluded.imported_at IS NULL THEN imports.row_count ELSE excluded.row_count END
+`
+
+type RecordImportParams struct {
+	Source     string
+	ObservedOn string
+	SourceUrl  string
+	SyncedAt   sql.NullString
+	ImportedAt sql.NullString
+	LastError  sql.NullString
+	RowCount   int64
+}
+
+func (q *Queries) RecordImport(ctx context.Context, arg RecordImportParams) error {
+	_, err := q.exec(ctx, q.recordImportStmt, recordImport,
+		arg.Source,
+		arg.ObservedOn,
+		arg.SourceUrl,
+		arg.SyncedAt,
+		arg.ImportedAt,
+		arg.LastError,
+		arg.RowCount,
+	)
+	return err
+}
+
 const recordReceipt = `-- name: RecordReceipt :exec
 INSERT INTO register_receipts (batch_id) VALUES (?)
 `
@@ -554,5 +622,27 @@ type StartAttemptParams struct {
 
 func (q *Queries) StartAttempt(ctx context.Context, arg StartAttemptParams) error {
 	_, err := q.exec(ctx, q.startAttemptStmt, startAttempt, arg.BatchID, arg.StartedAt)
+	return err
+}
+
+const upsertCode = `-- name: UpsertCode :exec
+INSERT INTO codes (scheme, scheme_version, code, label) VALUES (?, ?, ?, ?)
+ON CONFLICT(scheme, scheme_version, code) DO UPDATE SET label = excluded.label
+`
+
+type UpsertCodeParams struct {
+	Scheme        string
+	SchemeVersion string
+	Code          string
+	Label         string
+}
+
+func (q *Queries) UpsertCode(ctx context.Context, arg UpsertCodeParams) error {
+	_, err := q.exec(ctx, q.upsertCodeStmt, upsertCode,
+		arg.Scheme,
+		arg.SchemeVersion,
+		arg.Code,
+		arg.Label,
+	)
 	return err
 }

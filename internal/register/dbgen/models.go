@@ -4,6 +4,20 @@
 
 package dbgen
 
+import (
+	"database/sql"
+)
+
+type Import struct {
+	Source     string
+	ObservedOn string
+	SourceUrl  string
+	SyncedAt   sql.NullString
+	ImportedAt sql.NullString
+	LastError  sql.NullString
+	RowCount   int64
+}
+
 type RegisterListing struct {
 	ID         string
 	SecurityID string

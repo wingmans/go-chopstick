@@ -10,12 +10,14 @@ import (
 )
 
 type registerCLI struct {
-	Import  registerImportCLI  `cmd:"" help:"Retain and apply a curated JSON batch."`
-	Refresh registerRefreshCLI `cmd:"" help:"Apply pending batches from retained files."`
-	Replay  registerReplayCLI  `cmd:"" help:"Rebuild the register from accepted batch files."`
-	Status  registerStatusCLI  `cmd:"" help:"Show retained batches, progress and errors."`
-	Lookup  registerLookupCLI  `cmd:"" help:"Look up a security or registrant."`
-	Report  registerReportCLI  `cmd:"" help:"Show CIK coverage for distinct securities."`
+	Status    registerStatusCLI    `cmd:"" help:"Show stored SEC sources, import progress, and errors."`
+	Sync      registerSyncCLI      `cmd:"" help:"Synchronize enabled SEC sources or a selected source."`
+	Reprocess registerReprocessCLI `cmd:"" help:"Import retained register files offline."`
+	Import    registerImportCLI    `cmd:"" help:"Retain and apply a curated JSON batch."`
+	Refresh   registerRefreshCLI   `cmd:"" help:"Apply pending batches from retained files."`
+	Replay    registerReplayCLI    `cmd:"" help:"Rebuild the register from accepted batch files."`
+	Lookup    registerLookupCLI    `cmd:"" help:"Look up a security or registrant."`
+	Report    registerReportCLI    `cmd:"" help:"Show CIK coverage for distinct securities."`
 }
 
 type registerImportCLI struct {
@@ -23,10 +25,16 @@ type registerImportCLI struct {
 }
 
 type (
-	registerRefreshCLI struct{}
-	registerReplayCLI  struct{}
-	registerStatusCLI  struct{}
+	registerRefreshCLI   struct{}
+	registerReplayCLI    struct{}
+	registerStatusCLI    registerSource
+	registerSyncCLI      registerSource
+	registerReprocessCLI registerSource
 )
+
+type registerSource struct {
+	Source string `default:"sic-codes" enum:"sic-codes" help:"SEC source (sic-codes)."`
+}
 
 type registerLookupCLI struct {
 	ISIN string `help:"International securities identifier."                           required:"" xor:"identifier"`
@@ -55,35 +63,42 @@ func (*registerReplayCLI) Run(ctx context.Context) error {
 }
 
 func (*registerStatusCLI) Run(ctx context.Context) error {
-	batches, err := localRegister().BatchStatus(ctx)
+	imports, err := localRegister().SICStatus(ctx)
 	if err != nil {
 		return err
 	}
 
-	if len(batches) == 0 {
-		fmt.Println("No retained register batches.")
+	if len(imports) == 0 {
+		fmt.Println("No SEC SIC snapshots recorded.")
 	}
 
-	for _, batch := range batches {
-		fmt.Printf("%s %s %d/%d records, %d attempts", batch.ID, batch.State,
-			batch.Processed, batch.Total, batch.Attempts)
-
-		if batch.StartedAt != "" {
-			fmt.Printf(", started %s", batch.StartedAt)
+	for _, snapshot := range imports {
+		fmt.Printf("%s %s: %d codes", snapshot.Source, snapshot.ObservedOn, snapshot.RowCount)
+		if snapshot.SyncedAt.Valid {
+			fmt.Printf(", downloaded %s", snapshot.SyncedAt.String)
 		}
-
-		if batch.FinishedAt != "" {
-			fmt.Printf(", finished %s", batch.FinishedAt)
+		if snapshot.ImportedAt.Valid {
+			fmt.Printf(", imported %s", snapshot.ImportedAt.String)
 		}
-
-		if batch.LastError != "" {
-			fmt.Printf(", %s", batch.LastError)
+		if snapshot.LastError.Valid {
+			fmt.Printf(", error: %s", snapshot.LastError.String)
 		}
 
 		fmt.Println()
 	}
 
 	return nil
+}
+
+func (*registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	cache := appdata.Path("cache", "register", "sec")
+	userAgent := environmentValue("EDGAR_USER_AGENT", defaultUserAgent)
+
+	return localRegister().SyncSIC(ctx, runtime.Client, cache, userAgent, os.Stdout)
+}
+
+func (*registerReprocessCLI) Run(ctx context.Context) error {
+	return localRegister().ReprocessSIC(ctx, appdata.Path("cache", "register", "sec"), os.Stdout)
 }
 
 func (c *registerLookupCLI) Run(ctx context.Context) error {

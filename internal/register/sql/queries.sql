@@ -105,3 +105,19 @@ DELETE FROM register_entities;
 
 -- name: DeleteReceipts :exec
 DELETE FROM register_receipts;
+
+-- name: ImportsBySource :many
+SELECT * FROM imports WHERE source = ? ORDER BY observed_on;
+
+-- name: RecordImport :exec
+INSERT INTO imports (source, observed_on, source_url, synced_at, imported_at, last_error, row_count)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(source, observed_on) DO UPDATE SET
+    synced_at = coalesce(excluded.synced_at, imports.synced_at),
+    imported_at = coalesce(excluded.imported_at, imports.imported_at),
+    last_error = excluded.last_error,
+    row_count = CASE WHEN excluded.imported_at IS NULL THEN imports.row_count ELSE excluded.row_count END;
+
+-- name: UpsertCode :exec
+INSERT INTO codes (scheme, scheme_version, code, label) VALUES (?, ?, ?, ?)
+ON CONFLICT(scheme, scheme_version, code) DO UPDATE SET label = excluded.label;

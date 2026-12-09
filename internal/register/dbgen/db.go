@@ -57,6 +57,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.hasReceiptStmt, err = db.PrepareContext(ctx, hasReceipt); err != nil {
 		return nil, fmt.Errorf("error preparing query HasReceipt: %w", err)
 	}
+	if q.importsBySourceStmt, err = db.PrepareContext(ctx, importsBySource); err != nil {
+		return nil, fmt.Errorf("error preparing query ImportsBySource: %w", err)
+	}
 	if q.insertAssociationStmt, err = db.PrepareContext(ctx, insertAssociation); err != nil {
 		return nil, fmt.Errorf("error preparing query InsertAssociation: %w", err)
 	}
@@ -78,6 +81,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.receiptsStmt, err = db.PrepareContext(ctx, receipts); err != nil {
 		return nil, fmt.Errorf("error preparing query Receipts: %w", err)
 	}
+	if q.recordImportStmt, err = db.PrepareContext(ctx, recordImport); err != nil {
+		return nil, fmt.Errorf("error preparing query RecordImport: %w", err)
+	}
 	if q.recordReceiptStmt, err = db.PrepareContext(ctx, recordReceipt); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordReceipt: %w", err)
 	}
@@ -86,6 +92,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.startAttemptStmt, err = db.PrepareContext(ctx, startAttempt); err != nil {
 		return nil, fmt.Errorf("error preparing query StartAttempt: %w", err)
+	}
+	if q.upsertCodeStmt, err = db.PrepareContext(ctx, upsertCode); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertCode: %w", err)
 	}
 	return &q, nil
 }
@@ -147,6 +156,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing hasReceiptStmt: %w", cerr)
 		}
 	}
+	if q.importsBySourceStmt != nil {
+		if cerr := q.importsBySourceStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing importsBySourceStmt: %w", cerr)
+		}
+	}
 	if q.insertAssociationStmt != nil {
 		if cerr := q.insertAssociationStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing insertAssociationStmt: %w", cerr)
@@ -182,6 +196,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing receiptsStmt: %w", cerr)
 		}
 	}
+	if q.recordImportStmt != nil {
+		if cerr := q.recordImportStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing recordImportStmt: %w", cerr)
+		}
+	}
 	if q.recordReceiptStmt != nil {
 		if cerr := q.recordReceiptStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing recordReceiptStmt: %w", cerr)
@@ -195,6 +214,11 @@ func (q *Queries) Close() error {
 	if q.startAttemptStmt != nil {
 		if cerr := q.startAttemptStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing startAttemptStmt: %w", cerr)
+		}
+	}
+	if q.upsertCodeStmt != nil {
+		if cerr := q.upsertCodeStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertCodeStmt: %w", cerr)
 		}
 	}
 	return err
@@ -247,6 +271,7 @@ type Queries struct {
 	deleteSecuritiesStmt   *sql.Stmt
 	finishAttemptStmt      *sql.Stmt
 	hasReceiptStmt         *sql.Stmt
+	importsBySourceStmt    *sql.Stmt
 	insertAssociationStmt  *sql.Stmt
 	insertEntityStmt       *sql.Stmt
 	insertListingStmt      *sql.Stmt
@@ -254,9 +279,11 @@ type Queries struct {
 	invalidUnderlyingStmt  *sql.Stmt
 	listingsAsOfStmt       *sql.Stmt
 	receiptsStmt           *sql.Stmt
+	recordImportStmt       *sql.Stmt
 	recordReceiptStmt      *sql.Stmt
 	securitiesAsOfStmt     *sql.Stmt
 	startAttemptStmt       *sql.Stmt
+	upsertCodeStmt         *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -274,6 +301,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		deleteSecuritiesStmt:   q.deleteSecuritiesStmt,
 		finishAttemptStmt:      q.finishAttemptStmt,
 		hasReceiptStmt:         q.hasReceiptStmt,
+		importsBySourceStmt:    q.importsBySourceStmt,
 		insertAssociationStmt:  q.insertAssociationStmt,
 		insertEntityStmt:       q.insertEntityStmt,
 		insertListingStmt:      q.insertListingStmt,
@@ -281,8 +309,10 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		invalidUnderlyingStmt:  q.invalidUnderlyingStmt,
 		listingsAsOfStmt:       q.listingsAsOfStmt,
 		receiptsStmt:           q.receiptsStmt,
+		recordImportStmt:       q.recordImportStmt,
 		recordReceiptStmt:      q.recordReceiptStmt,
 		securitiesAsOfStmt:     q.securitiesAsOfStmt,
 		startAttemptStmt:       q.startAttemptStmt,
+		upsertCodeStmt:         q.upsertCodeStmt,
 	}
 }
