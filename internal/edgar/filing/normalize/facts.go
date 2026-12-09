@@ -4,7 +4,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/filing"
 	"wingmans/chopstick/internal/edgar/parser"
 )

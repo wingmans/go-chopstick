@@ -4,11 +4,10 @@ import (
 	"context"
 	"net/http"
 	"time"
-
-	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
+
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 type AtomEntry = sec.AtomEntry

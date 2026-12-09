@@ -8,14 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
-	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/process"
+
+	appconfig "wingmans/chopstick/internal/config"
 )
 
 // Backfill downloads the historical index, publishes discoveries, and drains
@@ -85,6 +85,7 @@ func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger,
 		if rebuild {
 			return acquisition.Replay(ctx, logger.With("role", "discover"))
 		}
+
 		return acquisition.Discover(ctx, logger.With("role", "discover"))
 	}); err != nil {
 		return fmt.Errorf("discover stage: %w", err)

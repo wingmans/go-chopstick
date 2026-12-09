@@ -6,9 +6,9 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"wingmans/chopstick/internal/edgar/parser"
 
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	"wingmans/chopstick/internal/edgar/parser"
 )
 
 const (

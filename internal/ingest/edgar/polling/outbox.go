@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/ingest/edgar/polling/store"
 	"wingmans/chopstick/internal/platform/ctxlog"

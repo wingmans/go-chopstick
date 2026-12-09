@@ -4,9 +4,9 @@ import (
 	"context"
 	"io"
 	"sort"
-
 	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/web/components/chart"
+
 	chartpages "wingmans/chopstick/internal/web/templates/pages/charts"
 )
 

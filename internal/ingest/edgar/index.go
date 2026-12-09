@@ -15,12 +15,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"wingmans/chopstick/internal/ingest/edgar/polling"
-	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest/edgar/polling"
+
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 var quarterlyFilePattern = regexp.MustCompile(`^(\d{4})-QTR([1-4])\.tsv$`)

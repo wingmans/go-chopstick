@@ -30,7 +30,7 @@ templ Page(ctx context.Context, data View) {
 					</label>
 					<label class="filter-field filter-date" for="register-date">
 						As of
-						<input id="register-date" name="as_of" type="date" value={ data.Date }/>
+						<input id="register-date" name="as_of" type="date" value={ data.AsOf }/>
 					</label>
 					@partials.Submit("Search")
 				</form>
@@ -46,7 +46,7 @@ templ Page(ctx context.Context, data View) {
 						@partials.SummaryCard("Unresolved", "", fmt.Sprint(data.Coverage.Unresolved))
 					</section>
 					if data.Coverage.Total == 0 && data.Notice == "" {
-						<p>No securities recorded as of { data.Date }.</p>
+						<p>No securities recorded as of { data.AsOf }.</p>
 					}
 					for _, reference := range data.References {
 						@registerReference(ctx, reference)
@@ -54,35 +54,7 @@ templ Page(ctx context.Context, data View) {
 					if len(data.Results) > 0 {
 						@registerResults(ctx, data)
 					} else if data.Query != "" && data.Coverage.Total > 0 && data.Notice == "" {
-						<p role="status">No securities match { data.Query } as of { data.Date }.</p>
-					}
-					if len(data.Batches) > 0 {
-						<section class="panel">
-							<div class="panel-heading"><h2>Recent batches</h2></div>
-							@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Batch", "Status", "Records", "Attempts", "Updated")) {
-								for _, batch := range data.Batches {
-									<tr>
-										<td><code title={ batch.ID }>{ batch.ID[:25] }</code></td>
-										<td>
-											{ batch.State }
-											if batch.LastError != "" {
-												<br/>
-												{ batch.LastError }
-											}
-										</td>
-										<td>{ fmt.Sprintf("%d/%d", batch.Processed, batch.Total) }</td>
-										<td>{ fmt.Sprint(batch.Attempts) }</td>
-										<td>
-											if batch.FinishedAt != "" {
-												{ batch.FinishedAt }
-											} else {
-												{ batch.StartedAt }
-											}
-										</td>
-									</tr>
-								}
-							}
-						</section>
+						<p role="status">No securities match { data.Query } as of { data.AsOf }.</p>
 					}
 				}
 			</main>

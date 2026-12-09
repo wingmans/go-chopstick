@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/web/components/chart"
@@ -189,17 +188,21 @@ func TestChartsRestoreCandlesAndAveragesAfterComparison(t *testing.T) {
 
 func TestChartsKeepPlotOnMissingComparison(t *testing.T) {
 	server := chartRoutes(chartMarketFixture(t))
-	const params = "?symbol=AAPL&range=5Y&price=candles"
-	const notice = "No stored prices for HHH in this range."
-	const noticeSlot = `id="chart-comparison-notice" role="status">`
+
+	const (
+		params     = "?symbol=AAPL&range=5Y&price=candles"
+		notice     = "No stored prices for HHH in this range."
+		noticeSlot = `id="chart-comparison-notice" role="status">`
+	)
 
 	page := requestServer(t, server, "/charts"+params)
 	requireResponse(t, page, noticeSlot+"</div>", `data-chart="candles"`)
 
 	missing := requestServer(t, server, "/charts/plot"+params+"&compare=HHH")
 	requireResponse(t, missing, "<p>"+notice+"</p>")
-	if missing.Header().Get("HX-Retarget") != "#chart-comparison-notice" ||
-		missing.Header().Get("HX-Replace-Url") != "" || strings.Contains(missing.Body.String(), "<price-chart>") {
+
+	if missing.Header().Get("Hx-Retarget") != "#chart-comparison-notice" ||
+		missing.Header().Get("Hx-Replace-Url") != "" || strings.Contains(missing.Body.String(), "<price-chart>") {
 		t.Fatalf("missing comparison should only update its notice: headers=%v body=%s", missing.Header(), missing.Body)
 	}
 
@@ -208,7 +211,8 @@ func TestChartsKeepPlotOnMissingComparison(t *testing.T) {
 
 	retry := requestServer(t, server, "/charts/plot"+params+"&compare=MSFT")
 	requireResponse(t, retry, noticeSlot+"</div>", `data-chart="comparison"`)
-	if retry.Header().Get("HX-Retarget") != "" || !strings.Contains(retry.Header().Get("HX-Replace-Url"), "compare=MSFT") {
+
+	if retry.Header().Get("Hx-Retarget") != "" || !strings.Contains(retry.Header().Get("Hx-Replace-Url"), "compare=MSFT") {
 		t.Fatalf("valid retry should replace the plot: headers=%v", retry.Header())
 	}
 }

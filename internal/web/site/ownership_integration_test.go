@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/ownership"
+
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 

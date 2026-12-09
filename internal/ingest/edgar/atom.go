@@ -5,13 +5,12 @@ import (
 	"errors"
 	"log/slog"
 	"time"
-
-	"wingmans/chopstick/internal/ingest/edgar/polling"
-	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest/edgar/polling"
 	"wingmans/chopstick/internal/platform/ctxlog"
+
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 // AtomConfig configures the continuous SEC Atom source.

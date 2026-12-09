@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
-	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/operator/internal/maintenance"
+
+	appconfig "wingmans/chopstick/internal/config"
 )
 
 func (c *backfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {

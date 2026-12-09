@@ -3,11 +3,11 @@ package ingest
 import (
 	"context"
 	"log/slog"
-
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar"
+
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 

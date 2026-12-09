@@ -4,10 +4,10 @@ import (
 	"context"
 	"slices"
 	"time"
-
 	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/web/components/chart"
 	"wingmans/chopstick/internal/web/templates/base"
+
 	chartpages "wingmans/chopstick/internal/web/templates/pages/charts"
 )
 

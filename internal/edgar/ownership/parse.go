@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

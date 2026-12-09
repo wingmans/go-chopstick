@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-
 	"wingmans/chopstick/internal/constituents"
 )
 

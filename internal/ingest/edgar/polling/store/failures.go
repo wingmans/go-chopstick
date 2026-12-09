@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-
 	"wingmans/chopstick/internal/ingest/edgar/polling/store/dbgen"
 )
 

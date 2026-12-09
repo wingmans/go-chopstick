@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/ingest/forex/internal/ecb"
 )
 

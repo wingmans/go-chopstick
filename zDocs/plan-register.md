@@ -51,16 +51,14 @@ listings under their security so they count once in coverage totals. See the
   `register/raw` with a sequence number and SHA-256. Commit the records and
   their receipt together. `chop register reprocess` applies retained curated
   files with missing receipts and reads retained SEC files offline.
-- `chop register lookup --isin <ISIN>` and `lookup --cik <CIK>` show applicable
-  records and evidence. `chop register report` counts distinct securities by
-  mapping status. Both accept `--as-of YYYY-MM-DD` and default to today's UTC
-  date.
+- `chop register report` counts distinct securities by mapping status. It
+  accepts `--as-of YYYY-MM-DD` and defaults to today's UTC date.
 
 ## Viewer and acceptance checks
 
 Add a read-only **Register** sidebar entry and `/register` page in `chop-web`.
-Show coverage and an as-of-date lookup by ISIN or CIK.
-Reuse the CLI queries. Show a useful empty state and setup guidance if needed.
+Show coverage and lookup by ISIN or CIK for a selected as-of date.
+Reuse the register queries. Show an empty state and setup guidance if needed.
 
 - Cover Alphabet's separate share classes, TSMC ordinary shares and ADSs,
   Magnum's multiple listings, and an unresolved CIK for Nestlé in the pilot.

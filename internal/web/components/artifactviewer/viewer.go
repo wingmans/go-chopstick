@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/artifacts"
 	"wingmans/chopstick/internal/edgar/parser"
 )

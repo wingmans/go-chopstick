@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"os"
 	"time"
-
-	"github.com/nats-io/nats.go"
-	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/platform/sqlite"
+
+	appconfig "wingmans/chopstick/internal/config"
+
+	"github.com/nats-io/nats.go"
 )
 
 // InfrastructureRepair describes safe creations and issues requiring manual

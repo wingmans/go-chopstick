@@ -4,9 +4,9 @@ package status
 import (
 	"log/slog"
 	"net/http"
-
 	"wingmans/chopstick/internal/web/response"
 	"wingmans/chopstick/internal/web/templates/base"
+
 	statuspages "wingmans/chopstick/internal/web/templates/pages/status"
 )
 

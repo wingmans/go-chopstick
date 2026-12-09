@@ -53,6 +53,7 @@ func (s *Handler) Register(mux *http.ServeMux) {
 func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	topic := strings.TrimSpace(query.Get("topic"))
+
 	topicForms := sec.NewsCandidateForms(topic)
 	if len(topicForms) == 0 {
 		topic = ""
@@ -98,6 +99,7 @@ func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	component := newspages.Page(ctx, data)
+
 	switch response.HTMXTarget(r) {
 	case "feed", "section#feed":
 		component = newspages.Feed(ctx, data)

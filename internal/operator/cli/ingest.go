@@ -7,10 +7,10 @@ import (
 	"io"
 	"os"
 	"time"
-
-	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/ingest/prices"
+
+	appconfig "wingmans/chopstick/internal/config"
 )
 
 type ingestCLI struct {

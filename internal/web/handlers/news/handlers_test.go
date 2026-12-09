@@ -69,6 +69,7 @@ func TestNewsFiltersFilingCandidates(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
+
 	store, err := pollingstore.Initialize(t.Context(), filepath.Join(root, "polling.db"))
 	if err != nil {
 		t.Fatal(err)

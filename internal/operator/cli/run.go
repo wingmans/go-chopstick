@@ -11,13 +11,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/prices"
-	operator "wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/platform/appdata"
+
+	operator "wingmans/chopstick/internal/operator"
 )
 
 const defaultUserAgent = "wingman paul@wingmen.io"

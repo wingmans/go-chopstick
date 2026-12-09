@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

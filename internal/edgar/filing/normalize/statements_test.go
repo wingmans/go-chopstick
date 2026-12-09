@@ -2,7 +2,6 @@ package normalize
 
 import (
 	"testing"
-
 	"wingmans/chopstick/internal/edgar/filing"
 )
 

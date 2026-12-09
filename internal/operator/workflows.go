@@ -5,16 +5,16 @@ import (
 	"context"
 	"net/http"
 	"time"
-
-	filingview "wingmans/chopstick/internal/edgar/filing"
-	filingreport "wingmans/chopstick/internal/edgar/filing/report"
 	"wingmans/chopstick/internal/edgar/filing/workflow"
 	"wingmans/chopstick/internal/edgar/ownership"
-	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
+
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	filingreport "wingmans/chopstick/internal/edgar/filing/report"
+	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
 // ParseConfig selects local filing submissions for parsing.

@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-
 	"wingmans/chopstick/internal/ingest/prices/internal/store/dbgen"
 )
 

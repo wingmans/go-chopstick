@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/events"
+
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 

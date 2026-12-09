@@ -3,7 +3,6 @@ package ingest
 import (
 	"context"
 	"time"
-
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/ingest/edgar"
 )

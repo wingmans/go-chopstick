@@ -3,7 +3,6 @@ package main
 
 import (
 	"os"
-
 	"wingmans/chopstick/internal/operator/cli"
 )
 

@@ -2,13 +2,10 @@ package register
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
-
-	"wingmans/chopstick/internal/platform/appdata"
+	"time"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 )
@@ -16,16 +13,11 @@ import (
 // Register contains the paths shared by the operator and viewer.
 type Register struct {
 	Database string
-	raw      string
 }
 
 // At returns a Register rooted at the given directory.
-// The database will be located at <root>/register.db and raw batch files at <root>/register/raw.
 func At(root string) Register {
-	return Register{
-		Database: filepath.Join(root, "register.db"),
-		raw:      filepath.Join(root, "register", "raw"),
-	}
+	return Register{Database: filepath.Join(root, "register.db")}
 }
 
 func (r Register) Setup(ctx context.Context) error {
@@ -54,35 +46,8 @@ func (r Register) InspectSchema(ctx context.Context) error {
 	return db.Close()
 }
 
-func (r Register) lockPath() string {
-	return filepath.Join(filepath.Dir(r.raw), "register.lock")
-}
-
-func (r Register) withWriteLock(ctx context.Context, run func(*sql.DB, []batchFile) error) error {
-	if _, err := os.Stat(r.Database); err != nil {
-		return setupError(err)
-	}
-
-	lock, err := appdata.AcquireLock(r.lockPath())
-	if err != nil {
-		return fmt.Errorf("register writer: %w", err)
-	}
-
-	defer func() { _ = lock.Close() }()
-
-	db, err := sqlite.OpenExisting(ctx, r.Database, schemaVersion)
-	if err != nil {
-		return setupError(err)
-	}
-
-	defer func() { _ = db.Close() }()
-
-	files, err := r.files()
-	if err != nil {
-		return err
-	}
-
-	return run(db, files)
+func timestamp() string {
+	return time.Now().UTC().Format(time.RFC3339)
 }
 
 func setupError(err error) error {

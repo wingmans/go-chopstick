@@ -11,13 +11,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/sec"
 
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 
 	_ "github.com/mattn/go-sqlite3"
-
-	"wingmans/chopstick/internal/edgar/events"
-	"wingmans/chopstick/internal/edgar/sec"
 )
 
 func TestParseAtomEntryAcceptsNumericAccessionPath(t *testing.T) {

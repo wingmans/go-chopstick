@@ -72,43 +72,36 @@ func (q *Queries) AssociationsAsOf(ctx context.Context, asOf string) ([]Associat
 	return items, nil
 }
 
-const batchStatuses = `-- name: BatchStatuses :many
-SELECT f.batch_id, a.started_at, a.finished_at, a.attempts,
-       a.processed, a.total, a.last_error, CAST(r.batch_id IS NOT NULL AS BOOLEAN) AS applied
-FROM (SELECT batch_id FROM register_attempts UNION SELECT batch_id FROM register_receipts) f
-LEFT JOIN register_attempts a ON a.batch_id = f.batch_id
-LEFT JOIN register_receipts r ON r.batch_id = f.batch_id
+const formerNamesAsOf = `-- name: FormerNamesAsOf :many
+SELECT n.cik, n.observed_on, n.name, n.valid_from, n.valid_to FROM names n
+JOIN imports i ON i.source = 'submissions' AND i.observed_on = n.observed_on
+WHERE i.imported_at IS NOT NULL AND n.observed_on <= ?1
+  AND n.cik >= ?2 AND n.cik <= ?3
+  AND (n.valid_from = '' OR n.valid_from <= ?1)
+ORDER BY n.observed_on DESC, n.name
 `
 
-type BatchStatusesRow struct {
-	BatchID    string
-	StartedAt  sql.NullString
-	FinishedAt sql.NullString
-	Attempts   sql.NullInt64
-	Processed  sql.NullInt64
-	Total      sql.NullInt64
-	LastError  sql.NullString
-	Applied    bool
+type FormerNamesAsOfParams struct {
+	AsOf     string
+	FirstCik string
+	LastCik  string
 }
 
-func (q *Queries) BatchStatuses(ctx context.Context) ([]BatchStatusesRow, error) {
-	rows, err := q.query(ctx, q.batchStatusesStmt, batchStatuses)
+func (q *Queries) FormerNamesAsOf(ctx context.Context, arg FormerNamesAsOfParams) ([]Name, error) {
+	rows, err := q.query(ctx, q.formerNamesAsOfStmt, formerNamesAsOf, arg.AsOf, arg.FirstCik, arg.LastCik)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []BatchStatusesRow{}
+	items := []Name{}
 	for rows.Next() {
-		var i BatchStatusesRow
+		var i Name
 		if err := rows.Scan(
-			&i.BatchID,
-			&i.StartedAt,
-			&i.FinishedAt,
-			&i.Attempts,
-			&i.Processed,
-			&i.Total,
-			&i.LastError,
-			&i.Applied,
+			&i.CIK,
+			&i.ObservedOn,
+			&i.Name,
+			&i.ValidFrom,
+			&i.ValidTo,
 		); err != nil {
 			return nil, err
 		}
@@ -121,126 +114,6 @@ func (q *Queries) BatchStatuses(ctx context.Context) ([]BatchStatusesRow, error)
 		return nil, err
 	}
 	return items, nil
-}
-
-const closeAssociation = `-- name: CloseAssociation :execrows
-UPDATE register_associations SET valid_to = ?1, end_source = ?2
-WHERE id = ?3 AND valid_from < ?1
-  AND (valid_to = '' OR valid_to > ?1)
-`
-
-type CloseAssociationParams struct {
-	ValidTo   string
-	EndSource string
-	ID        string
-}
-
-func (q *Queries) CloseAssociation(ctx context.Context, arg CloseAssociationParams) (int64, error) {
-	result, err := q.exec(ctx, q.closeAssociationStmt, closeAssociation, arg.ValidTo, arg.EndSource, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const closeListing = `-- name: CloseListing :execrows
-UPDATE register_listings SET valid_to = ?1, end_source = ?2
-WHERE id = ?3 AND valid_from < ?1
-  AND (valid_to = '' OR valid_to > ?1)
-`
-
-type CloseListingParams struct {
-	ValidTo   string
-	EndSource string
-	ID        string
-}
-
-func (q *Queries) CloseListing(ctx context.Context, arg CloseListingParams) (int64, error) {
-	result, err := q.exec(ctx, q.closeListingStmt, closeListing, arg.ValidTo, arg.EndSource, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const deleteAssociations = `-- name: DeleteAssociations :exec
-DELETE FROM register_associations
-`
-
-func (q *Queries) DeleteAssociations(ctx context.Context) error {
-	_, err := q.exec(ctx, q.deleteAssociationsStmt, deleteAssociations)
-	return err
-}
-
-const deleteEntities = `-- name: DeleteEntities :exec
-DELETE FROM register_entities
-`
-
-func (q *Queries) DeleteEntities(ctx context.Context) error {
-	_, err := q.exec(ctx, q.deleteEntitiesStmt, deleteEntities)
-	return err
-}
-
-const deleteListings = `-- name: DeleteListings :exec
-DELETE FROM register_listings
-`
-
-func (q *Queries) DeleteListings(ctx context.Context) error {
-	_, err := q.exec(ctx, q.deleteListingsStmt, deleteListings)
-	return err
-}
-
-const deleteReceipts = `-- name: DeleteReceipts :exec
-DELETE FROM register_receipts
-`
-
-func (q *Queries) DeleteReceipts(ctx context.Context) error {
-	_, err := q.exec(ctx, q.deleteReceiptsStmt, deleteReceipts)
-	return err
-}
-
-const deleteSecurities = `-- name: DeleteSecurities :exec
-DELETE FROM register_securities
-`
-
-func (q *Queries) DeleteSecurities(ctx context.Context) error {
-	_, err := q.exec(ctx, q.deleteSecuritiesStmt, deleteSecurities)
-	return err
-}
-
-const finishAttempt = `-- name: FinishAttempt :exec
-UPDATE register_attempts SET finished_at = ?, processed = ?, total = ?, last_error = ?
-WHERE batch_id = ?
-`
-
-type FinishAttemptParams struct {
-	FinishedAt string
-	Processed  int64
-	Total      int64
-	LastError  string
-	BatchID    string
-}
-
-func (q *Queries) FinishAttempt(ctx context.Context, arg FinishAttemptParams) error {
-	_, err := q.exec(ctx, q.finishAttemptStmt, finishAttempt,
-		arg.FinishedAt,
-		arg.Processed,
-		arg.Total,
-		arg.LastError,
-		arg.BatchID,
-	)
-	return err
-}
-
-const hasReceipt = `-- name: HasReceipt :one
-SELECT CAST(EXISTS(SELECT 1 FROM register_receipts WHERE batch_id = ?) AS BOOLEAN)
-`
-
-func (q *Queries) HasReceipt(ctx context.Context, batchID string) (bool, error) {
-	row := q.queryRow(ctx, q.hasReceiptStmt, hasReceipt, batchID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const importsBySource = `-- name: ImportsBySource :many
@@ -278,74 +151,6 @@ func (q *Queries) ImportsBySource(ctx context.Context, source string) ([]Import,
 	return items, nil
 }
 
-const insertAssociation = `-- name: InsertAssociation :execrows
-INSERT INTO register_associations
-    (id, security_id, entity_id, cik, role, status, valid_from, valid_to, verified_on, source)
-SELECT ?1, ?2, ?3, ?4,
-       ?5, ?6, ?7, ?8,
-       ?9, ?10
-WHERE ?6 != 'confirmed' OR NOT EXISTS (
-    SELECT 1 FROM register_associations
-    WHERE security_id = ?2 AND role = ?5 AND status = 'confirmed'
-      AND (entity_id != ?3 OR (cik != '' AND ?4 != '' AND cik != ?4))
-      AND (valid_to = '' OR valid_to > ?7)
-      AND (?8 = '' OR valid_from < ?8)
-)
-`
-
-type InsertAssociationParams struct {
-	ID         string
-	SecurityID string
-	EntityID   string
-	CIK        string
-	Role       string
-	Status     string
-	ValidFrom  string
-	ValidTo    string
-	VerifiedOn string
-	Source     string
-}
-
-func (q *Queries) InsertAssociation(ctx context.Context, arg InsertAssociationParams) (int64, error) {
-	result, err := q.exec(ctx, q.insertAssociationStmt, insertAssociation,
-		arg.ID,
-		arg.SecurityID,
-		arg.EntityID,
-		arg.CIK,
-		arg.Role,
-		arg.Status,
-		arg.ValidFrom,
-		arg.ValidTo,
-		arg.VerifiedOn,
-		arg.Source,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const insertEntity = `-- name: InsertEntity :exec
-INSERT INTO register_entities (id, name, lei, source) VALUES (?, ?, ?, ?)
-`
-
-type InsertEntityParams struct {
-	ID     string
-	Name   string
-	LEI    string
-	Source string
-}
-
-func (q *Queries) InsertEntity(ctx context.Context, arg InsertEntityParams) error {
-	_, err := q.exec(ctx, q.insertEntityStmt, insertEntity,
-		arg.ID,
-		arg.Name,
-		arg.LEI,
-		arg.Source,
-	)
-	return err
-}
-
 const insertFormerName = `-- name: InsertFormerName :exec
 INSERT INTO names (cik, observed_on, name, valid_from, valid_to) VALUES (?, ?, ?, ?, ?)
 ON CONFLICT(cik, observed_on, name, valid_from, valid_to) DO NOTHING
@@ -368,102 +173,6 @@ func (q *Queries) InsertFormerName(ctx context.Context, arg InsertFormerNamePara
 		arg.ValidTo,
 	)
 	return err
-}
-
-const insertListing = `-- name: InsertListing :execrows
-INSERT INTO register_listings
-    (id, security_id, ticker, mic, figi, valid_from, valid_to, source)
-SELECT ?1, ?2, ?3, ?4,
-       ?5, ?6, ?7, ?8
-WHERE NOT EXISTS (
-    SELECT 1 FROM register_listings
-    WHERE ticker = ?3 AND mic = ?4
-      AND (valid_to = '' OR valid_to > ?6)
-      AND (?7 = '' OR valid_from < ?7)
-)
-`
-
-type InsertListingParams struct {
-	ID         string
-	SecurityID string
-	Ticker     string
-	MIC        string
-	FIGI       string
-	ValidFrom  string
-	ValidTo    string
-	Source     string
-}
-
-func (q *Queries) InsertListing(ctx context.Context, arg InsertListingParams) (int64, error) {
-	result, err := q.exec(ctx, q.insertListingStmt, insertListing,
-		arg.ID,
-		arg.SecurityID,
-		arg.Ticker,
-		arg.MIC,
-		arg.FIGI,
-		arg.ValidFrom,
-		arg.ValidTo,
-		arg.Source,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const insertSecurity = `-- name: InsertSecurity :exec
-INSERT INTO register_securities
-    (id, isin, cusip, figi, kind, share_class, first_seen, source,
-     underlying_id, underlying_units, depositary_units, underlying_source)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-`
-
-type InsertSecurityParams struct {
-	ID               string
-	ISIN             string
-	CUSIP            string
-	FIGI             string
-	Kind             string
-	ShareClass       string
-	FirstSeen        string
-	Source           string
-	UnderlyingID     sql.NullString
-	UnderlyingUnits  int64
-	DepositaryUnits  int64
-	UnderlyingSource string
-}
-
-func (q *Queries) InsertSecurity(ctx context.Context, arg InsertSecurityParams) error {
-	_, err := q.exec(ctx, q.insertSecurityStmt, insertSecurity,
-		arg.ID,
-		arg.ISIN,
-		arg.CUSIP,
-		arg.FIGI,
-		arg.Kind,
-		arg.ShareClass,
-		arg.FirstSeen,
-		arg.Source,
-		arg.UnderlyingID,
-		arg.UnderlyingUnits,
-		arg.DepositaryUnits,
-		arg.UnderlyingSource,
-	)
-	return err
-}
-
-const invalidUnderlying = `-- name: InvalidUnderlying :one
-SELECT s.id FROM register_securities s
-LEFT JOIN register_securities underlying ON underlying.id = s.underlying_id
-WHERE s.underlying_id IS NOT NULL
-  AND (underlying.id IS NULL OR underlying.underlying_id IS NOT NULL)
-LIMIT 1
-`
-
-func (q *Queries) InvalidUnderlying(ctx context.Context) (string, error) {
-	row := q.queryRow(ctx, q.invalidUnderlyingStmt, invalidUnderlying)
-	var id string
-	err := row.Scan(&id)
-	return id, err
 }
 
 const listingsAsOf = `-- name: ListingsAsOf :many
@@ -495,33 +204,6 @@ func (q *Queries) ListingsAsOf(ctx context.Context, asOf string) ([]RegisterList
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const receipts = `-- name: Receipts :many
-SELECT batch_id FROM register_receipts
-`
-
-func (q *Queries) Receipts(ctx context.Context) ([]string, error) {
-	rows, err := q.query(ctx, q.receiptsStmt, receipts)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var batch_id string
-		if err := rows.Scan(&batch_id); err != nil {
-			return nil, err
-		}
-		items = append(items, batch_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -565,13 +247,41 @@ func (q *Queries) RecordImport(ctx context.Context, arg RecordImportParams) erro
 	return err
 }
 
-const recordReceipt = `-- name: RecordReceipt :exec
-INSERT INTO register_receipts (batch_id) VALUES (?)
+const sICAsOf = `-- name: SICAsOf :many
+SELECT scheme, scheme_version, code, label FROM codes
+WHERE scheme = 'sec-sic' AND scheme_version = (
+    SELECT max(observed_on) FROM imports
+    WHERE source = 'sic-codes' AND imported_at IS NOT NULL AND observed_on <= ?
+)
+ORDER BY code
 `
 
-func (q *Queries) RecordReceipt(ctx context.Context, batchID string) error {
-	_, err := q.exec(ctx, q.recordReceiptStmt, recordReceipt, batchID)
-	return err
+func (q *Queries) SICAsOf(ctx context.Context, observedOn string) ([]Code, error) {
+	rows, err := q.query(ctx, q.sICAsOfStmt, sICAsOf, observedOn)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Code{}
+	for rows.Next() {
+		var i Code
+		if err := rows.Scan(
+			&i.Scheme,
+			&i.SchemeVersion,
+			&i.Code,
+			&i.Label,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const securitiesAsOf = `-- name: SecuritiesAsOf :many
@@ -631,22 +341,6 @@ func (q *Queries) SecuritiesAsOf(ctx context.Context, asOf string) ([]Securities
 		return nil, err
 	}
 	return items, nil
-}
-
-const startAttempt = `-- name: StartAttempt :exec
-INSERT INTO register_attempts(batch_id, started_at, attempts) VALUES (?, ?, 1)
-ON CONFLICT(batch_id) DO UPDATE SET started_at = excluded.started_at,
-    attempts = attempts + 1, finished_at = '', processed = 0, total = 0, last_error = ''
-`
-
-type StartAttemptParams struct {
-	BatchID   string
-	StartedAt string
-}
-
-func (q *Queries) StartAttempt(ctx context.Context, arg StartAttemptParams) error {
-	_, err := q.exec(ctx, q.startAttemptStmt, startAttempt, arg.BatchID, arg.StartedAt)
-	return err
 }
 
 const upsertCode = `-- name: UpsertCode :exec

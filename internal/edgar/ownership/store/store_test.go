@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
-
 	"wingmans/chopstick/internal/edgar/ownership"
 )
 

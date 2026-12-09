@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"slices"
 	"strings"
-
 	"wingmans/chopstick/internal/ingest/prices/internal/store/dbgen"
 )
 

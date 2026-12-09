@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
-
-	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/platform/xerr"
+
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
 )
 
 // Setup creates local market storage without contacting NATS or Yahoo.

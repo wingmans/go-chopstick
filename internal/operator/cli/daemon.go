@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"time"
-
 	"wingmans/chopstick/internal/ingest/daemon"
 )
 

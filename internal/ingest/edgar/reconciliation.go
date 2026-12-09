@@ -11,14 +11,13 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	appconfig "wingmans/chopstick/internal/config"
-	"wingmans/chopstick/internal/ingest/edgar/polling"
-	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest/edgar/polling"
 	"wingmans/chopstick/internal/platform/ctxlog"
+
+	appconfig "wingmans/chopstick/internal/config"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 const (

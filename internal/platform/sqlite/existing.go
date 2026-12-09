@@ -11,11 +11,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/mattn/go-sqlite3"
-
 	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/platform/xerr"
+
+	"github.com/mattn/go-sqlite3"
 )
 
 // ErrUninitialized identifies a SQLite file without a feature schema.

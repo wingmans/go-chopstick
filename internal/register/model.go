@@ -74,14 +74,14 @@ func validDate(value string) bool {
 	return err == nil && date.Year() > 0 && date.Format(time.DateOnly) == value
 }
 
-// AsOf validates a lookup date and defaults to the current UTC date.
+// AsOf validates the as-of date and defaults to the current UTC date.
 func AsOf(value string) (string, error) {
 	if value == "" {
 		return time.Now().UTC().Format(time.DateOnly), nil
 	}
 
 	if !validDate(value) {
-		return "", fmt.Errorf("%w: expected date YYYY-MM-DD", ErrInput)
+		return "", fmt.Errorf("%w: expected an as-of date in YYYY-MM-DD format", ErrInput)
 	}
 
 	return value, nil

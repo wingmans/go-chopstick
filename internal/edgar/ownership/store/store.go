@@ -11,7 +11,6 @@ import (
 	"os"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/ownership/store/dbgen"
 	"wingmans/chopstick/internal/platform/sqlite"

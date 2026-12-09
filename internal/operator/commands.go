@@ -10,15 +10,15 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/events"
-	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/platform/xerr"
+
+	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
 )
 
 // ArtifactsConfig identifies one filing and an artifact operation.

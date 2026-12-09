@@ -9,10 +9,9 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"wingmans/chopstick/internal/constituents"
 
 	"golang.org/x/net/html"
-
-	"wingmans/chopstick/internal/constituents"
 )
 
 const DefaultURL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"

@@ -10,7 +10,6 @@ import (
 	"math"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/ingest/prices/internal/store/dbgen"
 	"wingmans/chopstick/internal/platform/sqlite"
 )

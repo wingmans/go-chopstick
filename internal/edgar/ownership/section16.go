@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

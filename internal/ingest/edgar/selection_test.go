@@ -2,7 +2,6 @@ package edgar
 
 import (
 	"testing"
-
 	"wingmans/chopstick/internal/edgar/events"
 )
 

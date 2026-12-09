@@ -2,11 +2,11 @@ package edgar
 
 import (
 	"context"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/ingest/edgar/polling"
-	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	"wingmans/chopstick/internal/platform/ctxlog"
+
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 type Fetcher interface {

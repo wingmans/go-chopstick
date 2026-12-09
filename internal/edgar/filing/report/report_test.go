@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/sec"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	"wingmans/chopstick/internal/edgar/parser"
-	"wingmans/chopstick/internal/edgar/sec"
 )
 
 func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {

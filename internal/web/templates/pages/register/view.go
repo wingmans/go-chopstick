@@ -5,18 +5,16 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/templates/base"
 )
 
 type View struct {
-	Query, ISIN, CIK, Date string
+	Query, ISIN, CIK, AsOf string
 	Ready                  bool
 	Notice                 string
 	Coverage               register.Coverage
 	References             []register.Reference
-	Batches                []register.BatchStatus
 	Results                []Result
 	First, Last, Total     int
 	Previous, Next         string
@@ -54,7 +52,7 @@ func (v *View) SetResults(references []register.Reference, requestedPage string)
 }
 
 func (v *View) searchURL(page int, isin string) string {
-	query := url.Values{"as_of": {v.Date}}
+	query := url.Values{"as_of": {v.AsOf}}
 	if v.Query != "" {
 		query.Set("q", v.Query)
 	}

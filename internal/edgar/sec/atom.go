@@ -13,11 +13,10 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"golang.org/x/net/html/charset"
-
 	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/platform/outbound"
+
+	"golang.org/x/net/html/charset"
 )
 
 // Atom Feed XML Schema Mapping.

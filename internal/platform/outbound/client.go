@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/envfile"
 )

@@ -11,12 +11,12 @@ import (
 	"os"
 	"strings"
 	"time"
-
-	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
-	sourceyahoo "wingmans/chopstick/internal/ingest/prices/internal/yahoo"
 	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/platform/sqlite"
+
+	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
+	sourceyahoo "wingmans/chopstick/internal/ingest/prices/internal/yahoo"
 )
 
 const (

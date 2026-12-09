@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"strings"
-
 	"wingmans/chopstick/internal/register/dbgen"
 )
 
@@ -56,31 +55,40 @@ func storeSubmissions(ctx context.Context, queries *dbgen.Queries, path, date st
 		return 0, 0, err
 	}
 	defer func() { _ = file.Close() }()
+
 	info, err := file.Stat()
 	if err != nil {
 		return 0, 0, err
 	}
+
 	size := info.Size()
+
 	archive, err := zip.NewReader(file, size)
 	if err != nil {
 		return 0, size, err
 	}
 
 	count := 0
+
 	for _, entry := range archive.File {
 		name, hasPrefix := strings.CutPrefix(entry.Name, "CIK")
+
 		cik, hasSuffix := strings.CutSuffix(name, ".json")
 		if !hasPrefix || !hasSuffix || len(cik) != 10 || strings.Trim(cik, "0123456789") != "" {
 			continue
 		}
+
 		if err := storeSubmission(ctx, queries, entry, cik, date); err != nil {
 			return 0, size, fmt.Errorf("%s: %w", entry.Name, err)
 		}
+
 		count++
 	}
+
 	if count == 0 {
 		return 0, size, errors.New("no filer profiles found in submissions ZIP")
 	}
+
 	return count, size, nil
 }
 
@@ -90,40 +98,49 @@ func storeSubmission(ctx context.Context, queries *dbgen.Queries, entry *zip.Fil
 		return err
 	}
 	defer func() { _ = file.Close() }()
+
 	data, err := io.ReadAll(file)
 	if err != nil {
 		return err
 	}
+
 	var filer submissionFiler
 	if err := json.Unmarshal(data, &filer); err != nil {
 		return err
 	}
+
 	reportedCIK, err := normalizeCIK(filer.CIK)
 	if err != nil {
 		return err
 	}
+
 	if reportedCIK != cik {
 		return fmt.Errorf("reported CIK %q differs from filename CIK %s", filer.CIK, cik)
 	}
+
 	if err := queries.UpsertFiler(ctx, filer.profile(cik, date)); err != nil {
 		return err
 	}
+
 	for _, former := range filer.FormerNames {
 		name := strings.TrimSpace(former.Name)
 		if name == "" {
 			continue
 		}
+
 		if err := queries.InsertFormerName(ctx, dbgen.InsertFormerNameParams{
 			CIK: cik, ObservedOn: date, Name: name, ValidFrom: submissionDate(former.From), ValidTo: submissionDate(former.To),
 		}); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
 func (f submissionFiler) profile(cik, date string) dbgen.UpsertFilerParams {
 	business, mailing := f.Addresses.Business, f.Addresses.Mailing
+
 	return dbgen.UpsertFilerParams{
 		CIK:                cik,
 		ObservedOn:         date,
@@ -155,11 +172,13 @@ func (a submissionAddress) country() sql.NullString {
 	if country := submissionText(a.Country); country.Valid {
 		return country
 	}
+
 	return submissionText(a.CountryCode)
 }
 
 func submissionText(value string) sql.NullString {
 	value = strings.TrimSpace(value)
+
 	return sql.NullString{String: value, Valid: value != ""}
 }
 
@@ -168,5 +187,6 @@ func submissionDate(value string) string {
 	if validDate(date) {
 		return date
 	}
+
 	return ""
 }

@@ -2,7 +2,6 @@ package normalize
 
 import (
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

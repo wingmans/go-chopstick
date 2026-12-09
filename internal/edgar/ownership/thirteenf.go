@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

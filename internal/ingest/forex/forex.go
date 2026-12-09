@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"time"
-
 	"wingmans/chopstick/internal/ingest/forex/internal/ecb"
 	"wingmans/chopstick/internal/ingest/forex/internal/store"
 	"wingmans/chopstick/internal/platform/ctxlog"

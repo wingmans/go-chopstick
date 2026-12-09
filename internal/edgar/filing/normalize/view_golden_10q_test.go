@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"wingmans/chopstick/internal/edgar/filing"
 	"wingmans/chopstick/internal/edgar/parser"
 )

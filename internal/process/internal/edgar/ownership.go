@@ -4,13 +4,13 @@ import (
 	"context"
 	"log/slog"
 	"time"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/sec"
 
 	"github.com/nats-io/nats.go"
 
-	"wingmans/chopstick/internal/edgar/events"
 	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
-	"wingmans/chopstick/internal/edgar/sec"
 )
 
 // RunOwnership consumes acquisition outcomes and applies them from local files.

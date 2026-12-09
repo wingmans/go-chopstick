@@ -6,7 +6,6 @@ import (
 	"net"
 	"path/filepath"
 	"testing"
-
 	"wingmans/chopstick/internal/ingest/daemon"
 )
 

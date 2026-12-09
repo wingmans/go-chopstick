@@ -3,7 +3,6 @@ package normalize
 import (
 	"path/filepath"
 	"testing"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

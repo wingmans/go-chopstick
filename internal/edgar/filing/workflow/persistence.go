@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"wingmans/chopstick/internal/edgar/parser"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
 	filingnormalize "wingmans/chopstick/internal/edgar/filing/normalize"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	"wingmans/chopstick/internal/edgar/parser"
 )
 
 func persistSubmission(ctx context.Context, source string, cfg ProcessingConfig,

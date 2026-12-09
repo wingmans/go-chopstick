@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
 	"wingmans/chopstick/internal/ingest/forex/internal/store/dbgen"
 	"wingmans/chopstick/internal/platform/sqlite"
 )

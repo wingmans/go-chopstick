@@ -3,10 +3,10 @@ package filings
 import (
 	"sort"
 	"time"
+	"wingmans/chopstick/internal/edgar/parser"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
-	"wingmans/chopstick/internal/edgar/parser"
 )
 
 type FilingSummary struct {

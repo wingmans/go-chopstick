@@ -9,17 +9,17 @@ import (
 	"os"
 	"strings"
 	"time"
-
-	"github.com/nats-io/nats.go"
-
-	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
-	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/platform/xerr"
+
+	"github.com/nats-io/nats.go"
+
+	appconfig "wingmans/chopstick/internal/config"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
 // Setup provisions the application databases and JetStream resources.

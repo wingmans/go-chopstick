@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
-	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/platform/appdata"
+
+	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
 )
 
 func TestConfigFromEnvironment(t *testing.T) {

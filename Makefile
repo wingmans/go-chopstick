@@ -70,7 +70,7 @@ setup: build
 		'warning: Viewers can run. For downloads, retry with: make gateway-start'
 
 lint: generate
-	golangci-lint run --fix ./cmd/... ./internal/...
+	golangci-lint run ./cmd/... ./internal/...
 
 docs-pdf:
 	bash scripts/docs-pdf.sh

@@ -7,11 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/operator/internal/maintenance"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/xerr"
+
+	appconfig "wingmans/chopstick/internal/config"
 )
 
 func (c *doctorRepairCLI) Run(ctx context.Context, doctor *doctorCLI) error {

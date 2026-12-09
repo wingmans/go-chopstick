@@ -7,10 +7,10 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"wingmans/chopstick/internal/web/templates/base"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	"wingmans/chopstick/internal/web/templates/base"
 	filingpages "wingmans/chopstick/internal/web/templates/pages/filings"
 )
 

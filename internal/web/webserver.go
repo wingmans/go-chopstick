@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/ingest/prices"

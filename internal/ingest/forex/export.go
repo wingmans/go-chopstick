@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"time"
-
 	"wingmans/chopstick/internal/ingest/forex/internal/ecb"
 )
 

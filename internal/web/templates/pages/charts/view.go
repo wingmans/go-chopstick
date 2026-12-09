@@ -2,11 +2,11 @@ package charts
 
 import (
 	"net/url"
-
-	"github.com/a-h/templ"
 	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/web/components/chart"
 	"wingmans/chopstick/internal/web/templates/base"
+
+	"github.com/a-h/templ"
 )
 
 // PlotPath serves the plot fragment for a chart selection.

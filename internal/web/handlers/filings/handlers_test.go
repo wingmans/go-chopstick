@@ -10,16 +10,16 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/web/site"
 
 	uitest "github.com/wingmans/htmx-linter"
 
-	"wingmans/chopstick/internal/constituents"
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
 	filingnormalize "wingmans/chopstick/internal/edgar/filing/normalize"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	"wingmans/chopstick/internal/edgar/parser"
-	"wingmans/chopstick/internal/web/site"
 )
 
 func initializeAnalysis(t *testing.T, root string) {

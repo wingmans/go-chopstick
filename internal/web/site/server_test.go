@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/web/components/chart"
+	"wingmans/chopstick/internal/web/templates/base"
 
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
-	"wingmans/chopstick/internal/web/components/chart"
-	"wingmans/chopstick/internal/web/templates/base"
 )
 
 func newEmptyTestServer(t *testing.T) *Server {
@@ -71,10 +71,12 @@ func TestRootRedirectsToFilings(t *testing.T) {
 	t.Parallel()
 
 	server := newEmptyTestServer(t)
+
 	for _, query := range []string{"", "?q=Microsoft%20Corp&form_type=10-K"} {
 		record := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/"+query, nil)
 		server.ServeHTTP(record, request)
+
 		if location := record.Header().Get("Location"); record.Code != http.StatusFound || location != "/filings"+query {
 			t.Errorf("GET %s: status=%d location=%q", request.URL, record.Code, location)
 		}

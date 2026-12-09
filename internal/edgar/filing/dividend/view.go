@@ -7,7 +7,6 @@ import (
 	"errors"
 	"sort"
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

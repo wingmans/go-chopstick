@@ -10,11 +10,11 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/sec"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingquality "wingmans/chopstick/internal/edgar/filing/quality"
-	"wingmans/chopstick/internal/edgar/parser"
-	"wingmans/chopstick/internal/edgar/sec"
 )
 
 type taxonomyBatchReport struct {

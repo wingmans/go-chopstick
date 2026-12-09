@@ -44,6 +44,7 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == basePath && s.serveCachedSubmission(w, r, accession) {
 			return
 		}
+
 		writeError(w, r, s.logger, err)
 
 		return
@@ -74,6 +75,7 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == basePath && s.serveCachedSubmission(w, r, accession) {
 			return
 		}
+
 		writeError(w, r, s.logger, err)
 
 		return

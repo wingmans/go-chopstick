@@ -5,11 +5,11 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/response"
 	"wingmans/chopstick/internal/web/templates/base"
+
 	registerpages "wingmans/chopstick/internal/web/templates/pages/register"
 )
 
@@ -31,7 +31,7 @@ func (p registerPage) serve(w http.ResponseWriter, r *http.Request) {
 		Query: strings.TrimSpace(query.Get("q")),
 		ISIN:  strings.TrimSpace(query.Get("isin")),
 		CIK:   strings.TrimSpace(query.Get("cik")),
-		Date:  query.Get("as_of"),
+		AsOf:  query.Get("as_of"),
 	}
 
 	status, err := p.load(r, &view)
@@ -54,7 +54,7 @@ func (p registerPage) serve(w http.ResponseWriter, r *http.Request) {
 func (p registerPage) load(r *http.Request, view *registerpages.View) (int, error) {
 	ctx := r.Context()
 
-	snapshot, err := p.store.Snapshot(ctx, view.Date)
+	securities, err := p.store.LoadSecurities(ctx, view.AsOf)
 	if errors.Is(err, register.ErrInput) {
 		return http.StatusBadRequest, err
 	}
@@ -63,19 +63,10 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) (int, erro
 		return http.StatusServiceUnavailable, err
 	}
 
-	view.Date, view.Coverage, view.Ready = snapshot.Date, snapshot.Coverage(), true
-
-	view.Batches, err = p.store.BatchStatus(ctx)
-	if err != nil {
-		return http.StatusServiceUnavailable, err
-	}
-
-	if len(view.Batches) > 10 {
-		view.Batches = view.Batches[:10]
-	}
+	view.AsOf, view.Coverage, view.Ready = securities.AsOf, securities.Coverage(), true
 
 	if view.ISIN != "" || view.CIK != "" {
-		view.References, err = snapshot.Lookup(view.ISIN, view.CIK)
+		view.References, err = securities.Lookup(view.ISIN, view.CIK)
 		if err != nil {
 			return http.StatusBadRequest, err
 		}
@@ -85,7 +76,7 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) (int, erro
 		}
 	}
 
-	view.SetResults(snapshot.Search(view.Query), r.URL.Query().Get("page"))
+	view.SetResults(securities.Search(view.Query), r.URL.Query().Get("page"))
 
 	return http.StatusOK, nil
 }

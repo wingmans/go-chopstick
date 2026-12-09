@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"sort"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/filing"
 	"wingmans/chopstick/internal/edgar/filing/quality"
 	"wingmans/chopstick/internal/edgar/parser"

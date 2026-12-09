@@ -7,7 +7,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/membership"
 	"wingmans/chopstick/internal/platform/appdata"

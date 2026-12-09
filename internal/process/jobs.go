@@ -3,7 +3,6 @@ package process
 import (
 	"context"
 	"log/slog"
-
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/process/internal/edgar"

@@ -11,12 +11,11 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	"golang.org/x/net/html"
-
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
+
+	"golang.org/x/net/html"
 )
 
 const (
@@ -42,21 +41,27 @@ func (r Register) SourceStatus(ctx context.Context, source string) ([]dbgen.Impo
 	if err != nil {
 		return nil, err
 	}
+
 	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
 	if err != nil {
 		return nil, setupError(err)
 	}
+
 	defer func() { _ = db.Close() }()
 
 	queries := dbgen.New(db)
+
 	var imports []dbgen.Import
+
 	for _, source := range sources {
 		snapshots, err := queries.ImportsBySource(ctx, source)
 		if err != nil {
 			return nil, err
 		}
+
 		imports = append(imports, snapshots...)
 	}
+
 	return imports, nil
 }
 
@@ -75,10 +80,12 @@ func (r Register) processSources(ctx context.Context, client *http.Client, cache
 	if err != nil {
 		return err
 	}
+
 	db, err := sqlite.OpenExisting(ctx, r.Database, schemaVersion)
 	if err != nil {
 		return setupError(err)
 	}
+
 	defer func() { _ = db.Close() }()
 
 	queries, err := dbgen.Prepare(ctx, db)
@@ -92,6 +99,7 @@ func (r Register) processSources(ctx context.Context, client *http.Client, cache
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -102,6 +110,7 @@ func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client
 	}
 
 	completed := make(map[string]bool)
+
 	if client != nil {
 		imports, err := queries.ImportsBySource(ctx, source)
 		if err != nil {
@@ -119,9 +128,12 @@ func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client
 	}
 
 	today := time.Now().UTC().Format(time.DateOnly)
+
 	var retained, retainedToday bool
+
 	for _, entry := range entries {
 		name, hasPrefix := strings.CutPrefix(entry.Name(), source+"-")
+
 		date, hasSuffix := strings.CutSuffix(name, extension)
 		if !entry.Type().IsRegular() || !hasPrefix || !hasSuffix || !validDate(date) {
 			continue
@@ -142,25 +154,31 @@ func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client
 		if !retained {
 			fmt.Fprintf(output, "No retained SEC %s files.\n", source)
 		}
+
 		return nil
 	}
 
 	if retainedToday {
 		fmt.Fprintf(output, "SEC %s %s: using retained %s\n", source, today, format)
+
 		return nil
 	}
 
 	path := filepath.Join(cache, source+"-"+today+extension)
+
 	snapshot := dbgen.RecordImportParams{Source: source, ObservedOn: today, SourceUrl: sourceURL}
 	if source == submissionsSource {
 		bulkClient := *client
 		bulkClient.Timeout = 30 * time.Minute
 		client = &bulkClient
 	}
+
 	if err := downloadSEC(ctx, client, sourceURL, userAgent, path); err != nil {
 		return recordSECImport(ctx, queries, snapshot, err)
 	}
+
 	snapshot.SyncedAt = sql.NullString{String: timestamp(), Valid: true}
+
 	return importSEC(ctx, queries, path, snapshot, output)
 }
 
@@ -169,6 +187,7 @@ func downloadSEC(ctx context.Context, client *http.Client, sourceURL, userAgent,
 	if err != nil {
 		return err
 	}
+
 	request.Header.Set("User-Agent", userAgent)
 
 	response, err := client.Do(request)
@@ -185,36 +204,45 @@ func downloadSEC(ctx context.Context, client *http.Client, sourceURL, userAgent,
 	if err := os.MkdirAll(directory, 0o750); err != nil {
 		return err
 	}
+
 	file, err := os.CreateTemp(directory, ".incoming-*")
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = os.Remove(file.Name()) }()
 
 	_, writeErr := io.Copy(file, response.Body)
 	if writeErr == nil {
 		writeErr = file.Sync()
 	}
+
 	if err := errors.Join(writeErr, file.Close()); err != nil {
 		return err
 	}
+
 	return os.Rename(file.Name(), path)
 }
 
 func importSEC(ctx context.Context, queries *dbgen.Queries, path string, snapshot dbgen.RecordImportParams, output io.Writer) error {
 	started := time.Now()
-	var count int
-	var bytes int64
-	var err error
+
+	var (
+		count int
+		bytes int64
+		err   error
+	)
 	if snapshot.Source == submissionsSource {
 		count, bytes, err = storeSubmissions(ctx, queries, path, snapshot.ObservedOn)
 	} else {
 		count, err = storeSIC(ctx, queries, path, snapshot.ObservedOn)
 	}
+
 	if err == nil {
 		snapshot.ImportedAt = sql.NullString{String: timestamp(), Valid: true}
 		snapshot.RowCount = int64(count)
 	}
+
 	if err := recordSECImport(ctx, queries, snapshot, err); err != nil {
 		return err
 	}
@@ -225,6 +253,7 @@ func importSEC(ctx context.Context, queries *dbgen.Queries, path string, snapsho
 	} else {
 		fmt.Fprintf(output, "SEC SIC %s: stored %d codes\n", snapshot.ObservedOn, count)
 	}
+
 	return nil
 }
 
@@ -232,9 +261,11 @@ func recordSECImport(ctx context.Context, queries *dbgen.Queries, snapshot dbgen
 	if err != nil {
 		snapshot.LastError = sql.NullString{String: err.Error(), Valid: true}
 	}
+
 	if err := errors.Join(err, queries.RecordImport(ctx, snapshot)); err != nil {
 		return fmt.Errorf("SEC %s %s: %w", snapshot.Source, snapshot.ObservedOn, err)
 	}
+
 	return nil
 }
 
@@ -249,11 +280,13 @@ func storeSIC(ctx context.Context, queries *dbgen.Queries, path, date string) (i
 	if err != nil {
 		return 0, err
 	}
+
 	for _, code := range codes {
 		if err := queries.UpsertCode(ctx, code); err != nil {
 			return 0, err
 		}
 	}
+
 	return len(codes), nil
 }
 
@@ -267,30 +300,38 @@ func parseSIC(input io.Reader, date string) ([]dbgen.UpsertCodeParams, error) {
 		if table.Type != html.ElementNode || table.Data != "table" {
 			continue
 		}
+
 		codes, err := parseSICTable(table, date)
 		if err != nil || len(codes) > 0 {
 			return codes, err
 		}
 	}
+
 	return nil, errors.New("no codes found in the SEC SIC table")
 }
 
 func parseSICTable(table *html.Node, date string) ([]dbgen.UpsertCodeParams, error) {
 	var codes []dbgen.UpsertCodeParams
+
 	seen := make(map[string]string)
 	header := false
+
 	for row := range table.Descendants() {
 		if row.Type != html.ElementNode || row.Data != "tr" {
 			continue
 		}
+
 		cells := sicCells(row)
 		if len(cells) == 3 && strings.EqualFold(cells[0], "SIC Code") && strings.EqualFold(cells[2], "Industry Title") {
 			header = true
+
 			continue
 		}
+
 		if !header || len(cells) == 0 {
 			continue
 		}
+
 		if len(cells) != 3 {
 			return nil, fmt.Errorf("expected three cells in SEC SIC row, got %d", len(cells))
 		}
@@ -299,15 +340,19 @@ func parseSICTable(table *html.Node, date string) ([]dbgen.UpsertCodeParams, err
 		if code == "" || label == "" {
 			return nil, fmt.Errorf("invalid SEC SIC row for code %q", cells[0])
 		}
+
 		if previous, exists := seen[code]; exists {
 			if previous != label {
 				return nil, fmt.Errorf("conflicting titles for SEC SIC code %s", code)
 			}
+
 			continue
 		}
+
 		seen[code] = label
 		codes = append(codes, dbgen.UpsertCodeParams{Scheme: sicScheme, SchemeVersion: date, Code: code, Label: label})
 	}
+
 	return codes, nil
 }
 
@@ -316,22 +361,28 @@ func normalizeSIC(value string) string {
 	if len(value) > 4 || strings.TrimLeft(value, "0") == "" || strings.Trim(value, "0123456789") != "" {
 		return ""
 	}
+
 	return strings.Repeat("0", 4-len(value)) + value
 }
 
 func sicCells(row *html.Node) []string {
 	var cells []string
+
 	for cell := range row.ChildNodes() {
 		if cell.Type != html.ElementNode || (cell.Data != "td" && cell.Data != "th") {
 			continue
 		}
+
 		var value strings.Builder
+
 		for node := range cell.Descendants() {
 			if node.Type == html.TextNode {
 				value.WriteString(node.Data)
 			}
 		}
+
 		cells = append(cells, strings.Join(strings.Fields(value.String()), " "))
 	}
+
 	return cells
 }

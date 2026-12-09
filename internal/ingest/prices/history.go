@@ -2,7 +2,6 @@ package prices
 
 import (
 	"context"
-
 	"wingmans/chopstick/internal/ingest/prices/internal/store"
 )
 

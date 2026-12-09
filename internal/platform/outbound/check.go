@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"time"
-
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/envfile"
 )

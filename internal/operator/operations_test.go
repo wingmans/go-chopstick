@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"testing"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/platform/xerr"
 )

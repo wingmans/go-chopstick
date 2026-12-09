@@ -162,6 +162,7 @@ func writeBrowserFixture(t *testing.T) string {
 	page.WriteString(`</div><div id="calendar" style="width:720px">`)
 
 	var history []Price
+
 	end := time.Date(2024, time.January, 9, 0, 0, 0, 0, time.UTC)
 	for day := end.AddDate(-20, 0, 0); !day.After(end); day = day.AddDate(0, 0, 1) {
 		date := day.Format(time.DateOnly)

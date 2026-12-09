@@ -9,10 +9,10 @@ import (
 	"os"
 	"sort"
 	"time"
+	"wingmans/chopstick/internal/edgar/sec"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	"wingmans/chopstick/internal/edgar/sec"
 )
 
 const SchemaVersion = 1

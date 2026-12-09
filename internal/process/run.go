@@ -8,11 +8,8 @@ import (
 	"io"
 	"log/slog"
 	"sync"
-
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
-	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -20,6 +17,9 @@ import (
 	"wingmans/chopstick/internal/platform/workers"
 	"wingmans/chopstick/internal/platform/xerr"
 	"wingmans/chopstick/internal/process/internal/edgar"
+
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
 // Run processes retained filings and selection decisions until canceled.

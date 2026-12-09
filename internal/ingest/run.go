@@ -8,13 +8,10 @@ import (
 	"log/slog"
 	"sync"
 	"time"
-
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar"
-	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/platform/outbound"
@@ -22,6 +19,9 @@ import (
 	"wingmans/chopstick/internal/platform/transport"
 	"wingmans/chopstick/internal/platform/workers"
 	"wingmans/chopstick/internal/platform/xerr"
+
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 // Run starts discovery, acquisition, and the local command server.

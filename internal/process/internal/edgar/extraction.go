@@ -3,13 +3,13 @@ package edgar
 import (
 	"context"
 	"log/slog"
-
 	"wingmans/chopstick/internal/edgar/events"
-
-	"github.com/nats-io/nats.go"
-	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 	"wingmans/chopstick/internal/edgar/filing/workflow"
 	"wingmans/chopstick/internal/edgar/sec"
+
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+
+	"github.com/nats-io/nats.go"
 )
 
 // RunExtraction parses acquired submissions and stores normalized results.

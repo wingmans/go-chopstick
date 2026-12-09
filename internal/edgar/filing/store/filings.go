@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"wingmans/chopstick/internal/edgar/filing/store/dbgen"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
-	"wingmans/chopstick/internal/edgar/filing/store/dbgen"
 )
 
 // FilingFilter selects filing summaries. An empty CIK list matches all issuers.

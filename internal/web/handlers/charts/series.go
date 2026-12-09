@@ -11,13 +11,13 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/a-h/templ"
-
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/web/components/chart"
+
+	"github.com/a-h/templ"
+
 	chartpages "wingmans/chopstick/internal/web/templates/pages/charts"
 )
 

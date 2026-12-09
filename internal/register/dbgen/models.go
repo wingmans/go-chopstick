@@ -8,6 +8,13 @@ import (
 	"database/sql"
 )
 
+type Code struct {
+	Scheme        string
+	SchemeVersion string
+	Code          string
+	Label         string
+}
+
 type Import struct {
 	Source     string
 	ObservedOn string
@@ -16,6 +23,14 @@ type Import struct {
 	ImportedAt sql.NullString
 	LastError  sql.NullString
 	RowCount   int64
+}
+
+type Name struct {
+	CIK        string
+	ObservedOn string
+	Name       string
+	ValidFrom  string
+	ValidTo    string
 }
 
 type RegisterListing struct {

@@ -3,9 +3,9 @@ package filings
 import (
 	"net/url"
 	"strconv"
+	"wingmans/chopstick/internal/edgar/parser"
 
 	templpkg "github.com/a-h/templ"
-	"wingmans/chopstick/internal/edgar/parser"
 )
 
 func filingCompany(filers []parser.SubmissionFiler) string {

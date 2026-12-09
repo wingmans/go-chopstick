@@ -7,14 +7,14 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
-
 	"wingmans/chopstick/internal/constituents"
-	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
-	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/platform/xerr"
 	"wingmans/chopstick/internal/web/handlers/news"
+
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 // Config selects the read models and company set served by the site.

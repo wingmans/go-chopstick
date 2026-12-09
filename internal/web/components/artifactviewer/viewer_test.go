@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
 	"wingmans/chopstick/internal/edgar/artifacts"
 )
 

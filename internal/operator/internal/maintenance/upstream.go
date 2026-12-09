@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"time"
-
 	"wingmans/chopstick/internal/platform/outbound"
 )
 

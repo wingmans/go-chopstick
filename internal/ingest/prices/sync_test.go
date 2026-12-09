@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"wingmans/chopstick/internal/platform/ctxlog"
 
 	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
 	sourceyahoo "wingmans/chopstick/internal/ingest/prices/internal/yahoo"
-	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 type testFetcher struct {

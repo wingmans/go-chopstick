@@ -3,7 +3,6 @@ package polling
 import (
 	"context"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/ingest/edgar/polling/store"
 )

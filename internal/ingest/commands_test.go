@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/edgar"
+
+	appconfig "wingmans/chopstick/internal/config"
 )
 
 func TestAdminHandlerRejectsUnknownCommand(t *testing.T) {

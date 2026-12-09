@@ -2,7 +2,6 @@ package quality
 
 import (
 	"testing"
-
 	"wingmans/chopstick/internal/edgar/filing"
 )
 

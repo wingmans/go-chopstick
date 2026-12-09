@@ -9,14 +9,14 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
-
-	appconfig "wingmans/chopstick/internal/config"
-	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/operator/internal/maintenance"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/platform/xerr"
+
+	appconfig "wingmans/chopstick/internal/config"
+	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
 )
 
 func (c *doctorCheckCLI) Run(ctx context.Context, runtime *commandRuntime, doctor *doctorCLI) error {

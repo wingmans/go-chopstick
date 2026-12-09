@@ -15,9 +15,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/nats-io/nats.go"
-	appconfig "wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/ingest/forex"
@@ -27,6 +24,10 @@ import (
 	"wingmans/chopstick/internal/process"
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web"
+
+	appconfig "wingmans/chopstick/internal/config"
+
+	"github.com/nats-io/nats.go"
 )
 
 func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {

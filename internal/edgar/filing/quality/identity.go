@@ -4,7 +4,6 @@ import (
 	"math/big"
 	"sort"
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/filing"
 )
 

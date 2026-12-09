@@ -231,6 +231,7 @@ func TestDownloadFilingIgnoresLegacySynthesizedIndexPath(t *testing.T) {
 	}
 
 	path := filepath.Join(directory, "filing.txt")
+
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

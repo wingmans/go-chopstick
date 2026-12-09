@@ -4,13 +4,13 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-
 	"wingmans/chopstick/internal/constituents"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/web/response"
 	"wingmans/chopstick/internal/web/templates/base"
 
-	"wingmans/chopstick/internal/edgar/ownership"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+
 	ownershippages "wingmans/chopstick/internal/web/templates/pages/ownership"
 )
 

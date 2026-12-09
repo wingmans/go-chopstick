@@ -8,10 +8,9 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"wingmans/chopstick/internal/platform/ctxlog"
 
 	"github.com/nats-io/nats.go"
-
-	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 const (

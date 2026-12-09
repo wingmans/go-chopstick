@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"os"
-
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/ctxlog"
 )

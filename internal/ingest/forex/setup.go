@@ -2,7 +2,6 @@ package forex
 
 import (
 	"context"
-
 	"wingmans/chopstick/internal/ingest/forex/internal/store"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/sqlite"

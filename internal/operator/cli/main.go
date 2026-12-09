@@ -9,16 +9,16 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-
-	"github.com/alecthomas/kong"
-
-	operator "wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/operator/internal/maintenance"
 	"wingmans/chopstick/internal/platform/buildinfo"
 	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/platform/envfile"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/platform/xerr"
+
+	"github.com/alecthomas/kong"
+
+	operator "wingmans/chopstick/internal/operator"
 )
 
 // Run executes the operator CLI and returns its exit code.

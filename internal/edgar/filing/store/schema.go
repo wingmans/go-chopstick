@@ -2,7 +2,6 @@ package store
 
 import (
 	_ "embed"
-
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/platform/xerr"

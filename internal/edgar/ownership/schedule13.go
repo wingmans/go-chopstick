@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

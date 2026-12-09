@@ -27,74 +27,26 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.associationsAsOfStmt, err = db.PrepareContext(ctx, associationsAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query AssociationsAsOf: %w", err)
 	}
-	if q.batchStatusesStmt, err = db.PrepareContext(ctx, batchStatuses); err != nil {
-		return nil, fmt.Errorf("error preparing query BatchStatuses: %w", err)
-	}
-	if q.closeAssociationStmt, err = db.PrepareContext(ctx, closeAssociation); err != nil {
-		return nil, fmt.Errorf("error preparing query CloseAssociation: %w", err)
-	}
-	if q.closeListingStmt, err = db.PrepareContext(ctx, closeListing); err != nil {
-		return nil, fmt.Errorf("error preparing query CloseListing: %w", err)
-	}
-	if q.deleteAssociationsStmt, err = db.PrepareContext(ctx, deleteAssociations); err != nil {
-		return nil, fmt.Errorf("error preparing query DeleteAssociations: %w", err)
-	}
-	if q.deleteEntitiesStmt, err = db.PrepareContext(ctx, deleteEntities); err != nil {
-		return nil, fmt.Errorf("error preparing query DeleteEntities: %w", err)
-	}
-	if q.deleteListingsStmt, err = db.PrepareContext(ctx, deleteListings); err != nil {
-		return nil, fmt.Errorf("error preparing query DeleteListings: %w", err)
-	}
-	if q.deleteReceiptsStmt, err = db.PrepareContext(ctx, deleteReceipts); err != nil {
-		return nil, fmt.Errorf("error preparing query DeleteReceipts: %w", err)
-	}
-	if q.deleteSecuritiesStmt, err = db.PrepareContext(ctx, deleteSecurities); err != nil {
-		return nil, fmt.Errorf("error preparing query DeleteSecurities: %w", err)
-	}
-	if q.finishAttemptStmt, err = db.PrepareContext(ctx, finishAttempt); err != nil {
-		return nil, fmt.Errorf("error preparing query FinishAttempt: %w", err)
-	}
-	if q.hasReceiptStmt, err = db.PrepareContext(ctx, hasReceipt); err != nil {
-		return nil, fmt.Errorf("error preparing query HasReceipt: %w", err)
+	if q.formerNamesAsOfStmt, err = db.PrepareContext(ctx, formerNamesAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query FormerNamesAsOf: %w", err)
 	}
 	if q.importsBySourceStmt, err = db.PrepareContext(ctx, importsBySource); err != nil {
 		return nil, fmt.Errorf("error preparing query ImportsBySource: %w", err)
 	}
-	if q.insertAssociationStmt, err = db.PrepareContext(ctx, insertAssociation); err != nil {
-		return nil, fmt.Errorf("error preparing query InsertAssociation: %w", err)
-	}
-	if q.insertEntityStmt, err = db.PrepareContext(ctx, insertEntity); err != nil {
-		return nil, fmt.Errorf("error preparing query InsertEntity: %w", err)
-	}
 	if q.insertFormerNameStmt, err = db.PrepareContext(ctx, insertFormerName); err != nil {
 		return nil, fmt.Errorf("error preparing query InsertFormerName: %w", err)
-	}
-	if q.insertListingStmt, err = db.PrepareContext(ctx, insertListing); err != nil {
-		return nil, fmt.Errorf("error preparing query InsertListing: %w", err)
-	}
-	if q.insertSecurityStmt, err = db.PrepareContext(ctx, insertSecurity); err != nil {
-		return nil, fmt.Errorf("error preparing query InsertSecurity: %w", err)
-	}
-	if q.invalidUnderlyingStmt, err = db.PrepareContext(ctx, invalidUnderlying); err != nil {
-		return nil, fmt.Errorf("error preparing query InvalidUnderlying: %w", err)
 	}
 	if q.listingsAsOfStmt, err = db.PrepareContext(ctx, listingsAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListingsAsOf: %w", err)
 	}
-	if q.receiptsStmt, err = db.PrepareContext(ctx, receipts); err != nil {
-		return nil, fmt.Errorf("error preparing query Receipts: %w", err)
-	}
 	if q.recordImportStmt, err = db.PrepareContext(ctx, recordImport); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordImport: %w", err)
 	}
-	if q.recordReceiptStmt, err = db.PrepareContext(ctx, recordReceipt); err != nil {
-		return nil, fmt.Errorf("error preparing query RecordReceipt: %w", err)
+	if q.sICAsOfStmt, err = db.PrepareContext(ctx, sICAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query SICAsOf: %w", err)
 	}
 	if q.securitiesAsOfStmt, err = db.PrepareContext(ctx, securitiesAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query SecuritiesAsOf: %w", err)
-	}
-	if q.startAttemptStmt, err = db.PrepareContext(ctx, startAttempt); err != nil {
-		return nil, fmt.Errorf("error preparing query StartAttempt: %w", err)
 	}
 	if q.upsertCodeStmt, err = db.PrepareContext(ctx, upsertCode); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertCode: %w", err)
@@ -112,54 +64,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing associationsAsOfStmt: %w", cerr)
 		}
 	}
-	if q.batchStatusesStmt != nil {
-		if cerr := q.batchStatusesStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing batchStatusesStmt: %w", cerr)
-		}
-	}
-	if q.closeAssociationStmt != nil {
-		if cerr := q.closeAssociationStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing closeAssociationStmt: %w", cerr)
-		}
-	}
-	if q.closeListingStmt != nil {
-		if cerr := q.closeListingStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing closeListingStmt: %w", cerr)
-		}
-	}
-	if q.deleteAssociationsStmt != nil {
-		if cerr := q.deleteAssociationsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing deleteAssociationsStmt: %w", cerr)
-		}
-	}
-	if q.deleteEntitiesStmt != nil {
-		if cerr := q.deleteEntitiesStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing deleteEntitiesStmt: %w", cerr)
-		}
-	}
-	if q.deleteListingsStmt != nil {
-		if cerr := q.deleteListingsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing deleteListingsStmt: %w", cerr)
-		}
-	}
-	if q.deleteReceiptsStmt != nil {
-		if cerr := q.deleteReceiptsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing deleteReceiptsStmt: %w", cerr)
-		}
-	}
-	if q.deleteSecuritiesStmt != nil {
-		if cerr := q.deleteSecuritiesStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing deleteSecuritiesStmt: %w", cerr)
-		}
-	}
-	if q.finishAttemptStmt != nil {
-		if cerr := q.finishAttemptStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing finishAttemptStmt: %w", cerr)
-		}
-	}
-	if q.hasReceiptStmt != nil {
-		if cerr := q.hasReceiptStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing hasReceiptStmt: %w", cerr)
+	if q.formerNamesAsOfStmt != nil {
+		if cerr := q.formerNamesAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing formerNamesAsOfStmt: %w", cerr)
 		}
 	}
 	if q.importsBySourceStmt != nil {
@@ -167,34 +74,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing importsBySourceStmt: %w", cerr)
 		}
 	}
-	if q.insertAssociationStmt != nil {
-		if cerr := q.insertAssociationStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing insertAssociationStmt: %w", cerr)
-		}
-	}
-	if q.insertEntityStmt != nil {
-		if cerr := q.insertEntityStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing insertEntityStmt: %w", cerr)
-		}
-	}
 	if q.insertFormerNameStmt != nil {
 		if cerr := q.insertFormerNameStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing insertFormerNameStmt: %w", cerr)
-		}
-	}
-	if q.insertListingStmt != nil {
-		if cerr := q.insertListingStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing insertListingStmt: %w", cerr)
-		}
-	}
-	if q.insertSecurityStmt != nil {
-		if cerr := q.insertSecurityStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing insertSecurityStmt: %w", cerr)
-		}
-	}
-	if q.invalidUnderlyingStmt != nil {
-		if cerr := q.invalidUnderlyingStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing invalidUnderlyingStmt: %w", cerr)
 		}
 	}
 	if q.listingsAsOfStmt != nil {
@@ -202,29 +84,19 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listingsAsOfStmt: %w", cerr)
 		}
 	}
-	if q.receiptsStmt != nil {
-		if cerr := q.receiptsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing receiptsStmt: %w", cerr)
-		}
-	}
 	if q.recordImportStmt != nil {
 		if cerr := q.recordImportStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing recordImportStmt: %w", cerr)
 		}
 	}
-	if q.recordReceiptStmt != nil {
-		if cerr := q.recordReceiptStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing recordReceiptStmt: %w", cerr)
+	if q.sICAsOfStmt != nil {
+		if cerr := q.sICAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing sICAsOfStmt: %w", cerr)
 		}
 	}
 	if q.securitiesAsOfStmt != nil {
 		if cerr := q.securitiesAsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing securitiesAsOfStmt: %w", cerr)
-		}
-	}
-	if q.startAttemptStmt != nil {
-		if cerr := q.startAttemptStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing startAttemptStmt: %w", cerr)
 		}
 	}
 	if q.upsertCodeStmt != nil {
@@ -274,65 +146,33 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db                     DBTX
-	tx                     *sql.Tx
-	associationsAsOfStmt   *sql.Stmt
-	batchStatusesStmt      *sql.Stmt
-	closeAssociationStmt   *sql.Stmt
-	closeListingStmt       *sql.Stmt
-	deleteAssociationsStmt *sql.Stmt
-	deleteEntitiesStmt     *sql.Stmt
-	deleteListingsStmt     *sql.Stmt
-	deleteReceiptsStmt     *sql.Stmt
-	deleteSecuritiesStmt   *sql.Stmt
-	finishAttemptStmt      *sql.Stmt
-	hasReceiptStmt         *sql.Stmt
-	importsBySourceStmt    *sql.Stmt
-	insertAssociationStmt  *sql.Stmt
-	insertEntityStmt       *sql.Stmt
-	insertFormerNameStmt   *sql.Stmt
-	insertListingStmt      *sql.Stmt
-	insertSecurityStmt     *sql.Stmt
-	invalidUnderlyingStmt  *sql.Stmt
-	listingsAsOfStmt       *sql.Stmt
-	receiptsStmt           *sql.Stmt
-	recordImportStmt       *sql.Stmt
-	recordReceiptStmt      *sql.Stmt
-	securitiesAsOfStmt     *sql.Stmt
-	startAttemptStmt       *sql.Stmt
-	upsertCodeStmt         *sql.Stmt
-	upsertFilerStmt        *sql.Stmt
+	db                   DBTX
+	tx                   *sql.Tx
+	associationsAsOfStmt *sql.Stmt
+	formerNamesAsOfStmt  *sql.Stmt
+	importsBySourceStmt  *sql.Stmt
+	insertFormerNameStmt *sql.Stmt
+	listingsAsOfStmt     *sql.Stmt
+	recordImportStmt     *sql.Stmt
+	sICAsOfStmt          *sql.Stmt
+	securitiesAsOfStmt   *sql.Stmt
+	upsertCodeStmt       *sql.Stmt
+	upsertFilerStmt      *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:                     tx,
-		tx:                     tx,
-		associationsAsOfStmt:   q.associationsAsOfStmt,
-		batchStatusesStmt:      q.batchStatusesStmt,
-		closeAssociationStmt:   q.closeAssociationStmt,
-		closeListingStmt:       q.closeListingStmt,
-		deleteAssociationsStmt: q.deleteAssociationsStmt,
-		deleteEntitiesStmt:     q.deleteEntitiesStmt,
-		deleteListingsStmt:     q.deleteListingsStmt,
-		deleteReceiptsStmt:     q.deleteReceiptsStmt,
-		deleteSecuritiesStmt:   q.deleteSecuritiesStmt,
-		finishAttemptStmt:      q.finishAttemptStmt,
-		hasReceiptStmt:         q.hasReceiptStmt,
-		importsBySourceStmt:    q.importsBySourceStmt,
-		insertAssociationStmt:  q.insertAssociationStmt,
-		insertEntityStmt:       q.insertEntityStmt,
-		insertFormerNameStmt:   q.insertFormerNameStmt,
-		insertListingStmt:      q.insertListingStmt,
-		insertSecurityStmt:     q.insertSecurityStmt,
-		invalidUnderlyingStmt:  q.invalidUnderlyingStmt,
-		listingsAsOfStmt:       q.listingsAsOfStmt,
-		receiptsStmt:           q.receiptsStmt,
-		recordImportStmt:       q.recordImportStmt,
-		recordReceiptStmt:      q.recordReceiptStmt,
-		securitiesAsOfStmt:     q.securitiesAsOfStmt,
-		startAttemptStmt:       q.startAttemptStmt,
-		upsertCodeStmt:         q.upsertCodeStmt,
-		upsertFilerStmt:        q.upsertFilerStmt,
+		db:                   tx,
+		tx:                   tx,
+		associationsAsOfStmt: q.associationsAsOfStmt,
+		formerNamesAsOfStmt:  q.formerNamesAsOfStmt,
+		importsBySourceStmt:  q.importsBySourceStmt,
+		insertFormerNameStmt: q.insertFormerNameStmt,
+		listingsAsOfStmt:     q.listingsAsOfStmt,
+		recordImportStmt:     q.recordImportStmt,
+		sICAsOfStmt:          q.sICAsOfStmt,
+		securitiesAsOfStmt:   q.securitiesAsOfStmt,
+		upsertCodeStmt:       q.upsertCodeStmt,
+		upsertFilerStmt:      q.upsertFilerStmt,
 	}
 }

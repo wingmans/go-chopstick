@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

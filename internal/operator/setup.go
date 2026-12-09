@@ -3,7 +3,6 @@ package operator
 import (
 	"context"
 	"fmt"
-
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/ingest/prices"

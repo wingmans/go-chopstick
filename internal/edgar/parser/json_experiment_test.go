@@ -17,7 +17,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

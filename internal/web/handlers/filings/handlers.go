@@ -7,13 +7,13 @@ import (
 	"net/url"
 	"os"
 	"strings"
-
 	"wingmans/chopstick/internal/constituents"
-	filingview "wingmans/chopstick/internal/edgar/filing"
-	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 	"wingmans/chopstick/internal/edgar/parser"
 	"wingmans/chopstick/internal/web/response"
 	"wingmans/chopstick/internal/web/templates/base"
+
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 	filingpages "wingmans/chopstick/internal/web/templates/pages/filings"
 )
 

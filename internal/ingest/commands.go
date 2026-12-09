@@ -8,16 +8,15 @@ import (
 	"log/slog"
 	"sync"
 	"time"
-
-	appconfig "wingmans/chopstick/internal/config"
-	"wingmans/chopstick/internal/ingest/edgar/polling"
-	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
-
-	"github.com/nats-io/nats.go"
-
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/edgar"
+	"wingmans/chopstick/internal/ingest/edgar/polling"
+
+	appconfig "wingmans/chopstick/internal/config"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
+
+	"github.com/nats-io/nats.go"
 )
 
 type adminHandler struct {

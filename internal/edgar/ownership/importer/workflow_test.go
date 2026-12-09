@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/edgar/sec"
 
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
-	"wingmans/chopstick/internal/edgar/sec"
 )
 
 type rejectingTransport struct {

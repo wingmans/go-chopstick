@@ -58,6 +58,7 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 		}
 
 		downloads.Add(1)
+
 		_, _ = fmt.Fprintf(w, "<SEC-DOCUMENT>%s.txt\n<SEC-HEADER>header\n"+
 			"ACCESSION NUMBER: %s\nCONFORMED SUBMISSION TYPE: F-1\nCENTRAL INDEX KEY: 0000000900\n"+
 			"FILED AS OF DATE: %s\n</SEC-HEADER>\n<DOCUMENT>\n<TYPE>F-1\n<SEQUENCE>1\n"+
@@ -121,6 +122,7 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 
 	waitForService(t, ctx, "candidate selection", func() bool {
 		info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.SelectionDurable)
+
 		return err == nil && info.Delivered.Consumer > 0 && info.NumAckPending == 0
 	})
 
@@ -136,6 +138,7 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 	runTestService(t, ctx, webConfig, web.Run)
 
 	url := "http://" + webConfig.HTTPAddress
+
 	waitForService(t, ctx, "candidate News page", func() bool {
 		return requestStatus(ctx, http.MethodGet, url+"/news?topic=ipo") == http.StatusOK
 	})

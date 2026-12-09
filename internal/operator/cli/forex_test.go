@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"wingmans/chopstick/internal/ingest/forex"
 )
 

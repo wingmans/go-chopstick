@@ -6,7 +6,6 @@ import (
 	"flag"
 	"log/slog"
 	"os"
-
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/platform/servicecli"
 	"wingmans/chopstick/internal/process"

@@ -3,7 +3,6 @@ package edgar
 import (
 	"testing"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/sec"
 )
 

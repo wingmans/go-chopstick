@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/artifacts"
 	"wingmans/chopstick/internal/edgar/parser"
 	"wingmans/chopstick/internal/web/components/artifactviewer"

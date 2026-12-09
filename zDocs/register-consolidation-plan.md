@@ -168,7 +168,6 @@ source for `status` and `sync`, or a retained source for `reprocess`.
 | `chop register status [--source <name>]` | Show stored SEC sources, import progress, and errors. |
 | `chop register sync [--source <name>]` | Synchronize enabled SEC sources or a selected source. |
 | `chop register reprocess [--source <name>]` | Import retained register files offline. |
-| `chop register export [query] [--sic <code-or-title>] [--as-of <date>] [--output <format>]` | Export register results as text, JSON, or CSV. |
 
 - `status` reads local state. Show each source's last sync, import date,
   record count, and error, plus overall filer and security coverage.
@@ -176,21 +175,17 @@ source for `status` and `sync`, or a retained source for `reprocess`.
   one source.
 - `reprocess` reads local SEC data and applies unapplied curated JSON. With
   `--source`, it reads only that SEC source. It keeps the original dates.
-- `export` reads the local register and writes to stdout. Use `--output text`,
-  `--output json`, or `--output csv`, with text as the default. An unfiltered
-  export lists entities. A SIC filter can be used on its own.
 
 ### Existing commands
 
 | Command | Role |
 | --- | --- |
-| `chop register lookup --cik <cik>` or `lookup --isin <isin>` | Exact lookup with `--as-of`. Include matching filers even when they have no linked security. |
 | `chop register report` | Report distinct-security coverage for the requested `--as-of` date. |
 | `chop register import <file>` | Retain and apply a curated JSON batch. |
 
-Use the same matching rules in `export` and the viewer. Match current and
-historical names case-insensitively and recognize CIK, LEI, ISIN, CUSIP, FIGI,
-and ticker. Keep a leading-zero CIK and its unpadded form equivalent.
+In the viewer, match current and historical names case-insensitively and
+recognize CIK, LEI, ISIN, CUSIP, FIGI, and ticker. Keep a leading-zero CIK and
+its unpadded form equivalent.
 Normalize SEC SIC to four digits for exact matching. For example, the SEC
 reference table's `100` and the EDGAR filing's `0100` refer to the same code.
 A text SIC filter matches industry titles. Combine a query and a SIC filter
@@ -199,15 +194,6 @@ observation date otherwise. Reprocessing keeps the original observation date.
 Show both dates when they differ. Future classification filters identify their
 scheme explicitly.
 [SEC SIC code list][sic-list] · [EDGAR SIC example][dole-10k]
-
-`chop register export --sic 7370` lists entities in that SEC SIC category.
-To open those results in Excel, write them to a CSV file.
-
-```sh
-chop register export --sic 7370 --output csv > sic-7370.csv
-```
-
-In Excel's CSV import, set CIK and SIC columns to Text to keep leading zeros.
 
 ## Register viewer
 
@@ -288,8 +274,6 @@ rescheduling and cancellations so the upcoming view reflects the latest notice.
   import leaves previous results searchable. Reprocess works offline.
 - `status`, `sync`, and `reprocess` cover both SEC sources by default and
   honor `--source`.
-- `export` and the viewer return the same matches for the same query, SIC, and
-  date. Text, JSON, and CSV exports read the same stored results.
 
 ## Long-term global coverage
 

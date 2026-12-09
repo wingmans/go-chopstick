@@ -2,7 +2,6 @@ package filing
 
 import (
 	"testing"
-
 	"wingmans/chopstick/internal/edgar/parser"
 )
 

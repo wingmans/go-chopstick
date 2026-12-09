@@ -11,11 +11,11 @@ import (
 	"os"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/ownership"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/ctxlog"
+
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
 // Config controls one streaming ownership import and completion pass.

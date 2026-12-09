@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-
 	"wingmans/chopstick/internal/edgar/ownership"
-	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/ctxlog"
+
+	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
 )
 
 type ownershipCommandConfig struct {
