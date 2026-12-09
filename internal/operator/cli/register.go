@@ -33,7 +33,7 @@ type (
 )
 
 type registerSource struct {
-	Source string `default:"sic-codes" enum:"sic-codes" help:"SEC source (sic-codes)."`
+	Source string `help:"SEC source (sic-codes or submissions). Defaults to both."`
 }
 
 type registerLookupCLI struct {
@@ -62,18 +62,18 @@ func (*registerReplayCLI) Run(ctx context.Context) error {
 	return localRegister().Replay(ctx, os.Stdout)
 }
 
-func (*registerStatusCLI) Run(ctx context.Context) error {
-	imports, err := localRegister().SICStatus(ctx)
+func (c *registerStatusCLI) Run(ctx context.Context) error {
+	imports, err := localRegister().SourceStatus(ctx, c.Source)
 	if err != nil {
 		return err
 	}
 
 	if len(imports) == 0 {
-		fmt.Println("No SEC SIC snapshots recorded.")
+		fmt.Println("No SEC snapshots recorded.")
 	}
 
 	for _, snapshot := range imports {
-		fmt.Printf("%s %s: %d codes", snapshot.Source, snapshot.ObservedOn, snapshot.RowCount)
+		fmt.Printf("%s %s: %d records", snapshot.Source, snapshot.ObservedOn, snapshot.RowCount)
 		if snapshot.SyncedAt.Valid {
 			fmt.Printf(", downloaded %s", snapshot.SyncedAt.String)
 		}
@@ -90,15 +90,15 @@ func (*registerStatusCLI) Run(ctx context.Context) error {
 	return nil
 }
 
-func (*registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+func (c *registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	cache := appdata.Path("cache", "register", "sec")
 	userAgent := environmentValue("EDGAR_USER_AGENT", defaultUserAgent)
 
-	return localRegister().SyncSIC(ctx, runtime.Client, cache, userAgent, os.Stdout)
+	return localRegister().Sync(ctx, runtime.Client, cache, userAgent, c.Source, os.Stdout)
 }
 
-func (*registerReprocessCLI) Run(ctx context.Context) error {
-	return localRegister().ReprocessSIC(ctx, appdata.Path("cache", "register", "sec"), os.Stdout)
+func (c *registerReprocessCLI) Run(ctx context.Context) error {
+	return localRegister().Reprocess(ctx, appdata.Path("cache", "register", "sec"), c.Source, os.Stdout)
 }
 
 func (c *registerLookupCLI) Run(ctx context.Context) error {

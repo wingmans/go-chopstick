@@ -25,38 +25,85 @@ const (
 	sicURL    = "https://www.sec.gov/search-filings/standard-industrial-classification-sic-code-list"
 )
 
-// SICStatus reports the stored SEC SIC snapshots and their import status.
-func (r Register) SICStatus(ctx context.Context) ([]dbgen.Import, error) {
+func secSources(source string) ([]string, error) {
+	switch source {
+	case "":
+		return []string{sicSource, submissionsSource}, nil
+	case sicSource, submissionsSource:
+		return []string{source}, nil
+	default:
+		return nil, fmt.Errorf("%w: --source must be sic-codes or submissions", ErrInput)
+	}
+}
+
+// SourceStatus reports the stored SEC snapshots and their import state.
+func (r Register) SourceStatus(ctx context.Context, source string) ([]dbgen.Import, error) {
+	sources, err := secSources(source)
+	if err != nil {
+		return nil, err
+	}
 	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
 	if err != nil {
 		return nil, setupError(err)
 	}
 	defer func() { _ = db.Close() }()
 
-	return dbgen.New(db).ImportsBySource(ctx, sicSource)
+	queries := dbgen.New(db)
+	var imports []dbgen.Import
+	for _, source := range sources {
+		snapshots, err := queries.ImportsBySource(ctx, source)
+		if err != nil {
+			return nil, err
+		}
+		imports = append(imports, snapshots...)
+	}
+	return imports, nil
 }
 
-// SyncSIC imports retained snapshots before downloading today's missing file.
-func (r Register) SyncSIC(ctx context.Context, client *http.Client, cache, userAgent string, output io.Writer) error {
-	return r.processSIC(ctx, cache, client, userAgent, output)
+// Sync imports retained snapshots before downloading today's missing files.
+func (r Register) Sync(ctx context.Context, client *http.Client, cache, userAgent, source string, output io.Writer) error {
+	return r.processSources(ctx, client, cache, userAgent, source, output)
 }
 
-// ReprocessSIC imports retained snapshots offline.
-func (r Register) ReprocessSIC(ctx context.Context, cache string, output io.Writer) error {
-	return r.processSIC(ctx, cache, nil, "", output)
+// Reprocess imports retained snapshots offline.
+func (r Register) Reprocess(ctx context.Context, cache, source string, output io.Writer) error {
+	return r.processSources(ctx, nil, cache, "", source, output)
 }
 
-func (r Register) processSIC(ctx context.Context, cache string, client *http.Client, userAgent string, output io.Writer) error {
+func (r Register) processSources(ctx context.Context, client *http.Client, cache, userAgent, source string, output io.Writer) error {
+	sources, err := secSources(source)
+	if err != nil {
+		return err
+	}
 	db, err := sqlite.OpenExisting(ctx, r.Database, schemaVersion)
 	if err != nil {
 		return setupError(err)
 	}
 	defer func() { _ = db.Close() }()
 
-	queries := dbgen.New(db)
+	queries, err := dbgen.Prepare(ctx, db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = queries.Close() }()
+
+	for _, source := range sources {
+		if err := processSEC(ctx, queries, client, cache, userAgent, source, output); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client, cache, userAgent, source string, output io.Writer) error {
+	sourceURL, extension, format := sicURL, ".html", "HTML"
+	if source == submissionsSource {
+		sourceURL, extension, format = submissionsURL, ".zip", "ZIP"
+	}
+
 	completed := make(map[string]bool)
 	if client != nil {
-		imports, err := queries.ImportsBySource(ctx, sicSource)
+		imports, err := queries.ImportsBySource(ctx, source)
 		if err != nil {
 			return err
 		}
@@ -74,8 +121,8 @@ func (r Register) processSIC(ctx context.Context, cache string, client *http.Cli
 	today := time.Now().UTC().Format(time.DateOnly)
 	var retained, retainedToday bool
 	for _, entry := range entries {
-		name, hasPrefix := strings.CutPrefix(entry.Name(), sicSource+"-")
-		date, hasSuffix := strings.CutSuffix(name, ".html")
+		name, hasPrefix := strings.CutPrefix(entry.Name(), source+"-")
+		date, hasSuffix := strings.CutSuffix(name, extension)
 		if !entry.Type().IsRegular() || !hasPrefix || !hasSuffix || !validDate(date) {
 			continue
 		}
@@ -84,7 +131,8 @@ func (r Register) processSIC(ctx context.Context, cache string, client *http.Cli
 		retainedToday = retainedToday || date == today
 
 		if !completed[date] {
-			if err := importSIC(ctx, queries, filepath.Join(cache, entry.Name()), date, sql.NullString{}, output); err != nil {
+			snapshot := dbgen.RecordImportParams{Source: source, ObservedOn: date, SourceUrl: sourceURL}
+			if err := importSEC(ctx, queries, filepath.Join(cache, entry.Name()), snapshot, output); err != nil {
 				return err
 			}
 		}
@@ -92,27 +140,32 @@ func (r Register) processSIC(ctx context.Context, cache string, client *http.Cli
 
 	if client == nil {
 		if !retained {
-			fmt.Fprintln(output, "No retained SEC SIC files.")
+			fmt.Fprintf(output, "No retained SEC %s files.\n", source)
 		}
 		return nil
 	}
 
 	if retainedToday {
-		fmt.Fprintf(output, "SEC SIC %s: using retained HTML\n", today)
+		fmt.Fprintf(output, "SEC %s %s: using retained %s\n", source, today, format)
 		return nil
 	}
 
-	path := filepath.Join(cache, sicSource+"-"+today+".html")
-	if err := downloadSIC(ctx, client, userAgent, path); err != nil {
-		snapshot := dbgen.RecordImportParams{Source: sicSource, ObservedOn: today, SourceUrl: sicURL}
-		return recordSIC(ctx, queries, snapshot, err)
+	path := filepath.Join(cache, source+"-"+today+extension)
+	snapshot := dbgen.RecordImportParams{Source: source, ObservedOn: today, SourceUrl: sourceURL}
+	if source == submissionsSource {
+		bulkClient := *client
+		bulkClient.Timeout = 30 * time.Minute
+		client = &bulkClient
 	}
-
-	return importSIC(ctx, queries, path, today, sql.NullString{String: timestamp(), Valid: true}, output)
+	if err := downloadSEC(ctx, client, sourceURL, userAgent, path); err != nil {
+		return recordSECImport(ctx, queries, snapshot, err)
+	}
+	snapshot.SyncedAt = sql.NullString{String: timestamp(), Valid: true}
+	return importSEC(ctx, queries, path, snapshot, output)
 }
 
-func downloadSIC(ctx context.Context, client *http.Client, userAgent, path string) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, sicURL, nil)
+func downloadSEC(ctx context.Context, client *http.Client, sourceURL, userAgent, path string) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, sourceURL, nil)
 	if err != nil {
 		return err
 	}
@@ -125,7 +178,7 @@ func downloadSIC(ctx context.Context, client *http.Client, userAgent, path strin
 	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
-		return sec.NewHTTPError(response, sicURL)
+		return sec.NewHTTPError(response, sourceURL)
 	}
 
 	directory := filepath.Dir(path)
@@ -148,27 +201,39 @@ func downloadSIC(ctx context.Context, client *http.Client, userAgent, path strin
 	return os.Rename(file.Name(), path)
 }
 
-func importSIC(ctx context.Context, queries *dbgen.Queries, path, date string, syncedAt sql.NullString, output io.Writer) error {
-	snapshot := dbgen.RecordImportParams{Source: sicSource, ObservedOn: date, SourceUrl: sicURL, SyncedAt: syncedAt}
-	count, err := storeSIC(ctx, queries, path, date)
+func importSEC(ctx context.Context, queries *dbgen.Queries, path string, snapshot dbgen.RecordImportParams, output io.Writer) error {
+	started := time.Now()
+	var count int
+	var bytes int64
+	var err error
+	if snapshot.Source == submissionsSource {
+		count, bytes, err = storeSubmissions(ctx, queries, path, snapshot.ObservedOn)
+	} else {
+		count, err = storeSIC(ctx, queries, path, snapshot.ObservedOn)
+	}
 	if err == nil {
 		snapshot.ImportedAt = sql.NullString{String: timestamp(), Valid: true}
 		snapshot.RowCount = int64(count)
 	}
-	if err := recordSIC(ctx, queries, snapshot, err); err != nil {
+	if err := recordSECImport(ctx, queries, snapshot, err); err != nil {
 		return err
 	}
 
-	fmt.Fprintf(output, "SEC SIC %s: stored %d codes\n", date, count)
+	if snapshot.Source == submissionsSource {
+		fmt.Fprintf(output, "SEC submissions %s: stored %d filers from %d bytes in %s\n",
+			snapshot.ObservedOn, count, bytes, time.Since(started).Round(time.Millisecond))
+	} else {
+		fmt.Fprintf(output, "SEC SIC %s: stored %d codes\n", snapshot.ObservedOn, count)
+	}
 	return nil
 }
 
-func recordSIC(ctx context.Context, queries *dbgen.Queries, snapshot dbgen.RecordImportParams, err error) error {
+func recordSECImport(ctx context.Context, queries *dbgen.Queries, snapshot dbgen.RecordImportParams, err error) error {
 	if err != nil {
 		snapshot.LastError = sql.NullString{String: err.Error(), Valid: true}
 	}
 	if err := errors.Join(err, queries.RecordImport(ctx, snapshot)); err != nil {
-		return fmt.Errorf("SEC SIC %s: %w", snapshot.ObservedOn, err)
+		return fmt.Errorf("SEC %s %s: %w", snapshot.Source, snapshot.ObservedOn, err)
 	}
 	return nil
 }
@@ -230,11 +295,10 @@ func parseSICTable(table *html.Node, date string) ([]dbgen.UpsertCodeParams, err
 			return nil, fmt.Errorf("expected three cells in SEC SIC row, got %d", len(cells))
 		}
 
-		code, label := cells[0], cells[2]
-		if len(code) > 4 || strings.TrimLeft(code, "0") == "" || strings.Trim(code, "0123456789") != "" || label == "" {
-			return nil, fmt.Errorf("invalid SEC SIC row for code %q", code)
+		code, label := normalizeSIC(cells[0]), cells[2]
+		if code == "" || label == "" {
+			return nil, fmt.Errorf("invalid SEC SIC row for code %q", cells[0])
 		}
-		code = strings.Repeat("0", 4-len(code)) + code
 		if previous, exists := seen[code]; exists {
 			if previous != label {
 				return nil, fmt.Errorf("conflicting titles for SEC SIC code %s", code)
@@ -245,6 +309,14 @@ func parseSICTable(table *html.Node, date string) ([]dbgen.UpsertCodeParams, err
 		codes = append(codes, dbgen.UpsertCodeParams{Scheme: sicScheme, SchemeVersion: date, Code: code, Label: label})
 	}
 	return codes, nil
+}
+
+func normalizeSIC(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) > 4 || strings.TrimLeft(value, "0") == "" || strings.Trim(value, "0123456789") != "" {
+		return ""
+	}
+	return strings.Repeat("0", 4-len(value)) + value
 }
 
 func sicCells(row *html.Node) []string {

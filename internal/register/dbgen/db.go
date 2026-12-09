@@ -66,6 +66,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.insertEntityStmt, err = db.PrepareContext(ctx, insertEntity); err != nil {
 		return nil, fmt.Errorf("error preparing query InsertEntity: %w", err)
 	}
+	if q.insertFormerNameStmt, err = db.PrepareContext(ctx, insertFormerName); err != nil {
+		return nil, fmt.Errorf("error preparing query InsertFormerName: %w", err)
+	}
 	if q.insertListingStmt, err = db.PrepareContext(ctx, insertListing); err != nil {
 		return nil, fmt.Errorf("error preparing query InsertListing: %w", err)
 	}
@@ -95,6 +98,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.upsertCodeStmt, err = db.PrepareContext(ctx, upsertCode); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertCode: %w", err)
+	}
+	if q.upsertFilerStmt, err = db.PrepareContext(ctx, upsertFiler); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertFiler: %w", err)
 	}
 	return &q, nil
 }
@@ -171,6 +177,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing insertEntityStmt: %w", cerr)
 		}
 	}
+	if q.insertFormerNameStmt != nil {
+		if cerr := q.insertFormerNameStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing insertFormerNameStmt: %w", cerr)
+		}
+	}
 	if q.insertListingStmt != nil {
 		if cerr := q.insertListingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing insertListingStmt: %w", cerr)
@@ -219,6 +230,11 @@ func (q *Queries) Close() error {
 	if q.upsertCodeStmt != nil {
 		if cerr := q.upsertCodeStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing upsertCodeStmt: %w", cerr)
+		}
+	}
+	if q.upsertFilerStmt != nil {
+		if cerr := q.upsertFilerStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertFilerStmt: %w", cerr)
 		}
 	}
 	return err
@@ -274,6 +290,7 @@ type Queries struct {
 	importsBySourceStmt    *sql.Stmt
 	insertAssociationStmt  *sql.Stmt
 	insertEntityStmt       *sql.Stmt
+	insertFormerNameStmt   *sql.Stmt
 	insertListingStmt      *sql.Stmt
 	insertSecurityStmt     *sql.Stmt
 	invalidUnderlyingStmt  *sql.Stmt
@@ -284,6 +301,7 @@ type Queries struct {
 	securitiesAsOfStmt     *sql.Stmt
 	startAttemptStmt       *sql.Stmt
 	upsertCodeStmt         *sql.Stmt
+	upsertFilerStmt        *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -304,6 +322,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		importsBySourceStmt:    q.importsBySourceStmt,
 		insertAssociationStmt:  q.insertAssociationStmt,
 		insertEntityStmt:       q.insertEntityStmt,
+		insertFormerNameStmt:   q.insertFormerNameStmt,
 		insertListingStmt:      q.insertListingStmt,
 		insertSecurityStmt:     q.insertSecurityStmt,
 		invalidUnderlyingStmt:  q.invalidUnderlyingStmt,
@@ -314,5 +333,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		securitiesAsOfStmt:     q.securitiesAsOfStmt,
 		startAttemptStmt:       q.startAttemptStmt,
 		upsertCodeStmt:         q.upsertCodeStmt,
+		upsertFilerStmt:        q.upsertFilerStmt,
 	}
 }

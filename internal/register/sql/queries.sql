@@ -121,3 +121,39 @@ ON CONFLICT(source, observed_on) DO UPDATE SET
 -- name: UpsertCode :exec
 INSERT INTO codes (scheme, scheme_version, code, label) VALUES (?, ?, ?, ?)
 ON CONFLICT(scheme, scheme_version, code) DO UPDATE SET label = excluded.label;
+
+-- name: UpsertFiler :exec
+INSERT INTO filers (
+    cik, observed_on, name, entity_type, sic_code, sic_label, phone, website, ir_website,
+    business_street1, business_street2, business_city, business_region_code,
+    business_region, business_postal_code, business_country,
+    mailing_street1, mailing_street2, mailing_city, mailing_region_code,
+    mailing_region, mailing_postal_code, mailing_country
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(cik, observed_on) DO UPDATE SET
+    name = excluded.name,
+    entity_type = excluded.entity_type,
+    sic_code = excluded.sic_code,
+    sic_label = excluded.sic_label,
+    phone = excluded.phone,
+    website = excluded.website,
+    ir_website = excluded.ir_website,
+    business_street1 = excluded.business_street1,
+    business_street2 = excluded.business_street2,
+    business_city = excluded.business_city,
+    business_region_code = excluded.business_region_code,
+    business_region = excluded.business_region,
+    business_postal_code = excluded.business_postal_code,
+    business_country = excluded.business_country,
+    mailing_street1 = excluded.mailing_street1,
+    mailing_street2 = excluded.mailing_street2,
+    mailing_city = excluded.mailing_city,
+    mailing_region_code = excluded.mailing_region_code,
+    mailing_region = excluded.mailing_region,
+    mailing_postal_code = excluded.mailing_postal_code,
+    mailing_country = excluded.mailing_country;
+
+-- name: InsertFormerName :exec
+INSERT INTO names (cik, observed_on, name, valid_from, valid_to) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(cik, observed_on, name, valid_from, valid_to) DO NOTHING;

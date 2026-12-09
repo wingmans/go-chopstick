@@ -346,6 +346,30 @@ func (q *Queries) InsertEntity(ctx context.Context, arg InsertEntityParams) erro
 	return err
 }
 
+const insertFormerName = `-- name: InsertFormerName :exec
+INSERT INTO names (cik, observed_on, name, valid_from, valid_to) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(cik, observed_on, name, valid_from, valid_to) DO NOTHING
+`
+
+type InsertFormerNameParams struct {
+	CIK        string
+	ObservedOn string
+	Name       string
+	ValidFrom  string
+	ValidTo    string
+}
+
+func (q *Queries) InsertFormerName(ctx context.Context, arg InsertFormerNameParams) error {
+	_, err := q.exec(ctx, q.insertFormerNameStmt, insertFormerName,
+		arg.CIK,
+		arg.ObservedOn,
+		arg.Name,
+		arg.ValidFrom,
+		arg.ValidTo,
+	)
+	return err
+}
+
 const insertListing = `-- name: InsertListing :execrows
 INSERT INTO register_listings
     (id, security_id, ticker, mic, figi, valid_from, valid_to, source)
@@ -643,6 +667,94 @@ func (q *Queries) UpsertCode(ctx context.Context, arg UpsertCodeParams) error {
 		arg.SchemeVersion,
 		arg.Code,
 		arg.Label,
+	)
+	return err
+}
+
+const upsertFiler = `-- name: UpsertFiler :exec
+INSERT INTO filers (
+    cik, observed_on, name, entity_type, sic_code, sic_label, phone, website, ir_website,
+    business_street1, business_street2, business_city, business_region_code,
+    business_region, business_postal_code, business_country,
+    mailing_street1, mailing_street2, mailing_city, mailing_region_code,
+    mailing_region, mailing_postal_code, mailing_country
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(cik, observed_on) DO UPDATE SET
+    name = excluded.name,
+    entity_type = excluded.entity_type,
+    sic_code = excluded.sic_code,
+    sic_label = excluded.sic_label,
+    phone = excluded.phone,
+    website = excluded.website,
+    ir_website = excluded.ir_website,
+    business_street1 = excluded.business_street1,
+    business_street2 = excluded.business_street2,
+    business_city = excluded.business_city,
+    business_region_code = excluded.business_region_code,
+    business_region = excluded.business_region,
+    business_postal_code = excluded.business_postal_code,
+    business_country = excluded.business_country,
+    mailing_street1 = excluded.mailing_street1,
+    mailing_street2 = excluded.mailing_street2,
+    mailing_city = excluded.mailing_city,
+    mailing_region_code = excluded.mailing_region_code,
+    mailing_region = excluded.mailing_region,
+    mailing_postal_code = excluded.mailing_postal_code,
+    mailing_country = excluded.mailing_country
+`
+
+type UpsertFilerParams struct {
+	CIK                string
+	ObservedOn         string
+	Name               string
+	EntityType         sql.NullString
+	SicCode            sql.NullString
+	SicLabel           sql.NullString
+	Phone              sql.NullString
+	Website            sql.NullString
+	IrWebsite          sql.NullString
+	BusinessStreet1    sql.NullString
+	BusinessStreet2    sql.NullString
+	BusinessCity       sql.NullString
+	BusinessRegionCode sql.NullString
+	BusinessRegion     sql.NullString
+	BusinessPostalCode sql.NullString
+	BusinessCountry    sql.NullString
+	MailingStreet1     sql.NullString
+	MailingStreet2     sql.NullString
+	MailingCity        sql.NullString
+	MailingRegionCode  sql.NullString
+	MailingRegion      sql.NullString
+	MailingPostalCode  sql.NullString
+	MailingCountry     sql.NullString
+}
+
+func (q *Queries) UpsertFiler(ctx context.Context, arg UpsertFilerParams) error {
+	_, err := q.exec(ctx, q.upsertFilerStmt, upsertFiler,
+		arg.CIK,
+		arg.ObservedOn,
+		arg.Name,
+		arg.EntityType,
+		arg.SicCode,
+		arg.SicLabel,
+		arg.Phone,
+		arg.Website,
+		arg.IrWebsite,
+		arg.BusinessStreet1,
+		arg.BusinessStreet2,
+		arg.BusinessCity,
+		arg.BusinessRegionCode,
+		arg.BusinessRegion,
+		arg.BusinessPostalCode,
+		arg.BusinessCountry,
+		arg.MailingStreet1,
+		arg.MailingStreet2,
+		arg.MailingCity,
+		arg.MailingRegionCode,
+		arg.MailingRegion,
+		arg.MailingPostalCode,
+		arg.MailingCountry,
 	)
 	return err
 }
