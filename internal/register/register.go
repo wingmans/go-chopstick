@@ -29,18 +29,6 @@ func At(root string) Register {
 }
 
 func (r Register) Setup(ctx context.Context) error {
-	lock, err := appdata.AcquireLock(r.lockPath())
-	if err != nil {
-		return err
-	}
-	defer func() { _ = lock.Close() }()
-
-	for _, state := range []string{pending, accepted, rejected} {
-		if err := os.MkdirAll(filepath.Join(r.raw, state), 0o750); err != nil {
-			return err
-		}
-	}
-
 	db, _, err := sqlite.Initialize(ctx, r.Database, "register", schemaVersion, schema)
 	if err != nil {
 		return err

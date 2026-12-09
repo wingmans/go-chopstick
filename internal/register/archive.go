@@ -39,6 +39,9 @@ func (r Register) files() ([]batchFile, error) {
 
 	for _, state := range []string{pending, accepted, rejected} {
 		entries, err := os.ReadDir(filepath.Join(r.raw, state))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -101,6 +104,9 @@ func (r Register) retain(path string, files []batchFile) (batchFile, bool, error
 
 	file := batchFile{name: fmt.Sprintf("%012d-%s", sequence+1, digest), state: pending}
 	dir := filepath.Dir(r.path(file))
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return file, false, err
+	}
 
 	staging, err := os.CreateTemp(dir, ".incoming-")
 	if err != nil {
@@ -132,13 +138,17 @@ func syncDirectory(path string) error {
 
 func (r Register) move(file batchFile, state string) error {
 	destination := r.path(batchFile{name: file.name, state: state})
+	dir := filepath.Dir(destination)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
 
 	source := r.path(file)
 	if err := os.Rename(source, destination); err != nil {
 		return err
 	}
 
-	return errors.Join(syncDirectory(filepath.Dir(destination)), syncDirectory(filepath.Dir(source)))
+	return errors.Join(syncDirectory(dir), syncDirectory(filepath.Dir(source)))
 }
 
 func (r Register) readBatch(file batchFile) (batch, error) {

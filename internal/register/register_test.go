@@ -53,7 +53,6 @@ func TestRegisterWritersShareArchiveLock(t *testing.T) {
 		name string
 		run  func() error
 	}{
-		{"setup", func() error { return store.Setup(ctx) }},
 		{"import", func() error { return store.Import(ctx, pilotFile, io.Discard) }},
 		{"refresh", func() error { return store.Refresh(ctx, io.Discard) }},
 		{"replay", func() error { return store.Replay(ctx, io.Discard) }},
@@ -189,13 +188,6 @@ func TestRefreshAndReplayAfterInterruption(t *testing.T) {
 	// The retained files are enough to restore a newly provisioned database.
 	restored := testRegister(t)
 
-	archive, err := os.OpenRoot(restored.raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() { _ = archive.Close() })
-
 	files, err = store.files()
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +199,11 @@ func TestRefreshAndReplayAfterInterruption(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := archive.WriteFile(filepath.Join(file.state, file.name), raw, 0o600); err != nil {
+		path := restored.path(file)
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, raw, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

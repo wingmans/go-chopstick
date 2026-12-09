@@ -65,3 +65,61 @@ CREATE TABLE register_attempts (
     total INTEGER NOT NULL DEFAULT 0,
     last_error TEXT NOT NULL DEFAULT ''
 ) STRICT;
+
+CREATE TABLE codes (
+    scheme TEXT NOT NULL,
+    scheme_version TEXT NOT NULL,
+    code TEXT NOT NULL,
+    label TEXT NOT NULL,
+    PRIMARY KEY (scheme, scheme_version, code)
+) STRICT;
+
+CREATE TABLE filers (
+    cik TEXT NOT NULL,
+    observed_on TEXT NOT NULL,
+    name TEXT NOT NULL,
+    entity_type TEXT,
+    sic_code TEXT,
+    sic_label TEXT,
+    phone TEXT,
+    website TEXT,
+    ir_website TEXT,
+    business_street1 TEXT,
+    business_street2 TEXT,
+    business_city TEXT,
+    business_region_code TEXT,
+    business_region TEXT,
+    business_postal_code TEXT,
+    business_country TEXT,
+    mailing_street1 TEXT,
+    mailing_street2 TEXT,
+    mailing_city TEXT,
+    mailing_region_code TEXT,
+    mailing_region TEXT,
+    mailing_postal_code TEXT,
+    mailing_country TEXT,
+    PRIMARY KEY (cik, observed_on)
+) STRICT;
+
+CREATE INDEX filers_by_date ON filers(observed_on);
+
+CREATE TABLE names (
+    cik TEXT NOT NULL,
+    observed_on TEXT NOT NULL,
+    name TEXT NOT NULL,
+    valid_from TEXT NOT NULL DEFAULT '',
+    valid_to TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (cik, observed_on, name, valid_from, valid_to),
+    FOREIGN KEY (cik, observed_on) REFERENCES filers(cik, observed_on) ON DELETE CASCADE
+) STRICT;
+
+CREATE TABLE imports (
+    source TEXT NOT NULL,
+    observed_on TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    synced_at TEXT,
+    imported_at TEXT,
+    last_error TEXT,
+    row_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (source, observed_on)
+) STRICT;
