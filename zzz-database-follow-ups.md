@@ -11,39 +11,30 @@ child keys to the issuer. It chose fresh development databases at
 
 ## Register snapshot imports
 
-The audit's high-severity finding remains open. The SIC refresh clears and
-inserts rows in separate commits. A failed submissions replay can also leave
-changed rows visible under the previous completion marker. Commit a snapshot's
-data and success marker together. Roll back the data on failure and record the
-attempt separately. Verify that readers see the last complete snapshot during
-a refresh and after an interrupted replay.
+Fixed. Register commits each SIC or submissions snapshot with its success
+marker in one transaction. On failure it rolls back the data and records the
+attempt separately, preserving the previous completion marker and row count.
+Regression tests cover a failed submissions replay and a rejected SIC
+completion marker. Both leave the previously committed data visible.
 
 ## Timestamp encoding
 
-The first iteration uses `TEXT` for timestamps previously declared as
-`DATETIME` so the columns can be used in SQLite `STRICT` tables. Each store
-continues writing the same timestamp format.
+New database writes use UTC text such as `2026-01-01 12:00:01.1`, with up to
+nine fractional digits. Polling's `CURRENT_TIMESTAMP` already uses the same
+format at whole-second precision. With no suffix, the whole-second value
+sorts before any fractional time in the same second. Calendar dates remain
+`YYYY-MM-DD`.
 
-- Polling uses SQLite `CURRENT_TIMESTAMP` with a space separator and whole UTC
-  seconds, such as `2026-01-01 12:00:01`.
-- Filing analysis writes UTC text with a space separator, optional fractional
-  seconds, and a numeric offset, preserving its previous driver format.
-- Register writes whole-second RFC3339 UTC text.
-- Market and ownership write RFC3339Nano UTC text. Go strips trailing
-  fractional zeros and omits the fraction at whole seconds.
+Market lease claims and ownership coverage ranking normalize older RFC3339
+values when comparing them. Their Go readers accept both formats. Existing
+v1 files can continue in use, so adoption does not require rewriting the
+millions of rows in market history. Upgrade readers and writers together
+to use the new format.
 
-Variable-width RFC3339Nano does not sort chronologically as text at the
-whole-second boundary. For example, `12:00:01.1Z` sorts before `12:00:01Z`
-because `.` sorts before `Z`. Market's `ClaimWork` can therefore reject an
-expired lease, and ownership's `LatestCoverage` can choose an earlier
-completion. Mixed separators and offsets also make text comparisons across
-these formats unreliable.
-
-Choose a single encoding for UTC instants, such as fixed-width UTC text with
-nine fractional digits or integer epoch units. Change writers, readers, SQL
-defaults, and comparisons together. Test whole-second boundaries and convert
-existing rows or regenerate them from retained inputs. Keep calendar dates as
-`YYYY-MM-DD` and define a consistent representation for missing timestamps.
+Physical conversion of historical rows remains optional. Use `NULL` for
+missing timestamps in nullable columns. The existing empty-string encoding
+in ownership coverage and Register attempts still needs a separate schema
+change to allow `NULL` in those columns.
 
 ## Durable value constraints
 
@@ -98,7 +89,7 @@ serve existing data during the subsequent import.
 - Decide whether one filing's analysis and dividend projections must publish
   together. If so, commit them in one SQLite transaction and make
   compatibility-file writes independently retryable.
-- Return the committed polling retry count from the failure upsert. Use
+- Fixed polling retry accounting. The failure upsert uses
   `RETURNING attempt_count` so the consumer receives the count from its own
   mutation.
 

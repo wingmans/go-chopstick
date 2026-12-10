@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
@@ -25,6 +24,8 @@ const (
 	sicURL    = "https://www.sec.gov/search-filings/standard-industrial-classification-sic-code-list"
 )
 
+// secSources returns the list of SEC sources to process based on the input source string.
+// If the source is empty, it returns all available sources.
 func secSources(source string) ([]string, error) {
 	switch source {
 	case "":
@@ -96,7 +97,7 @@ func (r Register) processSources(ctx context.Context, client *http.Client, cache
 	defer func() { _ = queries.Close() }()
 
 	for _, source := range sources {
-		if err := processSEC(ctx, queries, client, cache, userAgent, source, output); err != nil {
+		if err := processSEC(ctx, db, queries, client, cache, userAgent, source, output); err != nil {
 			return err
 		}
 	}
@@ -104,7 +105,9 @@ func (r Register) processSources(ctx context.Context, client *http.Client, cache
 	return nil
 }
 
-func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client, cache, userAgent, source string, output io.Writer) error {
+func processSEC(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
+	client *http.Client, cache, userAgent, source string, output io.Writer,
+) error {
 	sourceURL, extension, format := sicURL, ".html", "HTML"
 	if source == submissionsSource {
 		sourceURL, extension, format = submissionsURL, ".zip", "ZIP"
@@ -149,7 +152,7 @@ func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client
 
 		if !completed[date] {
 			snapshot := dbgen.RecordImportParams{Source: source, ObservedOn: date, SourceURL: sourceURL}
-			if err := importSEC(ctx, queries, filepath.Join(cache, entry.Name()), snapshot, output); err != nil {
+			if err := importSEC(ctx, db, queries, filepath.Join(cache, entry.Name()), snapshot, output); err != nil {
 				return err
 			}
 		}
@@ -182,12 +185,12 @@ func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client
 	}
 
 	if err := downloadSEC(ctx, client, sourceURL, userAgent, path); err != nil {
-		return recordSECImport(ctx, queries, snapshot, err)
+		return recordSECImportFailure(ctx, queries, snapshot, err)
 	}
 
 	snapshot.SyncedAt = sql.NullString{String: timestamp(), Valid: true}
 
-	return importSEC(ctx, queries, path, snapshot, output)
+	return importSEC(ctx, db, queries, path, snapshot, output)
 }
 
 func downloadSEC(ctx context.Context, client *http.Client, sourceURL, userAgent, path string) error {
@@ -232,32 +235,20 @@ func downloadSEC(ctx context.Context, client *http.Client, sourceURL, userAgent,
 	return os.Rename(file.Name(), path)
 }
 
-func importSEC(ctx context.Context, queries *dbgen.Queries, path string, snapshot dbgen.RecordImportParams, output io.Writer) error {
+// importSEC imports the SEC snapshot from the given path into the database and records the import status.
+func importSEC(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
+	path string, snapshot dbgen.RecordImportParams, output io.Writer,
+) error {
 	started := time.Now()
 
-	var (
-		count int
-		bytes int64
-		err   error
-	)
-	if snapshot.Source == submissionsSource {
-		count, bytes, err = storeSubmissions(ctx, queries, path, snapshot.ObservedOn)
-	} else {
-		count, err = storeSIC(ctx, queries, path)
-	}
-
-	if err == nil {
-		snapshot.ImportedAt = sql.NullString{String: timestamp(), Valid: true}
-		snapshot.RowCount = int64(count)
-	}
-
-	if err := recordSECImport(ctx, queries, snapshot, err); err != nil {
-		return err
+	count, size, err := storeSECSnapshot(ctx, db, queries, path, snapshot)
+	if err != nil {
+		return recordSECImportFailure(ctx, queries, snapshot, err)
 	}
 
 	if snapshot.Source == submissionsSource {
 		fmt.Fprintf(output, "SEC submissions %s: stored %d filers from %d bytes in %s\n",
-			snapshot.ObservedOn, count, bytes, time.Since(started).Round(time.Millisecond))
+			snapshot.ObservedOn, count, size, time.Since(started).Round(time.Millisecond))
 	} else {
 		fmt.Fprintf(output, "SEC SIC %s: stored %d codes\n", snapshot.ObservedOn, count)
 	}
@@ -265,18 +256,54 @@ func importSEC(ctx context.Context, queries *dbgen.Queries, path string, snapsho
 	return nil
 }
 
-func recordSECImport(ctx context.Context, queries *dbgen.Queries, snapshot dbgen.RecordImportParams, err error) error {
+// storeSECSnapshot stores the SEC snapshot in the database within a transaction and returns the count and size of stored records.
+func storeSECSnapshot(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
+	path string, snapshot dbgen.RecordImportParams,
+) (int, int64, error) {
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		snapshot.LastError = sql.NullString{String: err.Error(), Valid: true}
+		return 0, 0, fmt.Errorf("begin import: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	txQueries := queries.WithTx(tx)
+
+	var (
+		count int
+		size  int64
+	)
+	if snapshot.Source == submissionsSource {
+		count, size, err = storeSubmissions(ctx, txQueries, path, snapshot.ObservedOn)
+	} else {
+		count, err = storeSIC(ctx, txQueries, path)
 	}
 
-	if err := errors.Join(err, queries.RecordImport(ctx, snapshot)); err != nil {
-		return fmt.Errorf("SEC %s %s: %w", snapshot.Source, snapshot.ObservedOn, err)
+	if err != nil {
+		return 0, 0, err
 	}
 
-	return nil
+	snapshot.ImportedAt = sql.NullString{String: timestamp(), Valid: true}
+	snapshot.RowCount = int64(count)
+
+	if err := txQueries.RecordImport(ctx, snapshot); err != nil {
+		return 0, 0, fmt.Errorf("record completed import: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, 0, fmt.Errorf("commit import: %w", err)
+	}
+
+	return count, size, nil
 }
 
+func recordSECImportFailure(ctx context.Context, queries *dbgen.Queries, snapshot dbgen.RecordImportParams, importErr error) error {
+	snapshot.LastError = sql.NullString{String: importErr.Error(), Valid: true}
+	err := errors.Join(importErr, queries.RecordImport(ctx, snapshot))
+
+	return fmt.Errorf("SEC %s %s: %w", snapshot.Source, snapshot.ObservedOn, err)
+}
+
+// storeSIC stores SIC codes from the given HTML file into the database and returns the count of stored codes.
 func storeSIC(ctx context.Context, queries *dbgen.Queries, path string) (int, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -321,6 +348,7 @@ func parseSIC(input io.Reader) ([]dbgen.InsertCodeParams, error) {
 	return nil, errors.New("no codes found in the SEC SIC table")
 }
 
+// parseSICTable parses an HTML table node containing SIC codes and returns a slice of InsertCodeParams.
 func parseSICTable(table *html.Node) ([]dbgen.InsertCodeParams, error) {
 	var codes []dbgen.InsertCodeParams
 
@@ -367,6 +395,7 @@ func parseSICTable(table *html.Node) ([]dbgen.InsertCodeParams, error) {
 	return codes, nil
 }
 
+// normalizeSIC normalizes a SIC code to a 4-digit string, returning an empty string for invalid codes.
 func normalizeSIC(value string) string {
 	value = strings.TrimSpace(value)
 	if len(value) > 4 || strings.TrimLeft(value, "0") == "" || strings.Trim(value, "0123456789") != "" {
@@ -382,6 +411,7 @@ type SICOption struct {
 	Label string
 }
 
+// SICOptions returns a list of SIC options matching the given search term.
 func (r Register) SICOptions(ctx context.Context, term string) ([]SICOption, error) {
 	term = strings.ToLower(strings.TrimSpace(term))
 	prefix := strings.TrimRight(term, "x")
@@ -422,6 +452,7 @@ func (r Register) SICOptions(ctx context.Context, term string) ([]SICOption, err
 	return options, nil
 }
 
+// sicCells extracts the text content of each cell in an HTML row and returns them as a slice of strings.
 func sicCells(row *html.Node) []string {
 	var cells []string
 

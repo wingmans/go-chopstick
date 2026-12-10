@@ -72,9 +72,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.saveOutboxMessageStmt, err = db.PrepareContext(ctx, saveOutboxMessage); err != nil {
 		return nil, fmt.Errorf("error preparing query SaveOutboxMessage: %w", err)
 	}
-	if q.workFailureAttemptsStmt, err = db.PrepareContext(ctx, workFailureAttempts); err != nil {
-		return nil, fmt.Errorf("error preparing query WorkFailureAttempts: %w", err)
-	}
 	if q.workFailuresStmt, err = db.PrepareContext(ctx, workFailures); err != nil {
 		return nil, fmt.Errorf("error preparing query WorkFailures: %w", err)
 	}
@@ -163,11 +160,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing saveOutboxMessageStmt: %w", cerr)
 		}
 	}
-	if q.workFailureAttemptsStmt != nil {
-		if cerr := q.workFailureAttemptsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing workFailureAttemptsStmt: %w", cerr)
-		}
-	}
 	if q.workFailuresStmt != nil {
 		if cerr := q.workFailuresStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing workFailuresStmt: %w", cerr)
@@ -228,7 +220,6 @@ type Queries struct {
 	resolveWorkFailureStmt         *sql.Stmt
 	saveDeadLetterStmt             *sql.Stmt
 	saveOutboxMessageStmt          *sql.Stmt
-	workFailureAttemptsStmt        *sql.Stmt
 	workFailuresStmt               *sql.Stmt
 }
 
@@ -252,7 +243,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		resolveWorkFailureStmt:         q.resolveWorkFailureStmt,
 		saveDeadLetterStmt:             q.saveDeadLetterStmt,
 		saveOutboxMessageStmt:          q.saveOutboxMessageStmt,
-		workFailureAttemptsStmt:        q.workFailureAttemptsStmt,
 		workFailuresStmt:               q.workFailuresStmt,
 	}
 }

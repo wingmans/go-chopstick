@@ -82,7 +82,7 @@ SELECT COUNT(*)
 FROM outbox_messages
 WHERE published_at IS NULL;
 
--- name: RecordWorkFailure :exec
+-- name: RecordWorkFailure :one
 INSERT INTO work_failures (
     stage,
     accession_number,
@@ -101,13 +101,8 @@ ON CONFLICT(stage, accession_number) DO UPDATE SET
     END,
     last_failed_at = CURRENT_TIMESTAMP,
     last_error = excluded.last_error,
-    resolved_at = NULL;
-
--- name: WorkFailureAttempts :one
-SELECT attempt_count
-FROM work_failures
-WHERE stage = sqlc.arg(stage)
-  AND accession_number = sqlc.arg(accession_number);
+    resolved_at = NULL
+RETURNING attempt_count;
 
 -- name: ResolveWorkFailure :exec
 UPDATE work_failures

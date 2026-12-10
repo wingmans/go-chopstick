@@ -54,6 +54,14 @@ func TestWorkFailureLifecycle(t *testing.T) {
 	if len(failures) != 0 {
 		t.Fatalf("resolved failures still visible: %+v", failures)
 	}
+
+	attempts, err := store.RecordWorkFailure(t.Context(), "download",
+		"0000000001-26-000001", "sec.filing.discovered.10-K",
+		[]byte(`{"accession_number":"0000000001-26-000001"}`),
+		errors.New("failed again after resolution"))
+	if err != nil || attempts != 1 {
+		t.Fatalf("attempts after resolution = %d, %v; want 1, nil", attempts, err)
+	}
 }
 
 func TestRetryWorkFailuresPublishesUnresolvedItems(t *testing.T) {

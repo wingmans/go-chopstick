@@ -322,7 +322,7 @@ func (q *Queries) RecordOutboxPublishFailure(ctx context.Context, arg RecordOutb
 	return err
 }
 
-const recordWorkFailure = `-- name: RecordWorkFailure :exec
+const recordWorkFailure = `-- name: RecordWorkFailure :one
 INSERT INTO work_failures (
     stage,
     accession_number,
@@ -342,6 +342,7 @@ ON CONFLICT(stage, accession_number) DO UPDATE SET
     last_failed_at = CURRENT_TIMESTAMP,
     last_error = excluded.last_error,
     resolved_at = NULL
+RETURNING attempt_count
 `
 
 type RecordWorkFailureParams struct {
@@ -352,15 +353,17 @@ type RecordWorkFailureParams struct {
 	LastError       string
 }
 
-func (q *Queries) RecordWorkFailure(ctx context.Context, arg RecordWorkFailureParams) error {
-	_, err := q.exec(ctx, q.recordWorkFailureStmt, recordWorkFailure,
+func (q *Queries) RecordWorkFailure(ctx context.Context, arg RecordWorkFailureParams) (int64, error) {
+	row := q.queryRow(ctx, q.recordWorkFailureStmt, recordWorkFailure,
 		arg.Stage,
 		arg.AccessionNumber,
 		arg.Subject,
 		arg.Payload,
 		arg.LastError,
 	)
-	return err
+	var attempt_count int64
+	err := row.Scan(&attempt_count)
+	return attempt_count, err
 }
 
 const resolveWorkFailure = `-- name: ResolveWorkFailure :exec
@@ -419,25 +422,6 @@ type SaveOutboxMessageParams struct {
 
 func (q *Queries) SaveOutboxMessage(ctx context.Context, arg SaveOutboxMessageParams) (sql.Result, error) {
 	return q.exec(ctx, q.saveOutboxMessageStmt, saveOutboxMessage, arg.EventID, arg.Subject, arg.Payload)
-}
-
-const workFailureAttempts = `-- name: WorkFailureAttempts :one
-SELECT attempt_count
-FROM work_failures
-WHERE stage = ?1
-  AND accession_number = ?2
-`
-
-type WorkFailureAttemptsParams struct {
-	Stage           string
-	AccessionNumber string
-}
-
-func (q *Queries) WorkFailureAttempts(ctx context.Context, arg WorkFailureAttemptsParams) (int64, error) {
-	row := q.queryRow(ctx, q.workFailureAttemptsStmt, workFailureAttempts, arg.Stage, arg.AccessionNumber)
-	var attempt_count int64
-	err := row.Scan(&attempt_count)
-	return attempt_count, err
 }
 
 const workFailures = `-- name: WorkFailures :many

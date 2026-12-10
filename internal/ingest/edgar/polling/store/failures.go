@@ -23,7 +23,7 @@ type WorkFailure struct {
 func (s *Store) RecordWorkFailure(ctx context.Context, stage,
 	accession, subject string, payload []byte, workErr error,
 ) (int, error) {
-	if err := s.queries.RecordWorkFailure(
+	attempts, err := s.queries.RecordWorkFailure(
 		ctx,
 		dbgen.RecordWorkFailureParams{
 			Stage:           stage,
@@ -32,19 +32,9 @@ func (s *Store) RecordWorkFailure(ctx context.Context, stage,
 			Payload:         payload,
 			LastError:       workErr.Error(),
 		},
-	); err != nil {
-		return 0, fmt.Errorf("record %s failure: %w", stage, err)
-	}
-
-	attempts, err := s.queries.WorkFailureAttempts(
-		ctx,
-		dbgen.WorkFailureAttemptsParams{
-			Stage:           stage,
-			AccessionNumber: accession,
-		},
 	)
 	if err != nil {
-		return 0, fmt.Errorf("read %s failure attempts: %w", stage, err)
+		return 0, fmt.Errorf("record %s failure: %w", stage, err)
 	}
 
 	return int(attempts), nil
