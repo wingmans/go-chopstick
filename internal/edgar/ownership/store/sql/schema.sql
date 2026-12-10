@@ -16,6 +16,7 @@ CREATE TABLE filings (
     status TEXT NOT NULL,
     diagnostic TEXT NOT NULL,
     updated_at TEXT NOT NULL,
+    CONSTRAINT chk_filings_is_amendment CHECK (is_amendment IN (0, 1)),
     CONSTRAINT chk_filings_status CHECK (status IN ('processed', 'unsupported', 'failed'))
 ) STRICT;
 
@@ -51,7 +52,11 @@ CREATE TABLE filing_parties (
     PRIMARY KEY (accession, role, ordinal),
     FOREIGN KEY (accession) REFERENCES filings (accession)
         ON DELETE CASCADE,
-    FOREIGN KEY (party_id) REFERENCES parties (id)
+    FOREIGN KEY (party_id) REFERENCES parties (id),
+    CONSTRAINT chk_filing_parties_is_director CHECK (is_director IN (0, 1)),
+    CONSTRAINT chk_filing_parties_is_officer CHECK (is_officer IN (0, 1)),
+    CONSTRAINT chk_filing_parties_is_ten_percent_owner CHECK (is_ten_percent_owner IN (0, 1)),
+    CONSTRAINT chk_filing_parties_is_other CHECK (is_other IN (0, 1))
 ) STRICT;
 
 CREATE INDEX idx_filing_parties_party_id_role_accession
@@ -137,7 +142,9 @@ CREATE TABLE institutional_summaries (
     included_manager_count TEXT NOT NULL,
     has_confidential_omissions INTEGER NOT NULL,
     FOREIGN KEY (accession) REFERENCES filings (accession)
-        ON DELETE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT chk_institutional_summaries_has_confidential_omissions
+        CHECK (has_confidential_omissions IN (0, 1))
 ) STRICT;
 
 CREATE TABLE institutional_notices (
@@ -220,7 +227,8 @@ CREATE TABLE insider_holdings (
         ON DELETE CASCADE,
     FOREIGN KEY (issuer_party_id) REFERENCES parties (id),
     FOREIGN KEY (owner_party_id) REFERENCES parties (id),
-    FOREIGN KEY (security_id) REFERENCES securities (id)
+    FOREIGN KEY (security_id) REFERENCES securities (id),
+    CONSTRAINT chk_insider_holdings_is_derivative CHECK (is_derivative IN (0, 1))
 ) STRICT;
 
 CREATE INDEX idx_insider_holdings_issuer_party_id_owner_party_id_report_date_accession
@@ -258,7 +266,8 @@ CREATE TABLE insider_transactions (
         ON DELETE CASCADE,
     FOREIGN KEY (issuer_party_id) REFERENCES parties (id),
     FOREIGN KEY (owner_party_id) REFERENCES parties (id),
-    FOREIGN KEY (security_id) REFERENCES securities (id)
+    FOREIGN KEY (security_id) REFERENCES securities (id),
+    CONSTRAINT chk_insider_transactions_is_derivative CHECK (is_derivative IN (0, 1))
 ) STRICT;
 
 CREATE INDEX idx_insider_transactions_issuer_party_id_owner_party_id_transaction_date_accession

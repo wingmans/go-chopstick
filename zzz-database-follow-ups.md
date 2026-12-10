@@ -43,8 +43,9 @@ the writer.
 - Market now checks binary sync flags, nonnegative failure counts and
   volume, ordered repair dates, valid prices, and dividend and split fields.
   Apply the new schema by recreating `market.db` and replaying its inputs.
-- Ownership binary flags. Review the allowed and missing values of SEC source
-  fields such as `equity_swap_involved` before constraining them.
+- Ownership now checks the eight normalized boolean fields. It preserves
+  SEC source text such as `equity_swap_involved`. Apply the new schema by
+  recreating `ownership.db` and replaying its inputs.
 - Register listing and association intervals, and the allowed association
   statuses. Confirm the allowed analysis filing statuses before adding a
   corresponding check.
