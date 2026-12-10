@@ -1,0 +1,55 @@
+-- name: SaveDeadLetter :exec
+INSERT INTO dead_letters (feed_url, title, link, raw_entry, reason)
+VALUES (?, ?, ?, ?, ?);
+
+-- name: InsertDiscoveredAccession :execrows
+INSERT INTO processed_accessions (
+    accession_number,
+    cik,
+    company_name,
+    form_type,
+    filing_date,
+    filing_path,
+    filing_url,
+    source_feed
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(accession_number) DO NOTHING;
+
+-- name: PreferIndexPath :exec
+UPDATE processed_accessions
+SET cik = sqlc.arg(cik),
+    company_name = sqlc.arg(company_name),
+    form_type = sqlc.arg(form_type),
+    filing_date = sqlc.arg(filing_date),
+    filing_path = sqlc.arg(filing_path),
+    filing_url = sqlc.arg(filing_url)
+WHERE accession_number = sqlc.arg(accession_number)
+    AND source_feed = 'BATCH'
+    AND filing_path > sqlc.arg(filing_path);
+
+-- name: GetFiling :one
+SELECT * FROM processed_accessions WHERE accession_number = ?;
+
+-- name: ListFilings :many
+SELECT * FROM processed_accessions
+WHERE (
+    sqlc.arg(query_pattern) = ''
+    OR company_name LIKE sqlc.arg(query_pattern)
+    OR accession_number LIKE sqlc.arg(query_pattern)
+    OR cik LIKE sqlc.arg(query_pattern)
+)
+    AND (sqlc.arg(filter_cik) = '' OR cik = sqlc.arg(filter_cik))
+    AND (sqlc.arg(filter_form) = '' OR upper(form_type) = sqlc.arg(filter_form))
+    AND (sqlc.arg(topic_forms) = '[]'
+        OR upper(form_type) IN (SELECT value FROM json_each(sqlc.arg(topic_forms))))
+    AND (sqlc.arg(from_date) = '' OR filing_date >= sqlc.arg(from_date))
+    AND (sqlc.arg(to_date) = '' OR filing_date <= sqlc.arg(to_date))
+ORDER BY filing_date DESC, processed_at DESC, accession_number DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: PollingStats :one
+SELECT
+    (SELECT COUNT(*) FROM processed_accessions) AS accessions,
+    (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NULL) AS outbox_pending,
+    (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NOT NULL) AS outbox_published,
+    (SELECT COUNT(*) FROM work_failures WHERE resolved_at IS NULL) AS failures;

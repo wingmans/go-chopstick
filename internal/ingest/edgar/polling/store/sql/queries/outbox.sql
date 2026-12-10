@@ -1,0 +1,31 @@
+-- name: SaveOutboxMessage :execrows
+INSERT INTO outbox_messages (event_id, subject, payload)
+VALUES (?, ?, ?)
+ON CONFLICT(event_id) DO NOTHING;
+
+-- name: ClearOutbox :exec
+DELETE FROM outbox_messages;
+
+-- name: PendingOutboxMessages :many
+SELECT id, event_id, subject, payload
+FROM outbox_messages
+WHERE published_at IS NULL
+ORDER BY id;
+
+-- name: RecordOutboxPublishFailure :exec
+UPDATE outbox_messages
+SET attempt_count = attempt_count + 1,
+    last_error = sqlc.arg(last_error)
+WHERE id = sqlc.arg(id);
+
+-- name: MarkOutboxPublished :exec
+UPDATE outbox_messages
+SET published_at = CURRENT_TIMESTAMP,
+    attempt_count = attempt_count + 1,
+    last_error = ''
+WHERE id = ?;
+
+-- name: PendingOutboxCount :one
+SELECT COUNT(*)
+FROM outbox_messages
+WHERE published_at IS NULL;

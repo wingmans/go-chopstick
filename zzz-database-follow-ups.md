@@ -92,8 +92,9 @@ rebuild, stop web during file replacement and restart it at the
 
 ## SQL and repository conventions
 
-- Group `sqlc` queries by aggregate in multi-aggregate stores. Standardize
-  query verbs and use named parameters for complex statements.
+- Polling groups its queries into catalog, outbox, and failures. Review
+  query grouping in the other multi-aggregate stores, standardize query
+  verbs, and use named parameters for complex statements.
 - Market lease claims and polling discovery and outbox inserts use
   `:execrows` for affected-row counts. Decide how repair completion and
   outbox publication should handle a missing target.
