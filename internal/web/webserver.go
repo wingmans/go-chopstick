@@ -51,12 +51,6 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 		return errors.New("polling database path is required")
 	}
 
-	unlock, err := appdata.AcquireServiceLocks("chop-web")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = unlock() }()
-
 	application, err := site.Open(ctx, site.Config{
 		DataDir: appdata.Root(), ParsedDir: cfg.ParsedDirectory,
 		AnalysisDB: cfg.AnalysisDB, OwnershipDB: cfg.OwnershipDB, PollingDB: cfg.PollingDB,

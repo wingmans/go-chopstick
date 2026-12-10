@@ -101,9 +101,9 @@ For a finite backfill, load `processed_accessions` once into a Go
 Add newly encountered accessions to the map immediately, then send only new
 events through the existing store and outbox.
 
-Backfill holds the application lock, so the accession snapshot cannot become
-stale through a concurrent daemon writer. At the current approximately 1.36
-million known accessions, a map would probably require roughly 100 to 200 MB.
+This option assumes backfill is the only writer to the filing catalog. At
+the current approximately 1.36 million known accessions, a map would probably
+require roughly 100 to 200 MB.
 
 This is the simplest non-SQL comparison and should make an unchanged backfill
 take seconds or tens of seconds rather than minutes. A sorted string slice with

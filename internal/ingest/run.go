@@ -30,11 +30,11 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 
-	unlock, err := appdata.AcquireServiceLocks("chop-ingest")
+	lock, err := appdata.AcquireLock(appdata.Path("chop-ingest.lock"))
 	if err != nil {
-		return err
+		return fmt.Errorf("start chop-ingest: %w", err)
 	}
-	defer func() { _ = unlock() }()
+	defer func() { _ = lock.Close() }()
 
 	if err := checkDependencies(ctx, cfg); err != nil {
 		return err

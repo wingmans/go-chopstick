@@ -7,7 +7,7 @@ import (
 )
 
 func TestAcquireLockRejectsSecondOwner(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "chopd.lock")
+	path := filepath.Join(t.TempDir(), "writer.lock")
 
 	first, err := AcquireLock(path)
 	if err != nil {
@@ -28,30 +28,4 @@ func TestAcquireLockRejectsSecondOwner(t *testing.T) {
 		t.Fatalf("AcquireLock after release returned %v", err)
 	}
 	defer func() { _ = second.Close() }()
-}
-
-func TestServiceLocksShareMaintenanceGuard(t *testing.T) {
-	t.Setenv(EnvName, t.TempDir())
-
-	ingest, err := AcquireServiceLocks("chop-ingest")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() { _ = ingest() })
-
-	process, err := AcquireServiceLocks("chop-process")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() { _ = process() })
-
-	if _, err := AcquireServiceLocks("chop-ingest"); !errors.Is(err, ErrLocked) {
-		t.Fatalf("duplicate service lock: %v", err)
-	}
-
-	if _, err := AcquireLock(Path(MaintenanceLock)); !errors.Is(err, ErrLocked) {
-		t.Fatalf("exclusive maintenance during live service: %v", err)
-	}
 }

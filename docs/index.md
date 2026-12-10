@@ -93,8 +93,9 @@ go run ./cmd/chop failures retry --stage download
 go run ./cmd/chop failures retry --stage ownership
 ```
 
-Historical backfill and rebuild acquire exclusive access to the data root.
-Stop the live services before running either command:
+Backfill and rebuild drain the pipeline queues directly. Stop `chop-ingest`
+and `chop-process` before either command. `chop-web` can keep serving
+committed data during backfill.
 
 ```bash
 go run ./cmd/chop backfill
@@ -108,8 +109,9 @@ download queue once, then processes the financial and ownership queues.
 Rebuild preserves the polling catalog, downloaded filings, quarterly indexes,
 index ZIP files, constituent sets, ownership data, and market data. It clears
 the EDGAR work queue and failure records, removes filing-analysis state, and
-replays discovery for the configured historical scope. Keep NATS running and
-stop the live services for the rebuild.
+replays discovery for the configured historical scope. Keep NATS running.
+Stop `chop-web` before rebuild replaces `analysis.db`. Start it again when
+rebuild logs `starting backfill`.
 
 Atom and quarterly-index ingestion are application operations. The continuous
 Atom poller belongs to `chop-ingest`. Submit a quarterly-index import to
@@ -253,10 +255,10 @@ NATS remains separate and carries pipeline events. It is not the CLI command
 transport.
 
 `doctor` performs direct dependency checks so it remains useful when NATS or
-`chop-ingest` is unavailable. Backfill and rebuild remain offline operations and
-require the application lock instead of contacting ingest. Index import uses
-the local command transport and ingest-owned storage paths. Index status uses
-the same transport and does not inspect daemon storage from the CLI process.
+`chop-ingest` is unavailable. Backfill and rebuild use the databases and
+JetStream directly. Index import uses the local command transport and
+ingest-owned storage paths. Index status uses the same transport and does
+not inspect daemon storage from the CLI process.
 
 JetStream retains selection decisions and acquisition outcomes for
 processing. Processing reads raw filings from disk and builds the SQLite

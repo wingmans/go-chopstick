@@ -28,11 +28,11 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return errors.New("maximum attempts must be positive")
 	}
 
-	unlock, err := appdata.AcquireServiceLocks("chop-process")
+	lock, err := appdata.AcquireLock(appdata.Path("chop-process.lock"))
 	if err != nil {
-		return err
+		return fmt.Errorf("start chop-process: %w", err)
 	}
-	defer func() { _ = unlock() }()
+	defer func() { _ = lock.Close() }()
 
 	for _, store := range []struct {
 		label, path, flags string

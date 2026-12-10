@@ -28,12 +28,6 @@ func Setup(ctx context.Context, config appconfig.Config) error {
 		return ConfigurationError(err)
 	}
 
-	lock, err := appdata.AcquireLock(appdata.Path(appdata.MaintenanceLock))
-	if err != nil {
-		return fmt.Errorf("setup requires the live services and backfill to be stopped: %w", err)
-	}
-	defer func() { _ = lock.Close() }()
-
 	if err := initializeInfrastructure(ctx, config); err != nil {
 		if errors.Is(err, events.ErrIncompatibleResources) {
 			report := infrastructureError(config, []string{err.Error()}, false, err)

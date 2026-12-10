@@ -90,8 +90,8 @@ databases only.
 - `chop-process` requires polling, analysis, and ownership.
 - `chop-web` requires polling, analysis, ownership, market, forex, and Register.
 
-EDGAR setup, backfill, and rebuild take the maintenance lock exclusively.
-Live services share that lock and hold a separate exclusive lock per role.
+The ingest and process daemons each hold a lock for their own role.
+`chop-web` can read committed data while backfill writes to the databases.
 
 Keep schema definitions and static queries together in each store's `sql/`
 directory. The root `sqlc.yaml` generates the corresponding `dbgen/` code.

@@ -52,6 +52,14 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 	ctx := t.Context()
 	logger := slog.New(slog.DiscardHandler)
 
+	// Exercise setup and web startup while the former global lock is held.
+	legacyLock, err := appdata.AcquireLock(appdata.Path("chopd.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = legacyLock.Close() })
+
 	err = ingest.Run(ctx, config, logger)
 	if err == nil || strings.Contains(err.Error(), "doctor repair") ||
 		!strings.Contains(err.Error(), config.PollingDB) ||

@@ -25,12 +25,6 @@ func Backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger)
 		return err
 	}
 
-	lock, err := appdata.AcquireLock(appdata.Path(appdata.MaintenanceLock))
-	if err != nil {
-		return fmt.Errorf("backfill requires the live services to be stopped: %w", err)
-	}
-	defer func() { _ = lock.Close() }()
-
 	return backfill(ctx, config, logger, false)
 }
 
@@ -157,12 +151,6 @@ func Rebuild(ctx context.Context, config appconfig.Config, logger *slog.Logger) 
 	if config.SetName == "" || len(config.CIKs) == 0 {
 		return errors.New("a constituent set is required")
 	}
-
-	lock, err := appdata.AcquireLock(appdata.Path(appdata.MaintenanceLock))
-	if err != nil {
-		return fmt.Errorf("rebuild requires the live services to be stopped: %w", err)
-	}
-	defer func() { _ = lock.Close() }()
 
 	if err := resetDerivedState(); err != nil {
 		return err

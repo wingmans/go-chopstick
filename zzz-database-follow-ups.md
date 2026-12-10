@@ -58,16 +58,10 @@ each SQL check with valid, invalid, and nullable values as applicable.
 
 ## Read-only web access during input jobs
 
-Once the required schemas are initialized, `chop-web` should be able to start
-and serve committed data while an input job is running. It opens the SQLite
-databases read-only. The shared `chopd.lock` currently ties web availability to
-the full duration of an exclusive EDGAR backfill or rebuild, including the
-phase that only imports data into the provisioned databases.
-
-Review the lock scope around routine ingestion and the replacement of
-databases or parsed artifacts. Coordinate readers during replacement so web
-opens the current database files afterward. Verify that web can start and
-serve existing data during the subsequent import.
+The shared maintenance lock was removed. `chop-web` opens SQLite read-only
+and can serve committed data during backfill. For a destructive EDGAR
+rebuild, stop web during file replacement and restart it at the
+`starting backfill` log line so it opens the new `analysis.db`.
 
 ## Schema lifecycle and connection checks
 
