@@ -189,6 +189,8 @@ func TestCSVBatchStoreRecoversContiguousPrefix(t *testing.T) {
 		Date:          incremental.Through,
 		Open:          new(12.0),
 		High:          new(15.0),
+		Low:           new(11.0),
+		Volume:        new(int64(100)),
 		Close:         13,
 		AdjustedClose: 11,
 	}}, nil); err != nil {
@@ -221,8 +223,8 @@ func TestCSVBatchStoreRecoversContiguousPrefix(t *testing.T) {
 		t.Fatalf("recovery = %+v", recovery)
 	}
 
-	if got := recovery.Prices[1]; got.Close != 14 || got.High == nil || *got.High != 15 {
-		t.Fatalf("recovered repair = %+v, want corrected close with retained high", got)
+	if got := recovery.Prices[1]; got.Close != 14 || got.High != nil || got.Low != nil || got.Volume != nil {
+		t.Fatalf("recovered repair = %+v, want the replacement observation", got)
 	}
 
 	replayed, err := store.readRetainedRows(t.Context(), repair)
@@ -230,8 +232,8 @@ func TestCSVBatchStoreRecoversContiguousPrefix(t *testing.T) {
 		t.Fatalf("reprocess date window = %+v, %v", replayed, err)
 	}
 
-	if got := replayed.Prices[0]; got.Close != 14 || got.High == nil || *got.High != 15 {
-		t.Fatalf("reprocessed repair = %+v, want corrected close with retained high", got)
+	if got := replayed.Prices[0]; got.Close != 14 || got.High != nil || got.Low != nil || got.Volume != nil {
+		t.Fatalf("reprocessed repair = %+v, want the replacement observation", got)
 	}
 
 	recovery, err = store.Recover(t.Context(), incremental)

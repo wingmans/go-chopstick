@@ -50,10 +50,8 @@ func chartMarketFixture(t *testing.T) string {
 		       ('yahoo', 'MSFT', '2025-03-28', 'USD', 190, 95, ''),
 		       ('yahoo', 'MSFT', '2025-03-31', 'USD', 220, 120, ''),
 		       ('other', 'AAPL', '2099-01-01', 'USD', 999, 999, '');
-		UPDATE prices SET open = 108
+		UPDATE prices SET open = 108, high = 112, low = 107, volume = 1000000
 		WHERE provider = 'yahoo' AND symbol = 'AAPL' AND observation_date = '2025-03-31';
-		INSERT INTO bar_details (provider, symbol, observation_date, high, low, volume)
-		VALUES ('yahoo', 'AAPL', '2025-03-31', 112, 107, 1000000);
 		INSERT INTO corporate_actions (provider, symbol, source_id, action_date, action_type, amount, updated_at)
 		VALUES ('yahoo', 'AAPL', 'dividend:1', '2025-03-26', 'dividend', 0.25, '');
 	`)

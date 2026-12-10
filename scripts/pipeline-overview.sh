@@ -120,7 +120,7 @@ market_overview() {
   fi
 
   if ! has_column "${market_db}" "sync_states" "covered_from"; then
-    echo "  Restart a Yahoo command to migrate market coverage tracking"
+    echo "  Recreate the market database from the current schema and replay cached data"
     return
   fi
 

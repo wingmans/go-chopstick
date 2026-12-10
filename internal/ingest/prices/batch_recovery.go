@@ -98,12 +98,7 @@ func (store *csvBatchStore) mergeBatchRows(ctx context.Context, selected []store
 		}
 
 		for _, price := range prices {
-			date := price.Date.Format(dateLayout)
-			prior := priceByDate[date]
-			price.High = cmp.Or(price.High, prior.High)
-			price.Low = cmp.Or(price.Low, prior.Low)
-			price.Volume = cmp.Or(price.Volume, prior.Volume)
-			priceByDate[date] = price
+			priceByDate[price.Date.Format(dateLayout)] = price
 		}
 
 		for _, action := range actions {

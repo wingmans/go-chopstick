@@ -13,6 +13,10 @@ Run live imports or rebuilds, and create backups, only when requested. Keep
 verification artifacts in task-owned system temporary directories and remove
 them when verification finishes.
 
+SQLite databases are disposable. Keep persistent DDL in each store's current
+schema. Apply schema changes by recreating the database and replaying inputs.
+Use only the current database schema at runtime.
+
 ## Database names
 
 Use short, plural nouns for tables and lowercase snake_case for SQL names.

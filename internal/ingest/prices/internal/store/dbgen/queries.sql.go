@@ -365,17 +365,13 @@ func (q *Queries) ListChartActions(ctx context.Context, arg ListChartActionsPara
 }
 
 const listDailyBars = `-- name: ListDailyBars :many
-SELECT p.observation_date, p.currency, p.open, p.close, p.adjusted_close,
-       d.high, d.low, d.volume
-FROM prices p
-LEFT JOIN bar_details d
-  ON d.provider = p.provider AND d.symbol = p.symbol
-  AND d.observation_date = p.observation_date
-WHERE p.provider = ?1
-  AND p.symbol = ?2
-  AND p.observation_date >= ?3
-  AND p.observation_date <= ?4
-ORDER BY p.observation_date DESC
+SELECT observation_date, currency, open, close, adjusted_close, high, low, volume
+FROM prices
+WHERE provider = ?1
+  AND symbol = ?2
+  AND observation_date >= ?3
+  AND observation_date <= ?4
+ORDER BY observation_date DESC
 LIMIT ?5
 `
 
@@ -422,68 +418,6 @@ func (q *Queries) ListDailyBars(ctx context.Context, arg ListDailyBarsParams) ([
 			&i.High,
 			&i.Low,
 			&i.Volume,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listDailyPrices = `-- name: ListDailyPrices :many
-SELECT observation_date, currency, open, close, adjusted_close
-FROM prices
-WHERE provider = ?1
-  AND symbol = ?2
-  AND observation_date >= ?3
-  AND observation_date <= ?4
-ORDER BY observation_date DESC
-LIMIT ?5
-`
-
-type ListDailyPricesParams struct {
-	Provider    string
-	Symbol      string
-	FromDate    string
-	ThroughDate string
-	RowLimit    int64
-}
-
-type ListDailyPricesRow struct {
-	ObservationDate string
-	Currency        string
-	Open            sql.NullFloat64
-	Close           float64
-	AdjustedClose   float64
-}
-
-func (q *Queries) ListDailyPrices(ctx context.Context, arg ListDailyPricesParams) ([]ListDailyPricesRow, error) {
-	rows, err := q.query(ctx, q.listDailyPricesStmt, listDailyPrices,
-		arg.Provider,
-		arg.Symbol,
-		arg.FromDate,
-		arg.ThroughDate,
-		arg.RowLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListDailyPricesRow{}
-	for rows.Next() {
-		var i ListDailyPricesRow
-		if err := rows.Scan(
-			&i.ObservationDate,
-			&i.Currency,
-			&i.Open,
-			&i.Close,
-			&i.AdjustedClose,
 		); err != nil {
 			return nil, err
 		}
@@ -829,40 +763,6 @@ func (q *Queries) UpsertAction(ctx context.Context, arg UpsertActionParams) erro
 	return err
 }
 
-const upsertBarDetails = `-- name: UpsertBarDetails :exec
-INSERT INTO bar_details (
-    provider, symbol, observation_date, high, low, volume
-) VALUES (
-    ?1, ?2, ?3,
-    ?4, ?5, ?6
-)
-ON CONFLICT(provider, symbol, observation_date) DO UPDATE SET
-    high = COALESCE(excluded.high, bar_details.high),
-    low = COALESCE(excluded.low, bar_details.low),
-    volume = COALESCE(excluded.volume, bar_details.volume)
-`
-
-type UpsertBarDetailsParams struct {
-	Provider        string
-	Symbol          string
-	ObservationDate string
-	High            sql.NullFloat64
-	Low             sql.NullFloat64
-	Volume          sql.NullInt64
-}
-
-func (q *Queries) UpsertBarDetails(ctx context.Context, arg UpsertBarDetailsParams) error {
-	_, err := q.exec(ctx, q.upsertBarDetailsStmt, upsertBarDetails,
-		arg.Provider,
-		arg.Symbol,
-		arg.ObservationDate,
-		arg.High,
-		arg.Low,
-		arg.Volume,
-	)
-	return err
-}
-
 const upsertPrice = `-- name: UpsertPrice :exec
 INSERT INTO prices (
     provider,
@@ -870,8 +770,11 @@ INSERT INTO prices (
     observation_date,
     currency,
     open,
+    high,
+    low,
     close,
     adjusted_close,
+    volume,
     updated_at
 ) VALUES (
     ?1,
@@ -881,13 +784,19 @@ INSERT INTO prices (
     ?4,
     ?5,
     ?6,
-    ?7
+    ?7,
+    ?8,
+    ?9,
+    ?10
 )
 ON CONFLICT(provider, symbol, observation_date) DO UPDATE SET
     currency = excluded.currency,
     open = excluded.open,
+    high = excluded.high,
+    low = excluded.low,
     close = excluded.close,
     adjusted_close = excluded.adjusted_close,
+    volume = excluded.volume,
     updated_at = excluded.updated_at
 `
 
@@ -896,8 +805,11 @@ type UpsertPriceParams struct {
 	Symbol          string
 	ObservationDate string
 	Open            sql.NullFloat64
+	High            sql.NullFloat64
+	Low             sql.NullFloat64
 	Close           float64
 	AdjustedClose   float64
+	Volume          sql.NullInt64
 	UpdatedAt       string
 }
 
@@ -907,8 +819,11 @@ func (q *Queries) UpsertPrice(ctx context.Context, arg UpsertPriceParams) error 
 		arg.Symbol,
 		arg.ObservationDate,
 		arg.Open,
+		arg.High,
+		arg.Low,
 		arg.Close,
 		arg.AdjustedClose,
+		arg.Volume,
 		arg.UpdatedAt,
 	)
 	return err

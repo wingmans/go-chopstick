@@ -101,7 +101,7 @@ func Initialize(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 
-	return prepareWritable(ctx, db)
+	return prepare(ctx, db)
 }
 
 // OpenExisting opens a provisioned market database.
@@ -111,32 +111,7 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 
-	return prepareWritable(ctx, db)
-}
-
-func prepareWritable(ctx context.Context, db *sql.DB) (*Store, error) {
-	store, err := prepare(ctx, db)
-	if err != nil {
-		return nil, err
-	}
-
-	var trigger bool
-	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
-		SELECT 1 FROM sqlite_schema WHERE type = 'trigger'
-		AND name = 'invalidate_bar_details' AND tbl_name = 'prices'
-	)`).Scan(&trigger); err != nil {
-		_ = store.Close()
-
-		return nil, fmt.Errorf("read market bar trigger: %w", err)
-	}
-
-	if !trigger {
-		_ = store.Close()
-
-		return nil, errors.New("market database is missing the invalidate_bar_details trigger")
-	}
-
-	return store, nil
+	return prepare(ctx, db)
 }
 
 // OpenReadOnly opens a provisioned market database for inspection.
@@ -360,27 +335,15 @@ func saveBatchRows(ctx context.Context, queries *dbgen.Queries, item WorkItem,
 }
 
 func savePrice(ctx context.Context, queries *dbgen.Queries, item WorkItem, price Price, now time.Time) error {
-	date := formatDate(price.Date)
-	if err := queries.UpsertPrice(ctx, dbgen.UpsertPriceParams{
-		Provider: item.Provider, Symbol: item.Security.Symbol, ObservationDate: date,
-		Open: nullablePrice(price.Open), Close: price.Close, AdjustedClose: price.AdjustedClose,
-		UpdatedAt: formatTime(now),
-	}); err != nil {
-		return err
-	}
-
-	if price.High == nil && price.Low == nil && price.Volume == nil {
-		return nil
-	}
-
 	var volume sql.NullInt64
 	if price.Volume != nil {
 		volume = sql.NullInt64{Int64: *price.Volume, Valid: true}
 	}
 
-	return queries.UpsertBarDetails(ctx, dbgen.UpsertBarDetailsParams{
-		Provider: item.Provider, Symbol: item.Security.Symbol, ObservationDate: date,
-		High: nullablePrice(price.High), Low: nullablePrice(price.Low), Volume: volume,
+	return queries.UpsertPrice(ctx, dbgen.UpsertPriceParams{
+		Provider: item.Provider, Symbol: item.Security.Symbol, ObservationDate: formatDate(price.Date),
+		Open: nullablePrice(price.Open), High: nullablePrice(price.High), Low: nullablePrice(price.Low),
+		Close: price.Close, AdjustedClose: price.AdjustedClose, Volume: volume, UpdatedAt: formatTime(now),
 	})
 }
 

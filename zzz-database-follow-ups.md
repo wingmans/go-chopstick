@@ -31,10 +31,9 @@ v1 files can continue in use, so adoption does not require rewriting the
 millions of rows in market history. Upgrade readers and writers together
 to use the new format.
 
-Physical conversion of historical rows remains optional. Use `NULL` for
-missing timestamps in nullable columns. The existing empty-string encoding
-in ownership coverage and Register attempts still needs a separate schema
-change to allow `NULL` in those columns.
+Use `NULL` for missing timestamps in nullable columns. Ownership coverage
+and Register attempts still use empty strings. Making those columns nullable
+requires changing the schema and recreating the affected databases.
 
 ## Durable value constraints
 
@@ -68,11 +67,12 @@ serve existing data during the subsequent import.
 
 ## Schema lifecycle and connection checks
 
-- Market opens check the required base tables even on the legacy read path.
-  All six databases still use `user_version = 1`. The Register inspection
-  path still relies on that version alone.
-- Market setup installs the bar table and invalidation trigger atomically.
-  Market writers require both objects before accepting writes.
+- All six databases use `user_version = 1`. Schema changes use fresh
+  databases and replay. Ownership's import session creates a temporary
+  table on its reserved connection.
+- Market stores the complete daily observation in `prices`. Later replay
+  rows replace earlier observations for the same provider, symbol, and date.
+  The Register inspection path still relies on the version alone.
 - Setup verifies that SQLite enabled WAL. Verification on ordinary opens
   remains open. Writable connections enable foreign keys, and all connections
   use a busy timeout.
@@ -102,8 +102,7 @@ serve existing data during the subsequent import.
   existing transaction and connection boundaries. Keep a documented
   exception where generated queries would add avoidable import cost.
 - Apply a consistent prepared-query policy across Register and long-lived
-  stores. Keep an explicit compatibility path where an older market schema
-  requires a limited query set.
+  stores.
 - Align entity lookup errors and use repository-owned result types. Polling
   now owns its filing type. Register's source status still exposes a
   generated type.

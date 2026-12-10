@@ -21,17 +21,13 @@ ORDER BY symbol
 LIMIT 20;
 
 -- name: ListDailyBars :many
-SELECT p.observation_date, p.currency, p.open, p.close, p.adjusted_close,
-       d.high, d.low, d.volume
-FROM prices p
-LEFT JOIN bar_details d
-  ON d.provider = p.provider AND d.symbol = p.symbol
-  AND d.observation_date = p.observation_date
-WHERE p.provider = sqlc.arg(provider)
-  AND p.symbol = sqlc.arg(symbol)
-  AND p.observation_date >= sqlc.arg(from_date)
-  AND p.observation_date <= sqlc.arg(through_date)
-ORDER BY p.observation_date DESC
+SELECT observation_date, currency, open, close, adjusted_close, high, low, volume
+FROM prices
+WHERE provider = sqlc.arg(provider)
+  AND symbol = sqlc.arg(symbol)
+  AND observation_date >= sqlc.arg(from_date)
+  AND observation_date <= sqlc.arg(through_date)
+ORDER BY observation_date DESC
 LIMIT sqlc.arg(row_limit);
 
 -- name: ListChartActions :many
@@ -68,8 +64,11 @@ INSERT INTO prices (
     observation_date,
     currency,
     open,
+    high,
+    low,
     close,
     adjusted_close,
+    volume,
     updated_at
 ) VALUES (
     sqlc.arg(provider),
@@ -77,28 +76,22 @@ INSERT INTO prices (
     sqlc.arg(observation_date),
     'USD',
     sqlc.narg(open),
+    sqlc.narg(high),
+    sqlc.narg(low),
     sqlc.arg(close),
     sqlc.arg(adjusted_close),
+    sqlc.narg(volume),
     sqlc.arg(updated_at)
 )
 ON CONFLICT(provider, symbol, observation_date) DO UPDATE SET
     currency = excluded.currency,
     open = excluded.open,
+    high = excluded.high,
+    low = excluded.low,
     close = excluded.close,
     adjusted_close = excluded.adjusted_close,
+    volume = excluded.volume,
     updated_at = excluded.updated_at;
-
--- name: UpsertBarDetails :exec
-INSERT INTO bar_details (
-    provider, symbol, observation_date, high, low, volume
-) VALUES (
-    sqlc.arg(provider), sqlc.arg(symbol), sqlc.arg(observation_date),
-    sqlc.narg(high), sqlc.narg(low), sqlc.narg(volume)
-)
-ON CONFLICT(provider, symbol, observation_date) DO UPDATE SET
-    high = COALESCE(excluded.high, bar_details.high),
-    low = COALESCE(excluded.low, bar_details.low),
-    volume = COALESCE(excluded.volume, bar_details.volume);
 
 -- name: DeleteActions :exec
 DELETE FROM corporate_actions

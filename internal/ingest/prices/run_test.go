@@ -96,22 +96,22 @@ func TestReprocessAndSyncUseRetainedPricesWithoutGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	batches, err := newCSVBatchStore(cfg.BatchDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	item := pricestore.WorkItem{
 		Provider: providerYahoo, Security: pricestore.Security{Symbol: "MSFT"},
 		Kind: pricestore.WorkBootstrap, From: from, Through: through,
 	}
-	prices := []pricestore.Price{
-		{Date: from, Close: 10, AdjustedClose: 10},
-		{Date: through, Close: 11, AdjustedClose: 11},
+
+	directory := filepath.Join(cfg.BatchDir, item.Security.Symbol)
+	if err := os.MkdirAll(directory, 0o750); err != nil {
+		t.Fatal(err)
 	}
 
-	actions := []pricestore.CorporateAction{{SourceID: "dividend:1", Type: "dividend", Date: through, Amount: 1}}
-	if _, err := batches.Write(t.Context(), item, prices, actions); err != nil {
+	const batch = `record_type,symbol,date,currency,open,close,adjusted_close,action_type,amount,numerator,denominator,source_id
+price,MSFT,2026-10-22,USD,,10,10,,,,,
+price,MSFT,2026-10-23,USD,,11,11,,,,,
+action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
+`
+	if err := os.WriteFile(filepath.Join(directory, batchFilename(item)), []byte(batch), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -141,7 +141,8 @@ func TestReprocessAndSyncUseRetainedPricesWithoutGateway(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	rows, err := db.DailyPrices(t.Context(), providerYahoo, "MSFT", "", "", 0)
-	if err != nil || len(rows) != 1 || rows[0].Date != "2026-10-23" {
+	if err != nil || len(rows) != 1 || rows[0].Date != "2026-10-23" ||
+		rows[0].High != nil || rows[0].Low != nil || rows[0].Volume != nil {
 		t.Fatalf("reprocessed rows = %+v, %v", rows, err)
 	}
 

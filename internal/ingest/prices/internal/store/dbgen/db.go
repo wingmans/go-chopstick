@@ -54,9 +54,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listDailyBarsStmt, err = db.PrepareContext(ctx, listDailyBars); err != nil {
 		return nil, fmt.Errorf("error preparing query ListDailyBars: %w", err)
 	}
-	if q.listDailyPricesStmt, err = db.PrepareContext(ctx, listDailyPrices); err != nil {
-		return nil, fmt.Errorf("error preparing query ListDailyPrices: %w", err)
-	}
 	if q.loadSyncStateStmt, err = db.PrepareContext(ctx, loadSyncState); err != nil {
 		return nil, fmt.Errorf("error preparing query LoadSyncState: %w", err)
 	}
@@ -80,9 +77,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.upsertActionStmt, err = db.PrepareContext(ctx, upsertAction); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertAction: %w", err)
-	}
-	if q.upsertBarDetailsStmt, err = db.PrepareContext(ctx, upsertBarDetails); err != nil {
-		return nil, fmt.Errorf("error preparing query UpsertBarDetails: %w", err)
 	}
 	if q.upsertPriceStmt, err = db.PrepareContext(ctx, upsertPrice); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertPrice: %w", err)
@@ -142,11 +136,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listDailyBarsStmt: %w", cerr)
 		}
 	}
-	if q.listDailyPricesStmt != nil {
-		if cerr := q.listDailyPricesStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listDailyPricesStmt: %w", cerr)
-		}
-	}
 	if q.loadSyncStateStmt != nil {
 		if cerr := q.loadSyncStateStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing loadSyncStateStmt: %w", cerr)
@@ -185,11 +174,6 @@ func (q *Queries) Close() error {
 	if q.upsertActionStmt != nil {
 		if cerr := q.upsertActionStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing upsertActionStmt: %w", cerr)
-		}
-	}
-	if q.upsertBarDetailsStmt != nil {
-		if cerr := q.upsertBarDetailsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing upsertBarDetailsStmt: %w", cerr)
 		}
 	}
 	if q.upsertPriceStmt != nil {
@@ -246,7 +230,6 @@ type Queries struct {
 	inspectPriceDatesStmt      *sql.Stmt
 	listChartActionsStmt       *sql.Stmt
 	listDailyBarsStmt          *sql.Stmt
-	listDailyPricesStmt        *sql.Stmt
 	loadSyncStateStmt          *sql.Stmt
 	marketActionStmt           *sql.Stmt
 	pendingRepairStmt          *sql.Stmt
@@ -255,7 +238,6 @@ type Queries struct {
 	registerSecurityStmt       *sql.Stmt
 	searchSecuritiesStmt       *sql.Stmt
 	upsertActionStmt           *sql.Stmt
-	upsertBarDetailsStmt       *sql.Stmt
 	upsertPriceStmt            *sql.Stmt
 }
 
@@ -273,7 +255,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		inspectPriceDatesStmt:      q.inspectPriceDatesStmt,
 		listChartActionsStmt:       q.listChartActionsStmt,
 		listDailyBarsStmt:          q.listDailyBarsStmt,
-		listDailyPricesStmt:        q.listDailyPricesStmt,
 		loadSyncStateStmt:          q.loadSyncStateStmt,
 		marketActionStmt:           q.marketActionStmt,
 		pendingRepairStmt:          q.pendingRepairStmt,
@@ -282,7 +263,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		registerSecurityStmt:       q.registerSecurityStmt,
 		searchSecuritiesStmt:       q.searchSecuritiesStmt,
 		upsertActionStmt:           q.upsertActionStmt,
-		upsertBarDetailsStmt:       q.upsertBarDetailsStmt,
 		upsertPriceStmt:            q.upsertPriceStmt,
 	}
 }
