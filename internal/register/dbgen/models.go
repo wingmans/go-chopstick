@@ -16,7 +16,7 @@ type Code struct {
 type Import struct {
 	Source     string
 	ObservedOn string
-	SourceUrl  string
+	SourceURL  string
 	SyncedAt   sql.NullString
 	ImportedAt sql.NullString
 	LastError  sql.NullString

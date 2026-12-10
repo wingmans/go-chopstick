@@ -20,6 +20,8 @@ import (
 	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
 )
 
+const timestampLayout = "2006-01-02 15:04:05.999999999-07:00"
+
 // Store is the SQLite-backed read model for normalized filing data.
 type Store struct {
 	db      *sql.DB
@@ -110,10 +112,10 @@ func (s *Store) SaveFilingView(ctx context.Context, view filingview.View) error 
 		ReportDate:    metadata.ReportDate,
 		Company:       metadata.Company,
 		Status:        view.Counts.Status,
-		Facts:         int64(view.Counts.Facts),
+		FactCount:     int64(view.Counts.Facts),
 		SchemaVersion: int64(view.SchemaVersion),
 		Payload:       payload,
-		UpdatedAt:     time.Now().UTC(),
+		UpdatedAt:     time.Now().UTC().Format(timestampLayout),
 	}); err != nil {
 		return fmt.Errorf("save filing view: %w", err)
 	}
@@ -176,7 +178,7 @@ func (s *Store) SaveDividendView(ctx context.Context, view dividendview.View) er
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	now := time.Now().UTC()
+	now := time.Now().UTC().Format(timestampLayout)
 	queries := s.queries.WithTx(tx)
 
 	if err := queries.UpsertDividendView(
@@ -206,7 +208,7 @@ func (s *Store) SaveDividendView(ctx context.Context, view dividendview.View) er
 			ctx,
 			dbgen.InsertDividendEventParams{
 				CIK:             view.CIK,
-				EventID:         event.ID,
+				ID:              event.ID,
 				DeclarationDate: nullString(event.DeclarationDate),
 				ExDividendDate:  nullString(event.ExDate),
 				RecordDate:      nullString(event.RecordDate),
@@ -236,19 +238,19 @@ func (s *Store) SaveDividendView(ctx context.Context, view dividendview.View) er
 		if err := queries.InsertDividendObservation(
 			ctx,
 			dbgen.InsertDividendObservationParams{
-				ObservationID: observationID(observation),
-				CIK:           view.CIK,
-				Kind:          observation.Kind,
-				Period:        observation.Period,
-				ContextID:     nullString(observation.ContextID),
-				ContextStart:  nullString(observation.ContextStart),
-				ContextEnd:    nullString(observation.ContextEnd),
-				Accession:     observation.Accession,
-				Value:         observation.Value,
-				Unit:          nullString(observation.Unit),
-				FormType:      observation.FormType,
-				FilingDate:    observation.FilingDate,
-				Payload:       observationPayload,
+				ID:           observationID(observation),
+				CIK:          view.CIK,
+				Kind:         observation.Kind,
+				Period:       observation.Period,
+				ContextID:    nullString(observation.ContextID),
+				ContextStart: nullString(observation.ContextStart),
+				ContextEnd:   nullString(observation.ContextEnd),
+				Accession:    observation.Accession,
+				Value:        observation.Value,
+				Unit:         nullString(observation.Unit),
+				FormType:     observation.FormType,
+				FilingDate:   observation.FilingDate,
+				Payload:      observationPayload,
 			},
 		); err != nil {
 			return fmt.Errorf("save dividend observation: %w", err)

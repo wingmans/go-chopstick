@@ -148,7 +148,7 @@ func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client
 		retainedToday = retainedToday || date == today
 
 		if !completed[date] {
-			snapshot := dbgen.RecordImportParams{Source: source, ObservedOn: date, SourceUrl: sourceURL}
+			snapshot := dbgen.RecordImportParams{Source: source, ObservedOn: date, SourceURL: sourceURL}
 			if err := importSEC(ctx, queries, filepath.Join(cache, entry.Name()), snapshot, output); err != nil {
 				return err
 			}
@@ -174,7 +174,7 @@ func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client
 
 	path := filepath.Join(cache, source+"-"+today+extension)
 
-	snapshot := dbgen.RecordImportParams{Source: source, ObservedOn: today, SourceUrl: sourceURL}
+	snapshot := dbgen.RecordImportParams{Source: source, ObservedOn: today, SourceURL: sourceURL}
 	if source == submissionsSource {
 		bulkClient := *client
 		bulkClient.Timeout = 30 * time.Minute

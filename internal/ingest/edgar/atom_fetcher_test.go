@@ -237,7 +237,7 @@ func TestPollingIngestionGoldenFeedPopulatesDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM polling_dead_letters`).Scan(&deadLetters); err != nil {
+	if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM dead_letters`).Scan(&deadLetters); err != nil {
 		t.Fatal(err)
 	}
 
@@ -285,7 +285,7 @@ func TestPollingIngestionGoldenFeedRecordsDeadLetter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM polling_dead_letters`).Scan(&deadLetters); err != nil {
+	if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM dead_letters`).Scan(&deadLetters); err != nil {
 		t.Fatal(err)
 	}
 

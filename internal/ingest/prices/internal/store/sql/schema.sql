@@ -1,13 +1,13 @@
-CREATE TABLE market_securities (
+CREATE TABLE securities (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
     cik TEXT NOT NULL,
     name TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (provider, symbol)
-);
+) STRICT;
 
-CREATE TABLE market_prices (
+CREATE TABLE prices (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
     observation_date TEXT NOT NULL,
@@ -18,13 +18,13 @@ CREATE TABLE market_prices (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (provider, symbol, observation_date),
     FOREIGN KEY (provider, symbol)
-        REFERENCES market_securities (provider, symbol)
-);
+        REFERENCES securities (provider, symbol)
+) STRICT;
 
-CREATE INDEX market_prices_date
-    ON market_prices (provider, observation_date, symbol);
+CREATE INDEX idx_prices_provider_observation_date_symbol
+    ON prices (provider, observation_date, symbol);
 
-CREATE TABLE market_corporate_actions (
+CREATE TABLE corporate_actions (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
     source_id TEXT NOT NULL,
@@ -37,33 +37,33 @@ CREATE TABLE market_corporate_actions (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (provider, symbol, source_id),
     FOREIGN KEY (provider, symbol)
-        REFERENCES market_securities (provider, symbol)
-);
+        REFERENCES securities (provider, symbol)
+) STRICT;
 
-CREATE INDEX market_actions_date
-    ON market_corporate_actions
+CREATE INDEX idx_corporate_actions_provider_symbol_action_date
+    ON corporate_actions
     (provider, symbol, action_date);
 
-CREATE TABLE market_sync_state (
+CREATE TABLE sync_states (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
-    bootstrap_complete INTEGER NOT NULL DEFAULT 0,
+    is_bootstrap_complete INTEGER NOT NULL DEFAULT 0,
     covered_from TEXT,
     covered_through TEXT,
     observed_from TEXT,
     observed_through TEXT,
-    reconciliation_required INTEGER NOT NULL DEFAULT 0,
+    is_reconciliation_required INTEGER NOT NULL DEFAULT 0,
     next_attempt_at TEXT,
     failure_count INTEGER NOT NULL DEFAULT 0,
     last_error TEXT,
-    lease_until TEXT,
+    lease_expires_at TEXT,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (provider, symbol),
     FOREIGN KEY (provider, symbol)
-        REFERENCES market_securities (provider, symbol)
-);
+        REFERENCES securities (provider, symbol)
+) STRICT;
 
-CREATE TABLE market_repairs (
+CREATE TABLE repairs (
     provider TEXT NOT NULL,
     symbol TEXT NOT NULL,
     from_date TEXT NOT NULL,
@@ -72,5 +72,5 @@ CREATE TABLE market_repairs (
     created_at TEXT NOT NULL,
     PRIMARY KEY (provider, symbol, from_date, through_date),
     FOREIGN KEY (provider, symbol)
-        REFERENCES market_securities (provider, symbol)
-);
+        REFERENCES securities (provider, symbol)
+) STRICT;

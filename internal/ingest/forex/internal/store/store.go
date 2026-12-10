@@ -5,8 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
-	"strings"
 	"wingmans/chopstick/internal/ingest/forex/internal/store/dbgen"
 	"wingmans/chopstick/internal/platform/sqlite"
 )
@@ -21,10 +19,7 @@ type Store struct {
 func Initialize(ctx context.Context, path string) error {
 	db, _, err := sqlite.Initialize(ctx, path, "forex", schemaVersion, schema)
 	if err != nil {
-		db, err = openLegacy(ctx, path, sqlite.OpenExisting, err)
-		if err != nil {
-			return err
-		}
+		return err
 	}
 
 	store, err := prepare(ctx, db)
@@ -39,10 +34,7 @@ func Initialize(ctx context.Context, path string) error {
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
 	db, err := sqlite.OpenExisting(ctx, path, schemaVersion)
 	if err != nil {
-		db, err = openLegacy(ctx, path, sqlite.OpenExisting, err)
-		if err != nil {
-			return nil, err
-		}
+		return nil, err
 	}
 
 	return prepare(ctx, db)
@@ -52,43 +44,10 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	db, err := sqlite.OpenReadOnly(ctx, path, schemaVersion)
 	if err != nil {
-		db, err = openLegacy(ctx, path, sqlite.OpenReadOnly, err)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return prepare(ctx, db)
-}
-
-// openLegacy recognizes the exact rate table used before version markers.
-func openLegacy(ctx context.Context, path string, open func(context.Context, string, int) (*sql.DB, error),
-	versionErr error,
-) (*sql.DB, error) {
-	version, mismatch := errors.AsType[*sqlite.SchemaVersionError](versionErr)
-	if !mismatch || version.Found != 0 {
-		return nil, versionErr
-	}
-
-	db, err := open(ctx, path, 0)
-	if err != nil {
 		return nil, err
 	}
 
-	var definition string
-
-	err = db.QueryRowContext(ctx, "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'forex_rates'").Scan(&definition)
-	if err == nil && strings.EqualFold(normalizeDDL(definition), normalizeDDL(schema)) {
-		return db, nil
-	}
-
-	_ = db.Close()
-
-	return nil, fmt.Errorf("legacy forex table does not match the supported schema: %w", errors.Join(versionErr, err))
-}
-
-func normalizeDDL(ddl string) string {
-	return strings.Join(strings.Fields(strings.TrimSuffix(strings.TrimSpace(ddl), ";")), " ")
+	return prepare(ctx, db)
 }
 
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {

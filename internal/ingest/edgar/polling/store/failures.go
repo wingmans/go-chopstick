@@ -73,13 +73,18 @@ func (s *Store) WorkFailures(ctx context.Context, stage string) ([]WorkFailure, 
 	failures := make([]WorkFailure, 0, len(rows))
 
 	for _, row := range rows {
+		lastFailedAt, err := time.Parse(time.DateTime, row.LastFailedAt)
+		if err != nil {
+			return nil, fmt.Errorf("read %s failure time for %s: %w", row.Stage, row.AccessionNumber, err)
+		}
+
 		failures = append(failures, WorkFailure{
 			Stage:           row.Stage,
 			AccessionNumber: row.AccessionNumber,
 			Subject:         row.Subject,
 			Payload:         row.Payload,
-			Attempts:        int(row.Attempts),
-			LastFailedAt:    row.LastFailedAt,
+			Attempts:        int(row.AttemptCount),
+			LastFailedAt:    lastFailedAt,
 			LastError:       row.LastError,
 		})
 	}

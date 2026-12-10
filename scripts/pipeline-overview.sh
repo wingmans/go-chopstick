@@ -69,14 +69,14 @@ UNION ALL
 SELECT 'Outbox pending / sent', printf('%d / %d',
   SUM(CASE WHEN published_at IS NULL THEN 1 ELSE 0 END),
   SUM(CASE WHEN published_at IS NOT NULL THEN 1 ELSE 0 END))
-FROM polling_outbox
+FROM outbox_messages
 UNION ALL
 SELECT 'Unresolved failures', printf('%d', COUNT(*))
 FROM work_failures
 WHERE resolved_at IS NULL
 UNION ALL
 SELECT 'Polling dead letters', printf('%d', COUNT(*))
-FROM polling_dead_letters;
+FROM dead_letters;
 
 .print ''
 .print 'Top observed forms'
@@ -114,12 +114,12 @@ SQL
 market_overview() {
   echo
   echo "MARKET DATA"
-  if ! has_table "${market_db}" "market_sync_state"; then
+  if ! has_table "${market_db}" "sync_states"; then
     echo "  ${market_db} has not been initialized"
     return
   fi
 
-  if ! has_column "${market_db}" "market_sync_state" "covered_from"; then
+  if ! has_column "${market_db}" "sync_states" "covered_from"; then
     echo "  Restart a Yahoo command to migrate market coverage tracking"
     return
   fi
@@ -131,36 +131,36 @@ market_overview() {
 .width 27 42
 WITH metrics AS (
   SELECT
-    (SELECT COUNT(*) FROM market_securities
+    (SELECT COUNT(*) FROM securities
       WHERE provider = 'yahoo') AS securities,
-    (SELECT COUNT(DISTINCT symbol) FROM market_prices
+    (SELECT COUNT(DISTINCT symbol) FROM prices
       WHERE provider = 'yahoo') AS priced,
-    (SELECT COUNT(*) FROM market_prices
+    (SELECT COUNT(*) FROM prices
       WHERE provider = 'yahoo') AS prices,
-    (SELECT COUNT(*) FROM market_prices
+    (SELECT COUNT(*) FROM prices
       WHERE provider = 'yahoo' AND open IS NULL) AS missing_opens,
-    (SELECT COUNT(*) FROM market_corporate_actions
+    (SELECT COUNT(*) FROM corporate_actions
       WHERE provider = 'yahoo') AS actions,
-    (SELECT COUNT(*) FROM market_sync_state
+    (SELECT COUNT(*) FROM sync_states
       WHERE provider = 'yahoo' AND covered_from IS NOT NULL) AS history_known,
-    (SELECT MIN(covered_through) FROM market_sync_state
+    (SELECT MIN(covered_through) FROM sync_states
       WHERE provider = 'yahoo') AS all_checked,
-    (SELECT MAX(covered_through) FROM market_sync_state
+    (SELECT MAX(covered_through) FROM sync_states
       WHERE provider = 'yahoo') AS newest_check,
-    (SELECT MAX(covered_from) FROM market_sync_state
+    (SELECT MAX(covered_from) FROM sync_states
       WHERE provider = 'yahoo') AS common_start,
-    (SELECT MIN(observation_date) FROM market_prices
+    (SELECT MIN(observation_date) FROM prices
       WHERE provider = 'yahoo') AS first_price,
-    (SELECT MAX(observation_date) FROM market_prices
+    (SELECT MAX(observation_date) FROM prices
       WHERE provider = 'yahoo') AS last_price,
-    (SELECT COUNT(*) FROM market_sync_state
+    (SELECT COUNT(*) FROM sync_states
       WHERE provider = 'yahoo' AND failure_count > 0) AS retries,
-    (SELECT COUNT(*) FROM market_sync_state
-      WHERE provider = 'yahoo' AND reconciliation_required = 1) AS reconciles,
-    (SELECT COUNT(*) FROM market_sync_state
+    (SELECT COUNT(*) FROM sync_states
+      WHERE provider = 'yahoo' AND is_reconciliation_required = 1) AS reconciles,
+    (SELECT COUNT(*) FROM sync_states
       WHERE provider = 'yahoo'
-        AND datetime(lease_until) > datetime('now')) AS leased,
-    (SELECT COUNT(*) FROM market_sync_state
+        AND datetime(lease_expires_at) > datetime('now')) AS leased,
+    (SELECT COUNT(*) FROM sync_states
       WHERE provider = 'yahoo'
         AND datetime(next_attempt_at) > datetime('now')) AS deferred
 )

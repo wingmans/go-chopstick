@@ -60,7 +60,7 @@ func TestRegisterSecuritiesUpdatesIssuerMetadata(t *testing.T) {
 
 	var cik, name string
 	if err := store.db.QueryRowContext(ctx, `SELECT cik, name
-		FROM market_securities
+		FROM securities
 		WHERE provider = 'yahoo' AND symbol = ?`,
 		original.Symbol,
 	).Scan(&cik, &name); err != nil {
@@ -87,7 +87,7 @@ func TestOpenRejectsUnversionedDatabase(t *testing.T) {
 	}
 
 	if _, err := database.ExecContext(t.Context(), `CREATE TABLE
-		market_sync_state (provider TEXT NOT NULL)`); err != nil {
+		sync_states (provider TEXT NOT NULL)`); err != nil {
 		t.Fatalf("create old database: %v", err)
 	}
 
@@ -169,7 +169,7 @@ func TestSaveAllowsMissingPriceOpen(t *testing.T) {
 
 	var nullOpens int
 	if err := store.db.QueryRowContext(t.Context(), `SELECT COUNT(*)
-		FROM market_prices WHERE open IS NULL`).Scan(&nullOpens); err != nil {
+		FROM prices WHERE open IS NULL`).Scan(&nullOpens); err != nil {
 		t.Fatal(err)
 	}
 

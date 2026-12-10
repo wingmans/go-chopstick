@@ -6,30 +6,30 @@ CREATE TABLE filing_views (
     report_date TEXT NOT NULL,
     company TEXT NOT NULL,
     status TEXT NOT NULL,
-    facts INTEGER NOT NULL,
+    fact_count INTEGER NOT NULL,
     schema_version INTEGER NOT NULL,
     payload BLOB NOT NULL,
-    updated_at DATETIME NOT NULL,
+    updated_at TEXT NOT NULL,
     PRIMARY KEY (cik, accession)
-);
+) STRICT;
 
-CREATE INDEX filing_views_filing_date
+CREATE INDEX idx_filing_views_filing_date_accession
     ON filing_views (filing_date DESC, accession DESC);
 
-CREATE INDEX filing_views_cik_date
+CREATE INDEX idx_filing_views_cik_filing_date_accession
     ON filing_views (cik, filing_date, accession);
 
 CREATE TABLE dividend_views (
-    cik TEXT PRIMARY KEY,
+    cik TEXT NOT NULL PRIMARY KEY,
     company TEXT NOT NULL,
     schema_version INTEGER NOT NULL,
     payload BLOB NOT NULL,
-    updated_at DATETIME NOT NULL
-);
+    updated_at TEXT NOT NULL
+) STRICT;
 
 CREATE TABLE dividend_events (
     cik TEXT NOT NULL,
-    event_id TEXT NOT NULL,
+    id TEXT NOT NULL,
     declaration_date TEXT,
     ex_dividend_date TEXT,
     record_date TEXT,
@@ -40,15 +40,16 @@ CREATE TABLE dividend_events (
     status TEXT NOT NULL,
     confidence TEXT NOT NULL,
     payload BLOB NOT NULL,
-    PRIMARY KEY (cik, event_id)
-);
+    PRIMARY KEY (cik, id),
+    FOREIGN KEY (cik) REFERENCES dividend_views (cik) ON DELETE CASCADE
+) STRICT;
 
-CREATE INDEX dividend_events_dates
+CREATE INDEX idx_dividend_events_cik_payable_date_ex_dividend_date
     ON dividend_events (cik, payable_date, ex_dividend_date);
 
 CREATE TABLE dividend_observations (
-    observation_id TEXT PRIMARY KEY,
     cik TEXT NOT NULL,
+    id TEXT NOT NULL,
     kind TEXT NOT NULL,
     period TEXT NOT NULL,
     context_id TEXT,
@@ -59,8 +60,10 @@ CREATE TABLE dividend_observations (
     unit TEXT,
     form_type TEXT NOT NULL,
     filing_date TEXT NOT NULL,
-    payload BLOB NOT NULL
-);
+    payload BLOB NOT NULL,
+    PRIMARY KEY (cik, id),
+    FOREIGN KEY (cik) REFERENCES dividend_views (cik) ON DELETE CASCADE
+) STRICT;
 
-CREATE INDEX dividend_observations_period
+CREATE INDEX idx_dividend_observations_cik_period_filing_date
     ON dividend_observations (cik, period, filing_date);

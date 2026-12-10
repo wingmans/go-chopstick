@@ -82,7 +82,7 @@ func (q *Queries) ClearCodes(ctx context.Context) error {
 }
 
 const filerCIKsByName = `-- name: FilerCIKsByName :many
-SELECT f.cik FROM filers f INDEXED BY filers_by_name
+SELECT f.cik FROM filers f INDEXED BY idx_filers_search_name_observed_on_cik
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.search_name GLOB ?1
   AND f.observed_on <= ?2 AND i.imported_at IS NOT NULL
@@ -126,7 +126,7 @@ func (q *Queries) FilerCIKsByName(ctx context.Context, arg FilerCIKsByNameParams
 }
 
 const filerCIKsBySIC = `-- name: FilerCIKsBySIC :many
-SELECT f.cik FROM filers f INDEXED BY filers_by_sic
+SELECT f.cik FROM filers f INDEXED BY idx_filers_sic_code_observed_on_cik
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.sic_code >= ?1 AND f.sic_code <= ?2
   AND f.observed_on <= ?3 AND i.imported_at IS NOT NULL
@@ -189,11 +189,11 @@ type FilerObservationsAsOfRow struct {
 	Name               string
 	SearchName         string
 	EntityType         sql.NullString
-	SicCode            sql.NullString
-	SicLabel           sql.NullString
+	SICCode            sql.NullString
+	SICLabel           sql.NullString
 	Phone              sql.NullString
 	Website            sql.NullString
-	IrWebsite          sql.NullString
+	IRWebsite          sql.NullString
 	BusinessStreet1    sql.NullString
 	BusinessStreet2    sql.NullString
 	BusinessCity       sql.NullString
@@ -208,7 +208,7 @@ type FilerObservationsAsOfRow struct {
 	MailingRegion      sql.NullString
 	MailingPostalCode  sql.NullString
 	MailingCountry     sql.NullString
-	SourceUrl          string
+	SourceURL          string
 }
 
 func (q *Queries) FilerObservationsAsOf(ctx context.Context, arg FilerObservationsAsOfParams) ([]FilerObservationsAsOfRow, error) {
@@ -226,11 +226,11 @@ func (q *Queries) FilerObservationsAsOf(ctx context.Context, arg FilerObservatio
 			&i.Name,
 			&i.SearchName,
 			&i.EntityType,
-			&i.SicCode,
-			&i.SicLabel,
+			&i.SICCode,
+			&i.SICLabel,
 			&i.Phone,
 			&i.Website,
-			&i.IrWebsite,
+			&i.IRWebsite,
 			&i.BusinessStreet1,
 			&i.BusinessStreet2,
 			&i.BusinessCity,
@@ -245,7 +245,7 @@ func (q *Queries) FilerObservationsAsOf(ctx context.Context, arg FilerObservatio
 			&i.MailingRegion,
 			&i.MailingPostalCode,
 			&i.MailingCountry,
-			&i.SourceUrl,
+			&i.SourceURL,
 		); err != nil {
 			return nil, err
 		}
@@ -340,7 +340,7 @@ func (q *Queries) ImportsBySource(ctx context.Context, source string) ([]Import,
 		if err := rows.Scan(
 			&i.Source,
 			&i.ObservedOn,
-			&i.SourceUrl,
+			&i.SourceURL,
 			&i.SyncedAt,
 			&i.ImportedAt,
 			&i.LastError,
@@ -493,7 +493,7 @@ ON CONFLICT(source, observed_on) DO UPDATE SET
 type RecordImportParams struct {
 	Source     string
 	ObservedOn string
-	SourceUrl  string
+	SourceURL  string
 	SyncedAt   sql.NullString
 	ImportedAt sql.NullString
 	LastError  sql.NullString
@@ -504,7 +504,7 @@ func (q *Queries) RecordImport(ctx context.Context, arg RecordImportParams) erro
 	_, err := q.exec(ctx, q.recordImportStmt, recordImport,
 		arg.Source,
 		arg.ObservedOn,
-		arg.SourceUrl,
+		arg.SourceURL,
 		arg.SyncedAt,
 		arg.ImportedAt,
 		arg.LastError,
@@ -552,25 +552,25 @@ func (q *Queries) SICLabel(ctx context.Context, code string) (string, error) {
 }
 
 const securitiesAsOf = `-- name: SecuritiesAsOf :many
-SELECT s.id, s.isin, s.cusip, s.figi, s.kind, s.share_class, s.first_seen, s.source, s.underlying_id, s.underlying_units, s.depositary_units, s.underlying_source, CAST(COALESCE(u.isin, '') AS TEXT) AS underlying_isin
-FROM securities s LEFT JOIN securities u ON u.id = s.underlying_id
-WHERE s.first_seen <= ?1 ORDER BY s.isin
+SELECT s.id, s.isin, s.cusip, s.figi, s.kind, s.share_class, s.first_seen_on, s.source, s.underlying_security_id, s.underlying_units, s.depositary_units, s.underlying_source, CAST(COALESCE(u.isin, '') AS TEXT) AS underlying_isin
+FROM securities s LEFT JOIN securities u ON u.id = s.underlying_security_id
+WHERE s.first_seen_on <= ?1 ORDER BY s.isin
 `
 
 type SecuritiesAsOfRow struct {
-	ID               string
-	ISIN             string
-	CUSIP            string
-	FIGI             string
-	Kind             string
-	ShareClass       string
-	FirstSeen        string
-	Source           string
-	UnderlyingID     sql.NullString
-	UnderlyingUnits  int64
-	DepositaryUnits  int64
-	UnderlyingSource string
-	UnderlyingISIN   string
+	ID                   string
+	ISIN                 string
+	CUSIP                string
+	FIGI                 string
+	Kind                 string
+	ShareClass           string
+	FirstSeenOn          string
+	Source               string
+	UnderlyingSecurityID sql.NullString
+	UnderlyingUnits      int64
+	DepositaryUnits      int64
+	UnderlyingSource     string
+	UnderlyingISIN       string
 }
 
 func (q *Queries) SecuritiesAsOf(ctx context.Context, asOf string) ([]SecuritiesAsOfRow, error) {
@@ -589,9 +589,9 @@ func (q *Queries) SecuritiesAsOf(ctx context.Context, asOf string) ([]Securities
 			&i.FIGI,
 			&i.Kind,
 			&i.ShareClass,
-			&i.FirstSeen,
+			&i.FirstSeenOn,
 			&i.Source,
-			&i.UnderlyingID,
+			&i.UnderlyingSecurityID,
 			&i.UnderlyingUnits,
 			&i.DepositaryUnits,
 			&i.UnderlyingSource,
@@ -650,11 +650,11 @@ type UpsertFilerParams struct {
 	Name               string
 	SearchName         string
 	EntityType         sql.NullString
-	SicCode            sql.NullString
-	SicLabel           sql.NullString
+	SICCode            sql.NullString
+	SICLabel           sql.NullString
 	Phone              sql.NullString
 	Website            sql.NullString
-	IrWebsite          sql.NullString
+	IRWebsite          sql.NullString
 	BusinessStreet1    sql.NullString
 	BusinessStreet2    sql.NullString
 	BusinessCity       sql.NullString
@@ -678,11 +678,11 @@ func (q *Queries) UpsertFiler(ctx context.Context, arg UpsertFilerParams) error 
 		arg.Name,
 		arg.SearchName,
 		arg.EntityType,
-		arg.SicCode,
-		arg.SicLabel,
+		arg.SICCode,
+		arg.SICLabel,
 		arg.Phone,
 		arg.Website,
-		arg.IrWebsite,
+		arg.IRWebsite,
 		arg.BusinessStreet1,
 		arg.BusinessStreet2,
 		arg.BusinessCity,

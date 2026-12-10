@@ -7,7 +7,7 @@ INSERT INTO filing_views (
     report_date,
     company,
     status,
-    facts,
+    fact_count,
     schema_version,
     payload,
     updated_at
@@ -18,7 +18,7 @@ ON CONFLICT(cik, accession) DO UPDATE SET
     report_date = excluded.report_date,
     company = excluded.company,
     status = excluded.status,
-    facts = excluded.facts,
+    fact_count = excluded.fact_count,
     schema_version = excluded.schema_version,
     payload = excluded.payload,
     updated_at = excluded.updated_at;
@@ -58,7 +58,7 @@ WHERE cik = ?;
 -- name: InsertDividendEvent :exec
 INSERT INTO dividend_events (
     cik,
-    event_id,
+    id,
     declaration_date,
     ex_dividend_date,
     record_date,
@@ -71,7 +71,7 @@ INSERT INTO dividend_events (
     payload
 ) VALUES (
     sqlc.arg(cik),
-    sqlc.arg(event_id),
+    sqlc.arg(id),
     sqlc.narg(declaration_date),
     sqlc.narg(ex_dividend_date),
     sqlc.narg(record_date),
@@ -90,8 +90,8 @@ WHERE cik = ?;
 
 -- name: InsertDividendObservation :exec
 INSERT INTO dividend_observations (
-    observation_id,
     cik,
+    id,
     kind,
     period,
     context_id,
@@ -104,8 +104,8 @@ INSERT INTO dividend_observations (
     filing_date,
     payload
 ) VALUES (
-    sqlc.arg(observation_id),
     sqlc.arg(cik),
+    sqlc.arg(id),
     sqlc.arg(kind),
     sqlc.arg(period),
     sqlc.narg(context_id),
@@ -133,10 +133,10 @@ WHERE cik = sqlc.arg(cik)
 ORDER BY filing_date DESC, accession DESC;
 
 -- name: ListFilingSummaries :many
-SELECT cik, accession, form_type, filing_date, report_date, company, status, facts
+SELECT cik, accession, form_type, filing_date, report_date, company, status, fact_count
 FROM filing_views
-WHERE (CAST(sqlc.arg(ciks_json) AS TEXT) = '[]'
-       OR cik IN (SELECT value FROM json_each(sqlc.arg(ciks_json))))
+WHERE (CAST(sqlc.arg(cik_list_json) AS TEXT) = '[]'
+       OR cik IN (SELECT value FROM json_each(sqlc.arg(cik_list_json))))
   AND (CAST(sqlc.arg(form_type) AS TEXT) = '' OR form_type = sqlc.arg(form_type) COLLATE NOCASE)
   AND substr(filing_date, 1, length(CAST(sqlc.arg(date_prefix) AS TEXT))) = sqlc.arg(date_prefix)
 ORDER BY filing_date DESC, accession DESC;

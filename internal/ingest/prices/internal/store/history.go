@@ -40,7 +40,7 @@ func (store *Store) SearchSecurities(ctx context.Context, provider, term string)
 
 	results := make([]Security, 0, len(rows))
 	for _, row := range rows {
-		results = append(results, Security{Symbol: row.Symbol, Name: row.Name, CIK: row.Cik})
+		results = append(results, Security{Symbol: row.Symbol, Name: row.Name, CIK: row.CIK})
 	}
 
 	return results, nil

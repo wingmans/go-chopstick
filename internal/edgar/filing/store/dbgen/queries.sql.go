@@ -8,7 +8,6 @@ package dbgen
 import (
 	"context"
 	"database/sql"
-	"time"
 )
 
 const deleteDividendEvents = `-- name: DeleteDividendEvents :exec
@@ -106,7 +105,7 @@ func (q *Queries) HasFilingView(ctx context.Context, arg HasFilingViewParams) (b
 const insertDividendEvent = `-- name: InsertDividendEvent :exec
 INSERT INTO dividend_events (
     cik,
-    event_id,
+    id,
     declaration_date,
     ex_dividend_date,
     record_date,
@@ -135,7 +134,7 @@ INSERT INTO dividend_events (
 
 type InsertDividendEventParams struct {
 	CIK             string
-	EventID         string
+	ID              string
 	DeclarationDate sql.NullString
 	ExDividendDate  sql.NullString
 	RecordDate      sql.NullString
@@ -151,7 +150,7 @@ type InsertDividendEventParams struct {
 func (q *Queries) InsertDividendEvent(ctx context.Context, arg InsertDividendEventParams) error {
 	_, err := q.exec(ctx, q.insertDividendEventStmt, insertDividendEvent,
 		arg.CIK,
-		arg.EventID,
+		arg.ID,
 		arg.DeclarationDate,
 		arg.ExDividendDate,
 		arg.RecordDate,
@@ -168,8 +167,8 @@ func (q *Queries) InsertDividendEvent(ctx context.Context, arg InsertDividendEve
 
 const insertDividendObservation = `-- name: InsertDividendObservation :exec
 INSERT INTO dividend_observations (
-    observation_id,
     cik,
+    id,
     kind,
     period,
     context_id,
@@ -199,25 +198,25 @@ INSERT INTO dividend_observations (
 `
 
 type InsertDividendObservationParams struct {
-	ObservationID string
-	CIK           string
-	Kind          string
-	Period        string
-	ContextID     sql.NullString
-	ContextStart  sql.NullString
-	ContextEnd    sql.NullString
-	Accession     string
-	Value         string
-	Unit          sql.NullString
-	FormType      string
-	FilingDate    string
-	Payload       []byte
+	CIK          string
+	ID           string
+	Kind         string
+	Period       string
+	ContextID    sql.NullString
+	ContextStart sql.NullString
+	ContextEnd   sql.NullString
+	Accession    string
+	Value        string
+	Unit         sql.NullString
+	FormType     string
+	FilingDate   string
+	Payload      []byte
 }
 
 func (q *Queries) InsertDividendObservation(ctx context.Context, arg InsertDividendObservationParams) error {
 	_, err := q.exec(ctx, q.insertDividendObservationStmt, insertDividendObservation,
-		arg.ObservationID,
 		arg.CIK,
+		arg.ID,
 		arg.Kind,
 		arg.Period,
 		arg.ContextID,
@@ -265,7 +264,7 @@ func (q *Queries) ListAnnualFilingViewPayloads(ctx context.Context, cik string) 
 }
 
 const listFilingSummaries = `-- name: ListFilingSummaries :many
-SELECT cik, accession, form_type, filing_date, report_date, company, status, facts
+SELECT cik, accession, form_type, filing_date, report_date, company, status, fact_count
 FROM filing_views
 WHERE (CAST(?1 AS TEXT) = '[]'
        OR cik IN (SELECT value FROM json_each(?1)))
@@ -275,9 +274,9 @@ ORDER BY filing_date DESC, accession DESC
 `
 
 type ListFilingSummariesParams struct {
-	CiksJson   string
-	FormType   string
-	DatePrefix string
+	CIKListJSON string
+	FormType    string
+	DatePrefix  string
 }
 
 type ListFilingSummariesRow struct {
@@ -288,11 +287,11 @@ type ListFilingSummariesRow struct {
 	ReportDate string
 	Company    string
 	Status     string
-	Facts      int64
+	FactCount  int64
 }
 
 func (q *Queries) ListFilingSummaries(ctx context.Context, arg ListFilingSummariesParams) ([]ListFilingSummariesRow, error) {
-	rows, err := q.query(ctx, q.listFilingSummariesStmt, listFilingSummaries, arg.CiksJson, arg.FormType, arg.DatePrefix)
+	rows, err := q.query(ctx, q.listFilingSummariesStmt, listFilingSummaries, arg.CIKListJSON, arg.FormType, arg.DatePrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +307,7 @@ func (q *Queries) ListFilingSummaries(ctx context.Context, arg ListFilingSummari
 			&i.ReportDate,
 			&i.Company,
 			&i.Status,
-			&i.Facts,
+			&i.FactCount,
 		); err != nil {
 			return nil, err
 		}
@@ -343,7 +342,7 @@ type UpsertDividendViewParams struct {
 	Company       string
 	SchemaVersion int64
 	Payload       []byte
-	UpdatedAt     time.Time
+	UpdatedAt     string
 }
 
 func (q *Queries) UpsertDividendView(ctx context.Context, arg UpsertDividendViewParams) error {
@@ -366,7 +365,7 @@ INSERT INTO filing_views (
     report_date,
     company,
     status,
-    facts,
+    fact_count,
     schema_version,
     payload,
     updated_at
@@ -377,7 +376,7 @@ ON CONFLICT(cik, accession) DO UPDATE SET
     report_date = excluded.report_date,
     company = excluded.company,
     status = excluded.status,
-    facts = excluded.facts,
+    fact_count = excluded.fact_count,
     schema_version = excluded.schema_version,
     payload = excluded.payload,
     updated_at = excluded.updated_at
@@ -391,10 +390,10 @@ type UpsertFilingViewParams struct {
 	ReportDate    string
 	Company       string
 	Status        string
-	Facts         int64
+	FactCount     int64
 	SchemaVersion int64
 	Payload       []byte
-	UpdatedAt     time.Time
+	UpdatedAt     string
 }
 
 func (q *Queries) UpsertFilingView(ctx context.Context, arg UpsertFilingViewParams) error {
@@ -406,7 +405,7 @@ func (q *Queries) UpsertFilingView(ctx context.Context, arg UpsertFilingViewPara
 		arg.ReportDate,
 		arg.Company,
 		arg.Status,
-		arg.Facts,
+		arg.FactCount,
 		arg.SchemaVersion,
 		arg.Payload,
 		arg.UpdatedAt,

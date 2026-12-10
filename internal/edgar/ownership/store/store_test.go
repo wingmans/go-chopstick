@@ -89,8 +89,8 @@ func TestStoreSavesFilingIdempotently(t *testing.T) {
 	}
 
 	for _, table := range []string{
-		"ownership_filings", "insider_transactions",
-		"latest_insider_holdings", "ownership_signatures",
+		"filings", "insider_transactions",
+		"latest_insider_holdings", "signatures",
 	} {
 		count, err := store.RowCount(t.Context(), table)
 		if err != nil {
@@ -149,7 +149,7 @@ func TestEffective13FRestatementAndAddedHoldings(t *testing.T) {
 
 	var confidentialOmitted int
 	if err := store.db.QueryRowContext(t.Context(), `SELECT
-		confidential_omitted FROM institutional_summaries
+		has_confidential_omissions FROM institutional_summaries
 		WHERE accession = ?`, original.Accession).Scan(
 		&confidentialOmitted); err != nil {
 		t.Fatal(err)

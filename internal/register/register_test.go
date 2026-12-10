@@ -143,8 +143,8 @@ INSERT INTO codes VALUES ('0100', 'Dictionary title');`)
 
 	_, err = db.ExecContext(ctx, `
 INSERT INTO entities VALUES ('company', 'New Name', 'company-lei', 'source');
-INSERT INTO securities (id, isin, cusip, figi, kind, share_class, first_seen, source,
-    underlying_id, underlying_units, depositary_units, underlying_source)
+INSERT INTO securities (id, isin, cusip, figi, kind, share_class, first_seen_on, source,
+    underlying_security_id, underlying_units, depositary_units, underlying_source)
 VALUES ('a', 'US02079K3059', '02079K305', '', 'common stock', 'A', '2026-12-09', 'source', NULL, 0, 0, ''),
        ('c', 'US02079K1079', '', '', 'common stock', 'C', '2026-12-09', 'source', NULL, 0, 0, '');
 INSERT INTO listings (id, security_id, ticker, mic, figi, valid_from, valid_to, source)

@@ -22,7 +22,7 @@ func TestSyncPairsReportsSuccessAfterAnotherPairFails(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	if _, err := db.ExecContext(t.Context(), `INSERT INTO forex_rates VALUES
+	if _, err := db.ExecContext(t.Context(), `INSERT INTO rates VALUES
 		('GBP', 'EUR', '2026-11-24', 0.85), ('USD', 'EUR', '2026-11-23', 1.1),
 		('USD', 'EUR', '2026-11-24', 1.12)`); err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestForexSyncUsesLatestStoredRateAsDefaultStart(t *testing.T) {
 
 	defer func() { _ = db.Close() }()
 
-	if _, err := db.ExecContext(t.Context(), `INSERT INTO forex_rates VALUES
+	if _, err := db.ExecContext(t.Context(), `INSERT INTO rates VALUES
 		('USD', 'EUR', '2026-01-02', 1.1), ('GBP', 'EUR', '2026-11-23', 0.85)`); err != nil {
 		t.Fatal(err)
 	}

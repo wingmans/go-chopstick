@@ -17,9 +17,9 @@ func TestAddsBarDetailsToExistingMarketDatabase(t *testing.T) {
 	}
 
 	_, err = db.ExecContext(ctx, `
-		INSERT INTO market_securities (provider, symbol, cik, name, updated_at)
+		INSERT INTO securities (provider, symbol, cik, name, updated_at)
 		VALUES ('yahoo', 'MSFT', '0000789019', 'Microsoft', '');
-		INSERT INTO market_prices (provider, symbol, observation_date, currency, open, close, adjusted_close, updated_at)
+		INSERT INTO prices (provider, symbol, observation_date, currency, open, close, adjusted_close, updated_at)
 		VALUES ('yahoo', 'MSFT', '2026-11-23', 'USD', 99, 101, 100, '');
 	`)
 	if err != nil {

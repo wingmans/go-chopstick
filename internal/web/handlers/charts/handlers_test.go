@@ -33,11 +33,11 @@ func chartMarketFixture(t *testing.T) string {
 	defer func() { _ = db.Close() }()
 
 	_, err = db.ExecContext(t.Context(), `
-		INSERT INTO market_securities (provider, symbol, cik, name, updated_at)
+		INSERT INTO securities (provider, symbol, cik, name, updated_at)
 		VALUES ('yahoo', 'AAPL', '0000320193', 'Apple Inc.', ''),
 		       ('yahoo', 'MSFT', '0000789019', 'Microsoft Corporation', ''),
 		       ('other', 'AAPL', '0000320193', 'Other Apple series', '');
-		INSERT INTO market_prices (provider, symbol, observation_date, currency, close, adjusted_close, updated_at)
+		INSERT INTO prices (provider, symbol, observation_date, currency, close, adjusted_close, updated_at)
 		VALUES ('yahoo', 'AAPL', '2025-02-27', 'USD', 81, 78, ''),
 		       ('yahoo', 'AAPL', '2025-02-28', 'USD', 82, 79, ''),
 		       ('yahoo', 'AAPL', '2025-03-24', 'USD', 90, 88, ''),
@@ -50,11 +50,11 @@ func chartMarketFixture(t *testing.T) string {
 		       ('yahoo', 'MSFT', '2025-03-28', 'USD', 190, 95, ''),
 		       ('yahoo', 'MSFT', '2025-03-31', 'USD', 220, 120, ''),
 		       ('other', 'AAPL', '2099-01-01', 'USD', 999, 999, '');
-		UPDATE market_prices SET open = 108
+		UPDATE prices SET open = 108
 		WHERE provider = 'yahoo' AND symbol = 'AAPL' AND observation_date = '2025-03-31';
-		INSERT INTO market_bar_details (provider, symbol, observation_date, high, low, volume)
+		INSERT INTO bar_details (provider, symbol, observation_date, high, low, volume)
 		VALUES ('yahoo', 'AAPL', '2025-03-31', 112, 107, 1000000);
-		INSERT INTO market_corporate_actions (provider, symbol, source_id, action_date, action_type, amount, updated_at)
+		INSERT INTO corporate_actions (provider, symbol, source_id, action_date, action_type, amount, updated_at)
 		VALUES ('yahoo', 'AAPL', 'dividend:1', '2025-03-26', 'dividend', 0.25, '');
 	`)
 	if err != nil {
@@ -289,10 +289,9 @@ func TestChartsReadLocalReferenceRates(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	_, err = db.ExecContext(t.Context(), `
-		INSERT INTO forex_rates (currency, denomination, observation_date, rate)
+		INSERT INTO rates (currency, denomination, observation_date, rate)
 		VALUES ('USD', 'EUR', '2026-11-16', 1.20),
 		       ('USD', 'EUR', '2026-11-13', 1.10);
-		PRAGMA user_version = 0;
 	`)
 	if err != nil {
 		t.Fatal(err)
@@ -308,8 +307,8 @@ func TestChartsReadLocalReferenceRates(t *testing.T) {
 	}
 
 	var version int
-	if err := db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 0 {
-		t.Fatalf("legacy database schema version = %d, error = %v", version, err)
+	if err := db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 1 {
+		t.Fatalf("forex database schema version = %d, error = %v", version, err)
 	}
 }
 

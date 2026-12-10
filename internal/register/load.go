@@ -96,12 +96,12 @@ func loadFiler(ctx context.Context, queries *dbgen.Queries, asOf, cik string) (F
 
 func filerFromRow(row dbgen.FilerObservationsAsOfRow) Filer {
 	filer := Filer{
-		CIK: row.CIK, Name: row.Name, ObservedOn: row.ObservedOn, Source: row.SourceUrl,
+		CIK: row.CIK, Name: row.Name, ObservedOn: row.ObservedOn, Source: row.SourceURL,
 		EntityType: FilerValue{Value: row.EntityType.String},
 		Phone:      FilerValue{Value: row.Phone.String},
 		Website:    FilerValue{Value: row.Website.String},
-		IRWebsite:  FilerValue{Value: row.IrWebsite.String},
-		SIC:        Industry{Code: row.SicCode.String, FiledTitle: row.SicLabel.String},
+		IRWebsite:  FilerValue{Value: row.IRWebsite.String},
+		SIC:        Industry{Code: row.SICCode.String, FiledTitle: row.SICLabel.String},
 		Business: FilerAddress{
 			Street1: row.BusinessStreet1.String, Street2: row.BusinessStreet2.String, City: row.BusinessCity.String,
 			RegionCode: row.BusinessRegionCode.String, Region: row.BusinessRegion.String,
@@ -291,12 +291,12 @@ func loadSecurities(ctx context.Context, queries *dbgen.Queries, asOf string) ([
 	for _, row := range rows {
 		entry := Reference{
 			ID: row.ID, ISIN: row.ISIN, CUSIP: row.CUSIP, FIGI: row.FIGI,
-			Kind: row.Kind, ShareClass: row.ShareClass, FirstSeen: row.FirstSeen, Source: row.Source,
+			Kind: row.Kind, ShareClass: row.ShareClass, FirstSeen: row.FirstSeenOn, Source: row.Source,
 			UnderlyingISIN: row.UnderlyingISIN,
 		}
-		if row.UnderlyingID.String != "" {
+		if row.UnderlyingSecurityID.String != "" {
 			entry.Underlying = &Underlying{
-				SecurityID: row.UnderlyingID.String, UnderlyingUnits: int(row.UnderlyingUnits),
+				SecurityID: row.UnderlyingSecurityID.String, UnderlyingUnits: int(row.UnderlyingUnits),
 				DepositaryUnits: int(row.DepositaryUnits), Source: row.UnderlyingSource,
 			}
 		}

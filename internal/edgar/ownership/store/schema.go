@@ -7,7 +7,7 @@ import (
 	"wingmans/chopstick/internal/platform/xerr"
 )
 
-const schemaVersion = 2
+const schemaVersion = 1
 
 //go:embed sql/schema.sql
 var schemaSQL string

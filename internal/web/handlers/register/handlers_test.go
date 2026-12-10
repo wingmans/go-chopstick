@@ -140,11 +140,13 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if _, err := db.ExecContext(t.Context(), "DROP INDEX filers_by_name"); err != nil {
+
+	const indexName = "idx_filers_search_name_observed_on_cik"
+	if _, err := db.ExecContext(t.Context(), "DROP INDEX "+indexName); err != nil {
 		t.Fatal(err)
 	}
 	failed := requestServer(t, server, "/register?q=Alph&as_of=2026-12-04")
-	if failed.Code != http.StatusServiceUnavailable || !strings.Contains(failed.Body.String(), "no such index: filers_by_name") {
+	if failed.Code != http.StatusServiceUnavailable || !strings.Contains(failed.Body.String(), "no such index: "+indexName) {
 		t.Fatalf("register database error: %d %s", failed.Code, failed.Body)
 	}
 }
@@ -163,8 +165,8 @@ func seedRegister(t *testing.T, store register.Register) {
 INSERT INTO entities VALUES
     ('alphabet', 'Alphabet Inc.', '5493006MHB84DD0ZWV18', 'source'),
     ('nestle', 'Nestlé S.A.', '', 'source');
-INSERT INTO securities (id, isin, cusip, figi, kind, share_class, first_seen, source,
-    underlying_id, underlying_units, depositary_units, underlying_source)
+INSERT INTO securities (id, isin, cusip, figi, kind, share_class, first_seen_on, source,
+    underlying_security_id, underlying_units, depositary_units, underlying_source)
 VALUES ('a', 'US02079K3059', '', '', 'common stock', 'A', '2026-12-04', 'source', NULL, 0, 0, ''),
        ('c', 'US02079K1079', '', '', 'common stock', 'C', '2026-12-04', 'source', NULL, 0, 0, ''),
        ('n', 'CH0038863350', '', '', 'common stock', '', '1994-01-01', 'source', NULL, 0, 0, '');

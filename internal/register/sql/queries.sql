@@ -1,7 +1,7 @@
 -- name: SecuritiesAsOf :many
 SELECT s.*, CAST(COALESCE(u.isin, '') AS TEXT) AS underlying_isin
-FROM securities s LEFT JOIN securities u ON u.id = s.underlying_id
-WHERE s.first_seen <= sqlc.arg(as_of) ORDER BY s.isin;
+FROM securities s LEFT JOIN securities u ON u.id = s.underlying_security_id
+WHERE s.first_seen_on <= sqlc.arg(as_of) ORDER BY s.isin;
 
 -- name: ListingsAsOf :many
 SELECT * FROM listings
@@ -90,7 +90,7 @@ WHERE f.cik = sqlc.arg(cik) AND f.observed_on <= sqlc.arg(as_of)
 ORDER BY f.observed_on DESC;
 
 -- name: FilerCIKsByName :many
-SELECT f.cik FROM filers f INDEXED BY filers_by_name
+SELECT f.cik FROM filers f INDEXED BY idx_filers_search_name_observed_on_cik
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.search_name GLOB sqlc.arg(prefix)
   AND f.observed_on <= sqlc.arg(as_of) AND i.imported_at IS NOT NULL
@@ -105,7 +105,7 @@ WHERE f.search_name GLOB sqlc.arg(prefix)
 ORDER BY f.cik;
 
 -- name: FilerCIKsBySIC :many
-SELECT f.cik FROM filers f INDEXED BY filers_by_sic
+SELECT f.cik FROM filers f INDEXED BY idx_filers_sic_code_observed_on_cik
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.sic_code >= sqlc.arg(first_code) AND f.sic_code <= sqlc.arg(last_code)
   AND f.observed_on <= sqlc.arg(as_of) AND i.imported_at IS NOT NULL

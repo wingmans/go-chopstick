@@ -54,11 +54,16 @@ func (s *Store) saveDiscoveries(ctx context.Context, discoveries []events.Event,
 	var newEvents []events.Event
 
 	for _, event := range discoveries {
+		cik, err := normalizeCIK(event.CIK)
+		if err != nil {
+			return nil, fmt.Errorf("normalize CIK for %s: %w", event.AccessionNumber, err)
+		}
+
 		result, err := queries.InsertDiscoveredAccession(
 			ctx,
 			dbgen.InsertDiscoveredAccessionParams{
 				AccessionNumber: event.AccessionNumber,
-				CIK:             event.CIK,
+				CIK:             cik,
 				CompanyName:     event.CompanyName,
 				FormType:        event.FormType,
 				FilingDate:      event.FilingDate,
@@ -79,7 +84,7 @@ func (s *Store) saveDiscoveries(ctx context.Context, discoveries []events.Event,
 		if rowsAffected == 0 && event.SourceFeed == "BATCH" {
 			if err := queries.PreferIndexPath(ctx, dbgen.PreferIndexPathParams{
 				AccessionNumber: event.AccessionNumber,
-				CIK:             event.CIK,
+				CIK:             cik,
 				CompanyName:     event.CompanyName,
 				FormType:        event.FormType,
 				FilingDate:      event.FilingDate,

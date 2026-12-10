@@ -1,23 +1,23 @@
 -- name: FilingState :one
 SELECT
         status, parser_version, source_path, source_sha256
-        FROM ownership_filings WHERE accession = ?;
+        FROM filings WHERE accession = ?;
 
 -- name: FilingSourcePath :one
 SELECT source_path
-        FROM ownership_filings WHERE accession = ?;
+        FROM filings WHERE accession = ?;
 
 -- name: FilingStatus :one
 SELECT
         accession, form_type, form_family, filing_date,
         parser_version, status, diagnostic
-        FROM ownership_filings WHERE accession = ?;
+        FROM filings WHERE accession = ?;
 
 -- name: SaveParty :exec
-INSERT INTO ownership_parties (
-        party_id, cik, name, party_type, updated_at
+INSERT INTO parties (
+        id, cik, name, party_type, updated_at
     ) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(party_id) DO UPDATE SET
+    ON CONFLICT(id) DO UPDATE SET
         cik = CASE WHEN excluded.cik != '' THEN excluded.cik ELSE cik END,
         name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END,
         party_type = CASE
@@ -27,17 +27,17 @@ INSERT INTO ownership_parties (
         updated_at = excluded.updated_at;
 
 -- name: SaveFilingParty :exec
-INSERT INTO ownership_filing_parties (
+INSERT INTO filing_parties (
             accession, party_id, role, ordinal, is_director, is_officer,
             is_ten_percent_owner, is_other, officer_title, member_of_group
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: SaveSecurity :exec
-INSERT INTO ownership_securities (
-            security_id, issuer_party_id, title, security_class,
+INSERT INTO securities (
+            id, issuer_party_id, title, security_class,
             security_kind, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(security_id) DO UPDATE SET
+        ON CONFLICT(id) DO UPDATE SET
             issuer_party_id = COALESCE(
                 excluded.issuer_party_id, issuer_party_id),
             title = CASE
@@ -54,17 +54,17 @@ INSERT INTO ownership_securities (
             updated_at = excluded.updated_at;
 
 -- name: SaveSignature :exec
-INSERT INTO ownership_signatures (
+INSERT INTO signatures (
         accession, ordinal, signer_name, signature_date
     ) VALUES (?, ?, ?, ?);
 
 -- name: SaveFootnote :exec
-INSERT INTO ownership_footnotes (
+INSERT INTO footnotes (
         accession, footnote_id, footnote_text
     ) VALUES (?, ?, ?);
 
 -- name: SaveFiling :exec
-INSERT INTO ownership_filings (
+INSERT INTO filings (
         accession, form_type, form_family, filing_date, report_date,
         source_path, source_sha256, parser_version, is_amendment,
         amendment_type, amendment_number, original_submission_date,
@@ -91,7 +91,7 @@ INSERT INTO ownership_filings (
 -- name: SaveInstitutionalSummary :exec
 INSERT INTO institutional_summaries (
             accession, entry_count, total_value, included_manager_count,
-            confidential_omitted
+            has_confidential_omissions
         ) VALUES (?, ?, ?, ?, ?);
 
 -- name: SaveInstitutionalNotice :exec
@@ -101,7 +101,7 @@ INSERT INTO institutional_notices (
         ) VALUES (?, ?, ?, ?, ?, ?, ?);
 
 -- name: SaveBeneficialReport :exec
-INSERT INTO beneficial_ownership_reports (
+INSERT INTO beneficial_reports (
             accession, row_number, issuer_party_id, owner_party_id,
             security_id, cusip, event_date, shares, percentage,
             sole_voting_power, shared_voting_power,
@@ -110,7 +110,7 @@ INSERT INTO beneficial_ownership_reports (
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: SaveBeneficialNarrative :exec
-INSERT INTO beneficial_ownership_narratives (
+INSERT INTO beneficial_narratives (
                 accession, row_number, item_name, field_name, field_text
             ) VALUES (?, ?, ?, ?, ?);
 
@@ -138,7 +138,7 @@ INSERT INTO insider_transactions (
             ?, ?, ?, ?, ?, ?, ?);
 
 -- name: SaveCoverage :exec
-INSERT INTO ownership_coverage (
+INSERT INTO coverage_intervals (
         form_family, from_date, through_date, parser_version,
         expected_count, processed_count, failed_count, unsupported_count,
         coverage_status, started_at, completed_at
@@ -154,13 +154,13 @@ INSERT INTO ownership_coverage (
         completed_at = excluded.completed_at;
 
 -- name: SaveSecurityIdentifier :exec
-INSERT OR REPLACE INTO ownership_security_identifiers (
+INSERT OR REPLACE INTO security_identifiers (
             security_id, identifier_type, identifier_value,
             source_accession, confidence
         ) VALUES (?, ?, ?, ?, ?);
 
 -- name: DeleteOwnershipSecurityIdentifiers :exec
-DELETE FROM ownership_security_identifiers WHERE source_accession = ?;
+DELETE FROM security_identifiers WHERE source_accession = ?;
 
 -- name: DeleteInstitutionalPositions :exec
 DELETE FROM institutional_positions WHERE accession = ?;
@@ -172,10 +172,10 @@ DELETE FROM institutional_summaries WHERE accession = ?;
 DELETE FROM institutional_notices WHERE accession = ?;
 
 -- name: DeleteBeneficialOwnershipReports :exec
-DELETE FROM beneficial_ownership_reports WHERE accession = ?;
+DELETE FROM beneficial_reports WHERE accession = ?;
 
 -- name: DeleteBeneficialOwnershipNarratives :exec
-DELETE FROM beneficial_ownership_narratives WHERE accession = ?;
+DELETE FROM beneficial_narratives WHERE accession = ?;
 
 -- name: DeleteInsiderHoldings :exec
 DELETE FROM insider_holdings WHERE accession = ?;
@@ -184,18 +184,18 @@ DELETE FROM insider_holdings WHERE accession = ?;
 DELETE FROM insider_transactions WHERE accession = ?;
 
 -- name: DeleteOwnershipFootnotes :exec
-DELETE FROM ownership_footnotes WHERE accession = ?;
+DELETE FROM footnotes WHERE accession = ?;
 
 -- name: DeleteOwnershipSignatures :exec
-DELETE FROM ownership_signatures WHERE accession = ?;
+DELETE FROM signatures WHERE accession = ?;
 
 -- name: DeleteOwnershipFilingParties :exec
-DELETE FROM ownership_filing_parties WHERE accession = ?;
+DELETE FROM filing_parties WHERE accession = ?;
 
 -- name: OutcomeCounts :many
 SELECT
         form_family, status, COUNT(*) AS filing_count
-        FROM ownership_filings
+        FROM filings
         WHERE (filing_date >= sqlc.arg(from_date) OR sqlc.arg(from_date) = '')
           AND (filing_date <= sqlc.arg(through_date) OR sqlc.arg(through_date) = '')
         GROUP BY form_family, status
@@ -211,7 +211,7 @@ WITH ranked AS (
                 PARTITION BY form_family
                 ORDER BY completed_at DESC, from_date ASC
             ) AS rank_number
-        FROM ownership_coverage
+        FROM coverage_intervals
         WHERE parser_version = ?
     )
     SELECT
@@ -227,11 +227,11 @@ SELECT
         report.accession, report.form_type, report.filing_date,
         filing.source_path, owner.cik, owner.name, report.event_date,
         security.title, report.cusip, report.shares, report.percentage
-    FROM latest_beneficial_ownership report
-    JOIN ownership_filings filing ON filing.accession = report.accession
-    JOIN ownership_parties owner ON owner.party_id = report.owner_party_id
-    JOIN ownership_securities security
-      ON security.security_id = report.security_id
+    FROM latest_beneficial_reports report
+    JOIN filings filing ON filing.accession = report.accession
+    JOIN parties owner ON owner.id = report.owner_party_id
+    JOIN securities security
+      ON security.id = report.security_id
     WHERE report.issuer_party_id = ?
     ORDER BY CAST(NULLIF(report.shares, '') AS REAL) DESC,
         CAST(NULLIF(report.percentage, '') AS REAL) DESC,
@@ -245,10 +245,10 @@ SELECT
         security.title, holding.amount, holding.direct_or_indirect,
         holding.is_derivative
     FROM latest_insider_holdings holding
-    JOIN ownership_filings filing ON filing.accession = holding.accession
-    JOIN ownership_parties owner ON owner.party_id = holding.owner_party_id
-    JOIN ownership_securities security
-      ON security.security_id = holding.security_id
+    JOIN filings filing ON filing.accession = holding.accession
+    JOIN parties owner ON owner.id = holding.owner_party_id
+    JOIN securities security
+      ON security.id = holding.security_id
     WHERE holding.issuer_party_id = ?
     ORDER BY CAST(NULLIF(holding.amount, '') AS REAL) DESC,
         holding.as_of_date DESC, owner.name, security.title
@@ -262,10 +262,10 @@ SELECT
         txn.transaction_code, txn.acquired_disposed,
         txn.amount, txn.price, txn.shares_after
     FROM insider_transactions txn
-    JOIN ownership_filings filing ON filing.accession = txn.accession
-    JOIN ownership_parties owner ON owner.party_id = txn.owner_party_id
-    JOIN ownership_securities security
-      ON security.security_id = txn.security_id
+    JOIN filings filing ON filing.accession = txn.accession
+    JOIN parties owner ON owner.id = txn.owner_party_id
+    JOIN securities security
+      ON security.id = txn.security_id
     WHERE txn.issuer_party_id = ? AND filing.status = 'processed'
     ORDER BY txn.transaction_date DESC, filing.filing_date DESC,
         txn.accession DESC
@@ -273,16 +273,16 @@ SELECT
 
 -- name: RowCount :one
 SELECT CAST(CASE CAST(sqlc.arg(table_name) AS TEXT)
-    WHEN 'ownership_filings' THEN (SELECT COUNT(*) FROM ownership_filings)
+    WHEN 'filings' THEN (SELECT COUNT(*) FROM filings)
     WHEN 'institutional_positions' THEN (SELECT COUNT(*) FROM institutional_positions)
     WHEN 'institutional_notices' THEN (SELECT COUNT(*) FROM institutional_notices)
     WHEN 'institutional_summaries' THEN (SELECT COUNT(*) FROM institutional_summaries)
-    WHEN 'beneficial_ownership_reports' THEN (SELECT COUNT(*) FROM beneficial_ownership_reports)
-    WHEN 'beneficial_ownership_narratives' THEN (SELECT COUNT(*) FROM beneficial_ownership_narratives)
+    WHEN 'beneficial_reports' THEN (SELECT COUNT(*) FROM beneficial_reports)
+    WHEN 'beneficial_narratives' THEN (SELECT COUNT(*) FROM beneficial_narratives)
     WHEN 'insider_holdings' THEN (SELECT COUNT(*) FROM insider_holdings)
     WHEN 'insider_transactions' THEN (SELECT COUNT(*) FROM insider_transactions)
-    WHEN 'ownership_signatures' THEN (SELECT COUNT(*) FROM ownership_signatures)
+    WHEN 'signatures' THEN (SELECT COUNT(*) FROM signatures)
     WHEN 'effective_institutional_positions' THEN (SELECT COUNT(*) FROM effective_institutional_positions)
-    WHEN 'latest_beneficial_ownership' THEN (SELECT COUNT(*) FROM latest_beneficial_ownership)
+    WHEN 'latest_beneficial_reports' THEN (SELECT COUNT(*) FROM latest_beneficial_reports)
     WHEN 'latest_insider_holdings' THEN (SELECT COUNT(*) FROM latest_insider_holdings)
     ELSE -1 END AS INTEGER) AS row_count;

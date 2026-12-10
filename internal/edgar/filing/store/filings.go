@@ -36,7 +36,7 @@ func (s *Store) ListFilingSummaries(ctx context.Context, filter FilingFilter) ([
 	}
 
 	rows, err := s.queries.ListFilingSummaries(ctx, dbgen.ListFilingSummariesParams{
-		CiksJson: string(encoded), FormType: filter.FormType, DatePrefix: filter.DatePrefix,
+		CIKListJSON: string(encoded), FormType: filter.FormType, DatePrefix: filter.DatePrefix,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list filing summaries: %w", err)
@@ -49,7 +49,7 @@ func (s *Store) ListFilingSummaries(ctx context.Context, filter FilingFilter) ([
 				CIK: row.CIK, Company: row.Company, Accession: row.Accession,
 				FormType: row.FormType, FilingDate: row.FilingDate, ReportDate: row.ReportDate,
 			},
-			Status: row.Status, Facts: int(row.Facts),
+			Status: row.Status, Facts: int(row.FactCount),
 		})
 	}
 

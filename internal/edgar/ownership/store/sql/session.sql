@@ -1,3 +1,3 @@
-CREATE TEMP TABLE ownership_run_seen (
-    accession TEXT PRIMARY KEY
-);
+CREATE TEMP TABLE seen_accessions (
+    accession TEXT NOT NULL PRIMARY KEY
+) STRICT;

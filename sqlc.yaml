@@ -10,21 +10,11 @@ sql:
         package: dbgen
         out: internal/register/dbgen
         sql_package: database/sql
+        initialisms: &go_initialisms
+          [id, cik, cusip, figi, http, ir, isin, json, lei, mic, sha256, sic, sql, url]
         emit_empty_slices: true
         emit_prepared_queries: true
         omit_unused_structs: true
-        rename:
-          cik: CIK
-          isin: ISIN
-          cusip: CUSIP
-          figi: FIGI
-          mic: MIC
-          lei: LEI
-          id: ID
-          security_id: SecurityID
-          entity_id: EntityID
-          underlying_id: UnderlyingID
-          underlying_isin: UnderlyingISIN
   - name: polling
     engine: sqlite
     schema: internal/ingest/edgar/polling/store/sql/schema.sql
@@ -34,14 +24,10 @@ sql:
         package: dbgen
         out: internal/ingest/edgar/polling/store/dbgen
         sql_package: database/sql
+        initialisms: *go_initialisms
         emit_empty_slices: true
         emit_prepared_queries: true
         omit_unused_structs: true
-        rename:
-          cik: CIK
-          feed_url: FeedURL
-          filing_url: FilingURL
-          filter_cik: FilterCIK
   - name: market
     engine: sqlite
     schema:
@@ -53,6 +39,7 @@ sql:
         package: dbgen
         out: internal/ingest/prices/internal/store/dbgen
         sql_package: database/sql
+        initialisms: *go_initialisms
         emit_empty_slices: true
         emit_prepared_queries: true
         omit_unused_structs: true
@@ -65,11 +52,10 @@ sql:
         package: dbgen
         out: internal/edgar/filing/store/dbgen
         sql_package: database/sql
+        initialisms: *go_initialisms
         emit_empty_slices: true
         emit_prepared_queries: true
         omit_unused_structs: true
-        rename:
-          cik: CIK
   - name: forex
     engine: sqlite
     schema: internal/ingest/forex/internal/store/sql/schema.sql
@@ -79,6 +65,7 @@ sql:
         package: dbgen
         out: internal/ingest/forex/internal/store/dbgen
         sql_package: database/sql
+        initialisms: *go_initialisms
         emit_empty_slices: true
         emit_prepared_queries: true
         omit_unused_structs: true
@@ -91,11 +78,7 @@ sql:
         package: dbgen
         out: internal/edgar/ownership/store/dbgen
         sql_package: database/sql
+        initialisms: *go_initialisms
         emit_empty_slices: true
         emit_prepared_queries: true
         omit_unused_structs: true
-        rename:
-          cik: CIK
-          cusip: CUSIP
-          figi: FIGI
-          source_sha256: SourceSHA256

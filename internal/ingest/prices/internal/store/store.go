@@ -161,7 +161,7 @@ func hasBarDetails(ctx context.Context, db *sql.DB) (bool, error) {
 	var details bool
 
 	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
-		SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'market_bar_details'
+		SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'bar_details'
 	)`).Scan(&details); err != nil {
 		return false, fmt.Errorf("inspect market bar storage: %w", err)
 	}
@@ -211,7 +211,7 @@ func (store *Store) RegisterSecurities(ctx context.Context, provider string, sec
 			dbgen.RegisterSecurityParams{
 				Provider:  provider,
 				Symbol:    security.Symbol,
-				Cik:       security.CIK,
+				CIK:       security.CIK,
 				Name:      security.Name,
 				UpdatedAt: formatTime(now),
 			},
@@ -230,10 +230,10 @@ func (store *Store) RegisterSecurities(ctx context.Context, provider string, sec
 // Claim obtains a temporary lease for one work item.
 func (store *Store) Claim(ctx context.Context, item WorkItem, now time.Time, leaseUntil time.Time) (bool, error) {
 	result, err := store.queries.ClaimWork(ctx, dbgen.ClaimWorkParams{
-		Provider:   item.Provider,
-		Symbol:     item.Security.Symbol,
-		LeaseUntil: validString(formatTime(leaseUntil)),
-		UpdatedAt:  formatTime(now),
+		Provider:       item.Provider,
+		Symbol:         item.Security.Symbol,
+		LeaseExpiresAt: validString(formatTime(leaseUntil)),
+		UpdatedAt:      formatTime(now),
 	})
 	if err != nil {
 		return false, fmt.Errorf("claim %s work for %s: %w", item.Kind,
@@ -273,14 +273,14 @@ func (store *Store) SaveSyncResult(ctx context.Context, item WorkItem, prices []
 		item.Kind != WorkBootstrap && item.Kind != WorkReconcile
 
 	if err := queries.AdvanceSyncState(ctx, dbgen.AdvanceSyncStateParams{
-		Provider:               item.Provider,
-		Symbol:                 item.Security.Symbol,
-		CoveredFrom:            coveredFrom,
-		CoveredThrough:         validString(formatDate(item.Through)),
-		ObservedFrom:           nullDate(observedFrom),
-		ObservedThrough:        nullDate(observedThrough),
-		ReconciliationRequired: int64(boolInt(reconciliationRequired)),
-		UpdatedAt:              formatTime(now),
+		Provider:                 item.Provider,
+		Symbol:                   item.Security.Symbol,
+		CoveredFrom:              coveredFrom,
+		CoveredThrough:           validString(formatDate(item.Through)),
+		ObservedFrom:             nullDate(observedFrom),
+		ObservedThrough:          nullDate(observedThrough),
+		IsReconciliationRequired: int64(boolInt(reconciliationRequired)),
+		UpdatedAt:                formatTime(now),
 	}); err != nil {
 		return false, fmt.Errorf("advance sync state for %s: %w",
 			item.Security.Symbol, err)
@@ -357,7 +357,7 @@ func (store *Store) UpsertRetainedRows(ctx context.Context, item WorkItem, price
 		return fmt.Errorf("inspect price sync state: %w", err)
 	}
 
-	if parseOptionalTime(state.LeaseUntil.String).After(now) {
+	if parseOptionalTime(state.LeaseExpiresAt.String).After(now) {
 		return fmt.Errorf("price work for %s is already in progress", item.Security.Symbol)
 	}
 
@@ -559,13 +559,13 @@ func (store *Store) ReadSyncState(ctx context.Context, provider, symbol string) 
 
 	return SyncState{
 		HasPrices:              hasPrices,
-		BootstrapComplete:      stored.BootstrapComplete != 0,
+		BootstrapComplete:      stored.IsBootstrapComplete != 0,
 		CoveredFrom:            stored.CoveredFrom.String,
 		CoveredThrough:         stored.CoveredThrough.String,
 		ObservedThrough:        stored.ObservedThrough.String,
-		ReconciliationRequired: stored.ReconciliationRequired != 0,
+		ReconciliationRequired: stored.IsReconciliationRequired != 0,
 		NextAttempt:            parseOptionalTime(stored.NextAttemptAt.String),
-		LeaseUntil:             parseOptionalTime(stored.LeaseUntil.String),
+		LeaseUntil:             parseOptionalTime(stored.LeaseExpiresAt.String),
 		FailureCount:           int(stored.FailureCount),
 		LastError:              stored.LastError.String,
 		RepairPending:          repairPending,

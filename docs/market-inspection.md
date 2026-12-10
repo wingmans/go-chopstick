@@ -112,7 +112,7 @@ SELECT
     MAX(observation_date) AS latest,
     COUNT(*) AS prices,
     COUNT(DISTINCT symbol) AS securities
-FROM market_prices
+FROM prices
 WHERE provider = 'yahoo';
 ```
 
@@ -124,8 +124,8 @@ SELECT
     MIN(p.observation_date) AS earliest,
     MAX(p.observation_date) AS latest,
     COUNT(*) AS prices
-FROM market_securities AS s
-JOIN market_prices AS p
+FROM securities AS s
+JOIN prices AS p
   ON p.provider = s.provider
  AND p.symbol = s.symbol
 WHERE s.provider = 'yahoo'
@@ -141,8 +141,8 @@ SELECT
     w.covered_through,
     w.observed_from,
     w.observed_through
-FROM market_sync_state AS w
-JOIN market_securities AS s
+FROM sync_states AS w
+JOIN securities AS s
   ON s.provider = w.provider
  AND s.symbol = w.symbol
 WHERE w.provider = 'yahoo'
@@ -154,7 +154,7 @@ Count securities lacking history from 2020:
 
 ```sql
 SELECT COUNT(*) AS missing_2020_history
-FROM market_sync_state
+FROM sync_states
 WHERE provider = 'yahoo'
   AND (observed_from IS NULL OR observed_from > '2020-01-01');
 ```

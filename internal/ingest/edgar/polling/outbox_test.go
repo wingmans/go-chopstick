@@ -91,7 +91,7 @@ func TestRecordDiscoveriesCreatesOneOutboxMessagePerAccession(t *testing.T) {
 	}
 
 	filing, err := store.GetFiling(t.Context(), event.AccessionNumber)
-	if err != nil || filing.FilingPath != other.FilingPath || filing.CIK != other.CIK {
+	if err != nil || filing.FilingPath != other.FilingPath || filing.CIK != "0000000001" {
 		t.Fatalf("catalog did not select the first index path: %+v, %v", filing, err)
 	}
 

@@ -107,7 +107,7 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 	}
 
 	filing, err := catalog.GetFiling(ctx, candidate)
-	if err != nil || filing.CIK != "900" || filing.FormType != "F-1" {
+	if err != nil || filing.CIK != "0000000900" || filing.FormType != "F-1" {
 		t.Fatalf("seeded filing = %+v, error = %v", filing, err)
 	}
 

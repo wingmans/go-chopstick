@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
+	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/ingest/edgar/polling/store/dbgen"
 	"wingmans/chopstick/internal/platform/sqlite"
 )
@@ -69,7 +71,17 @@ func InspectSchema(ctx context.Context, path string) error {
 }
 
 // Filing is one catalog entry keyed by SEC accession.
-type Filing = dbgen.ProcessedAccession
+type Filing struct {
+	AccessionNumber string
+	CIK             string
+	CompanyName     string
+	FormType        string
+	FilingDate      string
+	FilingPath      string
+	FilingURL       string
+	SourceFeed      string
+	ProcessedAt     time.Time
+}
 
 // FilingFilter controls the filing catalog listing.
 type FilingFilter struct {
@@ -83,11 +95,21 @@ type FilingFilter struct {
 
 // GetFiling returns the retained reference for an accession.
 func (s *Store) GetFiling(ctx context.Context, accession string) (Filing, error) {
-	return s.queries.GetFiling(ctx, accession)
+	row, err := s.queries.GetFiling(ctx, accession)
+	if err != nil {
+		return Filing{}, err
+	}
+
+	return filingFromRow(row)
 }
 
 // ListFilings returns the most recent filings matching the News filters.
 func (s *Store) ListFilings(ctx context.Context, filter FilingFilter) ([]Filing, error) {
+	cik := filter.CIK
+	if normalized, err := normalizeCIK(cik); err == nil {
+		cik = normalized
+	}
+
 	pattern := ""
 	if filter.Query != "" {
 		pattern = "%" + filter.Query + "%"
@@ -98,15 +120,58 @@ func (s *Store) ListFilings(ctx context.Context, filter FilingFilter) ([]Filing,
 		return nil, err
 	}
 
-	return s.queries.ListFilings(ctx, dbgen.ListFilingsParams{
+	rows, err := s.queries.ListFilings(ctx, dbgen.ListFilingsParams{
 		QueryPattern: pattern,
-		FilterCIK:    filter.CIK,
+		FilterCIK:    cik,
 		FilterForm:   strings.ToUpper(filter.FormType),
 		TopicForms:   string(topicForms),
 		FromDate:     filter.From,
 		ToDate:       filter.To,
 		RowLimit:     100,
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	filings := make([]Filing, 0, len(rows))
+	for _, row := range rows {
+		filing, err := filingFromRow(row)
+		if err != nil {
+			return nil, err
+		}
+
+		filings = append(filings, filing)
+	}
+
+	return filings, nil
+}
+
+func normalizeCIK(cik string) (string, error) {
+	cik = strings.TrimSpace(cik)
+	if cik == "" {
+		return "", nil
+	}
+
+	return constituents.NormalizeCIK(cik)
+}
+
+func filingFromRow(row dbgen.ProcessedAccession) (Filing, error) {
+	processedAt, err := time.Parse(time.DateTime, row.ProcessedAt)
+	if err != nil {
+		return Filing{}, fmt.Errorf("read processing time for %s: %w", row.AccessionNumber, err)
+	}
+
+	return Filing{
+		AccessionNumber: row.AccessionNumber,
+		CIK:             row.CIK,
+		CompanyName:     row.CompanyName,
+		FormType:        row.FormType,
+		FilingDate:      row.FilingDate,
+		FilingPath:      row.FilingPath,
+		FilingURL:       row.FilingURL,
+		SourceFeed:      row.SourceFeed,
+		ProcessedAt:     processedAt,
+	}, nil
 }
 
 // ResetWork clears the outbox and failures before repopulating a rebuilt stream.

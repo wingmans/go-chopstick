@@ -4,10 +4,6 @@
 
 package dbgen
 
-import (
-	"time"
-)
-
 type ProcessedAccession struct {
 	AccessionNumber string
 	CIK             string
@@ -17,5 +13,5 @@ type ProcessedAccession struct {
 	FilingPath      string
 	FilingURL       string
 	SourceFeed      string
-	ProcessedAt     time.Time
+	ProcessedAt     string
 }

@@ -82,8 +82,8 @@ func TestFilingListsReadOnlyTheRequiredData(t *testing.T) {
 		}
 	}
 
-	if _, err := store.db.ExecContext(ctx, `UPDATE filing_views SET payload = 'broken'
-		WHERE accession IN ('quarter', 'other')`); err != nil {
+	if _, err := store.db.ExecContext(ctx, `UPDATE filing_views SET payload = ?
+		WHERE accession IN ('quarter', 'other')`, []byte("broken")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -137,6 +137,51 @@ func TestDividendViewRoundTripAndIndexes(t *testing.T) {
 
 	if got.CIK != "0000789019" || len(got.Events) != 1 || len(got.Observations) != 2 {
 		t.Fatalf("unexpected dividend view: %+v", got)
+	}
+}
+
+func TestDividendProjectionKeysAreScopedToIssuer(t *testing.T) {
+	store := testStore(t)
+	ctx := t.Context()
+
+	view := dividendview.View{
+		SchemaVersion: dividendview.SchemaVersion,
+		Events:        []dividendview.Event{{ID: "event"}},
+		Observations:  []dividendview.Observation{{Accession: "filing", Value: "1"}},
+	}
+	for _, cik := range []string{"1", "2"} {
+		view.CIK = cik
+		if err := store.SaveDividendView(ctx, view); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := store.db.ExecContext(ctx, `DELETE FROM dividend_views WHERE cik = '0000000001'`); err != nil {
+		t.Fatal(err)
+	}
+
+	var events, observations int
+	if err := store.db.QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM dividend_events WHERE cik = '0000000002'),
+		(SELECT count(*) FROM dividend_observations WHERE cik = '0000000002')`,
+	).Scan(&events, &observations); err != nil {
+		t.Fatal(err)
+	}
+
+	if events != 1 || observations != 1 {
+		t.Fatalf("remaining issuer has %d events and %d observations", events, observations)
+	}
+
+	if err := store.db.QueryRowContext(ctx, `SELECT count(*) FROM dividend_events`).Scan(&events); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.db.QueryRowContext(ctx, `SELECT count(*) FROM dividend_observations`).Scan(&observations); err != nil {
+		t.Fatal(err)
+	}
+
+	if events != 1 || observations != 1 {
+		t.Fatalf("cascade left %d events and %d observations, want one of each", events, observations)
 	}
 }
 

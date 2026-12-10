@@ -267,7 +267,7 @@ func saveParties(ctx context.Context, queries *dbgen.Queries, filing ownership.F
 		partyOrdinals[party.Key] = index + 1
 
 		if err := queries.SaveParty(ctx, dbgen.SavePartyParams{
-			PartyID:   id,
+			ID:        id,
 			CIK:       cik,
 			Name:      party.Name,
 			PartyType: party.Type,
@@ -307,7 +307,7 @@ func saveSecurities(ctx context.Context, queries *dbgen.Queries, filing ownershi
 		securityIDs[security.Key] = id
 
 		if err := queries.SaveSecurity(ctx, dbgen.SaveSecurityParams{
-			SecurityID:    id,
+			ID:            id,
 			IssuerPartyID: sql.NullString{String: issuerID, Valid: issuerID != ""},
 			Title:         security.Title,
 			SecurityClass: security.Class,
@@ -484,11 +484,11 @@ func saveInstitutional(ctx context.Context, tx *sql.Tx, queries *dbgen.Queries,
 ) error {
 	if filing.InstitutionalSummary != nil {
 		err := queries.SaveInstitutionalSummary(ctx, dbgen.SaveInstitutionalSummaryParams{
-			Accession:            filing.Accession,
-			EntryCount:           filing.InstitutionalSummary.EntryCount,
-			TotalValue:           filing.InstitutionalSummary.TotalValue,
-			IncludedManagerCount: filing.InstitutionalSummary.IncludedManagerCount,
-			ConfidentialOmitted:  boolInt(filing.InstitutionalSummary.ConfidentialOmitted),
+			Accession:                filing.Accession,
+			EntryCount:               filing.InstitutionalSummary.EntryCount,
+			TotalValue:               filing.InstitutionalSummary.TotalValue,
+			IncludedManagerCount:     filing.InstitutionalSummary.IncludedManagerCount,
+			HasConfidentialOmissions: boolInt(filing.InstitutionalSummary.ConfidentialOmitted),
 		})
 		if err != nil {
 			return fmt.Errorf("save institutional summary: %w", err)

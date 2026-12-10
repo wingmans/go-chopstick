@@ -8,11 +8,10 @@ package dbgen
 import (
 	"context"
 	"database/sql"
-	"time"
 )
 
 const clearOutbox = `-- name: ClearOutbox :exec
-DELETE FROM polling_outbox
+DELETE FROM outbox_messages
 `
 
 func (q *Queries) ClearOutbox(ctx context.Context) error {
@@ -158,9 +157,9 @@ func (q *Queries) ListFilings(ctx context.Context, arg ListFilingsParams) ([]Pro
 }
 
 const markOutboxPublished = `-- name: MarkOutboxPublished :exec
-UPDATE polling_outbox
+UPDATE outbox_messages
 SET published_at = CURRENT_TIMESTAMP,
-    attempts = attempts + 1,
+    attempt_count = attempt_count + 1,
     last_error = ''
 WHERE id = ?
 `
@@ -172,7 +171,7 @@ func (q *Queries) MarkOutboxPublished(ctx context.Context, id int64) error {
 
 const markWorkFailureRetryQueued = `-- name: MarkWorkFailureRetryQueued :exec
 UPDATE work_failures
-SET attempts = 0,
+SET attempt_count = 0,
     last_error = 'retry queued'
 WHERE stage = ?1
   AND accession_number = ?2
@@ -190,7 +189,7 @@ func (q *Queries) MarkWorkFailureRetryQueued(ctx context.Context, arg MarkWorkFa
 
 const pendingOutboxCount = `-- name: PendingOutboxCount :one
 SELECT COUNT(*)
-FROM polling_outbox
+FROM outbox_messages
 WHERE published_at IS NULL
 `
 
@@ -203,7 +202,7 @@ func (q *Queries) PendingOutboxCount(ctx context.Context) (int64, error) {
 
 const pendingOutboxMessages = `-- name: PendingOutboxMessages :many
 SELECT id, event_id, subject, payload
-FROM polling_outbox
+FROM outbox_messages
 WHERE published_at IS NULL
 ORDER BY id
 `
@@ -246,8 +245,8 @@ func (q *Queries) PendingOutboxMessages(ctx context.Context) ([]PendingOutboxMes
 const pollingStats = `-- name: PollingStats :one
 SELECT
     (SELECT COUNT(*) FROM processed_accessions) AS accessions,
-    (SELECT COUNT(*) FROM polling_outbox WHERE published_at IS NULL) AS outbox_pending,
-    (SELECT COUNT(*) FROM polling_outbox WHERE published_at IS NOT NULL) AS outbox_published,
+    (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NULL) AS outbox_pending,
+    (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NOT NULL) AS outbox_published,
     (SELECT COUNT(*) FROM work_failures WHERE resolved_at IS NULL) AS failures
 `
 
@@ -307,8 +306,8 @@ func (q *Queries) PreferIndexPath(ctx context.Context, arg PreferIndexPathParams
 }
 
 const recordOutboxPublishFailure = `-- name: RecordOutboxPublishFailure :exec
-UPDATE polling_outbox
-SET attempts = attempts + 1,
+UPDATE outbox_messages
+SET attempt_count = attempt_count + 1,
     last_error = ?1
 WHERE id = ?2
 `
@@ -329,15 +328,15 @@ INSERT INTO work_failures (
     accession_number,
     subject,
     payload,
-    attempts,
+    attempt_count,
     last_error
 ) VALUES (?, ?, ?, ?, 1, ?)
 ON CONFLICT(stage, accession_number) DO UPDATE SET
     subject = excluded.subject,
     payload = excluded.payload,
-    attempts = CASE
+    attempt_count = CASE
         WHEN work_failures.resolved_at IS NULL
-        THEN work_failures.attempts + 1
+        THEN work_failures.attempt_count + 1
         ELSE 1
     END,
     last_failed_at = CURRENT_TIMESTAMP,
@@ -383,7 +382,7 @@ func (q *Queries) ResolveWorkFailure(ctx context.Context, arg ResolveWorkFailure
 }
 
 const saveDeadLetter = `-- name: SaveDeadLetter :exec
-INSERT INTO polling_dead_letters (feed_url, title, link, raw_entry, reason)
+INSERT INTO dead_letters (feed_url, title, link, raw_entry, reason)
 VALUES (?, ?, ?, ?, ?)
 `
 
@@ -407,7 +406,7 @@ func (q *Queries) SaveDeadLetter(ctx context.Context, arg SaveDeadLetterParams) 
 }
 
 const saveOutboxMessage = `-- name: SaveOutboxMessage :execresult
-INSERT INTO polling_outbox (event_id, subject, payload)
+INSERT INTO outbox_messages (event_id, subject, payload)
 VALUES (?, ?, ?)
 ON CONFLICT(event_id) DO NOTHING
 `
@@ -423,7 +422,7 @@ func (q *Queries) SaveOutboxMessage(ctx context.Context, arg SaveOutboxMessagePa
 }
 
 const workFailureAttempts = `-- name: WorkFailureAttempts :one
-SELECT attempts
+SELECT attempt_count
 FROM work_failures
 WHERE stage = ?1
   AND accession_number = ?2
@@ -436,9 +435,9 @@ type WorkFailureAttemptsParams struct {
 
 func (q *Queries) WorkFailureAttempts(ctx context.Context, arg WorkFailureAttemptsParams) (int64, error) {
 	row := q.queryRow(ctx, q.workFailureAttemptsStmt, workFailureAttempts, arg.Stage, arg.AccessionNumber)
-	var attempts int64
-	err := row.Scan(&attempts)
-	return attempts, err
+	var attempt_count int64
+	err := row.Scan(&attempt_count)
+	return attempt_count, err
 }
 
 const workFailures = `-- name: WorkFailures :many
@@ -447,7 +446,7 @@ SELECT
     accession_number,
     subject,
     payload,
-    attempts,
+    attempt_count,
     last_failed_at,
     last_error
 FROM work_failures
@@ -465,8 +464,8 @@ type WorkFailuresRow struct {
 	AccessionNumber string
 	Subject         string
 	Payload         []byte
-	Attempts        int64
-	LastFailedAt    time.Time
+	AttemptCount    int64
+	LastFailedAt    string
 	LastError       string
 }
 
@@ -484,7 +483,7 @@ func (q *Queries) WorkFailures(ctx context.Context, filterStage string) ([]WorkF
 			&i.AccessionNumber,
 			&i.Subject,
 			&i.Payload,
-			&i.Attempts,
+			&i.AttemptCount,
 			&i.LastFailedAt,
 			&i.LastError,
 		); err != nil {

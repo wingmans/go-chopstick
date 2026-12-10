@@ -53,7 +53,7 @@ func TestForexStatusListsStoredPairsAndDateRanges(t *testing.T) {
 
 	defer func() { _ = db.Close() }()
 
-	if _, err := db.ExecContext(t.Context(), `INSERT INTO forex_rates VALUES
+	if _, err := db.ExecContext(t.Context(), `INSERT INTO rates VALUES
 		('USD', 'EUR', '2026-11-19', 1.1), ('USD', 'EUR', '2026-11-20', 1.11),
 		('USD', 'EUR', '2026-11-24', 1.12), ('GBP', 'EUR', '2026-11-23', 0.85)`); err != nil {
 		t.Fatal(err)

@@ -216,7 +216,7 @@ func seedIngestPrices(t *testing.T, path string, friday time.Time) {
 
 	updated := friday.Format(time.RFC3339)
 
-	if _, err := db.ExecContext(ctx, `INSERT INTO market_securities
+	if _, err := db.ExecContext(ctx, `INSERT INTO securities
 		(provider, symbol, cik, name, updated_at) VALUES
 		('yahoo', 'AAA', '0000000001', 'Current', ?1),
 		('yahoo', 'BBB', '0000000001', 'Behind', ?1)`, updated); err != nil {
@@ -226,7 +226,7 @@ func seedIngestPrices(t *testing.T, path string, friday time.Time) {
 	wednesday := friday.AddDate(0, 0, -2).Format(time.DateOnly)
 	thursday := friday.AddDate(0, 0, -1).Format(time.DateOnly)
 
-	if _, err := db.ExecContext(ctx, `INSERT INTO market_prices
+	if _, err := db.ExecContext(ctx, `INSERT INTO prices
 		(provider, symbol, observation_date, currency, close, adjusted_close, updated_at) VALUES
 		('yahoo', 'AAA', ?1, 'USD', 1, 1, ?4),
 		('yahoo', 'AAA', ?2, 'USD', 2, 2, ?4),

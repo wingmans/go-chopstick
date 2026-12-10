@@ -167,7 +167,7 @@ func TestRepairFailureAndDataLossRemainDetectable(t *testing.T) {
 
 	t.Cleanup(func() { _ = connection.Close() })
 
-	if _, err := connection.ExecContext(ctx, `DELETE FROM market_prices
+	if _, err := connection.ExecContext(ctx, `DELETE FROM prices
 		WHERE provider = 'yahoo' AND symbol = ?`, security.Symbol); err != nil {
 		t.Fatalf("delete prices: %v", err)
 	}

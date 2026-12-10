@@ -95,7 +95,7 @@ func TestRunReusesCacheDeduplicatesAndResumes(t *testing.T) {
 
 	t.Cleanup(func() { _ = store.Close() })
 
-	count, err := store.RowCount(t.Context(), "ownership_filings")
+	count, err := store.RowCount(t.Context(), "filings")
 	if err != nil {
 		t.Fatal(err)
 	}
