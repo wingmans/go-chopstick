@@ -29,7 +29,12 @@ CREATE TABLE listings (
     valid_from TEXT NOT NULL,
     valid_to TEXT NOT NULL,
     source TEXT NOT NULL,
-    end_source TEXT NOT NULL DEFAULT ''
+    end_source TEXT NOT NULL DEFAULT '',
+    -- Normalize calendar dates so overflowed days fail the round-trip check.
+    CONSTRAINT chk_listings_valid_period CHECK (
+        valid_from >= '0001-01-01' AND date(valid_from, '+0 days') IS valid_from
+        AND (valid_to = '' OR (valid_from < valid_to AND date(valid_to, '+0 days') IS valid_to))
+    )
 ) STRICT;
 
 CREATE INDEX idx_listings_mic_ticker_valid_from ON listings(mic, ticker, valid_from);
@@ -46,7 +51,12 @@ CREATE TABLE associations (
     valid_to TEXT NOT NULL,
     verified_on TEXT NOT NULL,
     source TEXT NOT NULL,
-    end_source TEXT NOT NULL DEFAULT ''
+    end_source TEXT NOT NULL DEFAULT '',
+    CONSTRAINT chk_associations_valid_period CHECK (
+        valid_from >= '0001-01-01' AND date(valid_from, '+0 days') IS valid_from
+        AND (valid_to = '' OR (valid_from < valid_to AND date(valid_to, '+0 days') IS valid_to))
+    ),
+    CONSTRAINT chk_associations_status CHECK (status IN ('confirmed', 'candidate'))
 ) STRICT;
 
 CREATE INDEX idx_associations_security_id_valid_from ON associations(security_id, valid_from);

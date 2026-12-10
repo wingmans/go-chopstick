@@ -46,9 +46,10 @@ the writer.
 - Ownership now checks the eight normalized boolean fields. It preserves
   SEC source text such as `equity_swap_involved`. Apply the new schema by
   recreating `ownership.db` and replaying its inputs.
-- Register listing and association intervals, and the allowed association
-  statuses. Confirm the allowed analysis filing statuses before adding a
-  corresponding check.
+- Register now checks listing and association date ranges and accepts
+  `confirmed` and `candidate` as association statuses. Apply the new schema
+  by recreating `register.db` and replaying its inputs.
+- Confirm the allowed analysis filing statuses before adding a check.
 
 Keep Go validation for errors that need to identify the source record. Test
 each SQL check with valid, invalid, and nullable values as applicable.
