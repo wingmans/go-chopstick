@@ -5,7 +5,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"wingmans/chopstick/internal/edgar/parser"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
@@ -61,6 +63,38 @@ func TestFilingViewRoundTripAndReplacement(t *testing.T) {
 	exists, err = store.HasFilingView(t.Context(), "789019", "missing")
 	if err != nil || exists {
 		t.Fatalf("missing filing view: exists=%v error=%v", exists, err)
+	}
+}
+
+func TestFilingViewStatusConstraint(t *testing.T) {
+	store := testStore(t)
+	ctx := t.Context()
+	view := filingview.View{
+		SchemaVersion: filingview.SchemaVersion,
+		Metadata: filingview.Metadata{
+			CIK: "789019", Accession: "0000000001", FormType: "10-Q", FilingDate: "2026-09-30",
+		},
+	}
+
+	for _, status := range []string{parser.ParseComplete, parser.ParseNoXBRL, parser.ParseUnsupported, parser.ParsePartial} {
+		view.Counts.Status = status
+		if err := store.SaveFilingView(ctx, view); err != nil {
+			t.Fatalf("save filing view with status %q: %v", status, err)
+		}
+
+		reusable, err := store.HasReusableFilingView(ctx, view.Metadata.CIK, view.Metadata.Accession)
+		if want := status != parser.ParsePartial; err != nil || reusable != want {
+			t.Errorf("reuse filing view with status %q = %t, %v, want %t", status, reusable, err, want)
+		}
+	}
+
+	for _, status := range []string{"", "failed"} {
+		view.Counts.Status = status
+
+		err := store.SaveFilingView(ctx, view)
+		if err == nil || !strings.Contains(err.Error(), "CHECK constraint failed: chk_filing_views_status") {
+			t.Errorf("save filing view with status %q = %v, want status constraint failure", status, err)
+		}
 	}
 }
 

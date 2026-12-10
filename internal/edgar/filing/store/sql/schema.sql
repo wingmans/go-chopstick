@@ -10,7 +10,8 @@ CREATE TABLE filing_views (
     schema_version INTEGER NOT NULL,
     payload BLOB NOT NULL,
     updated_at TEXT NOT NULL,
-    PRIMARY KEY (cik, accession)
+    PRIMARY KEY (cik, accession),
+    CONSTRAINT chk_filing_views_status CHECK (status IN ('complete', 'no_xbrl', 'unsupported', 'partial'))
 ) STRICT;
 
 CREATE INDEX idx_filing_views_filing_date_accession

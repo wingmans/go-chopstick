@@ -49,7 +49,9 @@ the writer.
 - Register now checks listing and association date ranges and accepts
   `confirmed` and `candidate` as association statuses. Apply the new schema
   by recreating `register.db` and replaying its inputs.
-- Confirm the allowed analysis filing statuses before adding a check.
+- Analysis now accepts the four parser statuses `complete`, `no_xbrl`,
+  `unsupported`, and `partial` for filing views. Apply the new schema by
+  recreating `analysis.db` and replaying its inputs.
 
 Keep Go validation for errors that need to identify the source record. Test
 each SQL check with valid, invalid, and nullable values as applicable.
