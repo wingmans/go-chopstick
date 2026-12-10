@@ -59,7 +59,7 @@ func (s *Store) saveDiscoveries(ctx context.Context, discoveries []events.Event,
 			return nil, fmt.Errorf("normalize CIK for %s: %w", event.AccessionNumber, err)
 		}
 
-		result, err := queries.InsertDiscoveredAccession(
+		rowsAffected, err := queries.InsertDiscoveredAccession(
 			ctx,
 			dbgen.InsertDiscoveredAccessionParams{
 				AccessionNumber: event.AccessionNumber,
@@ -72,11 +72,6 @@ func (s *Store) saveDiscoveries(ctx context.Context, discoveries []events.Event,
 				SourceFeed:      event.SourceFeed,
 			},
 		)
-		if err != nil {
-			return nil, err
-		}
-
-		rowsAffected, err := result.RowsAffected()
 		if err != nil {
 			return nil, err
 		}
@@ -104,7 +99,7 @@ func (s *Store) saveDiscoveries(ctx context.Context, discoveries []events.Event,
 			subject := events.SubjectFor(events.DiscoverySubject,
 				event.FormType)
 
-			queued, err := queries.SaveOutboxMessage(
+			count, err := queries.SaveOutboxMessage(
 				ctx,
 				dbgen.SaveOutboxMessageParams{
 					EventID: event.EventID,
@@ -114,11 +109,6 @@ func (s *Store) saveDiscoveries(ctx context.Context, discoveries []events.Event,
 			)
 			if err != nil {
 				return nil, fmt.Errorf("enqueue discovery event: %w", err)
-			}
-
-			count, err := queued.RowsAffected()
-			if err != nil {
-				return nil, err
 			}
 
 			if count > 0 {

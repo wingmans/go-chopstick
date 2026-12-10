@@ -94,8 +94,9 @@ rebuild, stop web during file replacement and restart it at the
 
 - Group `sqlc` queries by aggregate in multi-aggregate stores. Standardize
   query verbs and use named parameters for complex statements.
-- Use `:execrows` when callers only need affected-row counts. Decide how
-  repair completion and outbox publication should handle a missing target.
+- Market lease claims and polling discovery and outbox inserts use
+  `:execrows` for affected-row counts. Decide how repair completion and
+  outbox publication should handle a missing target.
 - Review ownership's raw batch insert and pinned-session SQL. Preserve the
   existing transaction and connection boundaries. Keep a documented
   exception where generated queries would add avoidable import cost.

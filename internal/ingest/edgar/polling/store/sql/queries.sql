@@ -2,7 +2,7 @@
 INSERT INTO dead_letters (feed_url, title, link, raw_entry, reason)
 VALUES (?, ?, ?, ?, ?);
 
--- name: InsertDiscoveredAccession :execresult
+-- name: InsertDiscoveredAccession :execrows
 INSERT INTO processed_accessions (
     accession_number,
     cik,
@@ -47,7 +47,7 @@ WHERE (
 ORDER BY filing_date DESC, processed_at DESC, accession_number DESC
 LIMIT sqlc.arg(row_limit);
 
--- name: SaveOutboxMessage :execresult
+-- name: SaveOutboxMessage :execrows
 INSERT INTO outbox_messages (event_id, subject, payload)
 VALUES (?, ?, ?)
 ON CONFLICT(event_id) DO NOTHING;

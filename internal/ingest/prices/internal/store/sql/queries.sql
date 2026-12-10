@@ -39,7 +39,7 @@ WHERE provider = sqlc.arg(provider)
   AND action_date <= sqlc.arg(through_date)
 ORDER BY action_date, source_id;
 
--- name: ClaimWork :execresult
+-- name: ClaimWork :execrows
 INSERT INTO sync_states (
     provider,
     symbol,

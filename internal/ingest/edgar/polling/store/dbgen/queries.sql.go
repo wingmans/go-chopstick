@@ -7,7 +7,6 @@ package dbgen
 
 import (
 	"context"
-	"database/sql"
 )
 
 const clearOutbox = `-- name: ClearOutbox :exec
@@ -49,7 +48,7 @@ func (q *Queries) GetFiling(ctx context.Context, accessionNumber string) (Proces
 	return i, err
 }
 
-const insertDiscoveredAccession = `-- name: InsertDiscoveredAccession :execresult
+const insertDiscoveredAccession = `-- name: InsertDiscoveredAccession :execrows
 INSERT INTO processed_accessions (
     accession_number,
     cik,
@@ -74,8 +73,8 @@ type InsertDiscoveredAccessionParams struct {
 	SourceFeed      string
 }
 
-func (q *Queries) InsertDiscoveredAccession(ctx context.Context, arg InsertDiscoveredAccessionParams) (sql.Result, error) {
-	return q.exec(ctx, q.insertDiscoveredAccessionStmt, insertDiscoveredAccession,
+func (q *Queries) InsertDiscoveredAccession(ctx context.Context, arg InsertDiscoveredAccessionParams) (int64, error) {
+	result, err := q.exec(ctx, q.insertDiscoveredAccessionStmt, insertDiscoveredAccession,
 		arg.AccessionNumber,
 		arg.CIK,
 		arg.CompanyName,
@@ -85,6 +84,10 @@ func (q *Queries) InsertDiscoveredAccession(ctx context.Context, arg InsertDisco
 		arg.FilingURL,
 		arg.SourceFeed,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const listFilings = `-- name: ListFilings :many
@@ -408,7 +411,7 @@ func (q *Queries) SaveDeadLetter(ctx context.Context, arg SaveDeadLetterParams) 
 	return err
 }
 
-const saveOutboxMessage = `-- name: SaveOutboxMessage :execresult
+const saveOutboxMessage = `-- name: SaveOutboxMessage :execrows
 INSERT INTO outbox_messages (event_id, subject, payload)
 VALUES (?, ?, ?)
 ON CONFLICT(event_id) DO NOTHING
@@ -420,8 +423,12 @@ type SaveOutboxMessageParams struct {
 	Payload []byte
 }
 
-func (q *Queries) SaveOutboxMessage(ctx context.Context, arg SaveOutboxMessageParams) (sql.Result, error) {
-	return q.exec(ctx, q.saveOutboxMessageStmt, saveOutboxMessage, arg.EventID, arg.Subject, arg.Payload)
+func (q *Queries) SaveOutboxMessage(ctx context.Context, arg SaveOutboxMessageParams) (int64, error) {
+	result, err := q.exec(ctx, q.saveOutboxMessageStmt, saveOutboxMessage, arg.EventID, arg.Subject, arg.Payload)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const workFailures = `-- name: WorkFailures :many

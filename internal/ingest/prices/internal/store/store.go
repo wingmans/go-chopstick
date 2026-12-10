@@ -182,7 +182,7 @@ func (store *Store) RegisterSecurities(ctx context.Context, provider string, sec
 
 // Claim obtains a temporary lease for one work item.
 func (store *Store) Claim(ctx context.Context, item WorkItem, now time.Time, leaseUntil time.Time) (bool, error) {
-	result, err := store.queries.ClaimWork(ctx, dbgen.ClaimWorkParams{
+	rows, err := store.queries.ClaimWork(ctx, dbgen.ClaimWorkParams{
 		Provider:       item.Provider,
 		Symbol:         item.Security.Symbol,
 		LeaseExpiresAt: validString(formatTime(leaseUntil)),
@@ -191,11 +191,6 @@ func (store *Store) Claim(ctx context.Context, item WorkItem, now time.Time, lea
 	if err != nil {
 		return false, fmt.Errorf("claim %s work for %s: %w", item.Kind,
 			item.Security.Symbol, err)
-	}
-
-	rows, err := result.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("inspect work claim: %w", err)
 	}
 
 	return rows == 1, nil

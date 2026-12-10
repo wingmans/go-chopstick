@@ -104,7 +104,7 @@ func (q *Queries) AdvanceSyncState(ctx context.Context, arg AdvanceSyncStatePara
 	return err
 }
 
-const claimWork = `-- name: ClaimWork :execresult
+const claimWork = `-- name: ClaimWork :execrows
 INSERT INTO sync_states (
     provider,
     symbol,
@@ -130,13 +130,17 @@ type ClaimWorkParams struct {
 	UpdatedAt      string
 }
 
-func (q *Queries) ClaimWork(ctx context.Context, arg ClaimWorkParams) (sql.Result, error) {
-	return q.exec(ctx, q.claimWorkStmt, claimWork,
+func (q *Queries) ClaimWork(ctx context.Context, arg ClaimWorkParams) (int64, error) {
+	result, err := q.exec(ctx, q.claimWorkStmt, claimWork,
 		arg.Provider,
 		arg.Symbol,
 		arg.LeaseExpiresAt,
 		arg.UpdatedAt,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const clearReconciliation = `-- name: ClearReconciliation :exec
