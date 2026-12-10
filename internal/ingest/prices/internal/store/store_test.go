@@ -76,6 +76,46 @@ func TestRegisterSecuritiesUpdatesIssuerMetadata(t *testing.T) {
 	}
 }
 
+func TestClaimExpiresLegacyAndCurrentLeases(t *testing.T) {
+	store := testStore(t)
+	ctx := t.Context()
+	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
+	item := WorkItem{
+		Provider: "yahoo",
+		Security: Security{CIK: "0000034088", Symbol: "XOM", Name: "Exxon Mobil"},
+	}
+	if err := store.RegisterSecurities(ctx, item.Provider, []Security{item.Security}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := store.db.ExecContext(ctx, `INSERT INTO sync_states
+		(provider, symbol, lease_expires_at, updated_at) VALUES (?, ?, ?, ?)`,
+		item.Provider, item.Security.Symbol, now.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	state, err := store.ReadSyncState(ctx, item.Provider, item.Security.Symbol)
+	if err != nil || !state.LeaseUntil.Equal(now) {
+		t.Fatalf("legacy lease expiry = %v, %v", state.LeaseUntil, err)
+	}
+
+	for _, check := range []struct {
+		elapsed time.Duration
+		claimed bool
+	}{
+		{elapsed: time.Nanosecond, claimed: true},
+		{elapsed: 2 * time.Nanosecond, claimed: false},
+		{elapsed: 3 * time.Nanosecond, claimed: true},
+	} {
+		current := now.Add(check.elapsed)
+		claimed, err := store.Claim(ctx, item, current, current.Add(2*time.Nanosecond))
+		if err != nil || claimed != check.claimed {
+			t.Fatalf("claim at +%s = %t, %v, want %t", check.elapsed, claimed, err, check.claimed)
+		}
+	}
+}
+
 func TestOpenRejectsUnversionedDatabase(t *testing.T) {
 	t.Parallel()
 

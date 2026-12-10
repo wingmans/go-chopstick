@@ -120,7 +120,7 @@ ON CONFLICT(provider, symbol) DO UPDATE SET
     lease_expires_at = excluded.lease_expires_at,
     updated_at = excluded.updated_at
 WHERE sync_states.lease_expires_at IS NULL
-   OR sync_states.lease_expires_at <= excluded.updated_at
+   OR replace(rtrim(sync_states.lease_expires_at, 'Z'), 'T', ' ') <= excluded.updated_at
 `
 
 type ClaimWorkParams struct {

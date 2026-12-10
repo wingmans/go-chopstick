@@ -20,8 +20,6 @@ import (
 	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
 )
 
-const timestampLayout = "2006-01-02 15:04:05.999999999-07:00"
-
 // Store is the SQLite-backed read model for normalized filing data.
 type Store struct {
 	db      *sql.DB
@@ -115,7 +113,7 @@ func (s *Store) SaveFilingView(ctx context.Context, view filingview.View) error 
 		FactCount:     int64(view.Counts.Facts),
 		SchemaVersion: int64(view.SchemaVersion),
 		Payload:       payload,
-		UpdatedAt:     time.Now().UTC().Format(timestampLayout),
+		UpdatedAt:     time.Now().UTC().Format(sqlite.TimestampLayout),
 	}); err != nil {
 		return fmt.Errorf("save filing view: %w", err)
 	}
@@ -178,7 +176,7 @@ func (s *Store) SaveDividendView(ctx context.Context, view dividendview.View) er
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	now := time.Now().UTC().Format(timestampLayout)
+	now := time.Now().UTC().Format(sqlite.TimestampLayout)
 	queries := s.queries.WithTx(tx)
 
 	if err := queries.UpsertDividendView(

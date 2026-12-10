@@ -202,7 +202,7 @@ func (store *Store) Save(ctx context.Context, filing ownership.Filing) error {
 
 	queries := store.queries.WithTx(tx)
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := time.Now().UTC().Format(sqlite.TimestampLayout)
 	if err := upsertFiling(ctx, queries, filing, "processed", "", now); err != nil {
 		return err
 	}
@@ -414,7 +414,7 @@ func (store *Store) RecordOutcome(ctx context.Context, outcome Outcome) error {
 	queries := store.queries.WithTx(tx)
 	if err := upsertFiling(ctx, queries, filing, outcome.Status,
 		truncateDiagnostic(outcome.Diagnostic),
-		time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+		time.Now().UTC().Format(sqlite.TimestampLayout)); err != nil {
 		return err
 	}
 
@@ -837,7 +837,7 @@ func formatOptionalTime(value time.Time) string {
 		return ""
 	}
 
-	return value.UTC().Format(time.RFC3339Nano)
+	return value.UTC().Format(sqlite.TimestampLayout)
 }
 
 func parseOptionalTime(value string) (time.Time, error) {
@@ -845,7 +845,7 @@ func parseOptionalTime(value string) (time.Time, error) {
 		return time.Time{}, nil
 	}
 
-	parsed, err := time.Parse(time.RFC3339Nano, value)
+	parsed, err := sqlite.ParseTimestamp(value)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("parse ownership coverage time: %w", err)
 	}

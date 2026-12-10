@@ -47,7 +47,7 @@ func (r Register) InspectSchema(ctx context.Context) error {
 }
 
 func timestamp() string {
-	return time.Now().UTC().Format(time.RFC3339)
+	return time.Now().UTC().Format(sqlite.TimestampLayout)
 }
 
 func setupError(err error) error {

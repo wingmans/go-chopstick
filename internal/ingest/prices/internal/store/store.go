@@ -722,11 +722,11 @@ func formatDate(value time.Time) string {
 }
 
 func formatTime(value time.Time) string {
-	return value.UTC().Format(time.RFC3339Nano)
+	return value.UTC().Format(sqlite.TimestampLayout)
 }
 
 func parseOptionalTime(value string) time.Time {
-	parsed, _ := time.Parse(time.RFC3339Nano, value)
+	parsed, _ := sqlite.ParseTimestamp(value)
 
 	return parsed
 }

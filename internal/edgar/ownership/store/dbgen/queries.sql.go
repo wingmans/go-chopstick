@@ -389,7 +389,7 @@ WITH ranked AS (
             unsupported_count, coverage_status, started_at, completed_at,
             ROW_NUMBER() OVER (
                 PARTITION BY form_family
-                ORDER BY completed_at DESC, from_date ASC
+                ORDER BY replace(rtrim(completed_at, 'Z'), 'T', ' ') DESC, from_date ASC
             ) AS rank_number
         FROM coverage_intervals
         WHERE parser_version = ?

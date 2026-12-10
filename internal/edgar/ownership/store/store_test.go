@@ -5,8 +5,41 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
 	"wingmans/chopstick/internal/edgar/ownership"
 )
+
+func TestLatestCoverageOrdersMixedTimestamps(t *testing.T) {
+	ctx := t.Context()
+	store, err := Initialize(ctx, filepath.Join(t.TempDir(), "ownership.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	const version = "test"
+	_, err = store.db.ExecContext(ctx, `INSERT INTO coverage_intervals (
+		form_family, from_date, through_date, parser_version, expected_count, processed_count,
+		failed_count, unsupported_count, coverage_status, started_at, completed_at
+	) VALUES (?, '2026-01-01', '2026-12-08', ?, 0, 0, 0, 0, 'complete', '', '2026-12-09T12:00:00Z')`,
+		ownership.FamilyInsider, version)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	completed := time.Date(2026, 12, 9, 12, 0, 0, 1, time.UTC)
+	if err := store.SaveCoverage(ctx, Coverage{
+		Family: ownership.FamilyInsider, FromDate: "2026-02-01", ThroughDate: "2026-12-09",
+		Version: version, Status: "complete", CompletedAt: completed,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	latest, err := store.LatestCoverage(ctx, version)
+	if err != nil || len(latest) != 1 || !latest[0].CompletedAt.Equal(completed) {
+		t.Fatalf("latest coverage = %+v, %v, want completion %v", latest, err, completed)
+	}
+}
 
 func TestStoreBatchesInstitutionalPositions(t *testing.T) {
 	t.Parallel()
@@ -25,7 +58,7 @@ func TestStoreBatchesInstitutionalPositions(t *testing.T) {
 			position(fmt.Sprintf("%09d", index+1), fmt.Sprintf("Issuer %d", index+1)))
 	}
 
-	filing := institutionalFiling("0000000001-26-000099", "2026-02-01", "",
+	filing := new13FHR("0000000001-26-000099", "2026-02-01", "",
 		positions...)
 	if err := store.Save(t.Context(), filing); err != nil {
 		t.Fatal(err)
@@ -119,17 +152,17 @@ func TestEffective13FRestatementAndAddedHoldings(t *testing.T) {
 
 	t.Cleanup(func() { _ = store.Close() })
 
-	original := institutionalFiling("0000000001-26-000001", "2026-02-01", "",
+	original := new13FHR("0000000001-26-000001", "2026-02-01", "",
 		position("111111111", "Issuer A"),
 		position("222222222", "Issuer B"))
 	original.InstitutionalSummary = &ownership.InstitutionalSummary{
 		EntryCount: "2", TotalValue: "200",
 		ConfidentialOmitted: true,
 	}
-	restatement := institutionalFiling("0000000001-26-000002", "2026-02-02",
+	restatement := new13FHR("0000000001-26-000002", "2026-02-02",
 		"RESTATEMENT", position("111111111", "Issuer A"))
 
-	added := institutionalFiling("0000000001-26-000003", "2026-02-03",
+	added := new13FHR("0000000001-26-000003", "2026-02-03",
 		"NEW HOLDINGS", position("333333333", "Issuer C"))
 	for _, filing := range []ownership.Filing{original, restatement, added} {
 		if err := store.Save(t.Context(), filing); err != nil {
@@ -240,7 +273,7 @@ func position(cusip, issuer string) ownership.InstitutionalPosition {
 	}
 }
 
-func institutionalFiling(accession, filingDate,
+func new13FHR(accession, filingDate,
 	amendmentType string, positions ...ownership.InstitutionalPosition,
 ) ownership.Filing {
 	for index := range positions {
