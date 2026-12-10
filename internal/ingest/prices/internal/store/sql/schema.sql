@@ -21,7 +21,14 @@ CREATE TABLE prices (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (provider, symbol, observation_date),
     FOREIGN KEY (provider, symbol)
-        REFERENCES securities (provider, symbol)
+        REFERENCES securities (provider, symbol),
+    -- SQLite treats 1e999 as positive infinity.
+    CONSTRAINT chk_prices_open CHECK (open > 0 AND open < 1e999),
+    CONSTRAINT chk_prices_close CHECK (close > 0 AND close < 1e999),
+    CONSTRAINT chk_prices_adjusted_close CHECK (adjusted_close > 0 AND adjusted_close < 1e999),
+    CONSTRAINT chk_prices_high CHECK (high >= max(coalesce(open, close), close) AND high < 1e999),
+    CONSTRAINT chk_prices_low CHECK (low > 0 AND low <= min(coalesce(open, close), close)),
+    CONSTRAINT chk_prices_volume CHECK (volume >= 0)
 ) STRICT;
 
 CREATE INDEX idx_prices_provider_observation_date_symbol
@@ -40,7 +47,14 @@ CREATE TABLE corporate_actions (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (provider, symbol, source_id),
     FOREIGN KEY (provider, symbol)
-        REFERENCES securities (provider, symbol)
+        REFERENCES securities (provider, symbol),
+    CONSTRAINT chk_corporate_actions_values CHECK (
+        (action_type = 'dividend' AND amount IS NOT NULL AND amount > 0 AND amount < 1e999
+            AND numerator IS NULL AND denominator IS NULL)
+        OR (action_type = 'split' AND amount IS NULL
+            AND numerator IS NOT NULL AND numerator > 0 AND numerator < 1e999
+            AND denominator IS NOT NULL AND denominator > 0 AND denominator < 1e999)
+    )
 ) STRICT;
 
 CREATE INDEX idx_corporate_actions_provider_symbol_action_date
@@ -63,7 +77,10 @@ CREATE TABLE sync_states (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (provider, symbol),
     FOREIGN KEY (provider, symbol)
-        REFERENCES securities (provider, symbol)
+        REFERENCES securities (provider, symbol),
+    CONSTRAINT chk_sync_states_is_bootstrap_complete CHECK (is_bootstrap_complete IN (0, 1)),
+    CONSTRAINT chk_sync_states_is_reconciliation_required CHECK (is_reconciliation_required IN (0, 1)),
+    CONSTRAINT chk_sync_states_failure_count CHECK (failure_count >= 0)
 ) STRICT;
 
 CREATE TABLE repairs (
@@ -75,5 +92,6 @@ CREATE TABLE repairs (
     created_at TEXT NOT NULL,
     PRIMARY KEY (provider, symbol, from_date, through_date),
     FOREIGN KEY (provider, symbol)
-        REFERENCES securities (provider, symbol)
+        REFERENCES securities (provider, symbol),
+    CONSTRAINT chk_repairs_date_range CHECK (from_date <= through_date)
 ) STRICT;

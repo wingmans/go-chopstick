@@ -40,9 +40,9 @@ requires changing the schema and recreating the affected databases.
 Add named SQLite checks for rules that apply to stored data regardless of
 the writer.
 
-- Market binary sync flags, nonnegative failure counts and volume, ordered
-  repair dates, and price and corporate-action value rules already enforced
-  in the Go store.
+- Market now checks binary sync flags, nonnegative failure counts and
+  volume, ordered repair dates, valid prices, and dividend and split fields.
+  Apply the new schema by recreating `market.db` and replaying its inputs.
 - Ownership binary flags. Review the allowed and missing values of SEC source
   fields such as `equity_swap_involved` before constraining them.
 - Register listing and association intervals, and the allowed association
