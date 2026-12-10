@@ -21,7 +21,9 @@ SELECT
     JOIN ownership_securities security
       ON security.security_id = report.security_id
     WHERE report.issuer_party_id = ?
-    ORDER BY report.event_date DESC, report.filing_date DESC, owner.name
+    ORDER BY CAST(NULLIF(report.shares, '') AS REAL) DESC,
+        CAST(NULLIF(report.percentage, '') AS REAL) DESC,
+        report.event_date DESC, report.filing_date DESC, owner.name
     LIMIT 250
 `
 
@@ -86,7 +88,8 @@ SELECT
     JOIN ownership_securities security
       ON security.security_id = holding.security_id
     WHERE holding.issuer_party_id = ?
-    ORDER BY holding.as_of_date DESC, owner.name, security.title
+    ORDER BY CAST(NULLIF(holding.amount, '') AS REAL) DESC,
+        holding.as_of_date DESC, owner.name, security.title
     LIMIT 250
 `
 

@@ -1,11 +1,11 @@
-CREATE TABLE register_entities (
+CREATE TABLE entities (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     lei TEXT NOT NULL,
     source TEXT NOT NULL
 ) STRICT;
 
-CREATE TABLE register_securities (
+CREATE TABLE securities (
     id TEXT PRIMARY KEY,
     isin TEXT NOT NULL UNIQUE,
     cusip TEXT NOT NULL,
@@ -14,15 +14,15 @@ CREATE TABLE register_securities (
     share_class TEXT NOT NULL,
     first_seen TEXT NOT NULL,
     source TEXT NOT NULL,
-    underlying_id TEXT REFERENCES register_securities(id) DEFERRABLE INITIALLY DEFERRED,
+    underlying_id TEXT REFERENCES securities(id) DEFERRABLE INITIALLY DEFERRED,
     underlying_units INTEGER NOT NULL,
     depositary_units INTEGER NOT NULL,
     underlying_source TEXT NOT NULL
 ) STRICT;
 
-CREATE TABLE register_listings (
+CREATE TABLE listings (
     id TEXT PRIMARY KEY,
-    security_id TEXT NOT NULL REFERENCES register_securities(id),
+    security_id TEXT NOT NULL REFERENCES securities(id),
     ticker TEXT NOT NULL,
     mic TEXT NOT NULL,
     figi TEXT NOT NULL,
@@ -32,13 +32,13 @@ CREATE TABLE register_listings (
     end_source TEXT NOT NULL DEFAULT ''
 ) STRICT;
 
-CREATE INDEX register_listing_identity ON register_listings(mic, ticker, valid_from);
-CREATE INDEX register_listing_security ON register_listings(security_id, valid_from);
+CREATE INDEX listings_by_identity ON listings(mic, ticker, valid_from);
+CREATE INDEX listings_by_security ON listings(security_id, valid_from);
 
-CREATE TABLE register_associations (
+CREATE TABLE associations (
     id TEXT PRIMARY KEY,
-    security_id TEXT NOT NULL REFERENCES register_securities(id),
-    entity_id TEXT NOT NULL REFERENCES register_entities(id),
+    security_id TEXT NOT NULL REFERENCES securities(id),
+    entity_id TEXT NOT NULL REFERENCES entities(id),
     cik TEXT NOT NULL,
     role TEXT NOT NULL,
     status TEXT NOT NULL,
@@ -49,14 +49,14 @@ CREATE TABLE register_associations (
     end_source TEXT NOT NULL DEFAULT ''
 ) STRICT;
 
-CREATE INDEX register_association_security ON register_associations(security_id, valid_from);
-CREATE INDEX register_association_cik ON register_associations(cik, valid_from);
+CREATE INDEX associations_by_security ON associations(security_id, valid_from);
+CREATE INDEX associations_by_cik ON associations(cik, valid_from);
 
-CREATE TABLE register_receipts (
+CREATE TABLE receipts (
     batch_id TEXT PRIMARY KEY
 ) STRICT;
 
-CREATE TABLE register_attempts (
+CREATE TABLE attempts (
     batch_id TEXT PRIMARY KEY,
     started_at TEXT NOT NULL,
     finished_at TEXT NOT NULL DEFAULT '',
@@ -67,17 +67,16 @@ CREATE TABLE register_attempts (
 ) STRICT;
 
 CREATE TABLE codes (
-    scheme TEXT NOT NULL,
-    scheme_version TEXT NOT NULL,
-    code TEXT NOT NULL,
-    label TEXT NOT NULL,
-    PRIMARY KEY (scheme, scheme_version, code)
+    code TEXT PRIMARY KEY
+        CHECK (length(CAST(code AS BLOB)) = 4 AND code GLOB '[0-9][0-9][0-9][0-9]'),
+    label TEXT NOT NULL
 ) STRICT;
 
 CREATE TABLE filers (
     cik TEXT NOT NULL,
     observed_on TEXT NOT NULL,
     name TEXT NOT NULL,
+    search_name TEXT NOT NULL,
     entity_type TEXT,
     sic_code TEXT,
     sic_label TEXT,
@@ -102,6 +101,8 @@ CREATE TABLE filers (
 ) STRICT;
 
 CREATE INDEX filers_by_date ON filers(observed_on);
+CREATE INDEX filers_by_name ON filers(search_name, observed_on, cik);
+CREATE INDEX filers_by_sic ON filers(sic_code, observed_on, cik);
 
 CREATE TABLE names (
     cik TEXT NOT NULL,

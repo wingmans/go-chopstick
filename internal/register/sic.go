@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
+
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
@@ -20,7 +22,6 @@ import (
 
 const (
 	sicSource = "sic-codes"
-	sicScheme = "sec-sic"
 	sicURL    = "https://www.sec.gov/search-filings/standard-industrial-classification-sic-code-list"
 )
 
@@ -126,6 +127,10 @@ func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+	// codes holds the newest SIC list. Submissions retain every observation.
+	if source == sicSource {
+		slices.Reverse(entries)
+	}
 
 	today := time.Now().UTC().Format(time.DateOnly)
 
@@ -147,6 +152,9 @@ func processSEC(ctx context.Context, queries *dbgen.Queries, client *http.Client
 			if err := importSEC(ctx, queries, filepath.Join(cache, entry.Name()), snapshot, output); err != nil {
 				return err
 			}
+		}
+		if source == sicSource {
+			break
 		}
 	}
 
@@ -235,7 +243,7 @@ func importSEC(ctx context.Context, queries *dbgen.Queries, path string, snapsho
 	if snapshot.Source == submissionsSource {
 		count, bytes, err = storeSubmissions(ctx, queries, path, snapshot.ObservedOn)
 	} else {
-		count, err = storeSIC(ctx, queries, path, snapshot.ObservedOn)
+		count, err = storeSIC(ctx, queries, path)
 	}
 
 	if err == nil {
@@ -269,20 +277,23 @@ func recordSECImport(ctx context.Context, queries *dbgen.Queries, snapshot dbgen
 	return nil
 }
 
-func storeSIC(ctx context.Context, queries *dbgen.Queries, path, date string) (int, error) {
+func storeSIC(ctx context.Context, queries *dbgen.Queries, path string) (int, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = file.Close() }()
 
-	codes, err := parseSIC(file, date)
+	codes, err := parseSIC(file)
 	if err != nil {
+		return 0, err
+	}
+	if err := queries.ClearCodes(ctx); err != nil {
 		return 0, err
 	}
 
 	for _, code := range codes {
-		if err := queries.UpsertCode(ctx, code); err != nil {
+		if err := queries.InsertCode(ctx, code); err != nil {
 			return 0, err
 		}
 	}
@@ -290,7 +301,7 @@ func storeSIC(ctx context.Context, queries *dbgen.Queries, path, date string) (i
 	return len(codes), nil
 }
 
-func parseSIC(input io.Reader, date string) ([]dbgen.UpsertCodeParams, error) {
+func parseSIC(input io.Reader) ([]dbgen.InsertCodeParams, error) {
 	document, err := html.Parse(input)
 	if err != nil {
 		return nil, err
@@ -301,7 +312,7 @@ func parseSIC(input io.Reader, date string) ([]dbgen.UpsertCodeParams, error) {
 			continue
 		}
 
-		codes, err := parseSICTable(table, date)
+		codes, err := parseSICTable(table)
 		if err != nil || len(codes) > 0 {
 			return codes, err
 		}
@@ -310,8 +321,8 @@ func parseSIC(input io.Reader, date string) ([]dbgen.UpsertCodeParams, error) {
 	return nil, errors.New("no codes found in the SEC SIC table")
 }
 
-func parseSICTable(table *html.Node, date string) ([]dbgen.UpsertCodeParams, error) {
-	var codes []dbgen.UpsertCodeParams
+func parseSICTable(table *html.Node) ([]dbgen.InsertCodeParams, error) {
+	var codes []dbgen.InsertCodeParams
 
 	seen := make(map[string]string)
 	header := false
@@ -350,7 +361,7 @@ func parseSICTable(table *html.Node, date string) ([]dbgen.UpsertCodeParams, err
 		}
 
 		seen[code] = label
-		codes = append(codes, dbgen.UpsertCodeParams{Scheme: sicScheme, SchemeVersion: date, Code: code, Label: label})
+		codes = append(codes, dbgen.InsertCodeParams{Code: code, Label: label})
 	}
 
 	return codes, nil
@@ -363,6 +374,52 @@ func normalizeSIC(value string) string {
 	}
 
 	return strings.Repeat("0", 4-len(value)) + value
+}
+
+// SICOption is an exact code or a prefix offered by the register picker.
+type SICOption struct {
+	Code  string
+	Label string
+}
+
+func (r Register) SICOptions(ctx context.Context, term string) ([]SICOption, error) {
+	term = strings.ToLower(strings.TrimSpace(term))
+	prefix := strings.TrimRight(term, "x")
+	if len(term) > 4 || strings.Trim(prefix, "0123456789") != "" || (term != prefix && len(prefix) < 2) {
+		return nil, nil
+	}
+
+	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
+	if err != nil {
+		return nil, setupError(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	codes, err := dbgen.New(db).SICCodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	var options []SICOption
+	var lastGroup string
+	for _, code := range codes {
+		if term == "" {
+			group := code.Code[:2]
+			if group != lastGroup {
+				options = append(options, SICOption{Code: group + "xx"})
+				lastGroup = group
+			}
+			continue
+		}
+		if !strings.HasPrefix(code.Code, prefix) {
+			continue
+		}
+		if len(options) == 0 && (len(prefix) == 2 || len(prefix) == 3) {
+			options = append(options, SICOption{Code: prefix + strings.Repeat("x", 4-len(prefix))})
+		}
+		options = append(options, SICOption{Code: code.Code, Label: code.Label})
+	}
+	return options, nil
 }
 
 func sicCells(row *html.Node) []string {

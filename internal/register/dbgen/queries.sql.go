@@ -12,7 +12,7 @@ import (
 
 const associationsAsOf = `-- name: AssociationsAsOf :many
 SELECT a.id, a.security_id, a.entity_id, a.cik, a.role, a.status, a.valid_from, a.valid_to, a.verified_on, a.source, a.end_source, e.name AS entity_name, e.lei, e.source AS entity_source
-FROM register_associations a JOIN register_entities e ON e.id = a.entity_id
+FROM associations a JOIN entities e ON e.id = a.entity_id
 WHERE a.valid_from <= ?1 AND (a.valid_to = '' OR a.valid_to > ?1)
 ORDER BY a.role, a.cik, a.id
 `
@@ -72,23 +72,231 @@ func (q *Queries) AssociationsAsOf(ctx context.Context, asOf string) ([]Associat
 	return items, nil
 }
 
+const clearCodes = `-- name: ClearCodes :exec
+DELETE FROM codes
+`
+
+func (q *Queries) ClearCodes(ctx context.Context) error {
+	_, err := q.exec(ctx, q.clearCodesStmt, clearCodes)
+	return err
+}
+
+const filerCIKsByName = `-- name: FilerCIKsByName :many
+SELECT f.cik FROM filers f INDEXED BY filers_by_name
+JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
+WHERE f.search_name GLOB ?1
+  AND f.observed_on <= ?2 AND i.imported_at IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM filers newer
+      JOIN imports completed ON completed.source = 'submissions'
+        AND completed.observed_on = newer.observed_on
+      WHERE newer.cik = f.cik AND newer.name != ''
+        AND newer.observed_on > f.observed_on AND newer.observed_on <= ?2
+        AND completed.imported_at IS NOT NULL
+  )
+ORDER BY f.cik
+`
+
+type FilerCIKsByNameParams struct {
+	Prefix string
+	AsOf   string
+}
+
+func (q *Queries) FilerCIKsByName(ctx context.Context, arg FilerCIKsByNameParams) ([]string, error) {
+	rows, err := q.query(ctx, q.filerCIKsByNameStmt, filerCIKsByName, arg.Prefix, arg.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var cik string
+		if err := rows.Scan(&cik); err != nil {
+			return nil, err
+		}
+		items = append(items, cik)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const filerCIKsBySIC = `-- name: FilerCIKsBySIC :many
+SELECT f.cik FROM filers f INDEXED BY filers_by_sic
+JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
+WHERE f.sic_code >= ?1 AND f.sic_code <= ?2
+  AND f.observed_on <= ?3 AND i.imported_at IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM filers newer
+      JOIN imports completed ON completed.source = 'submissions'
+        AND completed.observed_on = newer.observed_on
+      WHERE newer.cik = f.cik AND newer.sic_code IS NOT NULL AND newer.sic_code != ''
+        AND newer.observed_on > f.observed_on AND newer.observed_on <= ?3
+        AND completed.imported_at IS NOT NULL
+  )
+ORDER BY f.cik
+`
+
+type FilerCIKsBySICParams struct {
+	FirstCode sql.NullString
+	LastCode  sql.NullString
+	AsOf      string
+}
+
+func (q *Queries) FilerCIKsBySIC(ctx context.Context, arg FilerCIKsBySICParams) ([]string, error) {
+	rows, err := q.query(ctx, q.filerCIKsBySICStmt, filerCIKsBySIC, arg.FirstCode, arg.LastCode, arg.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var cik string
+		if err := rows.Scan(&cik); err != nil {
+			return nil, err
+		}
+		items = append(items, cik)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const filerObservationsAsOf = `-- name: FilerObservationsAsOf :many
+SELECT f.cik, f.observed_on, f.name, f.search_name, f.entity_type, f.sic_code, f.sic_label, f.phone, f.website, f.ir_website, f.business_street1, f.business_street2, f.business_city, f.business_region_code, f.business_region, f.business_postal_code, f.business_country, f.mailing_street1, f.mailing_street2, f.mailing_city, f.mailing_region_code, f.mailing_region, f.mailing_postal_code, f.mailing_country, i.source_url FROM filers f
+JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
+WHERE f.cik = ?1 AND f.observed_on <= ?2
+  AND i.imported_at IS NOT NULL
+ORDER BY f.observed_on DESC
+`
+
+type FilerObservationsAsOfParams struct {
+	CIK  string
+	AsOf string
+}
+
+type FilerObservationsAsOfRow struct {
+	CIK                string
+	ObservedOn         string
+	Name               string
+	SearchName         string
+	EntityType         sql.NullString
+	SicCode            sql.NullString
+	SicLabel           sql.NullString
+	Phone              sql.NullString
+	Website            sql.NullString
+	IrWebsite          sql.NullString
+	BusinessStreet1    sql.NullString
+	BusinessStreet2    sql.NullString
+	BusinessCity       sql.NullString
+	BusinessRegionCode sql.NullString
+	BusinessRegion     sql.NullString
+	BusinessPostalCode sql.NullString
+	BusinessCountry    sql.NullString
+	MailingStreet1     sql.NullString
+	MailingStreet2     sql.NullString
+	MailingCity        sql.NullString
+	MailingRegionCode  sql.NullString
+	MailingRegion      sql.NullString
+	MailingPostalCode  sql.NullString
+	MailingCountry     sql.NullString
+	SourceUrl          string
+}
+
+func (q *Queries) FilerObservationsAsOf(ctx context.Context, arg FilerObservationsAsOfParams) ([]FilerObservationsAsOfRow, error) {
+	rows, err := q.query(ctx, q.filerObservationsAsOfStmt, filerObservationsAsOf, arg.CIK, arg.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FilerObservationsAsOfRow{}
+	for rows.Next() {
+		var i FilerObservationsAsOfRow
+		if err := rows.Scan(
+			&i.CIK,
+			&i.ObservedOn,
+			&i.Name,
+			&i.SearchName,
+			&i.EntityType,
+			&i.SicCode,
+			&i.SicLabel,
+			&i.Phone,
+			&i.Website,
+			&i.IrWebsite,
+			&i.BusinessStreet1,
+			&i.BusinessStreet2,
+			&i.BusinessCity,
+			&i.BusinessRegionCode,
+			&i.BusinessRegion,
+			&i.BusinessPostalCode,
+			&i.BusinessCountry,
+			&i.MailingStreet1,
+			&i.MailingStreet2,
+			&i.MailingCity,
+			&i.MailingRegionCode,
+			&i.MailingRegion,
+			&i.MailingPostalCode,
+			&i.MailingCountry,
+			&i.SourceUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const filerSICAsOf = `-- name: FilerSICAsOf :one
+SELECT f.sic_code FROM filers f
+JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
+WHERE f.cik = ?1 AND f.observed_on <= ?2
+  AND i.imported_at IS NOT NULL AND f.sic_code IS NOT NULL AND f.sic_code != ''
+ORDER BY f.observed_on DESC
+LIMIT 1
+`
+
+type FilerSICAsOfParams struct {
+	CIK  string
+	AsOf string
+}
+
+func (q *Queries) FilerSICAsOf(ctx context.Context, arg FilerSICAsOfParams) (sql.NullString, error) {
+	row := q.queryRow(ctx, q.filerSICAsOfStmt, filerSICAsOf, arg.CIK, arg.AsOf)
+	var sic_code sql.NullString
+	err := row.Scan(&sic_code)
+	return sic_code, err
+}
+
 const formerNamesAsOf = `-- name: FormerNamesAsOf :many
 SELECT n.cik, n.observed_on, n.name, n.valid_from, n.valid_to FROM names n
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = n.observed_on
 WHERE i.imported_at IS NOT NULL AND n.observed_on <= ?1
-  AND n.cik >= ?2 AND n.cik <= ?3
+  AND n.cik = ?2
   AND (n.valid_from = '' OR n.valid_from <= ?1)
 ORDER BY n.observed_on DESC, n.name
 `
 
 type FormerNamesAsOfParams struct {
-	AsOf     string
-	FirstCik string
-	LastCik  string
+	AsOf string
+	CIK  string
 }
 
 func (q *Queries) FormerNamesAsOf(ctx context.Context, arg FormerNamesAsOfParams) ([]Name, error) {
-	rows, err := q.query(ctx, q.formerNamesAsOfStmt, formerNamesAsOf, arg.AsOf, arg.FirstCik, arg.LastCik)
+	rows, err := q.query(ctx, q.formerNamesAsOfStmt, formerNamesAsOf, arg.AsOf, arg.CIK)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +359,20 @@ func (q *Queries) ImportsBySource(ctx context.Context, source string) ([]Import,
 	return items, nil
 }
 
+const insertCode = `-- name: InsertCode :exec
+INSERT INTO codes (code, label) VALUES (?, ?)
+`
+
+type InsertCodeParams struct {
+	Code  string
+	Label string
+}
+
+func (q *Queries) InsertCode(ctx context.Context, arg InsertCodeParams) error {
+	_, err := q.exec(ctx, q.insertCodeStmt, insertCode, arg.Code, arg.Label)
+	return err
+}
+
 const insertFormerName = `-- name: InsertFormerName :exec
 INSERT INTO names (cik, observed_on, name, valid_from, valid_to) VALUES (?, ?, ?, ?, ?)
 ON CONFLICT(cik, observed_on, name, valid_from, valid_to) DO NOTHING
@@ -175,21 +397,65 @@ func (q *Queries) InsertFormerName(ctx context.Context, arg InsertFormerNamePara
 	return err
 }
 
+const listingHistoryAsOf = `-- name: ListingHistoryAsOf :many
+SELECT id, security_id, ticker, mic, figi, valid_from, valid_to, source, end_source FROM listings
+WHERE security_id = ?1 AND valid_from <= ?2
+ORDER BY valid_from DESC, ticker, mic, id
+`
+
+type ListingHistoryAsOfParams struct {
+	SecurityID string
+	AsOf       string
+}
+
+func (q *Queries) ListingHistoryAsOf(ctx context.Context, arg ListingHistoryAsOfParams) ([]Listing, error) {
+	rows, err := q.query(ctx, q.listingHistoryAsOfStmt, listingHistoryAsOf, arg.SecurityID, arg.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Listing{}
+	for rows.Next() {
+		var i Listing
+		if err := rows.Scan(
+			&i.ID,
+			&i.SecurityID,
+			&i.Ticker,
+			&i.MIC,
+			&i.FIGI,
+			&i.ValidFrom,
+			&i.ValidTo,
+			&i.Source,
+			&i.EndSource,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listingsAsOf = `-- name: ListingsAsOf :many
-SELECT id, security_id, ticker, mic, figi, valid_from, valid_to, source, end_source FROM register_listings
+SELECT id, security_id, ticker, mic, figi, valid_from, valid_to, source, end_source FROM listings
 WHERE valid_from <= ?1 AND (valid_to = '' OR valid_to > ?1)
 ORDER BY ticker, mic, id
 `
 
-func (q *Queries) ListingsAsOf(ctx context.Context, asOf string) ([]RegisterListing, error) {
+func (q *Queries) ListingsAsOf(ctx context.Context, asOf string) ([]Listing, error) {
 	rows, err := q.query(ctx, q.listingsAsOfStmt, listingsAsOf, asOf)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []RegisterListing{}
+	items := []Listing{}
 	for rows.Next() {
-		var i RegisterListing
+		var i Listing
 		if err := rows.Scan(
 			&i.ID,
 			&i.SecurityID,
@@ -247,17 +513,12 @@ func (q *Queries) RecordImport(ctx context.Context, arg RecordImportParams) erro
 	return err
 }
 
-const sICAsOf = `-- name: SICAsOf :many
-SELECT scheme, scheme_version, code, label FROM codes
-WHERE scheme = 'sec-sic' AND scheme_version = (
-    SELECT max(observed_on) FROM imports
-    WHERE source = 'sic-codes' AND imported_at IS NOT NULL AND observed_on <= ?
-)
-ORDER BY code
+const sICCodes = `-- name: SICCodes :many
+SELECT code, label FROM codes ORDER BY code
 `
 
-func (q *Queries) SICAsOf(ctx context.Context, observedOn string) ([]Code, error) {
-	rows, err := q.query(ctx, q.sICAsOfStmt, sICAsOf, observedOn)
+func (q *Queries) SICCodes(ctx context.Context) ([]Code, error) {
+	rows, err := q.query(ctx, q.sICCodesStmt, sICCodes)
 	if err != nil {
 		return nil, err
 	}
@@ -265,12 +526,7 @@ func (q *Queries) SICAsOf(ctx context.Context, observedOn string) ([]Code, error
 	items := []Code{}
 	for rows.Next() {
 		var i Code
-		if err := rows.Scan(
-			&i.Scheme,
-			&i.SchemeVersion,
-			&i.Code,
-			&i.Label,
-		); err != nil {
+		if err := rows.Scan(&i.Code, &i.Label); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -284,9 +540,20 @@ func (q *Queries) SICAsOf(ctx context.Context, observedOn string) ([]Code, error
 	return items, nil
 }
 
+const sICLabel = `-- name: SICLabel :one
+SELECT label FROM codes WHERE code = ?
+`
+
+func (q *Queries) SICLabel(ctx context.Context, code string) (string, error) {
+	row := q.queryRow(ctx, q.sICLabelStmt, sICLabel, code)
+	var label string
+	err := row.Scan(&label)
+	return label, err
+}
+
 const securitiesAsOf = `-- name: SecuritiesAsOf :many
 SELECT s.id, s.isin, s.cusip, s.figi, s.kind, s.share_class, s.first_seen, s.source, s.underlying_id, s.underlying_units, s.depositary_units, s.underlying_source, CAST(COALESCE(u.isin, '') AS TEXT) AS underlying_isin
-FROM register_securities s LEFT JOIN register_securities u ON u.id = s.underlying_id
+FROM securities s LEFT JOIN securities u ON u.id = s.underlying_id
 WHERE s.first_seen <= ?1 ORDER BY s.isin
 `
 
@@ -343,39 +610,18 @@ func (q *Queries) SecuritiesAsOf(ctx context.Context, asOf string) ([]Securities
 	return items, nil
 }
 
-const upsertCode = `-- name: UpsertCode :exec
-INSERT INTO codes (scheme, scheme_version, code, label) VALUES (?, ?, ?, ?)
-ON CONFLICT(scheme, scheme_version, code) DO UPDATE SET label = excluded.label
-`
-
-type UpsertCodeParams struct {
-	Scheme        string
-	SchemeVersion string
-	Code          string
-	Label         string
-}
-
-func (q *Queries) UpsertCode(ctx context.Context, arg UpsertCodeParams) error {
-	_, err := q.exec(ctx, q.upsertCodeStmt, upsertCode,
-		arg.Scheme,
-		arg.SchemeVersion,
-		arg.Code,
-		arg.Label,
-	)
-	return err
-}
-
 const upsertFiler = `-- name: UpsertFiler :exec
 INSERT INTO filers (
-    cik, observed_on, name, entity_type, sic_code, sic_label, phone, website, ir_website,
+    cik, observed_on, name, search_name, entity_type, sic_code, sic_label, phone, website, ir_website,
     business_street1, business_street2, business_city, business_region_code,
     business_region, business_postal_code, business_country,
     mailing_street1, mailing_street2, mailing_city, mailing_region_code,
     mailing_region, mailing_postal_code, mailing_country
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(cik, observed_on) DO UPDATE SET
     name = excluded.name,
+    search_name = excluded.search_name,
     entity_type = excluded.entity_type,
     sic_code = excluded.sic_code,
     sic_label = excluded.sic_label,
@@ -402,6 +648,7 @@ type UpsertFilerParams struct {
 	CIK                string
 	ObservedOn         string
 	Name               string
+	SearchName         string
 	EntityType         sql.NullString
 	SicCode            sql.NullString
 	SicLabel           sql.NullString
@@ -429,6 +676,7 @@ func (q *Queries) UpsertFiler(ctx context.Context, arg UpsertFilerParams) error 
 		arg.CIK,
 		arg.ObservedOn,
 		arg.Name,
+		arg.SearchName,
 		arg.EntityType,
 		arg.SicCode,
 		arg.SicLabel,

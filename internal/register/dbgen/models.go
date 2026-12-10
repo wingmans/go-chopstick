@@ -9,10 +9,8 @@ import (
 )
 
 type Code struct {
-	Scheme        string
-	SchemeVersion string
-	Code          string
-	Label         string
+	Code  string
+	Label string
 }
 
 type Import struct {
@@ -25,15 +23,7 @@ type Import struct {
 	RowCount   int64
 }
 
-type Name struct {
-	CIK        string
-	ObservedOn string
-	Name       string
-	ValidFrom  string
-	ValidTo    string
-}
-
-type RegisterListing struct {
+type Listing struct {
 	ID         string
 	SecurityID string
 	Ticker     string
@@ -43,4 +33,12 @@ type RegisterListing struct {
 	ValidTo    string
 	Source     string
 	EndSource  string
+}
+
+type Name struct {
+	CIK        string
+	ObservedOn string
+	Name       string
+	ValidFrom  string
+	ValidTo    string
 }

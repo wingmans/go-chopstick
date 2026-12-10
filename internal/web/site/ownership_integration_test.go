@@ -77,7 +77,16 @@ func TestOwnershipViewerUsesSelectedCompanySet(t *testing.T) {
 		`href="https://www.sec.gov/Archives/edgar/data/100/`+
 			`0000000100-26-000001.txt"`,
 		`href="/viewer/0000000100/0000000100-26-000001/"`,
+		`class="ownership-filing"`,
 		`class="button button-compact"`)
+	previous := -1
+	for _, owner := range []string{"Bob Owner", "Alice Owner", "Carol Owner"} {
+		index := strings.Index(company.Body.String(), owner)
+		if index <= previous {
+			t.Fatalf("owner %q missing or out of order in beneficial ownership", owner)
+		}
+		previous = index
+	}
 
 	inspector := requestServer(t, server,
 		"/debug/raw/filings/0000000100/0000000100-26-000001")
@@ -128,16 +137,30 @@ func beneficialTestFiling(sourcePath string) ownership.Filing {
 		Parties: []ownership.Party{
 			{Key: "issuer", CIK: "100", Name: "Acme Corporation"},
 			{Key: "owner", CIK: "200", Name: "Alice Owner"},
+			{Key: "owner2", CIK: "201", Name: "Bob Owner"},
+			{Key: "owner3", CIK: "202", Name: "Carol Owner"},
 		},
 		Securities: []ownership.Security{{
 			Key: "stock", IssuerKey: "issuer", Title: "Common stock",
 			CUSIP: "000000100",
 		}},
-		BeneficialReports: []ownership.BeneficialReport{{
-			Row: 1, IssuerKey: "issuer", OwnerKey: "owner",
-			SecurityKey: "stock", CUSIP: "000000100",
-			EventDate: "2025-12-31", Shares: "125000", Percent: "6.2",
-		}},
+		BeneficialReports: []ownership.BeneficialReport{
+			{
+				Row: 1, IssuerKey: "issuer", OwnerKey: "owner",
+				SecurityKey: "stock", CUSIP: "000000100",
+				EventDate: "2025-12-31", Shares: "125000", Percent: "6.2",
+			},
+			{
+				Row: 2, IssuerKey: "issuer", OwnerKey: "owner2",
+				SecurityKey: "stock", CUSIP: "000000100",
+				EventDate: "2025-12-31", Shares: "125000", Percent: "6.5",
+			},
+			{
+				Row: 3, IssuerKey: "issuer", OwnerKey: "owner3",
+				SecurityKey: "stock", CUSIP: "000000100",
+				EventDate: "2025-12-31", Shares: "99999", Percent: "9.9",
+			},
+		},
 	}
 }
 

@@ -8,6 +8,8 @@ const (
 	StatusPath    = "/status"
 	ChartsPath    = "/charts"
 	RegisterPath  = "/register"
+
+	SICOptionsPath = RegisterPath + "/sic-options"
 )
 
 type moduleLink struct {
@@ -16,12 +18,12 @@ type moduleLink struct {
 
 func moduleLinks() []moduleLink {
 	return []moduleLink{
+		{RegisterPath, "Register", "Securities and issuer identifiers"},
+		{NewsPath, "News", "Recently discovered filings"},
 		{FilingsPath, "Filings", "Companies and filing detail"},
 		{OwnershipPath, "Ownership", "Beneficial and insider filings"},
-		{NewsPath, "News", "Recently discovered filings"},
-		{StatusPath, "Status", "Application availability"},
 		{ChartsPath, "Charts", "Stored stock prices and exchange rates"},
-		{RegisterPath, "Register", "Securities and issuer identifiers"},
+		{StatusPath, "Status", "Application availability"},
 	}
 }
 

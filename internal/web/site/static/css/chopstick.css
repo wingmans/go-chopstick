@@ -97,24 +97,17 @@ html.app-page {
   background: var(--color-text);
 }
 
-.module-sidebar-heading,
 .module-link {
   display: grid;
   gap: 2px;
   padding: 10px;
 }
 
-.module-sidebar-heading {
-  padding-block: 0 18px;
-  font-size: var(--font-size-caption);
-}
-
-.module-sidebar-heading strong { font-size: 1rem; }
-.module-sidebar-heading span, .module-link small { color: var(--sidebar-muted); }
-
 .module-sidebar nav {
   display: grid;
   gap: 5px;
+  /* Keep the first link at its position below the former two-line heading. */
+  padding-top: calc(1.4 * (1rem + var(--font-size-caption)) + 20px);
 }
 
 .module-link {
@@ -127,6 +120,7 @@ html.app-page {
 }
 
 .module-link small {
+  color: var(--sidebar-muted);
   font-size: var(--font-size-label);
   font-weight: 400;
 }
@@ -282,17 +276,17 @@ html.app-page {
   border-radius: var(--radius-panel);
 }
 
-.trail a, .trail [data-chip], .recent a {
+.trail a, .recent a {
   padding: 3px var(--space-2);
   border-radius: var(--radius-control);
 }
 
-.trail [data-chip], .trail a:hover, .recent a:hover {
+.trail a:hover, .recent a:hover {
   color: var(--color-text);
   background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
 }
 
-.recent { display: none; }
+.trail[hidden], .recent { display: none; }
 .recent > span { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
 .summary {
@@ -508,7 +502,107 @@ table.data-table {
 }
 .ownership-workspace .source { display: block; }
 
+.ownership-filing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 .register-pagination { justify-content: flex-end; }
+
+.register-search .register-sic-field {
+  position: relative;
+  flex: 0 1 16rem;
+}
+
+.register-sic-options {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  top: calc(100% + var(--space-1));
+  max-height: 16rem;
+  box-shadow: 0 4px 12px rgb(15 23 42 / 12%);
+}
+
+.register-sic-field:not(:focus-within) .register-sic-options,
+.register-sic-options[hidden],
+.register-sic-options:empty {
+  display: none;
+}
+
+.register-sic-options ul {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1);
+}
+
+.register-sic-options button {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: 400;
+  text-align: start;
+  cursor: pointer;
+}
+
+.register-sic-options button:is(:hover, :focus-visible) {
+  background: var(--color-subtle);
+}
+
+.register-profile {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.register-fields {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.register-profile-fields,
+.register-addresses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.register-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.register-address {
+  padding: var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-panel);
+}
+
+.register-address h3 { margin: 0 0 var(--space-2); }
+
+.register-address .register-fields > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) 2fr;
+  gap: var(--space-2);
+}
+
+.register-observed {
+  display: block;
+  color: var(--color-muted);
+}
+
+.register-no-securities {
+  margin: 0;
+  color: var(--color-muted);
+}
 
 .charts-workspace, .charts-workspace > .module-content, #chart-panel, #chart-panel > price-chart {
   display: flex;
@@ -567,8 +661,11 @@ table.data-table {
   .application-shell { grid-template-columns: 1fr; }
   .application-shell:has(> .charts-workspace) { grid-template-rows: auto 1fr; }
   .module-sidebar { position: static; height: auto; padding: var(--space-3); }
-  .module-sidebar-heading { padding-bottom: var(--space-2); }
-  .module-sidebar nav { display: flex; overflow-x: auto; }
+  .module-sidebar nav {
+    display: flex;
+    overflow-x: auto;
+    padding-top: calc(1.4 * (1rem + var(--font-size-caption)) + var(--space-2) + 2px);
+  }
   .module-link { flex: 0 0 9.375rem; }
   .module-header { position: static; }
   .module-header, .module-content { padding: var(--space-4); }

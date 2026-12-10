@@ -30,8 +30,8 @@ association fields continue to describe instruments and their relationships.
 | Entity name | `entity_id`, `name`, `name_kind` | Searchable current, former, or observed name. Record effective dates when the source provides them. |
 | Entity address | `entity_id`, `address_kind`, `address_lines`, `city`, `region`, `postal_code`, `country` | Separate business and mailing addresses. Each observation is a complete address as supplied by its source. |
 | Entity contact | `entity_id`, `contact_kind`, `value` | Optional business phone, company website, investor relations website, or published corporate contact email. |
-| Entity classification | `entity_id`, `scheme`, `scheme_version`, `code`, `source_label`, `activity_role` | Sourced industry classification. Keep the code as text, the scheme version when known, and the primary or secondary role when the source distinguishes it. |
-| Industry code reference | `scheme`, `scheme_version`, `code`, `label`, `parent_code` | Shared code dimension for search, display, and rollups within a scheme. The parent code is optional. |
+| Entity classification | `entity_id`, `code`, `source_label` | The SIC classification reported by the filer. |
+| SIC code reference | `code`, `label` | The SEC's current four-digit SIC codes and titles. |
 
 Each observation carries a source reference and observation date. The reference
 identifies a retained snapshot, filing accession, or official company page.
@@ -44,14 +44,13 @@ email comes from an official page that publishes it as a company or IR contact.
 
 SIC is used outside EDGAR. The SEC publishes its own four-digit SIC list, and
 the UK has a separate five-digit SIC classification. The United Nations
-publishes ISIC as an international reference. Store the scheme and version
-alongside the code so national schemes can coexist.
+publishes ISIC as an international reference.
 [SEC SIC code list][sic-list] · [UK SIC][uk-sic] · [UN ISIC][un-isic]
 
-Use `sec-sic` for the SEC scheme. The SEC code list supplies the reference
-titles. Each filer's `sic` and `sicDescription` in `submissions.zip` supply the
-code and source label. Keep the dated reference snapshot as provenance. Use
-filing headers to fill gaps or record historical observations. Leave the
+The SEC code list supplies the reference titles. The `codes` table holds the
+newest list, with just the four-digit code and title. Each filer's `sic` and
+`sicDescription` in `submissions.zip` supply the reported code and label. Keep
+the original dated HTML files for provenance and offline replay. Leave the
 industry blank when the sources provide no classification.
 [SEC Submissions API][submissions] · [EDGAR header fields][edgar-header-fields]
 
@@ -61,10 +60,8 @@ and SIC `7370`. Both Alphabet share classes use the same entity classification.
 
 ### Industry crosswalks
 
-The code reference works like a warehouse dimension. The natural key is
-`(scheme, scheme_version, code)`. The dated entity classification records
-which code a source gives the entity. A separate crosswalk can link one code
-to one or more codes in another scheme or version. Keep the published mapping
+If the register adds another classification, a published crosswalk can link
+one code to one or more codes in another scheme. Keep the published mapping
 source and whether the target is equivalent, broader, narrower, or overlaps.
 
 | Jurisdiction | Registration identifier | Industry classification |
@@ -89,7 +86,7 @@ rule is available. [IBGE correspondence][cnae-isic] · [CBS][cbs-sbi] ·
 | Source name | Input | Register use | Eventual check cadence |
 | --- | --- | --- | --- |
 | `submissions` | [`submissions.zip`][submissions-file] | Filer CIKs, names, business and mailing addresses, published phone and website fields, and SEC SIC. | Daily if warranted after measuring the archive import. |
-| `sic-codes` | [SEC SIC code list][sic-list] | Versioned code-to-title reference for `sec-sic`. | On a published change or a deliberate refresh. |
+| `sic-codes` | [SEC SIC code list][sic-list] | Current SIC code-to-title reference. | On a published change or a deliberate refresh. |
 
 The SEC republishes the Submissions archive nightly. Initial runs report source
 bytes, parse time, input rows, and distinct identities where applicable.
@@ -183,14 +180,13 @@ source for `status` and `sync`, or a retained source for `reprocess`.
 | `chop register report` | Report distinct-security coverage for the requested `--as-of` date. |
 | `chop register import <file>` | Retain and apply a curated JSON batch. |
 
-In the viewer, match current and historical names case-insensitively and
-recognize CIK, LEI, ISIN, CUSIP, FIGI, and ticker. Keep a leading-zero CIK and
-its unpadded form equivalent.
+In the viewer, match the beginning of the company name, regardless of case
+or accents. Match stock tickers exactly against stored listings.
 Normalize SEC SIC to four digits for exact matching. For example, the SEC
 reference table's `100` and the EDGAR filing's `0100` refer to the same code.
-A text SIC filter matches industry titles. Combine a query and a SIC filter
-when both are present. As-of results use the effective date when known and the
-observation date otherwise. Reprocessing keeps the original observation date.
+The SIC code can be used on its own or combined with a company or ticker
+search. As-of results use the effective date when known and the observation
+date otherwise. Reprocessing keeps the original observation date.
 Show both dates when they differ. Future classification filters identify their
 scheme explicitly.
 [SEC SIC code list][sic-list] · [EDGAR SIC example][dole-10k]
@@ -198,15 +194,13 @@ scheme explicitly.
 ## Register viewer
 
 Use the existing read-only `/register` page and its server-rendered search form.
-Add **SEC SIC** beside the existing text search and as-of date, with a hint
-that it accepts a code or industry title. Keep filters in the URL and preserve
-them on pagination. **Clear** returns to the initial search view.
+Put **SEC SIC code** beside **Company or stock** and **As of**. Keep filters in
+the URL and preserve them on pagination. **Clear** resets the form.
 
-- Name, CIK, and SIC searches show one row per matched entity. Show its name,
-  CIK and LEI where available, SIC code and title, location, and linked
-  securities. A filer with no linked security still has a result.
-- Security or ticker searches show the matching security and its listings with
-  a link to the entity profile. Distinguish share classes and trading venues.
+- Name and SIC searches show one row per matched company, with its name and
+  CIK. The name links to the company profile.
+- Ticker searches show the matching stock and its listings with a link to the
+  company profile where available.
 - The entity profile shows known names, identifiers, industry classification,
   addresses, and published contacts. Link each section to the source and date.
   Show securities and listing history below the profile.
@@ -261,9 +255,9 @@ rescheduling and cancellations so the upcoming view reflects the latest notice.
 
 ## Design checks
 
-- Searching by a former name or padded CIK can find a filer with no security.
-- Searching SEC SIC `7370` can show Alphabet once, with `GOOG` and `GOOGL`
-  linked to the same entity. An ISIN lookup still resolves the specific class.
+- Searching by company name can find a profile with zero linked securities.
+- Searching SEC SIC `7370` can show Alphabet once. Its profile groups `GOOG`
+  and `GOOGL` when both classes are stored in the register.
 - Upgrading a populated version 1 database preserves the curated records and
   batch receipts. Reprocessing the retained files returns the same results.
 - A delisted security remains queryable. Its closed listing appears before
@@ -309,8 +303,8 @@ with its MIC can help narrow a listing match. For example, look up the existing
 result against the `GOOG` listing on `XNAS`.
 [OpenFIGI mapping API][openfigi-api]
 
-- For equities, a confirmed share-class FIGI fits `register_securities.figi`.
-  A venue-level FIGI fits `register_listings.figi`. Keep composite FIGIs in the
+- For equities, a confirmed share-class FIGI fits `securities.figi`.
+  A venue-level FIGI fits `listings.figi`. Keep composite FIGIs in the
   source evidence. Multiple plausible matches or a conflict with a stored FIGI
   go to review. [FIGI allocation rules][figi-standard]
 - The mapping response returns FIGIs and descriptive metadata. A CUSIP from a

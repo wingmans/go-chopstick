@@ -19,9 +19,10 @@ templ DashboardResults(renderCtx context.Context, data DashboardView) {
 				}
 			</span>
 		</div>
-		<nav class="trail" id="search-breadcrumb" aria-label="Search breadcrumb">
-			<strong>Search</strong>
-			<span id="search-breadcrumb-items"><span data-chip>All filings</span></span>
+		<nav class="trail" id="search-breadcrumb" aria-label="Recent searches" hidden>
+			<strong>Recent searches</strong>
+			<span id="search-breadcrumb-items"></span>
+			<button class="button button-compact" id="clear-search-history" type="button">Clear history</button>
 		</nav>
 		<nav class="recent" id="recent-filings" aria-label="Recent filings">
 			<span>Recent filings</span><span id="recent-links"></span>

@@ -102,12 +102,12 @@ func TestIndexPageIncludesSearchBreadcrumb(t *testing.T) {
 		"class=\"module-sidebar\"",
 		"aria-label=\"Web modules\"",
 		"href=\"/filings\"",
-		"href=\"/ownership\"",
+		"href=\"/register\"",
 		"href=\"/news\"",
 		"href=\"/status\"",
 		"id=\"search-breadcrumb\"",
-		"aria-label=\"Search breadcrumb\"",
-		"All filings",
+		`aria-label="Recent searches" hidden`,
+		`id="clear-search-history" type="button">Clear history</button>`,
 		"hx-get=\"/filings\"",
 		"hx-target=\"#dashboard\"",
 		"class=\"button button-primary\" type=\"submit\"",
@@ -145,10 +145,20 @@ func TestPublicModulesArePrimaryNavigation(t *testing.T) {
 	}
 
 	sidebar := body[start : start+end]
-	for _, path := range base.ModulePaths() {
-		if !strings.Contains(sidebar, `href="`+path+`"`) {
-			t.Errorf("public module %q is not linked", path)
+	paths := []string{base.RegisterPath, base.NewsPath, base.FilingsPath, base.OwnershipPath, base.ChartsPath, base.StatusPath}
+	if count := strings.Count(sidebar, `class="module-link"`); count != len(paths) {
+		t.Errorf("sidebar has %d links, want %d", count, len(paths))
+	}
+	previous := -1
+	for _, path := range paths {
+		index := strings.Index(sidebar, `href="`+path+`"`)
+		if index <= previous {
+			t.Errorf("sidebar link %q is missing or out of order", path)
 		}
+		previous = index
+	}
+	if strings.Contains(sidebar, "<strong>Applications</strong>") {
+		t.Error("sidebar renders the Applications heading")
 	}
 
 	if strings.Contains(sidebar, "hx-") {

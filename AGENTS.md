@@ -6,10 +6,19 @@ Implement the requested behavior with the smallest readable change that works
 through the existing workflow. Reuse the project's existing code and types.
 Keep changes to flags, tables, configuration, and abstractions to what the
 request requires. Ask before adding optional features or expanding the scope.
+Avoid premature optimization and abstraction. Add either only when the current
+requirement or measured behavior calls for it.
 
 Run live imports or rebuilds, and create backups, only when requested. Keep
 verification artifacts in task-owned system temporary directories and remove
 them when verification finishes.
+
+## Database names
+
+Use short, plural nouns for tables and lowercase snake_case for SQL names.
+Omit the database name from table names when the database already gives the
+context. Keep column names specific enough to read in a query. Use `id` for a
+generic primary key and a name such as `security_id` for a foreign key.
 
 ## Markdown Width
 

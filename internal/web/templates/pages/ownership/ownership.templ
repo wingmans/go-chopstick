@@ -149,7 +149,7 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 												(derivative)
 											}
 										</td>
-									<td class="num">{ formatHoldingAmount(item.Amount) }</td>
+										<td class="num">{ formatHoldingAmount(item.Amount) }</td>
 										<td>{ item.DirectOrIndirect }</td>
 										<td>
 											@ownershipFilingLink(renderCtx, data.Member.CIK, item.SourceURL, item.FormType,
@@ -224,21 +224,25 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 
 templ ownershipFilingLink(renderCtx context.Context, cik string, sourceURL string, formType string,
 	accession string, filingDate string) {
-	if sourceURL != "" {
+	<div class="ownership-filing">
+		<div>
+			if sourceURL != "" {
+				<a
+					href={ templpkg.SafeURL(sourceURL) }
+					target="_blank"
+					rel="noopener"
+					title="Open the filing on SEC.gov"
+				>{ formType } { partials.ShortAccession(accession) }</a>
+			} else {
+				{ formType } { partials.ShortAccession(accession) }
+			}
+			<span class="source">filed { filingDate }</span>
+		</div>
 		<a
-			href={ templpkg.SafeURL(sourceURL) }
+			class="button button-compact"
+			href={ templpkg.SafeURL(artifactviewer.URL(cik, accession)) }
 			target="_blank"
 			rel="noopener"
-			title="Open the filing on SEC.gov"
-		>{ formType } { partials.ShortAccession(accession) }</a>
-	} else {
-		{ formType } { partials.ShortAccession(accession) }
-	}
-	<a
-		class="button button-compact"
-		href={ templpkg.SafeURL(artifactviewer.URL(cik, accession)) }
-		target="_blank"
-		rel="noopener"
-	>Viewer</a>
-	<span class="source">filed { filingDate }</span>
+		>Viewer</a>
+	</div>
 }

@@ -53,10 +53,11 @@ function rememberSearch(query, form, year) {
 
 function renderSearchBreadcrumb() {
   const container = document.getElementById("search-breadcrumb-items");
-  if (!container) return;
+  const navigation = document.getElementById("search-breadcrumb");
+  if (!container || !navigation) return;
   const entries = searchTrail();
-  if (!entries.length) return;
   container.replaceChildren(...entries.map(entry => link(entry.href, entry.label)));
+  navigation.hidden = entries.length === 0;
 }
 
 function renderRecent() {
@@ -87,6 +88,10 @@ if (document.querySelector(".filings-dashboard")) {
   document.addEventListener("click", event => {
     const link = event.target.closest("a[data-ticker]");
     if (link) rememberFiling(link.dataset.ticker, link.getAttribute("href"));
+    if (event.target.id === "clear-search-history") {
+      write(searchTrailKey, []);
+      renderSearchBreadcrumb();
+    }
     if (event.target.id === "clear-recent") {
       write(recentKey, []);
       renderRecent();

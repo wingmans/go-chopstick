@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"slices"
 	"strings"
+
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 )
@@ -65,14 +66,12 @@ func (s Securities) confirmedFilers() map[string]filerLink {
 	return links
 }
 
-func (s Securities) searchIdentifiers(query string) []Reference {
+func (s Securities) searchTicker(ticker string) []Reference {
 	var matches []Reference
-
 	for _, ref := range s.references {
-		if strings.EqualFold(query, ref.ISIN) || strings.EqualFold(query, ref.CUSIP) || strings.EqualFold(query, ref.FIGI) ||
-			slices.ContainsFunc(ref.Listings, func(listing Listing) bool {
-				return strings.EqualFold(query, listing.Ticker) || strings.EqualFold(query, listing.FIGI)
-			}) {
+		if slices.ContainsFunc(ref.Listings, func(listing Listing) bool {
+			return strings.EqualFold(ticker, listing.Ticker)
+		}) {
 			matches = append(matches, ref)
 		}
 	}
@@ -80,97 +79,55 @@ func (s Securities) searchIdentifiers(query string) []Reference {
 	return matches
 }
 
-// Read directly from the cursor to avoid collecting all filer rows in a slice.
-const filerObservations = `
-SELECT f.cik, f.observed_on, f.name, i.source_url,
-       coalesce(f.entity_type, ''), coalesce(f.phone, ''), coalesce(f.website, ''),
-       coalesce(f.ir_website, ''), coalesce(f.sic_code, ''), coalesce(f.sic_label, ''),
-       coalesce(f.business_street1, ''), coalesce(f.business_street2, ''), coalesce(f.business_city, ''),
-       coalesce(f.business_region_code, ''), coalesce(f.business_region, ''),
-       coalesce(f.business_postal_code, ''), coalesce(f.business_country, ''),
-       coalesce(f.mailing_street1, ''), coalesce(f.mailing_street2, ''), coalesce(f.mailing_city, ''),
-       coalesce(f.mailing_region_code, ''), coalesce(f.mailing_region, ''),
-       coalesce(f.mailing_postal_code, ''), coalesce(f.mailing_country, '')
-FROM filers f
-JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
-WHERE i.imported_at IS NOT NULL AND f.observed_on <= ? AND f.cik BETWEEN ? AND ?
-ORDER BY f.cik, f.observed_on DESC`
-
-func loadFilers(ctx context.Context, db *sql.DB, asOf, firstCIK, lastCIK string, visit func(Filer) error) error {
-	rows, err := db.QueryContext(ctx, filerObservations, asOf, firstCIK, lastCIK)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = rows.Close() }()
-
-	var filer Filer
-
-	for rows.Next() {
-		observation, err := scanFiler(rows)
-		if err != nil {
-			return err
-		}
-
-		if filer.CIK != observation.CIK {
-			if filer.CIK != "" {
-				if err := visit(filer); err != nil {
-					return err
-				}
-			}
-
-			filer = observation
-			filer.ID = "edgar-" + filer.CIK
-
-			continue
-		}
-
-		filer.addObservation(observation)
-	}
-
-	if err := rows.Err(); err != nil {
-		return err
-	}
-
-	if filer.CIK != "" {
-		return visit(filer)
-	}
-
-	return nil
-}
-
-func scanFiler(rows *sql.Rows) (Filer, error) {
-	var filer Filer
-
-	business, mailing := &filer.Business, &filer.Mailing
-
-	err := rows.Scan(&filer.CIK, &filer.ObservedOn, &filer.Name, &filer.Source,
-		&filer.EntityType.Value, &filer.Phone.Value, &filer.Website.Value, &filer.IRWebsite.Value,
-		&filer.SIC.Code, &filer.SIC.FiledTitle,
-		&business.Street1, &business.Street2, &business.City, &business.RegionCode,
-		&business.Region, &business.PostalCode, &business.Country,
-		&mailing.Street1, &mailing.Street2, &mailing.City, &mailing.RegionCode,
-		&mailing.Region, &mailing.PostalCode, &mailing.Country)
-	if err != nil {
+func loadFiler(ctx context.Context, queries *dbgen.Queries, asOf, cik string) (Filer, error) {
+	rows, err := queries.FilerObservationsAsOf(ctx, dbgen.FilerObservationsAsOfParams{CIK: cik, AsOf: asOf})
+	if err != nil || len(rows) == 0 {
 		return Filer{}, err
 	}
 
-	for _, field := range []*FilerValue{&filer.EntityType, &filer.Phone, &filer.Website, &filer.IRWebsite} {
-		if field.Value != "" {
-			field.ObservedOn = filer.ObservedOn
-		}
-	}
-
-	for _, address := range []*FilerAddress{business, mailing} {
-		if *address != (FilerAddress{}) {
-			address.ObservedOn = filer.ObservedOn
-		}
-	}
-
-	if filer.SIC.Code != "" || filer.SIC.FiledTitle != "" {
-		filer.SIC.ObservedOn = filer.ObservedOn
+	filer := filerFromRow(rows[0])
+	filer.ID = "edgar-" + filer.CIK
+	for _, row := range rows[1:] {
+		filer.addObservation(filerFromRow(row))
 	}
 
 	return filer, nil
+}
+
+func filerFromRow(row dbgen.FilerObservationsAsOfRow) Filer {
+	filer := Filer{
+		CIK: row.CIK, Name: row.Name, ObservedOn: row.ObservedOn, Source: row.SourceUrl,
+		EntityType: FilerValue{Value: row.EntityType.String},
+		Phone:      FilerValue{Value: row.Phone.String},
+		Website:    FilerValue{Value: row.Website.String},
+		IRWebsite:  FilerValue{Value: row.IrWebsite.String},
+		SIC:        Industry{Code: row.SicCode.String, FiledTitle: row.SicLabel.String},
+		Business: FilerAddress{
+			Street1: row.BusinessStreet1.String, Street2: row.BusinessStreet2.String, City: row.BusinessCity.String,
+			RegionCode: row.BusinessRegionCode.String, Region: row.BusinessRegion.String,
+			PostalCode: row.BusinessPostalCode.String, Country: row.BusinessCountry.String,
+		},
+		Mailing: FilerAddress{
+			Street1: row.MailingStreet1.String, Street2: row.MailingStreet2.String, City: row.MailingCity.String,
+			RegionCode: row.MailingRegionCode.String, Region: row.MailingRegion.String,
+			PostalCode: row.MailingPostalCode.String, Country: row.MailingCountry.String,
+		},
+	}
+	for _, field := range []*FilerValue{&filer.EntityType, &filer.Phone, &filer.Website, &filer.IRWebsite} {
+		if field.Value != "" {
+			field.ObservedOn = row.ObservedOn
+		}
+	}
+	for _, address := range []*FilerAddress{&filer.Business, &filer.Mailing} {
+		if *address != (FilerAddress{}) {
+			address.ObservedOn = row.ObservedOn
+		}
+	}
+	if filer.SIC.Code != "" || filer.SIC.FiledTitle != "" {
+		filer.SIC.ObservedOn = row.ObservedOn
+	}
+
+	return filer
 }
 
 func (f *Filer) addObservation(older Filer) {
@@ -358,14 +315,48 @@ func loadListings(ctx context.Context, queries *dbgen.Queries, asOf string, inde
 
 	for _, row := range rows {
 		if reference := index[row.SecurityID]; reference != nil {
-			reference.Listings = append(reference.Listings, Listing{
-				ID: row.ID, SecurityID: row.SecurityID, Ticker: row.Ticker, MIC: row.MIC, FIGI: row.FIGI,
-				From: row.ValidFrom, To: row.ValidTo, Source: row.Source, EndSource: row.EndSource,
-			})
+			reference.Listings = append(reference.Listings, listingFromRow(row))
 		}
 	}
 
 	return nil
+}
+
+func listingFromRow(row dbgen.Listing) Listing {
+	return Listing{
+		ID: row.ID, SecurityID: row.SecurityID, Ticker: row.Ticker, MIC: row.MIC, FIGI: row.FIGI,
+		From: row.ValidFrom, To: row.ValidTo, Source: row.Source, EndSource: row.EndSource,
+	}
+}
+
+// LoadListingHistory includes active and closed listings for the given securities.
+func (r Register) LoadListingHistory(ctx context.Context, asOf string, securities []Reference) ([]Reference, error) {
+	if len(securities) == 0 {
+		return securities, nil
+	}
+
+	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
+	if err != nil {
+		return nil, setupError(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	queries := dbgen.New(db)
+	history := slices.Clone(securities)
+	for i := range history {
+		rows, err := queries.ListingHistoryAsOf(ctx, dbgen.ListingHistoryAsOfParams{
+			SecurityID: history[i].ID, AsOf: asOf,
+		})
+		if err != nil {
+			return nil, err
+		}
+		history[i].Listings = make([]Listing, 0, len(rows))
+		for _, row := range rows {
+			history[i].Listings = append(history[i].Listings, listingFromRow(row))
+		}
+	}
+
+	return history, nil
 }
 
 func loadAssociations(ctx context.Context, queries *dbgen.Queries, asOf string, index map[string]*Reference) error {

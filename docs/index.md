@@ -166,8 +166,11 @@ and `sic-codes-YYYY-MM-DD.html`, with dates in UTC. `register reprocess` reads
 those files offline. Use `--source` with `status`, `sync`, or `reprocess` to
 select `submissions` or `sic-codes`.
 
-Open **Register** in `chop-web` to look up securities. `register report` shows
-distinct-security coverage.
+The `codes` table holds the newest SIC list, with a four-digit code and a
+label. Earlier SIC lists remain in the cache.
+
+Open **Register** in `chop-web` to search by company name prefix, ticker, or
+SEC SIC code. `register report` shows distinct-security coverage.
 
 To reset the register during development, stop register writers, remove
 `data/register.db` and its SQLite sidecars, and run `chop setup --register`.

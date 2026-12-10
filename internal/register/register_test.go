@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
 	"wingmans/chopstick/internal/platform/sqlite"
 )
 
@@ -49,14 +50,16 @@ INSERT INTO imports (source, observed_on, source_url, imported_at) VALUES
     ('submissions', '2026-12-09', 'https://example.org/submissions.zip', 'complete'),
     ('submissions', '2026-12-10', 'https://example.org/submissions.zip', NULL),
     ('sic-codes', '2026-12-09', 'https://example.org/sic', 'complete');
-INSERT INTO filers (cik, observed_on, name, phone, sic_code, sic_label,
+INSERT INTO filers (cik, observed_on, name, search_name, phone, sic_code, sic_label,
                     business_street1, business_city, mailing_street1)
 VALUES
-    ('0001652044', '2026-12-08', 'Old Name', '123', '0100', 'Filed title', 'Old street', 'Old city', 'Mail street'),
-    ('0001652044', '2026-12-09', 'New Name', NULL, NULL, NULL, NULL, 'New city', NULL),
-    ('0001652044', '2026-12-10', 'Incomplete', '456', NULL, NULL, NULL, NULL, NULL);
+    ('0001652044', '2026-12-08', 'Old Name', 'old name', '123', '0100', 'Filed title', 'Old street', 'Old city', 'Mail street'),
+    ('0001652044', '2026-12-09', 'Néw Name', 'new name', NULL, NULL, NULL, NULL, 'New city', NULL),
+    ('0001652044', '2026-12-10', 'Incomplete', 'incomplete', '456', NULL, NULL, NULL, NULL, NULL),
+    ('0000000100', '2026-12-08', 'Second Company', 'second company', NULL, '7370', NULL, NULL, NULL, NULL),
+    ('0000000100', '2026-12-09', 'Second Company', 'second company', NULL, '8999', NULL, NULL, NULL, NULL);
 INSERT INTO names VALUES ('0001652044', '2026-12-08', 'Résumé Company', '', '');
-INSERT INTO codes VALUES ('sec-sic', '2026-12-09', '0100', 'Dictionary title');`)
+INSERT INTO codes VALUES ('0100', 'Dictionary title');`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +83,7 @@ INSERT INTO codes VALUES ('sec-sic', '2026-12-09', '0100', 'Dictionary title');`
 	date := "2026-12-10"
 	for _, filter := range []SearchFilter{
 		{CIK: "1652044", AsOf: date},
-		{Query: "0001652044", AsOf: date},
-		{Query: "old name", AsOf: date},
-		{Query: "resume company", SIC: "100", AsOf: date},
-		{Query: "new name", SIC: "dictionary", AsOf: date},
+		{CIK: "0001652044", AsOf: date},
 	} {
 		matches := find(filter)
 		if len(matches) != 1 || matches[0].Filer == nil {
@@ -91,18 +91,49 @@ INSERT INTO codes VALUES ('sec-sic', '2026-12-09', '0100', 'Dictionary title');`
 		}
 
 		filer := matches[0].Filer
-		if filer.Name != "New Name" || filer.ObservedOn != "2026-12-09" ||
+		if filer.Name != "Néw Name" || filer.ObservedOn != "2026-12-09" ||
 			filer.Phone != (FilerValue{Value: "123", ObservedOn: "2026-12-08"}) ||
 			filer.Business.City != "New city" || filer.Business.Street1 != "" || filer.Business.ObservedOn != "2026-12-09" ||
 			filer.Mailing.Street1 != "Mail street" || filer.Mailing.ObservedOn != "2026-12-08" ||
-			filer.SIC.Title != "Dictionary title" || filer.SIC.DictionaryOn != "2026-12-09" ||
+			filer.SIC.Title != "Dictionary title" || filer.SIC.DictionarySource != sicURL ||
 			filer.SIC.ObservedOn != "2026-12-08" || filer.ID != "edgar-0001652044" || len(filer.Securities) != 0 {
 			t.Fatalf("%+v returned %+v", filter, filer)
 		}
 	}
 
+	for _, filter := range []SearchFilter{
+		{Query: "NEw N", AsOf: date},
+		{SIC: "100", AsOf: date},
+		{Query: "New", SIC: "0100", AsOf: date},
+		{SIC: "01xx", AsOf: date},
+		{Query: "New", SIC: "010X", AsOf: date},
+	} {
+		matches := find(filter)
+		if len(matches) != 1 || matches[0].Filer == nil || matches[0].Filer.CIK != "0001652044" {
+			t.Fatalf("%+v matched %+v", filter, matches)
+		}
+	}
+	for _, filter := range []SearchFilter{
+		{Query: "ew Name", AsOf: date},
+		{Query: "Old", AsOf: date},
+		{Query: "Resume", AsOf: date},
+		{Query: "New*", AsOf: date},
+		{SIC: "7370", AsOf: date},
+		{SIC: "73xx", AsOf: date},
+		{Query: "New", SIC: "8999", AsOf: date},
+	} {
+		if matches := find(filter); len(matches) != 0 {
+			t.Fatalf("%+v unexpectedly matched %+v", filter, matches)
+		}
+	}
+
+	if matches := find(SearchFilter{SIC: "737x", AsOf: "2026-12-08"}); len(matches) != 1 ||
+		matches[0].Filer.CIK != "0000000100" {
+		t.Fatalf("historical group lookup: %+v", matches)
+	}
+
 	if first := find(SearchFilter{CIK: "1652044", AsOf: "2026-12-08"}); len(first) != 1 ||
-		first[0].Filer == nil || first[0].Filer.Name != "Old Name" || first[0].Filer.SIC.Title != "Filed title" {
+		first[0].Filer == nil || first[0].Filer.Name != "Old Name" || first[0].Filer.SIC.Title != "Dictionary title" {
 		t.Fatalf("first observation: %+v", first)
 	}
 
@@ -111,26 +142,31 @@ INSERT INTO codes VALUES ('sec-sic', '2026-12-09', '0100', 'Dictionary title');`
 	}
 
 	_, err = db.ExecContext(ctx, `
-INSERT INTO register_entities VALUES ('company', 'New Name', 'company-lei', 'source');
-INSERT INTO register_securities (id, isin, cusip, figi, kind, share_class, first_seen, source,
+INSERT INTO entities VALUES ('company', 'New Name', 'company-lei', 'source');
+INSERT INTO securities (id, isin, cusip, figi, kind, share_class, first_seen, source,
     underlying_id, underlying_units, depositary_units, underlying_source)
 VALUES ('a', 'US02079K3059', '02079K305', '', 'common stock', 'A', '2026-12-09', 'source', NULL, 0, 0, ''),
        ('c', 'US02079K1079', '', '', 'common stock', 'C', '2026-12-09', 'source', NULL, 0, 0, '');
-INSERT INTO register_associations (id, security_id, entity_id, cik, role, status, valid_from, valid_to, verified_on, source)
+INSERT INTO listings (id, security_id, ticker, mic, figi, valid_from, valid_to, source)
+VALUES ('a-listing', 'a', 'GOOGL', 'XNAS', '', '2026-12-09', '', 'source');
+INSERT INTO associations (id, security_id, entity_id, cik, role, status, valid_from, valid_to, verified_on, source)
 VALUES ('a-issuer', 'a', 'company', '0001652044', 'issuer', 'confirmed', '2026-12-09', '', '2026-12-09', 'source'),
        ('c-issuer', 'c', 'company', '0001652044', 'issuer', 'confirmed', '2026-12-09', '', '2026-12-09', 'source');`)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if matches := find(SearchFilter{Query: "company-lei", AsOf: date}); len(matches) != 1 ||
+	if matches := find(SearchFilter{CIK: "1652044", AsOf: date}); len(matches) != 1 ||
 		matches[0].Filer == nil || matches[0].Filer.ID != "company" || len(matches[0].Filer.Securities) != 2 {
 		t.Fatalf("linked filer: %+v", matches)
 	}
 
-	if matches := find(SearchFilter{Query: "02079K305", SIC: "100", AsOf: date}); len(matches) != 1 ||
-		matches[0].Security == nil || matches[0].Security.ISIN != "US02079K3059" {
-		t.Fatalf("security lookup: %+v", matches)
+	for _, sic := range []string{"100", "01xx"} {
+		if matches := find(SearchFilter{Query: "GOOGL", SIC: sic, AsOf: date}); len(matches) != 1 ||
+			matches[0].Security == nil || matches[0].Security.ISIN != "US02079K3059" ||
+			!reflect.DeepEqual(matches[0].SICCodes, []string{"0100"}) {
+			t.Fatalf("security lookup for SIC %s: %+v", sic, matches)
+		}
 	}
 
 	if a, b := find(SearchFilter{CIK: "1652044", AsOf: date}), find(SearchFilter{CIK: "0001652044", AsOf: date}); !reflect.DeepEqual(a, b) {

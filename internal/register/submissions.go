@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"strings"
+
 	"wingmans/chopstick/internal/register/dbgen"
 )
 
@@ -140,11 +141,13 @@ func storeSubmission(ctx context.Context, queries *dbgen.Queries, entry *zip.Fil
 
 func (f submissionFiler) profile(cik, date string) dbgen.UpsertFilerParams {
 	business, mailing := f.Addresses.Business, f.Addresses.Mailing
+	name := strings.TrimSpace(f.Name)
 
 	return dbgen.UpsertFilerParams{
 		CIK:                cik,
 		ObservedOn:         date,
-		Name:               strings.TrimSpace(f.Name),
+		Name:               name,
+		SearchName:         normalizeSearchName(name),
 		EntityType:         submissionText(f.EntityType),
 		SicCode:            submissionText(normalizeSIC(f.SIC)),
 		SicLabel:           submissionText(f.SICDescription),

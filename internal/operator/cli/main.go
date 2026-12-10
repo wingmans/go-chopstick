@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
 	"wingmans/chopstick/internal/operator/internal/maintenance"
 	"wingmans/chopstick/internal/platform/buildinfo"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -83,8 +84,7 @@ func Run(args []string) int {
 			return 1
 		}
 
-		err = operator.ClassifyError(ctx, err)
-		if errors.Is(err, context.Canceled) {
+		if classified := operator.ClassifyError(ctx, err); errors.Is(classified, context.Canceled) {
 			logger.Info("shutdown requested")
 
 			return 0

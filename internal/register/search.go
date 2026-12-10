@@ -3,10 +3,12 @@ package register
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"unicode"
+
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 
@@ -49,35 +51,6 @@ func (s Securities) Lookup(isin, cik string) ([]Reference, error) {
 	return result, nil
 }
 
-// Search matches each term against the loaded securities' identifiers and names.
-func (s Securities) Search(query string) []Reference {
-	terms := strings.Fields(normalizeSearchText(query))
-	if len(terms) == 0 {
-		return s.references
-	}
-
-	var matches []Reference
-
-	for _, reference := range s.references {
-		fields := []string{reference.ISIN, reference.CUSIP, reference.FIGI, reference.ShareClass}
-		for _, association := range reference.Associations {
-			fields = append(fields, association.EntityName, association.CIK, association.LEI)
-		}
-
-		for _, listing := range reference.Listings {
-			fields = append(fields, listing.Ticker, listing.MIC, listing.FIGI)
-		}
-
-		text := normalizeSearchText(strings.Join(fields, " "))
-
-		if !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) }) {
-			matches = append(matches, reference)
-		}
-	}
-
-	return matches
-}
-
 func normalizeSearchText(value string) string {
 	return strings.Map(func(char rune) rune {
 		if unicode.Is(unicode.Mn, char) {
@@ -86,6 +59,10 @@ func normalizeSearchText(value string) string {
 
 		return unicode.ToLower(char)
 	}, norm.NFD.String(value))
+}
+
+func normalizeSearchName(name string) string {
+	return strings.Join(strings.Fields(normalizeSearchText(name)), " ")
 }
 
 type SearchFilter struct {
@@ -98,6 +75,7 @@ type SearchFilter struct {
 type SearchResult struct {
 	Filer    *Filer
 	Security *Reference
+	SICCodes []string
 }
 
 type Filer struct {
@@ -124,11 +102,11 @@ type FilerValue struct {
 }
 
 type Industry struct {
-	Code         string
-	Title        string
-	FiledTitle   string
-	ObservedOn   string
-	DictionaryOn string
+	Code             string
+	Title            string
+	FiledTitle       string
+	ObservedOn       string
+	DictionarySource string
 }
 
 type FilerAddress struct {
@@ -149,40 +127,25 @@ type FilerName struct {
 	To         string
 }
 
-// Search visits dated register matches one at a time.
+// Search finds companies by name prefix or SIC and securities by ticker.
 func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(SearchResult) error) error {
 	cik, err := normalizeCIK(filter.CIK)
 	if err != nil {
 		return err
+	}
+	query := strings.TrimSpace(filter.Query)
+	firstCode, lastCode, err := sicRange(filter.SIC)
+	if err != nil {
+		return err
+	}
+	if cik == "" && query == "" && firstCode == "" {
+		return nil
 	}
 
 	securities, err := r.LoadSecurities(ctx, filter.AsOf)
 	if err != nil {
 		return err
 	}
-
-	query := strings.TrimSpace(filter.Query)
-	filter.SIC = strings.TrimSpace(filter.SIC)
-	links := securities.confirmedFilers()
-
-	var matches []Reference
-	if cik == "" && query != "" {
-		matches = securities.searchIdentifiers(query)
-		if len(matches) == 0 {
-			cik, _ = normalizeCIK(query)
-		}
-	}
-
-	if len(matches) > 0 && filter.SIC == "" {
-		for _, ref := range matches {
-			if err := visit(SearchResult{Security: &ref}); err != nil {
-				return err
-			}
-		}
-
-		return nil
-	}
-
 	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
 	if err != nil {
 		return setupError(err)
@@ -190,142 +153,153 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 	defer func() { _ = db.Close() }()
 
 	queries := dbgen.New(db)
-
-	codes, err := queries.SICAsOf(ctx, securities.AsOf)
-	if err != nil {
-		return err
-	}
-
-	dictionary := make(map[string]dbgen.Code, len(codes))
-	for _, code := range codes {
-		dictionary[code.Code] = code
-	}
-
-	if len(matches) > 0 {
-		return searchSecurities(ctx, db, securities.AsOf, filter.SIC, dictionary, matches, links, visit)
-	}
-
-	firstCIK, lastCIK := "0000000000", "9999999999"
-	if cik != "" {
-		firstCIK, lastCIK = cik, cik
-	}
-
-	rows, err := queries.FormerNamesAsOf(ctx, dbgen.FormerNamesAsOfParams{
-		AsOf: securities.AsOf, FirstCik: firstCIK, LastCik: lastCIK,
-	})
-	if err != nil {
-		return err
-	}
-
-	formerNames := make(map[string][]FilerName)
-
-	for _, row := range rows {
-		name := FilerName{Name: row.Name, ObservedOn: row.ObservedOn, From: row.ValidFrom, To: row.ValidTo}
-		formerNames[row.CIK] = appendFilerName(formerNames[row.CIK], name)
-	}
-
-	terms := strings.Fields(normalizeSearchText(query))
-
-	return loadFilers(ctx, db, securities.AsOf, firstCIK, lastCIK, func(filer Filer) error {
-		filer.SIC.resolve(dictionary)
-
-		if !filer.SIC.matches(filter.SIC) {
+	links := securities.confirmedFilers()
+	if cik == "" && query != "" {
+		if matches := securities.searchTicker(query); len(matches) != 0 {
+			byCIK := make(map[string]string)
+			for _, ref := range matches {
+				codes, err := securitySICCodes(ctx, queries, securities.AsOf, ref, links, byCIK)
+				if err != nil {
+					return err
+				}
+				if firstCode != "" && !slices.ContainsFunc(codes, func(code string) bool {
+					return code >= firstCode && code <= lastCode
+				}) {
+					continue
+				}
+				if err := visit(SearchResult{Security: &ref, SICCodes: codes}); err != nil {
+					return err
+				}
+			}
 			return nil
 		}
+	}
 
-		for _, name := range formerNames[filer.CIK] {
-			filer.Names = appendFilerName(filer.Names, name)
+	var sicCIKs []string
+	if firstCode != "" {
+		sicCIKs, err = queries.FilerCIKsBySIC(ctx, dbgen.FilerCIKsBySICParams{
+			FirstCode: sql.NullString{String: firstCode, Valid: true},
+			LastCode:  sql.NullString{String: lastCode, Valid: true},
+			AsOf:      securities.AsOf,
+		})
+		if err != nil {
+			return err
 		}
+	}
+	candidates := sicCIKs
+	switch {
+	case cik != "":
+		candidates = []string{cik}
+	case query != "":
+		name := normalizeSearchName(query)
+		if name == "" {
+			return nil
+		}
+		prefix := strings.NewReplacer("[", "[[]", "*", "[*]", "?", "[?]").Replace(name) + "*"
+		candidates, err = queries.FilerCIKsByName(ctx, dbgen.FilerCIKsByNameParams{Prefix: prefix, AsOf: securities.AsOf})
+		if err != nil {
+			return err
+		}
+	}
 
+	for _, candidate := range candidates {
+		if firstCode != "" {
+			if _, ok := slices.BinarySearch(sicCIKs, candidate); !ok {
+				continue
+			}
+		}
+		filer, err := loadFiler(ctx, queries, securities.AsOf, candidate)
+		if err != nil {
+			return err
+		}
+		if filer.CIK == "" {
+			continue
+		}
 		if link, ok := links[filer.CIK]; ok {
 			filer.ID, filer.LEI, filer.Securities = link.id, link.lei, link.securities
 		}
-
-		if cik != "" || filer.matches(terms) {
-			return visit(SearchResult{Filer: &filer})
-		}
-
-		return nil
-	})
-}
-
-func searchSecurities(ctx context.Context, db *sql.DB, asOf, sic string, dictionary map[string]dbgen.Code,
-	securities []Reference, links map[string]filerLink, visit func(SearchResult) error,
-) error {
-	for _, ref := range securities {
-		var match *Filer
-
-		for _, association := range ref.Associations {
-			link, ok := links[association.CIK]
-			if !ok || association.Status != Confirmed || link.id != association.EntityID {
-				continue
-			}
-
-			if err := loadFilers(ctx, db, asOf, association.CIK, association.CIK, func(filer Filer) error {
-				filer.SIC.resolve(dictionary)
-
-				if filer.SIC.matches(sic) {
-					filer.ID, filer.LEI = link.id, link.lei
-					match = &filer
-				}
-
-				return nil
-			}); err != nil {
+		if cik != "" {
+			if err := loadFilerDetails(ctx, queries, securities.AsOf, &filer); err != nil {
 				return err
 			}
-
-			if match != nil {
-				if err := visit(SearchResult{Filer: match, Security: &ref}); err != nil {
-					return err
-				}
-
-				break
-			}
+		}
+		if err := visit(SearchResult{Filer: &filer}); err != nil {
+			return err
 		}
 	}
 
 	return nil
 }
 
-func (f Filer) matches(terms []string) bool {
-	if len(terms) == 0 {
-		return true
+func securitySICCodes(ctx context.Context, queries *dbgen.Queries, asOf string, ref Reference,
+	links map[string]filerLink, byCIK map[string]string,
+) ([]string, error) {
+	var codes []string
+	for _, match := range ref.Associations {
+		if link, ok := links[match.CIK]; !ok || match.Status != Confirmed || link.id != match.EntityID {
+			continue
+		}
+		code, ok := byCIK[match.CIK]
+		if !ok {
+			value, err := queries.FilerSICAsOf(ctx, dbgen.FilerSICAsOfParams{CIK: match.CIK, AsOf: asOf})
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, err
+			}
+			code = value.String
+			byCIK[match.CIK] = code
+		}
+		if code != "" {
+			codes = append(codes, code)
+		}
 	}
 
-	fields := []string{f.Name, f.CIK, f.LEI}
-	for _, name := range f.Names {
-		fields = append(fields, name.Name)
-	}
-
-	text := normalizeSearchText(strings.Join(fields, " "))
-
-	return !slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(text, term) })
+	slices.Sort(codes)
+	return slices.Compact(codes), nil
 }
 
-func (industry *Industry) resolve(dictionary map[string]dbgen.Code) {
-	industry.Title = industry.FiledTitle
-	if code, ok := dictionary[industry.Code]; ok {
-		industry.Title, industry.DictionaryOn = code.Label, code.SchemeVersion
+func sicRange(input string) (first, last string, err error) {
+	input = strings.ToLower(strings.TrimSpace(input))
+	if input == "" {
+		return "", "", nil
+	}
+	if code := normalizeSIC(input); code != "" {
+		return code, code, nil
+	}
+	prefix := strings.TrimRight(input, "x")
+	if len(input) == 4 && (len(prefix) == 2 || len(prefix) == 3) && strings.Trim(prefix, "0123456789") == "" {
+		return prefix + strings.Repeat("0", 4-len(prefix)), prefix + strings.Repeat("9", 4-len(prefix)), nil
+	}
+	return "", "", fmt.Errorf("%w: enter a SIC code or a group such as 58xx or 581x", ErrInput)
+}
+
+func loadFilerDetails(ctx context.Context, queries *dbgen.Queries, asOf string, filer *Filer) error {
+	rows, err := queries.FormerNamesAsOf(ctx, dbgen.FormerNamesAsOfParams{AsOf: asOf, CIK: filer.CIK})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		name := FilerName{Name: row.Name, ObservedOn: row.ObservedOn, From: row.ValidFrom, To: row.ValidTo}
+		filer.Names = appendFilerName(filer.Names, name)
 	}
 
+	industry := &filer.SIC
+	industry.Title = industry.FiledTitle
 	if industry.Title == "" {
 		industry.Title = industry.Code
 	}
-}
-
-func (industry Industry) matches(filter string) bool {
-	if filter == "" {
-		return true
+	if industry.Code == "" {
+		return nil
 	}
 
-	if code := normalizeSIC(filter); code != "" {
-		return code == industry.Code
+	label, err := queries.SICLabel(ctx, industry.Code)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
 	}
-
-	term := normalizeSearchText(filter)
-
-	return strings.Contains(normalizeSearchText(industry.Title), term) ||
-		strings.Contains(normalizeSearchText(industry.FiledTitle), term)
+	if err != nil {
+		return err
+	}
+	industry.Title, industry.DictionarySource = label, sicURL
+	return nil
 }
 
 func appendFilerName(names []FilerName, name FilerName) []FilerName {
