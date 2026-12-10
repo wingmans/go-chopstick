@@ -58,9 +58,15 @@ func historicalConfig(setName string, fromYear int, natsURL string) (appconfig.C
 }
 
 func (c *setupCLI) Run(ctx context.Context) error {
-	var target string
+	var target, database string
 
 	switch {
+	case c.Polling:
+		target, database = "polling", c.PollingDB
+	case c.Analysis:
+		target, database = "analysis", c.AnalysisDB
+	case c.Ownership:
+		target, database = "ownership", c.OwnershipDB
 	case c.Register:
 		target = "register"
 	case c.Forex:
@@ -68,8 +74,6 @@ func (c *setupCLI) Run(ctx context.Context) error {
 	case c.Market:
 		target = "market"
 	}
-
-	var database string
 
 	if c.Database != nil {
 		if !c.Market && !c.Forex {

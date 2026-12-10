@@ -164,14 +164,14 @@ func verifyServicesRejectMissingDatabases(t *testing.T, cfg appconfig.Config, lo
 		name, path, command string
 		start               func(context.Context) error
 	}{
-		{"web catalog", webCfg.PollingDB, "./bin/chop setup --polling-db", startWeb},
-		{"web analysis", webCfg.AnalysisDB, "./bin/chop setup", startWeb},
-		{"web ownership", webCfg.OwnershipDB, "./bin/chop setup", startWeb},
+		{"web catalog", webCfg.PollingDB, "./bin/chop setup --polling --polling-db", startWeb},
+		{"web analysis", webCfg.AnalysisDB, "./bin/chop setup --analysis", startWeb},
+		{"web ownership", webCfg.OwnershipDB, "./bin/chop setup --ownership", startWeb},
 		{"web market", appdata.Path("market.db"), "./bin/chop setup --market", startWeb},
 		{"web forex", appdata.Path("forex.db"), "./bin/chop setup --forex", startWeb},
 		{"web register", appdata.Path("register.db"), "./bin/chop setup --register", startWeb},
-		{"ingest catalog", cfg.PollingDB, "./bin/chop setup --polling-db", startIngest},
-		{"processing analysis", cfg.AnalysisDB, "./bin/chop setup --analysis-db", startProcess},
+		{"ingest catalog", cfg.PollingDB, "./bin/chop setup --polling --polling-db", startIngest},
+		{"processing analysis", cfg.AnalysisDB, "./bin/chop setup --analysis --analysis-db", startProcess},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			retained := test.path + ".test-retained"

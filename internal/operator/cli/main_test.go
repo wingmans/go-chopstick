@@ -359,6 +359,8 @@ func TestKongRejectsInvalidArguments(t *testing.T) {
 		{"failures", "retry", "--stage", "unknown"},
 		{"taxonomy", "lint", "--format", "yaml"},
 		{"prices", "repair", "--ticker", "MSFT"},
+		{"setup", "--polling", "--analysis"},
+		{"setup", "--ownership", "--market"},
 	} {
 		var model cli
 

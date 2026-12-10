@@ -29,6 +29,8 @@ func Setup(ctx context.Context, cfg config.Config, batchDir string) error {
 // SetupLocal provisions one database that is independent of JetStream.
 func SetupLocal(ctx context.Context, target, database, batchDir string) error {
 	switch target {
+	case "polling", "analysis", "ownership":
+		return maintenance.SetupDatabase(ctx, target, database)
 	case "register":
 		return register.At(appdata.Root()).Setup(ctx)
 	case "market":

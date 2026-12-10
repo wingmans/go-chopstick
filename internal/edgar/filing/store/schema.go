@@ -14,7 +14,7 @@ var analysisSchema string
 
 // SetupError adds the setup command for this database to an open failure.
 func SetupError(path string, err error) error {
-	command := "./bin/chop setup"
+	command := "./bin/chop setup --analysis"
 	if path != appdata.Path("analysis.db") {
 		command += " --analysis-db " + xerr.ShellArg(path)
 	}

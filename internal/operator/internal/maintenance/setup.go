@@ -91,7 +91,7 @@ func initializeInfrastructure(ctx context.Context, config appconfig.Config) erro
 	}
 
 	for _, database := range pending {
-		if err := openAndClose(ctx, database.path, database.initialize); err != nil {
+		if err := SetupDatabase(ctx, database.label, database.path); err != nil {
 			return fmt.Errorf("initialize %s SQLite database at %s: %w",
 				database.label, database.path, err)
 		}
@@ -239,18 +239,31 @@ func ConfigurationError(err error) error {
 }
 
 type database struct {
-	label      string
-	path       string
-	open       func(context.Context, string) (io.Closer, error)
-	initialize func(context.Context, string) (io.Closer, error)
-	inspect    func(context.Context, string) error
+	label   string
+	path    string
+	open    func(context.Context, string) (io.Closer, error)
+	inspect func(context.Context, string) error
 }
 
 func databases(config appconfig.Config) []database {
 	return []database{
-		{"polling", config.PollingDB, opener(ingest.OpenFailureStore), ingest.InitializePolling, ingest.InspectPolling},
-		{"analysis", config.AnalysisDB, opener(filingstore.OpenExisting), opener(filingstore.Initialize), filingstore.InspectSchema},
-		{"ownership", config.OwnershipDB, opener(ownershipstore.OpenExisting), opener(ownershipstore.Initialize), ownershipstore.InspectSchema},
+		{"polling", config.PollingDB, opener(ingest.OpenFailureStore), ingest.InspectPolling},
+		{"analysis", config.AnalysisDB, opener(filingstore.OpenExisting), filingstore.InspectSchema},
+		{"ownership", config.OwnershipDB, opener(ownershipstore.OpenExisting), ownershipstore.InspectSchema},
+	}
+}
+
+// SetupDatabase initializes one EDGAR database without provisioning JetStream.
+func SetupDatabase(ctx context.Context, name, path string) error {
+	switch name {
+	case "polling":
+		return openAndClose(ctx, path, ingest.InitializePolling)
+	case "analysis":
+		return openAndClose(ctx, path, opener(filingstore.Initialize))
+	case "ownership":
+		return openAndClose(ctx, path, opener(ownershipstore.Initialize))
+	default:
+		return fmt.Errorf("unknown EDGAR database %q", name)
 	}
 }
 

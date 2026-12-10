@@ -85,14 +85,14 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 
 func checkDependencies(ctx context.Context, cfg config.Config) error {
 	for _, db := range []struct {
-		label, path, flag string
-		inspect           func(context.Context, string) error
+		label, path, flags string
+		inspect            func(context.Context, string) error
 	}{
-		{"Polling", cfg.PollingDB, "--polling-db", pollingstore.InspectSchema},
-		{"Ownership", cfg.OwnershipDB, "--ownership-db", ownershipstore.InspectSchema},
+		{"Polling", cfg.PollingDB, "--polling --polling-db", pollingstore.InspectSchema},
+		{"Ownership", cfg.OwnershipDB, "--ownership --ownership-db", ownershipstore.InspectSchema},
 	} {
 		if err := db.inspect(ctx, db.path); err != nil {
-			return sqlite.SetupError(err, db.label, db.path, "./bin/chop setup "+db.flag+" "+xerr.ShellArg(db.path))
+			return sqlite.SetupError(err, db.label, db.path, "./bin/chop setup "+db.flags+" "+xerr.ShellArg(db.path))
 		}
 	}
 

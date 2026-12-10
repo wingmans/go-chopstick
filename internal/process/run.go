@@ -35,15 +35,15 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	defer func() { _ = unlock() }()
 
 	for _, store := range []struct {
-		label, path, flag string
-		inspect           func(context.Context, string) error
+		label, path, flags string
+		inspect            func(context.Context, string) error
 	}{
-		{"Polling", cfg.PollingDB, "--polling-db", ingest.InspectPolling},
-		{"Analysis", cfg.AnalysisDB, "--analysis-db", filingstore.InspectSchema},
-		{"Ownership", cfg.OwnershipDB, "--ownership-db", ownershipstore.InspectSchema},
+		{"Polling", cfg.PollingDB, "--polling --polling-db", ingest.InspectPolling},
+		{"Analysis", cfg.AnalysisDB, "--analysis --analysis-db", filingstore.InspectSchema},
+		{"Ownership", cfg.OwnershipDB, "--ownership --ownership-db", ownershipstore.InspectSchema},
 	} {
 		if err := store.inspect(ctx, store.path); err != nil {
-			return sqlite.SetupError(err, store.label, store.path, "./bin/chop setup "+store.flag+" "+xerr.ShellArg(store.path))
+			return sqlite.SetupError(err, store.label, store.path, "./bin/chop setup "+store.flags+" "+xerr.ShellArg(store.path))
 		}
 	}
 

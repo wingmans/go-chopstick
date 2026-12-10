@@ -50,8 +50,12 @@ stopped.
 `make setup` starts local NATS, runs `./bin/chop setup` to create all
 application databases and JetStream resources, and tries to start the
 outbound gateway. Repeat setup after a local reset. With externally managed
-NATS, run `./bin/chop setup` against the configured server. Use
-`chop setup --market`, `--forex`, or `--register` for local-only setup.
+NATS, run `./bin/chop setup` against the configured server.
+
+To initialize one database without NATS, run `chop setup` with one of
+`--polling`, `--analysis`, `--ownership`, `--market`, `--forex`, or
+`--register`. Use `--polling-db`, `--analysis-db`, or `--ownership-db` to
+set a custom path for the corresponding EDGAR database.
 
 Ingest and processing require JetStream and the provisioned SQLite stores.
 Web requires the analysis, ownership, news, market, forex, and Register

@@ -224,11 +224,14 @@ type doctorRepairCLI struct {
 type setupCLI struct {
 	infrastructureOptions `embed:""`
 
-	Market   bool    `help:"Initialize only the market database and batch directory." xor:"setup-target"`
-	Forex    bool    `help:"Initialize only the forex database."                      xor:"setup-target"`
-	Register bool    `help:"Initialize only the securities register."                 xor:"setup-target"`
-	Database *string `help:"SQLite database path for --market or --forex."            placeholder:"path"`
-	BatchDir string  `default:"${market_batch_dir}"                                   help:"Market CSV batch directory." placeholder:"path"`
+	Polling   bool    `help:"Initialize only the polling database."                    xor:"setup-target"`
+	Analysis  bool    `help:"Initialize only the analysis database."                   xor:"setup-target"`
+	Ownership bool    `help:"Initialize only the ownership database."                  xor:"setup-target"`
+	Market    bool    `help:"Initialize only the market database and batch directory." xor:"setup-target"`
+	Forex     bool    `help:"Initialize only the forex database."                      xor:"setup-target"`
+	Register  bool    `help:"Initialize only the securities register."                 xor:"setup-target"`
+	Database  *string `help:"SQLite database path for --market or --forex."            placeholder:"path"`
+	BatchDir  string  `default:"${market_batch_dir}"                                   help:"Market CSV batch directory." placeholder:"path"`
 }
 
 type statusCLI struct {

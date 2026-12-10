@@ -75,7 +75,7 @@ func Open(ctx context.Context, cfg Config, requester news.DownloadRequester, log
 		if err != nil {
 			_ = server.Close()
 
-			return nil, sqlite.SetupError(err, "Polling", cfg.PollingDB, "./bin/chop setup --polling-db "+xerr.ShellArg(cfg.PollingDB))
+			return nil, sqlite.SetupError(err, "Polling", cfg.PollingDB, "./bin/chop setup --polling --polling-db "+xerr.ShellArg(cfg.PollingDB))
 		}
 	}
 
