@@ -73,9 +73,8 @@ type WorkItem struct {
 
 // Store is an unpartitioned SQLite market-data store.
 type Store struct {
-	db         *sql.DB
-	queries    *dbgen.Queries
-	barDetails bool
+	db      *sql.DB
+	queries *dbgen.Queries
 }
 
 // SyncState reports stored coverage, pending repairs, and the last attempt.
@@ -97,20 +96,12 @@ type SyncState struct {
 
 // Initialize prepares the market database for use by setup.
 func Initialize(ctx context.Context, path string) (*Store, error) {
-	db, created, err := sqlite.Initialize(ctx, path, "market", marketSchemaVersion, marketSchema+"\n"+barDetailsSchema)
+	db, _, err := sqlite.Initialize(ctx, path, "market", marketSchemaVersion, marketSchema)
 	if err != nil {
 		return nil, err
 	}
 
-	if !created {
-		if _, err := db.ExecContext(ctx, barDetailsSchema); err != nil {
-			_ = db.Close()
-
-			return nil, fmt.Errorf("create market bar storage: %w", err)
-		}
-	}
-
-	return prepare(ctx, db)
+	return prepareWritable(ctx, db)
 }
 
 // OpenExisting opens a provisioned market database.
@@ -120,18 +111,32 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 
-	details, err := hasBarDetails(ctx, db)
-	if err != nil || !details {
-		_ = db.Close()
+	return prepareWritable(ctx, db)
+}
 
-		if err != nil {
-			return nil, err
-		}
-
-		return nil, fmt.Errorf("market bar storage requires setup: %w", sqlite.ErrUninitialized)
+func prepareWritable(ctx context.Context, db *sql.DB) (*Store, error) {
+	store, err := prepare(ctx, db)
+	if err != nil {
+		return nil, err
 	}
 
-	return prepare(ctx, db)
+	var trigger bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM sqlite_schema WHERE type = 'trigger'
+		AND name = 'invalidate_bar_details' AND tbl_name = 'prices'
+	)`).Scan(&trigger); err != nil {
+		_ = store.Close()
+
+		return nil, fmt.Errorf("read market bar trigger: %w", err)
+	}
+
+	if !trigger {
+		_ = store.Close()
+
+		return nil, errors.New("market database is missing the invalidate_bar_details trigger")
+	}
+
+	return store, nil
 }
 
 // OpenReadOnly opens a provisioned market database for inspection.
@@ -141,37 +146,10 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 		return nil, err
 	}
 
-	details, err := hasBarDetails(ctx, db)
-	if err != nil {
-		_ = db.Close()
-
-		return nil, err
-	}
-
-	if !details {
-		db.SetMaxOpenConns(1)
-
-		return &Store{db: db, queries: dbgen.New(db)}, nil
-	}
-
 	return prepare(ctx, db)
 }
 
-func hasBarDetails(ctx context.Context, db *sql.DB) (bool, error) {
-	var details bool
-
-	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
-		SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'bar_details'
-	)`).Scan(&details); err != nil {
-		return false, fmt.Errorf("inspect market bar storage: %w", err)
-	}
-
-	return details, nil
-}
-
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
-	db.SetMaxOpenConns(1)
-
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {
 		_ = db.Close()
@@ -179,7 +157,7 @@ func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 		return nil, fmt.Errorf("prepare market queries: %w", err)
 	}
 
-	return &Store{db: db, queries: queries, barDetails: true}, nil
+	return &Store{db: db, queries: queries}, nil
 }
 
 // Close releases the database connection.

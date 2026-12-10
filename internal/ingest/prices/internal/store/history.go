@@ -57,33 +57,9 @@ func (store *Store) DailyPrices(ctx context.Context, provider, symbol, from, thr
 		limit = -1
 	}
 
-	params := dbgen.ListDailyPricesParams{
+	rows, err := store.queries.ListDailyBars(ctx, dbgen.ListDailyBarsParams{
 		Provider: provider, Symbol: symbol, FromDate: from, ThroughDate: through, RowLimit: int64(limit),
-	}
-	if store.barDetails {
-		return store.dailyBars(ctx, dbgen.ListDailyBarsParams(params))
-	}
-
-	rows, err := store.queries.ListDailyPrices(ctx, params)
-	if err != nil {
-		return nil, err
-	}
-
-	results := make([]DailyPrice, 0, len(rows))
-	for _, row := range rows {
-		results = append(results, DailyPrice{
-			Date: row.ObservationDate, Currency: row.Currency, Close: row.Close,
-			AdjustedClose: row.AdjustedClose, Open: pricePointer(row.Open),
-		})
-	}
-
-	slices.Reverse(results)
-
-	return results, nil
-}
-
-func (store *Store) dailyBars(ctx context.Context, params dbgen.ListDailyBarsParams) ([]DailyPrice, error) {
-	rows, err := store.queries.ListDailyBars(ctx, params)
+	})
 	if err != nil {
 		return nil, err
 	}

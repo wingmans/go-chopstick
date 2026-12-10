@@ -20,16 +20,6 @@ WHERE provider = sqlc.arg(provider)
 ORDER BY symbol
 LIMIT 20;
 
--- name: ListDailyPrices :many
-SELECT observation_date, currency, open, close, adjusted_close
-FROM prices
-WHERE provider = sqlc.arg(provider)
-  AND symbol = sqlc.arg(symbol)
-  AND observation_date >= sqlc.arg(from_date)
-  AND observation_date <= sqlc.arg(through_date)
-ORDER BY observation_date DESC
-LIMIT sqlc.arg(row_limit);
-
 -- name: ListDailyBars :many
 SELECT p.observation_date, p.currency, p.open, p.close, p.adjusted_close,
        d.high, d.low, d.volume

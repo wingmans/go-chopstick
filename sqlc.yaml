@@ -30,9 +30,7 @@ sql:
         omit_unused_structs: true
   - name: market
     engine: sqlite
-    schema:
-      - internal/ingest/prices/internal/store/sql/schema.sql
-      - internal/ingest/prices/internal/store/sql/bar_details.sql
+    schema: internal/ingest/prices/internal/store/sql/schema.sql
     queries: internal/ingest/prices/internal/store/sql/queries.sql
     gen:
       go:

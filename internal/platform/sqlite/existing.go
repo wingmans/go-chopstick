@@ -119,7 +119,14 @@ func open(path, options string) (*sql.DB, error) {
 		RawQuery: options + "&_busy_timeout=5000",
 	}
 
-	return sql.Open("sqlite3", dsn.String())
+	db, err := sql.Open("sqlite3", dsn.String())
+	if err != nil {
+		return nil, err
+	}
+
+	db.SetMaxOpenConns(1)
+
+	return db, nil
 }
 
 type schemaReader interface {
@@ -158,8 +165,13 @@ func initializeSchema(ctx context.Context, db *sql.DB, version int, schema strin
 		return false, err
 	}
 
-	if _, err := db.ExecContext(ctx, "PRAGMA journal_mode=WAL"); err != nil {
+	var mode string
+	if err := db.QueryRowContext(ctx, "PRAGMA journal_mode=WAL").Scan(&mode); err != nil {
 		return false, fmt.Errorf("enable database WAL: %w", err)
+	}
+
+	if mode != "wal" {
+		return false, fmt.Errorf("enable database WAL: SQLite returned journal mode %q", mode)
 	}
 
 	return created, nil

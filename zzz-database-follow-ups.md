@@ -68,17 +68,16 @@ serve existing data during the subsequent import.
 
 ## Schema lifecycle and connection checks
 
-- Identify the database feature on open. All six databases use
-  `user_version = 1`, so version alone cannot distinguish them. A feature
-  marker or required-object check should also cover the Register inspection
-  path and the market compatibility reader.
-- Provision the market bar table and invalidation trigger together. Verify
-  both before accepting writable storage so a revised price cannot retain
-  stale bar details after a partial setup.
-- Scan the result of enabling WAL and verify journal mode on normal open.
-  Keep the per-connection foreign-key setting and busy timeout.
-- Set an explicit pool limit for ordinary polling and Register handles.
-  Account for the second connection reserved by ownership's import session.
+- Market opens check the required base tables even on the legacy read path.
+  All six databases still use `user_version = 1`. The Register inspection
+  path still relies on that version alone.
+- Market setup installs the bar table and invalidation trigger atomically.
+  Market writers require both objects before accepting writes.
+- Setup verifies that SQLite enabled WAL. Verification on ordinary opens
+  remains open. Writable connections enable foreign keys, and all connections
+  use a busy timeout.
+- SQLite handles default to one connection. Ownership reserves two for its
+  import session.
 
 ## Read and write boundaries
 

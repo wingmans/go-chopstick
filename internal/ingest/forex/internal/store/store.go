@@ -51,8 +51,6 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 }
 
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
-	db.SetMaxOpenConns(1)
-
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {
 		_ = db.Close()
