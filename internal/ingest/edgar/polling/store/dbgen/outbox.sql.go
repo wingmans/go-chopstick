@@ -105,7 +105,7 @@ func (q *Queries) RecordOutboxPublishFailure(ctx context.Context, arg RecordOutb
 
 const saveOutboxMessage = `-- name: SaveOutboxMessage :execrows
 INSERT INTO outbox_messages (event_id, subject, payload)
-VALUES (?, ?, ?)
+VALUES (?1, ?2, ?3)
 ON CONFLICT(event_id) DO NOTHING
 `
 

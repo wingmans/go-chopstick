@@ -44,7 +44,14 @@ INSERT INTO work_failures (
     payload,
     attempt_count,
     last_error
-) VALUES (?, ?, ?, ?, 1, ?)
+) VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    1,
+    ?5
+)
 ON CONFLICT(stage, accession_number) DO UPDATE SET
     subject = excluded.subject,
     payload = excluded.payload,

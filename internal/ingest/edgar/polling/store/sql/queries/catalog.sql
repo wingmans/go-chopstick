@@ -1,6 +1,12 @@
 -- name: SaveDeadLetter :exec
 INSERT INTO dead_letters (feed_url, title, link, raw_entry, reason)
-VALUES (?, ?, ?, ?, ?);
+VALUES (
+    sqlc.arg(feed_url),
+    sqlc.arg(title),
+    sqlc.arg(link),
+    sqlc.arg(raw_entry),
+    sqlc.arg(reason)
+);
 
 -- name: InsertDiscoveredAccession :execrows
 INSERT INTO processed_accessions (
@@ -12,7 +18,16 @@ INSERT INTO processed_accessions (
     filing_path,
     filing_url,
     source_feed
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (
+    sqlc.arg(accession_number),
+    sqlc.arg(cik),
+    sqlc.arg(company_name),
+    sqlc.arg(form_type),
+    sqlc.arg(filing_date),
+    sqlc.arg(filing_path),
+    sqlc.arg(filing_url),
+    sqlc.arg(source_feed)
+)
 ON CONFLICT(accession_number) DO NOTHING;
 
 -- name: PreferIndexPath :exec

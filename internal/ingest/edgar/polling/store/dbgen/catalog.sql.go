@@ -40,7 +40,16 @@ INSERT INTO processed_accessions (
     filing_path,
     filing_url,
     source_feed
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5,
+    ?6,
+    ?7,
+    ?8
+)
 ON CONFLICT(accession_number) DO NOTHING
 `
 
@@ -206,7 +215,13 @@ func (q *Queries) PreferIndexPath(ctx context.Context, arg PreferIndexPathParams
 
 const saveDeadLetter = `-- name: SaveDeadLetter :exec
 INSERT INTO dead_letters (feed_url, title, link, raw_entry, reason)
-VALUES (?, ?, ?, ?, ?)
+VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5
+)
 `
 
 type SaveDeadLetterParams struct {

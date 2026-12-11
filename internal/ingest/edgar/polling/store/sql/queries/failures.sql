@@ -9,7 +9,14 @@ INSERT INTO work_failures (
     payload,
     attempt_count,
     last_error
-) VALUES (?, ?, ?, ?, 1, ?)
+) VALUES (
+    sqlc.arg(stage),
+    sqlc.arg(accession_number),
+    sqlc.arg(subject),
+    sqlc.arg(payload),
+    1,
+    sqlc.arg(last_error)
+)
 ON CONFLICT(stage, accession_number) DO UPDATE SET
     subject = excluded.subject,
     payload = excluded.payload,

@@ -1,6 +1,6 @@
 -- name: SaveOutboxMessage :execrows
 INSERT INTO outbox_messages (event_id, subject, payload)
-VALUES (?, ?, ?)
+VALUES (sqlc.arg(event_id), sqlc.arg(subject), sqlc.arg(payload))
 ON CONFLICT(event_id) DO NOTHING;
 
 -- name: ClearOutbox :exec
