@@ -171,7 +171,19 @@ INSERT INTO filing_views (
     schema_version,
     payload,
     updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5,
+    ?6,
+    ?7,
+    ?8,
+    ?9,
+    ?10,
+    ?11
+)
 ON CONFLICT(cik, accession) DO UPDATE SET
     form_type = excluded.form_type,
     filing_date = excluded.filing_date,

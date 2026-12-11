@@ -180,7 +180,13 @@ INSERT INTO dividend_views (
     schema_version,
     payload,
     updated_at
-) VALUES (?, ?, ?, ?, ?)
+) VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5
+)
 ON CONFLICT(cik) DO UPDATE SET
     company = excluded.company,
     schema_version = excluded.schema_version,

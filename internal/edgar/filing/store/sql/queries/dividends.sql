@@ -5,7 +5,13 @@ INSERT INTO dividend_views (
     schema_version,
     payload,
     updated_at
-) VALUES (?, ?, ?, ?, ?)
+) VALUES (
+    sqlc.arg(cik),
+    sqlc.arg(company),
+    sqlc.arg(schema_version),
+    sqlc.arg(payload),
+    sqlc.arg(updated_at)
+)
 ON CONFLICT(cik) DO UPDATE SET
     company = excluded.company,
     schema_version = excluded.schema_version,
