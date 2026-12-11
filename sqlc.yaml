@@ -44,7 +44,7 @@ sql:
   - name: analysis
     engine: sqlite
     schema: internal/edgar/filing/store/sql/schema.sql
-    queries: internal/edgar/filing/store/sql/queries.sql
+    queries: internal/edgar/filing/store/sql/queries
     gen:
       go:
         package: dbgen
