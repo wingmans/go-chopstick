@@ -98,8 +98,9 @@ rebuild, stop web during file replacement and restart it at the
   its queries into filings and dividends. Register groups its queries into
   securities, filers, and sources.
 - Ownership's filing and insider writes, Register's filer and import writes,
-  analysis view writes, polling inserts, and forex queries use named arguments.
-  Standardize query verbs and name arguments in the other complex statements.
+  analysis view writes, polling inserts, and forex and market queries use
+  named arguments. Standardize query verbs and name arguments in the other
+  complex statements.
 - Market lease claims and polling discovery and outbox inserts use
   `:execrows` for affected-row counts. Decide how repair completion and
   outbox publication should handle a missing target.

@@ -161,7 +161,13 @@ INSERT INTO securities (
     cik,
     name,
     updated_at
-) VALUES (?, ?, ?, ?, ?)
+) VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5
+)
 ON CONFLICT(provider, symbol) DO UPDATE SET
     cik = excluded.cik,
     name = excluded.name,

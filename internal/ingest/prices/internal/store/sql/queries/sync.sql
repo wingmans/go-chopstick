@@ -115,7 +115,14 @@ INSERT INTO sync_states (
     failure_count,
     last_error,
     updated_at
-) VALUES (?, ?, ?, ?, ?, ?)
+) VALUES (
+    sqlc.arg(provider),
+    sqlc.arg(symbol),
+    sqlc.narg(next_attempt_at),
+    sqlc.arg(failure_count),
+    sqlc.narg(last_error),
+    sqlc.arg(updated_at)
+)
 ON CONFLICT(provider, symbol) DO UPDATE SET
     next_attempt_at = excluded.next_attempt_at,
     failure_count = excluded.failure_count,
@@ -130,7 +137,13 @@ INSERT INTO repairs (
     from_date,
     through_date,
     created_at
-) VALUES (?, ?, ?, ?, ?)
+) VALUES (
+    sqlc.arg(provider),
+    sqlc.arg(symbol),
+    sqlc.arg(from_date),
+    sqlc.arg(through_date),
+    sqlc.arg(created_at)
+)
 ON CONFLICT(provider, symbol, from_date, through_date)
 DO UPDATE SET completed_at = NULL;
 

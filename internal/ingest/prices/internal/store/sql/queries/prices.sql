@@ -5,7 +5,13 @@ INSERT INTO securities (
     cik,
     name,
     updated_at
-) VALUES (?, ?, ?, ?, ?)
+) VALUES (
+    sqlc.arg(provider),
+    sqlc.arg(symbol),
+    sqlc.arg(cik),
+    sqlc.arg(name),
+    sqlc.arg(updated_at)
+)
 ON CONFLICT(provider, symbol) DO UPDATE SET
     cik = excluded.cik,
     name = excluded.name,

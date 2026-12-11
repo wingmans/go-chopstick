@@ -301,7 +301,13 @@ INSERT INTO repairs (
     from_date,
     through_date,
     created_at
-) VALUES (?, ?, ?, ?, ?)
+) VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5
+)
 ON CONFLICT(provider, symbol, from_date, through_date)
 DO UPDATE SET completed_at = NULL
 `
@@ -333,7 +339,14 @@ INSERT INTO sync_states (
     failure_count,
     last_error,
     updated_at
-) VALUES (?, ?, ?, ?, ?, ?)
+) VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5,
+    ?6
+)
 ON CONFLICT(provider, symbol) DO UPDATE SET
     next_attempt_at = excluded.next_attempt_at,
     failure_count = excluded.failure_count,
