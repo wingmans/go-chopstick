@@ -88,55 +88,6 @@ INSERT INTO filings (
         diagnostic = excluded.diagnostic,
         updated_at = excluded.updated_at;
 
--- name: SaveInstitutionalSummary :exec
-INSERT INTO institutional_summaries (
-            accession, entry_count, total_value, included_manager_count,
-            has_confidential_omissions
-        ) VALUES (?, ?, ?, ?, ?);
-
--- name: SaveInstitutionalNotice :exec
-INSERT INTO institutional_notices (
-            accession, row_number, manager_party_id, report_period,
-            notice_kind, reporting_manager_name, reporting_manager_file
-        ) VALUES (?, ?, ?, ?, ?, ?, ?);
-
--- name: SaveBeneficialReport :exec
-INSERT INTO beneficial_reports (
-            accession, row_number, issuer_party_id, owner_party_id,
-            security_id, cusip, event_date, shares, percentage,
-            sole_voting_power, shared_voting_power,
-            sole_dispositive_power, shared_dispositive_power,
-            reporting_person_type, filer_category
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-
--- name: SaveBeneficialNarrative :exec
-INSERT INTO beneficial_narratives (
-                accession, row_number, item_name, field_name, field_text
-            ) VALUES (?, ?, ?, ?, ?);
-
--- name: SaveInsiderHolding :exec
-INSERT INTO insider_holdings (
-            accession, row_number, owner_ordinal, issuer_party_id,
-            owner_party_id, security_id, report_date, is_derivative,
-            amount, direct_or_indirect, nature_of_ownership,
-            transaction_form_type, exercise_price, exercise_date,
-            expiration_date, underlying_title, underlying_shares,
-            footnote_refs
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-
--- name: SaveInsiderTransaction :exec
-INSERT INTO insider_transactions (
-            accession, row_number, owner_ordinal, issuer_party_id,
-            owner_party_id, security_id, report_date, is_derivative,
-            transaction_date, execution_date, transaction_form_type,
-            transaction_code, equity_swap_involved, acquired_disposed,
-            amount, price, shares_after, direct_or_indirect,
-            nature_of_ownership, exercise_price, exercise_date,
-            expiration_date, underlying_title, underlying_shares,
-            footnote_refs
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?, ?, ?);
-
 -- name: SaveCoverage :exec
 INSERT INTO coverage_intervals (
         form_family, from_date, through_date, parser_version,
@@ -161,27 +112,6 @@ INSERT OR REPLACE INTO security_identifiers (
 
 -- name: DeleteOwnershipSecurityIdentifiers :exec
 DELETE FROM security_identifiers WHERE source_accession = ?;
-
--- name: DeleteInstitutionalPositions :exec
-DELETE FROM institutional_positions WHERE accession = ?;
-
--- name: DeleteInstitutionalSummaries :exec
-DELETE FROM institutional_summaries WHERE accession = ?;
-
--- name: DeleteInstitutionalNotices :exec
-DELETE FROM institutional_notices WHERE accession = ?;
-
--- name: DeleteBeneficialOwnershipReports :exec
-DELETE FROM beneficial_reports WHERE accession = ?;
-
--- name: DeleteBeneficialOwnershipNarratives :exec
-DELETE FROM beneficial_narratives WHERE accession = ?;
-
--- name: DeleteInsiderHoldings :exec
-DELETE FROM insider_holdings WHERE accession = ?;
-
--- name: DeleteInsiderTransactions :exec
-DELETE FROM insider_transactions WHERE accession = ?;
 
 -- name: DeleteOwnershipFootnotes :exec
 DELETE FROM footnotes WHERE accession = ?;
@@ -221,55 +151,6 @@ WITH ranked AS (
     FROM ranked
     WHERE rank_number = 1
     ORDER BY form_family;
-
--- name: CompanyBeneficial :many
-SELECT
-        report.accession, report.form_type, report.filing_date,
-        filing.source_path, owner.cik, owner.name, report.event_date,
-        security.title, report.cusip, report.shares, report.percentage
-    FROM latest_beneficial_reports report
-    JOIN filings filing ON filing.accession = report.accession
-    JOIN parties owner ON owner.id = report.owner_party_id
-    JOIN securities security
-      ON security.id = report.security_id
-    WHERE report.issuer_party_id = ?
-    ORDER BY CAST(NULLIF(report.shares, '') AS REAL) DESC,
-        CAST(NULLIF(report.percentage, '') AS REAL) DESC,
-        report.event_date DESC, report.filing_date DESC, owner.name
-    LIMIT 250;
-
--- name: CompanyInsiderHoldings :many
-SELECT
-        holding.accession, filing.form_type, filing.filing_date,
-        filing.source_path, owner.cik, owner.name, holding.as_of_date,
-        security.title, holding.amount, holding.direct_or_indirect,
-        holding.is_derivative
-    FROM latest_insider_holdings holding
-    JOIN filings filing ON filing.accession = holding.accession
-    JOIN parties owner ON owner.id = holding.owner_party_id
-    JOIN securities security
-      ON security.id = holding.security_id
-    WHERE holding.issuer_party_id = ?
-    ORDER BY CAST(NULLIF(holding.amount, '') AS REAL) DESC,
-        holding.as_of_date DESC, owner.name, security.title
-    LIMIT 250;
-
--- name: CompanyInsiderTransactions :many
-SELECT
-        txn.accession, filing.form_type, filing.filing_date,
-        filing.source_path, owner.cik, owner.name,
-        txn.transaction_date, security.title,
-        txn.transaction_code, txn.acquired_disposed,
-        txn.amount, txn.price, txn.shares_after
-    FROM insider_transactions txn
-    JOIN filings filing ON filing.accession = txn.accession
-    JOIN parties owner ON owner.id = txn.owner_party_id
-    JOIN securities security
-      ON security.id = txn.security_id
-    WHERE txn.issuer_party_id = ? AND filing.status = 'processed'
-    ORDER BY txn.transaction_date DESC, filing.filing_date DESC,
-        txn.accession DESC
-    LIMIT 100;
 
 -- name: RowCount :one
 SELECT CAST(CASE CAST(sqlc.arg(table_name) AS TEXT)

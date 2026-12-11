@@ -70,7 +70,7 @@ sql:
   - name: ownership
     engine: sqlite
     schema: internal/edgar/ownership/store/sql/schema.sql
-    queries: internal/edgar/ownership/store/sql/queries.sql
+    queries: internal/edgar/ownership/store/sql/queries
     gen:
       go:
         package: dbgen
