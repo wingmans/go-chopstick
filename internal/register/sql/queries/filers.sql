@@ -1,42 +1,3 @@
--- name: SecuritiesAsOf :many
-SELECT s.*, CAST(COALESCE(u.isin, '') AS TEXT) AS underlying_isin
-FROM securities s LEFT JOIN securities u ON u.id = s.underlying_security_id
-WHERE s.first_seen_on <= sqlc.arg(as_of) ORDER BY s.isin;
-
--- name: ListingsAsOf :many
-SELECT * FROM listings
-WHERE valid_from <= sqlc.arg(as_of) AND (valid_to = '' OR valid_to > sqlc.arg(as_of))
-ORDER BY ticker, mic, id;
-
--- name: ListingHistoryAsOf :many
-SELECT * FROM listings
-WHERE security_id = sqlc.arg(security_id) AND valid_from <= sqlc.arg(as_of)
-ORDER BY valid_from DESC, ticker, mic, id;
-
--- name: AssociationsAsOf :many
-SELECT a.*, e.name AS entity_name, e.lei, e.source AS entity_source
-FROM associations a JOIN entities e ON e.id = a.entity_id
-WHERE a.valid_from <= sqlc.arg(as_of) AND (a.valid_to = '' OR a.valid_to > sqlc.arg(as_of))
-ORDER BY a.role, a.cik, a.id;
-
--- name: ImportsBySource :many
-SELECT * FROM imports WHERE source = ? ORDER BY observed_on;
-
--- name: RecordImport :exec
-INSERT INTO imports (source, observed_on, source_url, synced_at, imported_at, last_error, row_count)
-VALUES (?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(source, observed_on) DO UPDATE SET
-    synced_at = coalesce(excluded.synced_at, imports.synced_at),
-    imported_at = coalesce(excluded.imported_at, imports.imported_at),
-    last_error = excluded.last_error,
-    row_count = CASE WHEN excluded.imported_at IS NULL THEN imports.row_count ELSE excluded.row_count END;
-
--- name: InsertCode :exec
-INSERT INTO codes (code, label) VALUES (?, ?);
-
--- name: ClearCodes :exec
-DELETE FROM codes;
-
 -- name: UpsertFiler :exec
 INSERT INTO filers (
     cik, observed_on, name, search_name, entity_type, sic_code, sic_label, phone, website, ir_website,
@@ -126,9 +87,3 @@ WHERE f.cik = sqlc.arg(cik) AND f.observed_on <= sqlc.arg(as_of)
   AND i.imported_at IS NOT NULL AND f.sic_code IS NOT NULL AND f.sic_code != ''
 ORDER BY f.observed_on DESC
 LIMIT 1;
-
--- name: SICLabel :one
-SELECT label FROM codes WHERE code = ?;
-
--- name: SICCodes :many
-SELECT code, label FROM codes ORDER BY code;

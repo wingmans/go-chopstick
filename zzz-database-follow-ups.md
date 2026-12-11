@@ -95,8 +95,9 @@ rebuild, stop web during file replacement and restart it at the
 - Polling groups its queries into catalog, outbox, and failures. Ownership
   groups its queries into filings, institutional, beneficial, and insider.
   Market groups its queries into prices, actions, and sync. Analysis groups
-  its queries into filings and dividends. Review Register's query grouping,
-  standardize query verbs, and use named parameters for complex statements.
+  its queries into filings and dividends. Register groups its queries into
+  securities, filers, and sources.
+- Standardize query verbs and use named parameters for complex statements.
 - Market lease claims and polling discovery and outbox inserts use
   `:execrows` for affected-row counts. Decide how repair completion and
   outbox publication should handle a missing target.

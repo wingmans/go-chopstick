@@ -4,7 +4,7 @@ sql:
   - name: register
     engine: sqlite
     schema: internal/register/sql/schema.sql
-    queries: internal/register/sql/queries.sql
+    queries: internal/register/sql/queries
     gen:
       go:
         package: dbgen

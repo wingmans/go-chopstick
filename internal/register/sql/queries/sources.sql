@@ -1,0 +1,23 @@
+-- name: ImportsBySource :many
+SELECT * FROM imports WHERE source = ? ORDER BY observed_on;
+
+-- name: RecordImport :exec
+INSERT INTO imports (source, observed_on, source_url, synced_at, imported_at, last_error, row_count)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(source, observed_on) DO UPDATE SET
+    synced_at = coalesce(excluded.synced_at, imports.synced_at),
+    imported_at = coalesce(excluded.imported_at, imports.imported_at),
+    last_error = excluded.last_error,
+    row_count = CASE WHEN excluded.imported_at IS NULL THEN imports.row_count ELSE excluded.row_count END;
+
+-- name: InsertCode :exec
+INSERT INTO codes (code, label) VALUES (?, ?);
+
+-- name: ClearCodes :exec
+DELETE FROM codes;
+
+-- name: SICLabel :one
+SELECT label FROM codes WHERE code = ?;
+
+-- name: SICCodes :many
+SELECT code, label FROM codes ORDER BY code;
