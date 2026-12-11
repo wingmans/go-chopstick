@@ -7,6 +7,7 @@ package dbgen
 
 import (
 	"context"
+	"database/sql"
 )
 
 const clearOutbox = `-- name: ClearOutbox :exec
@@ -22,7 +23,7 @@ const markOutboxPublished = `-- name: MarkOutboxPublished :exec
 UPDATE outbox_messages
 SET published_at = CURRENT_TIMESTAMP,
     attempt_count = attempt_count + 1,
-    last_error = ''
+    last_error = NULL
 WHERE id = ?1
 `
 
@@ -94,7 +95,7 @@ WHERE id = ?2
 `
 
 type RecordOutboxPublishFailureParams struct {
-	LastError string
+	LastError sql.NullString
 	ID        int64
 }
 

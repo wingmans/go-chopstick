@@ -147,8 +147,8 @@ type LatestCoverageRow struct {
 	FailedCount      int64
 	UnsupportedCount int64
 	CoverageStatus   string
-	StartedAt        string
-	CompletedAt      string
+	StartedAt        sql.NullString
+	CompletedAt      sql.NullString
 }
 
 func (q *Queries) LatestCoverage(ctx context.Context, parserVersion string) ([]LatestCoverageRow, error) {
@@ -293,8 +293,8 @@ type SaveCoverageParams struct {
 	FailedCount      int64
 	UnsupportedCount int64
 	CoverageStatus   string
-	StartedAt        string
-	CompletedAt      string
+	StartedAt        sql.NullString
+	CompletedAt      sql.NullString
 }
 
 func (q *Queries) SaveCoverage(ctx context.Context, arg SaveCoverageParams) error {

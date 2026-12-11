@@ -15,14 +15,14 @@ ORDER BY id;
 -- name: RecordOutboxPublishFailure :exec
 UPDATE outbox_messages
 SET attempt_count = attempt_count + 1,
-    last_error = sqlc.arg(last_error)
+    last_error = sqlc.narg(last_error)
 WHERE id = sqlc.arg(id);
 
 -- name: MarkOutboxPublished :exec
 UPDATE outbox_messages
 SET published_at = CURRENT_TIMESTAMP,
     attempt_count = attempt_count + 1,
-    last_error = ''
+    last_error = NULL
 WHERE id = sqlc.arg(id);
 
 -- name: PendingOutboxCount :one

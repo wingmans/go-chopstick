@@ -722,8 +722,8 @@ func (store *Store) Counts(ctx context.Context, fromDate,
 	return counts, nil
 }
 
-// LatestCoverage returns the most recently completed interval for each form
-// family at parserVersion.
+// LatestCoverage returns one interval per form family at parserVersion.
+// Intervals with a completion time sort newest first. Ties use FromDate.
 func (store *Store) LatestCoverage(ctx context.Context,
 	parserVersion string,
 ) ([]Coverage, error) {
@@ -832,20 +832,20 @@ func boolInt(value bool) int64 {
 	return 0
 }
 
-func formatOptionalTime(value time.Time) string {
+func formatOptionalTime(value time.Time) sql.NullString {
 	if value.IsZero() {
-		return ""
+		return sql.NullString{}
 	}
 
-	return value.UTC().Format(sqlite.TimestampLayout)
+	return sql.NullString{String: value.UTC().Format(sqlite.TimestampLayout), Valid: true}
 }
 
-func parseOptionalTime(value string) (time.Time, error) {
-	if value == "" {
+func parseOptionalTime(value sql.NullString) (time.Time, error) {
+	if !value.Valid {
 		return time.Time{}, nil
 	}
 
-	parsed, err := sqlite.ParseTimestamp(value)
+	parsed, err := sqlite.ParseTimestamp(value.String)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("parse ownership coverage time: %w", err)
 	}

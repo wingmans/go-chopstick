@@ -141,8 +141,8 @@ INSERT INTO coverage_intervals (
         sqlc.arg(failed_count),
         sqlc.arg(unsupported_count),
         sqlc.arg(coverage_status),
-        sqlc.arg(started_at),
-        sqlc.arg(completed_at)
+        sqlc.narg(started_at),
+        sqlc.narg(completed_at)
     )
     ON CONFLICT(form_family, from_date, through_date, parser_version)
     DO UPDATE SET

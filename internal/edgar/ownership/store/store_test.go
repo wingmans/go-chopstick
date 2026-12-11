@@ -18,10 +18,22 @@ func TestLatestCoverageOrdersMixedTimestamps(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 
 	const version = "test"
+	if err := store.SaveCoverage(ctx, Coverage{
+		Family: ownership.FamilyInsider, FromDate: "2025-01-01", ThroughDate: "2025-12-31",
+		Version: version, Status: "pending",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	pending, err := store.LatestCoverage(ctx, version)
+	if err != nil || len(pending) != 1 || !pending[0].StartedAt.IsZero() || !pending[0].CompletedAt.IsZero() {
+		t.Fatalf("pending coverage = %+v, %v, want zero start and completion", pending, err)
+	}
+
 	_, err = store.db.ExecContext(ctx, `INSERT INTO coverage_intervals (
 		form_family, from_date, through_date, parser_version, expected_count, processed_count,
 		failed_count, unsupported_count, coverage_status, started_at, completed_at
-	) VALUES (?, '2026-01-01', '2026-12-08', ?, 0, 0, 0, 0, 'complete', '', '2026-12-09T12:00:00Z')`,
+	) VALUES (?, '2026-01-01', '2026-12-08', ?, 0, 0, 0, 0, 'complete', NULL, '2026-12-09T12:00:00Z')`,
 		ownership.FamilyInsider, version)
 	if err != nil {
 		t.Fatal(err)

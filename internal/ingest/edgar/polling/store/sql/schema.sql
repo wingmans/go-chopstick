@@ -31,7 +31,7 @@ CREATE TABLE outbox_messages (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     published_at TEXT,
     attempt_count INTEGER NOT NULL DEFAULT 0,
-    last_error TEXT NOT NULL DEFAULT ''
+    last_error TEXT
 ) STRICT;
 
 CREATE TABLE work_failures (

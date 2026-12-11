@@ -15,6 +15,8 @@ All external HTTP requests use the mandatory local
 Package ownership and dependency direction are described in the
 [architecture guide](architecture.md). The `chop forex` commands are
 documented in the [ECB ingest guide](ecb-ingest.md).
+See the [database conventions](database-conventions.md) for key names,
+missing values, and numeric units.
 
 NATS remains a separate local service and carries durable filing events. Live
 control requests use the local TCP transport between `chop` and `chop-ingest`.

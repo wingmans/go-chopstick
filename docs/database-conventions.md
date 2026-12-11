@@ -1,0 +1,49 @@
+# Database conventions
+
+## Keys
+
+Use `id` for a generic row identifier. Keep the domain name for an identifier
+already used by an upstream source or import workflow, such as a filing
+`accession` (`accession_number` in polling), an issuer `cik`, an SIC `code`, or
+a Register `batch_id`.
+
+Use a composite key when the columns together identify the row. Examples
+include a market observation `(provider, symbol, observation_date)`, a forex
+observation `(currency, denomination, observation_date)`, a filer snapshot
+`(cik, observed_on)`, and an analysis dividend event `(cik, id)`.
+
+Use `<entity>_id` for a reference to a generic `id`, and qualify it where the
+role matters, as in `underlying_security_id`, `issuer_party_id`, or
+`owner_party_id`. References to natural keys use the natural key's name or a
+role-qualified name such as `source_accession`. Composite references retain
+the identifying columns, as in market's `(provider, symbol)`.
+
+## Missing values
+
+Use `NULL` for optional operational timestamps and absent or cleared errors.
+Required timestamps stay `NOT NULL`, with `CURRENT_TIMESTAMP` when insertion
+itself records the event. Zero defaults on counters and flags describe an
+initial state. Polling work-failure records require a diagnostic and record
+resolution separately in `resolved_at`. Register listing and association
+`valid_to` values use `''` for open-ended calendar date ranges.
+
+## Numeric precision and units
+
+- Market OHLC and adjusted close, cash dividends, and split ratios use
+  approximate SQLite `REAL`. Prices are in the row's currency per share.
+  Dividend amounts are USD per share in the current Yahoo ingest. Volume is
+  a whole count when supplied. Splits store a numerator and denominator.
+- Forex `rate` is an approximate `REAL` ratio from the ECB series for the
+  stored currency and denomination. Ingest preserves the source quote
+  direction and applies no scaling or inversion.
+- Analysis stores dividend `amount_per_share` as decimal `TEXT` alongside
+  `currency`. XBRL dividend observations carry decimal text and the filing's
+  unit reference. The fact can describe a per-share or aggregate amount.
+- Ownership preserves SEC-reported values, quantities, percentages, and
+  summary counts as `TEXT`. Interpret value units from the filing and
+  quantity units from the reported type where supplied. Computed coverage
+  counts are `INTEGER` counts of filings.
+
+If a market-to-analysis dividend comparison needs decimal equality, use a
+shared decimal representation and compare amounts in the same currency per
+share. An exact comparison would need the provider's original decimal amount.

@@ -69,11 +69,11 @@ CREATE TABLE receipts (
 CREATE TABLE attempts (
     batch_id TEXT NOT NULL PRIMARY KEY,
     started_at TEXT NOT NULL,
-    finished_at TEXT NOT NULL DEFAULT '',
+    finished_at TEXT,
     attempt_count INTEGER NOT NULL,
     processed_count INTEGER NOT NULL DEFAULT 0,
     total_count INTEGER NOT NULL DEFAULT 0,
-    last_error TEXT NOT NULL DEFAULT ''
+    last_error TEXT
 ) STRICT;
 
 CREATE TABLE codes (

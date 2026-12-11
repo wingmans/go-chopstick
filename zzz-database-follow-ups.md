@@ -1,6 +1,7 @@
 # Database follow-ups after iteration one
 
-The [original audit](audit.md) records the findings before the schema changes.
+The [original audit](zzz-audit-results.md) records the findings before the
+schema changes.
 This note tracks the work still open after the first iteration and standalone
 setup changes.
 
@@ -26,14 +27,12 @@ sorts before any fractional time in the same second. Calendar dates remain
 `YYYY-MM-DD`.
 
 Market lease claims and ownership coverage ranking normalize older RFC3339
-values when comparing them. Their Go readers accept both formats. Existing
-v1 files can continue in use, so adoption does not require rewriting the
-millions of rows in market history. Upgrade readers and writers together
-to use the new format.
+values when comparing them. Their Go readers accept both formats.
 
-Use `NULL` for missing timestamps in nullable columns. Ownership coverage
-and Register attempts still use empty strings. Making those columns nullable
-requires changing the schema and recreating the affected databases.
+Fixed. Ownership coverage and Register attempts use `NULL` for missing
+timestamps. Register attempts and the polling outbox use `NULL` for absent or
+cleared errors. Recreate `ownership.db`, `register.db`, and `polling.db` and
+replay their inputs to apply the changed schemas at `user_version = 1`.
 
 ## Durable value constraints
 
@@ -110,13 +109,14 @@ rebuild, stop web during file replacement and restart it at the
 - Align entity lookup errors and use repository-owned result types. Polling
   now owns its filing type. Register's source status still exposes a
   generated type.
-- Document the natural and composite key exceptions, remaining missing-value
-  conventions, and numeric precision and units. Decide where missing values
-  should use `NULL` and where SEC source text needs to be preserved.
+- Documented natural and composite keys, role-qualified references, missing
+  values, and numeric precision and units in the
+  [database conventions](docs/database-conventions.md).
 
 ## Repeat the audit after cleanup
 
-Run the [original audit prompt](sql-audit.md) against the updated repository.
-Compare every finding in [audit.md](audit.md) with the current code and mark
-it fixed, open, superseded, or consciously rejected. Record the reason for
-each conscious rejection and capture any new findings separately.
+Run the [original audit prompt](zzz-sql-audit.md) against the updated
+repository. Compare each [original finding](zzz-audit-results.md) with the
+current code and mark it fixed, open, superseded, or consciously rejected.
+Record the reason for each conscious rejection and capture new findings
+separately.

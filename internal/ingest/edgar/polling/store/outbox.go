@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"wingmans/chopstick/internal/ingest/edgar/polling/store/dbgen"
 )
 
@@ -29,7 +30,8 @@ func (s *Store) PendingOutboxMessages(ctx context.Context) ([]OutboxMessage, err
 
 func (s *Store) RecordOutboxPublishFailure(ctx context.Context, id int64, lastError string) error {
 	return s.queries.RecordOutboxPublishFailure(ctx, dbgen.RecordOutboxPublishFailureParams{
-		ID: id, LastError: lastError,
+		ID:        id,
+		LastError: sql.NullString{String: lastError, Valid: lastError != ""},
 	})
 }
 
