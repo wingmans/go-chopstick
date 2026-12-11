@@ -57,7 +57,8 @@ ON CONFLICT(cik, observed_on) DO UPDATE SET
     mailing_country = excluded.mailing_country;
 
 -- name: InsertFormerName :exec
-INSERT INTO names (cik, observed_on, name, valid_from, valid_to) VALUES (?, ?, ?, ?, ?)
+INSERT INTO names (cik, observed_on, name, valid_from, valid_to)
+VALUES (sqlc.arg(cik), sqlc.arg(observed_on), sqlc.arg(name), sqlc.arg(valid_from), sqlc.arg(valid_to))
 ON CONFLICT(cik, observed_on, name, valid_from, valid_to) DO NOTHING;
 
 -- name: FormerNamesAsOf :many

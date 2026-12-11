@@ -20,7 +20,7 @@ ON CONFLICT(cik) DO UPDATE SET
 
 -- name: DeleteDividendEvents :exec
 DELETE FROM dividend_events
-WHERE cik = ?;
+WHERE cik = sqlc.arg(cik);
 
 -- name: InsertDividendEvent :exec
 INSERT INTO dividend_events (
@@ -53,7 +53,7 @@ INSERT INTO dividend_events (
 
 -- name: DeleteDividendObservations :exec
 DELETE FROM dividend_observations
-WHERE cik = ?;
+WHERE cik = sqlc.arg(cik);
 
 -- name: InsertDividendObservation :exec
 INSERT INTO dividend_observations (
@@ -89,4 +89,4 @@ INSERT INTO dividend_observations (
 -- name: DividendViewPayload :one
 SELECT payload
 FROM dividend_views
-WHERE cik = ?;
+WHERE cik = sqlc.arg(cik);

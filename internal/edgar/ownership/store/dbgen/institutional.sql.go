@@ -10,7 +10,7 @@ import (
 )
 
 const deleteInstitutionalNotices = `-- name: DeleteInstitutionalNotices :exec
-DELETE FROM institutional_notices WHERE accession = ?
+DELETE FROM institutional_notices WHERE accession = ?1
 `
 
 func (q *Queries) DeleteInstitutionalNotices(ctx context.Context, accession string) error {
@@ -19,7 +19,7 @@ func (q *Queries) DeleteInstitutionalNotices(ctx context.Context, accession stri
 }
 
 const deleteInstitutionalPositions = `-- name: DeleteInstitutionalPositions :exec
-DELETE FROM institutional_positions WHERE accession = ?
+DELETE FROM institutional_positions WHERE accession = ?1
 `
 
 func (q *Queries) DeleteInstitutionalPositions(ctx context.Context, accession string) error {
@@ -28,7 +28,7 @@ func (q *Queries) DeleteInstitutionalPositions(ctx context.Context, accession st
 }
 
 const deleteInstitutionalSummaries = `-- name: DeleteInstitutionalSummaries :exec
-DELETE FROM institutional_summaries WHERE accession = ?
+DELETE FROM institutional_summaries WHERE accession = ?1
 `
 
 func (q *Queries) DeleteInstitutionalSummaries(ctx context.Context, accession string) error {
@@ -40,7 +40,15 @@ const saveInstitutionalNotice = `-- name: SaveInstitutionalNotice :exec
 INSERT INTO institutional_notices (
             accession, row_number, manager_party_id, report_period,
             notice_kind, reporting_manager_name, reporting_manager_file
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (
+            ?1,
+            ?2,
+            ?3,
+            ?4,
+            ?5,
+            ?6,
+            ?7
+        )
 `
 
 type SaveInstitutionalNoticeParams struct {
@@ -70,7 +78,10 @@ const saveInstitutionalSummary = `-- name: SaveInstitutionalSummary :exec
 INSERT INTO institutional_summaries (
             accession, entry_count, total_value, included_manager_count,
             has_confidential_omissions
-        ) VALUES (?, ?, ?, ?, ?)
+        ) VALUES (
+            ?1, ?2, ?3,
+            ?4, ?5
+        )
 `
 
 type SaveInstitutionalSummaryParams struct {

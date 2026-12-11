@@ -66,10 +66,10 @@ INSERT INTO insider_transactions (
         );
 
 -- name: DeleteInsiderHoldings :exec
-DELETE FROM insider_holdings WHERE accession = ?;
+DELETE FROM insider_holdings WHERE accession = sqlc.arg(accession);
 
 -- name: DeleteInsiderTransactions :exec
-DELETE FROM insider_transactions WHERE accession = ?;
+DELETE FROM insider_transactions WHERE accession = sqlc.arg(accession);
 
 -- name: CompanyInsiderHoldings :many
 SELECT
@@ -82,7 +82,7 @@ SELECT
     JOIN parties owner ON owner.id = holding.owner_party_id
     JOIN securities security
       ON security.id = holding.security_id
-    WHERE holding.issuer_party_id = ?
+    WHERE holding.issuer_party_id = sqlc.arg(issuer_party_id)
     ORDER BY CAST(NULLIF(holding.amount, '') AS REAL) DESC,
         holding.as_of_date DESC, owner.name, security.title
     LIMIT 250;
@@ -99,7 +99,7 @@ SELECT
     JOIN parties owner ON owner.id = txn.owner_party_id
     JOIN securities security
       ON security.id = txn.security_id
-    WHERE txn.issuer_party_id = ? AND filing.status = 'processed'
+    WHERE txn.issuer_party_id = sqlc.arg(issuer_party_id) AND filing.status = 'processed'
     ORDER BY txn.transaction_date DESC, filing.filing_date DESC,
         txn.accession DESC
     LIMIT 100;

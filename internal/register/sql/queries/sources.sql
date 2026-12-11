@@ -1,5 +1,5 @@
 -- name: ImportsBySource :many
-SELECT * FROM imports WHERE source = ? ORDER BY observed_on;
+SELECT * FROM imports WHERE source = sqlc.arg(source) ORDER BY observed_on;
 
 -- name: RecordImport :exec
 INSERT INTO imports (source, observed_on, source_url, synced_at, imported_at, last_error, row_count)
@@ -19,13 +19,13 @@ ON CONFLICT(source, observed_on) DO UPDATE SET
     row_count = CASE WHEN excluded.imported_at IS NULL THEN imports.row_count ELSE excluded.row_count END;
 
 -- name: InsertCode :exec
-INSERT INTO codes (code, label) VALUES (?, ?);
+INSERT INTO codes (code, label) VALUES (sqlc.arg(code), sqlc.arg(label));
 
 -- name: ClearCodes :exec
 DELETE FROM codes;
 
 -- name: SICLabel :one
-SELECT label FROM codes WHERE code = ?;
+SELECT label FROM codes WHERE code = sqlc.arg(code);
 
 -- name: SICCodes :many
 SELECT code, label FROM codes ORDER BY code;

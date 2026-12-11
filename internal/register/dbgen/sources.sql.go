@@ -20,7 +20,7 @@ func (q *Queries) ClearCodes(ctx context.Context) error {
 }
 
 const importsBySource = `-- name: ImportsBySource :many
-SELECT source, observed_on, source_url, synced_at, imported_at, last_error, row_count FROM imports WHERE source = ? ORDER BY observed_on
+SELECT source, observed_on, source_url, synced_at, imported_at, last_error, row_count FROM imports WHERE source = ?1 ORDER BY observed_on
 `
 
 func (q *Queries) ImportsBySource(ctx context.Context, source string) ([]Import, error) {
@@ -55,7 +55,7 @@ func (q *Queries) ImportsBySource(ctx context.Context, source string) ([]Import,
 }
 
 const insertCode = `-- name: InsertCode :exec
-INSERT INTO codes (code, label) VALUES (?, ?)
+INSERT INTO codes (code, label) VALUES (?1, ?2)
 `
 
 type InsertCodeParams struct {
@@ -137,7 +137,7 @@ func (q *Queries) SICCodes(ctx context.Context) ([]Code, error) {
 }
 
 const sICLabel = `-- name: SICLabel :one
-SELECT label FROM codes WHERE code = ?
+SELECT label FROM codes WHERE code = ?1
 `
 
 func (q *Queries) SICLabel(ctx context.Context, code string) (string, error) {

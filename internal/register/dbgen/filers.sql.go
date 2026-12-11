@@ -254,7 +254,8 @@ func (q *Queries) FormerNamesAsOf(ctx context.Context, arg FormerNamesAsOfParams
 }
 
 const insertFormerName = `-- name: InsertFormerName :exec
-INSERT INTO names (cik, observed_on, name, valid_from, valid_to) VALUES (?, ?, ?, ?, ?)
+INSERT INTO names (cik, observed_on, name, valid_from, valid_to)
+VALUES (?1, ?2, ?3, ?4, ?5)
 ON CONFLICT(cik, observed_on, name, valid_from, valid_to) DO NOTHING
 `
 

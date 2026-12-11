@@ -19,7 +19,7 @@ SELECT
     JOIN parties owner ON owner.id = report.owner_party_id
     JOIN securities security
       ON security.id = report.security_id
-    WHERE report.issuer_party_id = ?
+    WHERE report.issuer_party_id = ?1
     ORDER BY CAST(NULLIF(report.shares, '') AS REAL) DESC,
         CAST(NULLIF(report.percentage, '') AS REAL) DESC,
         report.event_date DESC, report.filing_date DESC, owner.name
@@ -76,7 +76,7 @@ func (q *Queries) CompanyBeneficial(ctx context.Context, issuerPartyID string) (
 }
 
 const deleteBeneficialOwnershipNarratives = `-- name: DeleteBeneficialOwnershipNarratives :exec
-DELETE FROM beneficial_narratives WHERE accession = ?
+DELETE FROM beneficial_narratives WHERE accession = ?1
 `
 
 func (q *Queries) DeleteBeneficialOwnershipNarratives(ctx context.Context, accession string) error {
@@ -85,7 +85,7 @@ func (q *Queries) DeleteBeneficialOwnershipNarratives(ctx context.Context, acces
 }
 
 const deleteBeneficialOwnershipReports = `-- name: DeleteBeneficialOwnershipReports :exec
-DELETE FROM beneficial_reports WHERE accession = ?
+DELETE FROM beneficial_reports WHERE accession = ?1
 `
 
 func (q *Queries) DeleteBeneficialOwnershipReports(ctx context.Context, accession string) error {
@@ -96,7 +96,10 @@ func (q *Queries) DeleteBeneficialOwnershipReports(ctx context.Context, accessio
 const saveBeneficialNarrative = `-- name: SaveBeneficialNarrative :exec
 INSERT INTO beneficial_narratives (
                 accession, row_number, item_name, field_name, field_text
-            ) VALUES (?, ?, ?, ?, ?)
+            ) VALUES (
+                ?1, ?2, ?3,
+                ?4, ?5
+            )
 `
 
 type SaveBeneficialNarrativeParams struct {
@@ -125,7 +128,23 @@ INSERT INTO beneficial_reports (
             sole_voting_power, shared_voting_power,
             sole_dispositive_power, shared_dispositive_power,
             reporting_person_type, filer_category
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (
+            ?1,
+            ?2,
+            ?3,
+            ?4,
+            ?5,
+            ?6,
+            ?7,
+            ?8,
+            ?9,
+            ?10,
+            ?11,
+            ?12,
+            ?13,
+            ?14,
+            ?15
+        )
 `
 
 type SaveBeneficialReportParams struct {

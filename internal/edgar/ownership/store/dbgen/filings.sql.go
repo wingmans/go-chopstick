@@ -11,7 +11,7 @@ import (
 )
 
 const deleteOwnershipFilingParties = `-- name: DeleteOwnershipFilingParties :exec
-DELETE FROM filing_parties WHERE accession = ?
+DELETE FROM filing_parties WHERE accession = ?1
 `
 
 func (q *Queries) DeleteOwnershipFilingParties(ctx context.Context, accession string) error {
@@ -20,7 +20,7 @@ func (q *Queries) DeleteOwnershipFilingParties(ctx context.Context, accession st
 }
 
 const deleteOwnershipFootnotes = `-- name: DeleteOwnershipFootnotes :exec
-DELETE FROM footnotes WHERE accession = ?
+DELETE FROM footnotes WHERE accession = ?1
 `
 
 func (q *Queries) DeleteOwnershipFootnotes(ctx context.Context, accession string) error {
@@ -29,7 +29,7 @@ func (q *Queries) DeleteOwnershipFootnotes(ctx context.Context, accession string
 }
 
 const deleteOwnershipSecurityIdentifiers = `-- name: DeleteOwnershipSecurityIdentifiers :exec
-DELETE FROM security_identifiers WHERE source_accession = ?
+DELETE FROM security_identifiers WHERE source_accession = ?1
 `
 
 func (q *Queries) DeleteOwnershipSecurityIdentifiers(ctx context.Context, sourceAccession string) error {
@@ -38,7 +38,7 @@ func (q *Queries) DeleteOwnershipSecurityIdentifiers(ctx context.Context, source
 }
 
 const deleteOwnershipSignatures = `-- name: DeleteOwnershipSignatures :exec
-DELETE FROM signatures WHERE accession = ?
+DELETE FROM signatures WHERE accession = ?1
 `
 
 func (q *Queries) DeleteOwnershipSignatures(ctx context.Context, accession string) error {
@@ -48,7 +48,7 @@ func (q *Queries) DeleteOwnershipSignatures(ctx context.Context, accession strin
 
 const filingSourcePath = `-- name: FilingSourcePath :one
 SELECT source_path
-        FROM filings WHERE accession = ?
+        FROM filings WHERE accession = ?1
 `
 
 func (q *Queries) FilingSourcePath(ctx context.Context, accession string) (string, error) {
@@ -61,7 +61,7 @@ func (q *Queries) FilingSourcePath(ctx context.Context, accession string) (strin
 const filingState = `-- name: FilingState :one
 SELECT
         status, parser_version, source_path, source_sha256
-        FROM filings WHERE accession = ?
+        FROM filings WHERE accession = ?1
 `
 
 type FilingStateRow struct {
@@ -87,7 +87,7 @@ const filingStatus = `-- name: FilingStatus :one
 SELECT
         accession, form_type, form_family, filing_date,
         parser_version, status, diagnostic
-        FROM filings WHERE accession = ?
+        FROM filings WHERE accession = ?1
 `
 
 type FilingStatusRow struct {
@@ -126,7 +126,7 @@ WITH ranked AS (
                 ORDER BY replace(rtrim(completed_at, 'Z'), 'T', ' ') DESC, from_date ASC
             ) AS rank_number
         FROM coverage_intervals
-        WHERE parser_version = ?
+        WHERE parser_version = ?1
     )
     SELECT
         form_family, from_date, through_date, parser_version,
@@ -259,7 +259,19 @@ INSERT INTO coverage_intervals (
         form_family, from_date, through_date, parser_version,
         expected_count, processed_count, failed_count, unsupported_count,
         coverage_status, started_at, completed_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (
+        ?1,
+        ?2,
+        ?3,
+        ?4,
+        ?5,
+        ?6,
+        ?7,
+        ?8,
+        ?9,
+        ?10,
+        ?11
+    )
     ON CONFLICT(form_family, from_date, through_date, parser_version)
     DO UPDATE SET
         expected_count = excluded.expected_count,
@@ -393,7 +405,18 @@ const saveFilingParty = `-- name: SaveFilingParty :exec
 INSERT INTO filing_parties (
             accession, party_id, role, ordinal, is_director, is_officer,
             is_ten_percent_owner, is_other, officer_title, member_of_group
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (
+            ?1,
+            ?2,
+            ?3,
+            ?4,
+            ?5,
+            ?6,
+            ?7,
+            ?8,
+            ?9,
+            ?10
+        )
 `
 
 type SaveFilingPartyParams struct {
@@ -428,7 +451,7 @@ func (q *Queries) SaveFilingParty(ctx context.Context, arg SaveFilingPartyParams
 const saveFootnote = `-- name: SaveFootnote :exec
 INSERT INTO footnotes (
         accession, footnote_id, footnote_text
-    ) VALUES (?, ?, ?)
+    ) VALUES (?1, ?2, ?3)
 `
 
 type SaveFootnoteParams struct {
@@ -445,7 +468,9 @@ func (q *Queries) SaveFootnote(ctx context.Context, arg SaveFootnoteParams) erro
 const saveParty = `-- name: SaveParty :exec
 INSERT INTO parties (
         id, cik, name, party_type, updated_at
-    ) VALUES (?, ?, ?, ?, ?)
+    ) VALUES (
+        ?1, ?2, ?3, ?4, ?5
+    )
     ON CONFLICT(id) DO UPDATE SET
         cik = CASE WHEN excluded.cik != '' THEN excluded.cik ELSE cik END,
         name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END,
@@ -479,7 +504,14 @@ const saveSecurity = `-- name: SaveSecurity :exec
 INSERT INTO securities (
             id, issuer_party_id, title, security_class,
             security_kind, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?)
+        ) VALUES (
+            ?1,
+            ?2,
+            ?3,
+            ?4,
+            ?5,
+            ?6
+        )
         ON CONFLICT(id) DO UPDATE SET
             issuer_party_id = COALESCE(
                 excluded.issuer_party_id, issuer_party_id),
@@ -522,7 +554,10 @@ const saveSecurityIdentifier = `-- name: SaveSecurityIdentifier :exec
 INSERT OR REPLACE INTO security_identifiers (
             security_id, identifier_type, identifier_value,
             source_accession, confidence
-        ) VALUES (?, ?, ?, ?, ?)
+        ) VALUES (
+            ?1, ?2, ?3,
+            ?4, ?5
+        )
 `
 
 type SaveSecurityIdentifierParams struct {
@@ -547,7 +582,7 @@ func (q *Queries) SaveSecurityIdentifier(ctx context.Context, arg SaveSecurityId
 const saveSignature = `-- name: SaveSignature :exec
 INSERT INTO signatures (
         accession, ordinal, signer_name, signature_date
-    ) VALUES (?, ?, ?, ?)
+    ) VALUES (?1, ?2, ?3, ?4)
 `
 
 type SaveSignatureParams struct {

@@ -10,7 +10,7 @@ import (
 )
 
 const getFiling = `-- name: GetFiling :one
-SELECT accession_number, cik, company_name, form_type, filing_date, filing_path, filing_url, source_feed, processed_at FROM processed_accessions WHERE accession_number = ?
+SELECT accession_number, cik, company_name, form_type, filing_date, filing_path, filing_url, source_feed, processed_at FROM processed_accessions WHERE accession_number = ?1
 `
 
 func (q *Queries) GetFiling(ctx context.Context, accessionNumber string) (ProcessedAccession, error) {

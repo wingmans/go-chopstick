@@ -43,7 +43,7 @@ WHERE accession_number = sqlc.arg(accession_number)
     AND filing_path > sqlc.arg(filing_path);
 
 -- name: GetFiling :one
-SELECT * FROM processed_accessions WHERE accession_number = ?;
+SELECT * FROM processed_accessions WHERE accession_number = sqlc.arg(accession_number);
 
 -- name: ListFilings :many
 SELECT * FROM processed_accessions

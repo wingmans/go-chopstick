@@ -12,7 +12,7 @@ import (
 
 const deleteDividendEvents = `-- name: DeleteDividendEvents :exec
 DELETE FROM dividend_events
-WHERE cik = ?
+WHERE cik = ?1
 `
 
 func (q *Queries) DeleteDividendEvents(ctx context.Context, cik string) error {
@@ -22,7 +22,7 @@ func (q *Queries) DeleteDividendEvents(ctx context.Context, cik string) error {
 
 const deleteDividendObservations = `-- name: DeleteDividendObservations :exec
 DELETE FROM dividend_observations
-WHERE cik = ?
+WHERE cik = ?1
 `
 
 func (q *Queries) DeleteDividendObservations(ctx context.Context, cik string) error {
@@ -33,7 +33,7 @@ func (q *Queries) DeleteDividendObservations(ctx context.Context, cik string) er
 const dividendViewPayload = `-- name: DividendViewPayload :one
 SELECT payload
 FROM dividend_views
-WHERE cik = ?
+WHERE cik = ?1
 `
 
 func (q *Queries) DividendViewPayload(ctx context.Context, cik string) ([]byte, error) {

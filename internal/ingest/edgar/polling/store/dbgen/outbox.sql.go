@@ -23,7 +23,7 @@ UPDATE outbox_messages
 SET published_at = CURRENT_TIMESTAMP,
     attempt_count = attempt_count + 1,
     last_error = ''
-WHERE id = ?
+WHERE id = ?1
 `
 
 func (q *Queries) MarkOutboxPublished(ctx context.Context, id int64) error {
