@@ -94,8 +94,9 @@ rebuild, stop web during file replacement and restart it at the
 
 - Polling groups its queries into catalog, outbox, and failures. Ownership
   groups its queries into filings, institutional, beneficial, and insider.
-  Review grouping in the other multi-aggregate stores, standardize query
-  verbs, and use named parameters for complex statements.
+  Market groups its queries into prices, actions, and sync. Review grouping
+  in the other multi-aggregate stores, standardize query verbs, and use named
+  parameters for complex statements.
 - Market lease claims and polling discovery and outbox inserts use
   `:execrows` for affected-row counts. Decide how repair completion and
   outbox publication should handle a missing target.

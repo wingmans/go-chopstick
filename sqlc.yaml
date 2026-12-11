@@ -31,7 +31,7 @@ sql:
   - name: market
     engine: sqlite
     schema: internal/ingest/prices/internal/store/sql/schema.sql
-    queries: internal/ingest/prices/internal/store/sql/queries.sql
+    queries: internal/ingest/prices/internal/store/sql/queries
     gen:
       go:
         package: dbgen
