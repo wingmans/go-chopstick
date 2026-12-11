@@ -24,14 +24,38 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
-	if q.companyBeneficialStmt, err = db.PrepareContext(ctx, companyBeneficial); err != nil {
-		return nil, fmt.Errorf("error preparing query CompanyBeneficial: %w", err)
+	if q.countOutcomesByFamilyAndStatusStmt, err = db.PrepareContext(ctx, countOutcomesByFamilyAndStatus); err != nil {
+		return nil, fmt.Errorf("error preparing query CountOutcomesByFamilyAndStatus: %w", err)
 	}
-	if q.companyInsiderHoldingsStmt, err = db.PrepareContext(ctx, companyInsiderHoldings); err != nil {
-		return nil, fmt.Errorf("error preparing query CompanyInsiderHoldings: %w", err)
+	if q.countRowsByTableStmt, err = db.PrepareContext(ctx, countRowsByTable); err != nil {
+		return nil, fmt.Errorf("error preparing query CountRowsByTable: %w", err)
 	}
-	if q.companyInsiderTransactionsStmt, err = db.PrepareContext(ctx, companyInsiderTransactions); err != nil {
-		return nil, fmt.Errorf("error preparing query CompanyInsiderTransactions: %w", err)
+	if q.createBeneficialNarrativeStmt, err = db.PrepareContext(ctx, createBeneficialNarrative); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateBeneficialNarrative: %w", err)
+	}
+	if q.createBeneficialReportStmt, err = db.PrepareContext(ctx, createBeneficialReport); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateBeneficialReport: %w", err)
+	}
+	if q.createFilingPartyStmt, err = db.PrepareContext(ctx, createFilingParty); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateFilingParty: %w", err)
+	}
+	if q.createFootnoteStmt, err = db.PrepareContext(ctx, createFootnote); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateFootnote: %w", err)
+	}
+	if q.createInsiderHoldingStmt, err = db.PrepareContext(ctx, createInsiderHolding); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateInsiderHolding: %w", err)
+	}
+	if q.createInsiderTransactionStmt, err = db.PrepareContext(ctx, createInsiderTransaction); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateInsiderTransaction: %w", err)
+	}
+	if q.createInstitutionalNoticeStmt, err = db.PrepareContext(ctx, createInstitutionalNotice); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateInstitutionalNotice: %w", err)
+	}
+	if q.createInstitutionalSummaryStmt, err = db.PrepareContext(ctx, createInstitutionalSummary); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateInstitutionalSummary: %w", err)
+	}
+	if q.createSignatureStmt, err = db.PrepareContext(ctx, createSignature); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateSignature: %w", err)
 	}
 	if q.deleteBeneficialOwnershipNarrativesStmt, err = db.PrepareContext(ctx, deleteBeneficialOwnershipNarratives); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteBeneficialOwnershipNarratives: %w", err)
@@ -66,84 +90,100 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.deleteOwnershipSignaturesStmt, err = db.PrepareContext(ctx, deleteOwnershipSignatures); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteOwnershipSignatures: %w", err)
 	}
-	if q.filingSourcePathStmt, err = db.PrepareContext(ctx, filingSourcePath); err != nil {
-		return nil, fmt.Errorf("error preparing query FilingSourcePath: %w", err)
+	if q.getFilingSourcePathByAccessionStmt, err = db.PrepareContext(ctx, getFilingSourcePathByAccession); err != nil {
+		return nil, fmt.Errorf("error preparing query GetFilingSourcePathByAccession: %w", err)
 	}
-	if q.filingStateStmt, err = db.PrepareContext(ctx, filingState); err != nil {
-		return nil, fmt.Errorf("error preparing query FilingState: %w", err)
+	if q.getFilingStateByAccessionStmt, err = db.PrepareContext(ctx, getFilingStateByAccession); err != nil {
+		return nil, fmt.Errorf("error preparing query GetFilingStateByAccession: %w", err)
 	}
-	if q.filingStatusStmt, err = db.PrepareContext(ctx, filingStatus); err != nil {
-		return nil, fmt.Errorf("error preparing query FilingStatus: %w", err)
+	if q.getFilingStatusByAccessionStmt, err = db.PrepareContext(ctx, getFilingStatusByAccession); err != nil {
+		return nil, fmt.Errorf("error preparing query GetFilingStatusByAccession: %w", err)
 	}
-	if q.latestCoverageStmt, err = db.PrepareContext(ctx, latestCoverage); err != nil {
-		return nil, fmt.Errorf("error preparing query LatestCoverage: %w", err)
+	if q.listCompanyBeneficialReportsStmt, err = db.PrepareContext(ctx, listCompanyBeneficialReports); err != nil {
+		return nil, fmt.Errorf("error preparing query ListCompanyBeneficialReports: %w", err)
 	}
-	if q.outcomeCountsStmt, err = db.PrepareContext(ctx, outcomeCounts); err != nil {
-		return nil, fmt.Errorf("error preparing query OutcomeCounts: %w", err)
+	if q.listCompanyInsiderHoldingsStmt, err = db.PrepareContext(ctx, listCompanyInsiderHoldings); err != nil {
+		return nil, fmt.Errorf("error preparing query ListCompanyInsiderHoldings: %w", err)
 	}
-	if q.rowCountStmt, err = db.PrepareContext(ctx, rowCount); err != nil {
-		return nil, fmt.Errorf("error preparing query RowCount: %w", err)
+	if q.listCompanyInsiderTransactionsStmt, err = db.PrepareContext(ctx, listCompanyInsiderTransactions); err != nil {
+		return nil, fmt.Errorf("error preparing query ListCompanyInsiderTransactions: %w", err)
 	}
-	if q.saveBeneficialNarrativeStmt, err = db.PrepareContext(ctx, saveBeneficialNarrative); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveBeneficialNarrative: %w", err)
+	if q.listLatestCoverageByFamilyStmt, err = db.PrepareContext(ctx, listLatestCoverageByFamily); err != nil {
+		return nil, fmt.Errorf("error preparing query ListLatestCoverageByFamily: %w", err)
 	}
-	if q.saveBeneficialReportStmt, err = db.PrepareContext(ctx, saveBeneficialReport); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveBeneficialReport: %w", err)
+	if q.replaceSecurityIdentifierStmt, err = db.PrepareContext(ctx, replaceSecurityIdentifier); err != nil {
+		return nil, fmt.Errorf("error preparing query ReplaceSecurityIdentifier: %w", err)
 	}
-	if q.saveCoverageStmt, err = db.PrepareContext(ctx, saveCoverage); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveCoverage: %w", err)
+	if q.upsertCoverageStmt, err = db.PrepareContext(ctx, upsertCoverage); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertCoverage: %w", err)
 	}
-	if q.saveFilingStmt, err = db.PrepareContext(ctx, saveFiling); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveFiling: %w", err)
+	if q.upsertFilingStmt, err = db.PrepareContext(ctx, upsertFiling); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertFiling: %w", err)
 	}
-	if q.saveFilingPartyStmt, err = db.PrepareContext(ctx, saveFilingParty); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveFilingParty: %w", err)
+	if q.upsertPartyStmt, err = db.PrepareContext(ctx, upsertParty); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertParty: %w", err)
 	}
-	if q.saveFootnoteStmt, err = db.PrepareContext(ctx, saveFootnote); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveFootnote: %w", err)
-	}
-	if q.saveInsiderHoldingStmt, err = db.PrepareContext(ctx, saveInsiderHolding); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveInsiderHolding: %w", err)
-	}
-	if q.saveInsiderTransactionStmt, err = db.PrepareContext(ctx, saveInsiderTransaction); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveInsiderTransaction: %w", err)
-	}
-	if q.saveInstitutionalNoticeStmt, err = db.PrepareContext(ctx, saveInstitutionalNotice); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveInstitutionalNotice: %w", err)
-	}
-	if q.saveInstitutionalSummaryStmt, err = db.PrepareContext(ctx, saveInstitutionalSummary); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveInstitutionalSummary: %w", err)
-	}
-	if q.savePartyStmt, err = db.PrepareContext(ctx, saveParty); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveParty: %w", err)
-	}
-	if q.saveSecurityStmt, err = db.PrepareContext(ctx, saveSecurity); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveSecurity: %w", err)
-	}
-	if q.saveSecurityIdentifierStmt, err = db.PrepareContext(ctx, saveSecurityIdentifier); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveSecurityIdentifier: %w", err)
-	}
-	if q.saveSignatureStmt, err = db.PrepareContext(ctx, saveSignature); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveSignature: %w", err)
+	if q.upsertSecurityStmt, err = db.PrepareContext(ctx, upsertSecurity); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertSecurity: %w", err)
 	}
 	return &q, nil
 }
 
 func (q *Queries) Close() error {
 	var err error
-	if q.companyBeneficialStmt != nil {
-		if cerr := q.companyBeneficialStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing companyBeneficialStmt: %w", cerr)
+	if q.countOutcomesByFamilyAndStatusStmt != nil {
+		if cerr := q.countOutcomesByFamilyAndStatusStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing countOutcomesByFamilyAndStatusStmt: %w", cerr)
 		}
 	}
-	if q.companyInsiderHoldingsStmt != nil {
-		if cerr := q.companyInsiderHoldingsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing companyInsiderHoldingsStmt: %w", cerr)
+	if q.countRowsByTableStmt != nil {
+		if cerr := q.countRowsByTableStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing countRowsByTableStmt: %w", cerr)
 		}
 	}
-	if q.companyInsiderTransactionsStmt != nil {
-		if cerr := q.companyInsiderTransactionsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing companyInsiderTransactionsStmt: %w", cerr)
+	if q.createBeneficialNarrativeStmt != nil {
+		if cerr := q.createBeneficialNarrativeStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createBeneficialNarrativeStmt: %w", cerr)
+		}
+	}
+	if q.createBeneficialReportStmt != nil {
+		if cerr := q.createBeneficialReportStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createBeneficialReportStmt: %w", cerr)
+		}
+	}
+	if q.createFilingPartyStmt != nil {
+		if cerr := q.createFilingPartyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createFilingPartyStmt: %w", cerr)
+		}
+	}
+	if q.createFootnoteStmt != nil {
+		if cerr := q.createFootnoteStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createFootnoteStmt: %w", cerr)
+		}
+	}
+	if q.createInsiderHoldingStmt != nil {
+		if cerr := q.createInsiderHoldingStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createInsiderHoldingStmt: %w", cerr)
+		}
+	}
+	if q.createInsiderTransactionStmt != nil {
+		if cerr := q.createInsiderTransactionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createInsiderTransactionStmt: %w", cerr)
+		}
+	}
+	if q.createInstitutionalNoticeStmt != nil {
+		if cerr := q.createInstitutionalNoticeStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createInstitutionalNoticeStmt: %w", cerr)
+		}
+	}
+	if q.createInstitutionalSummaryStmt != nil {
+		if cerr := q.createInstitutionalSummaryStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createInstitutionalSummaryStmt: %w", cerr)
+		}
+	}
+	if q.createSignatureStmt != nil {
+		if cerr := q.createSignatureStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createSignatureStmt: %w", cerr)
 		}
 	}
 	if q.deleteBeneficialOwnershipNarrativesStmt != nil {
@@ -201,104 +241,64 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing deleteOwnershipSignaturesStmt: %w", cerr)
 		}
 	}
-	if q.filingSourcePathStmt != nil {
-		if cerr := q.filingSourcePathStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing filingSourcePathStmt: %w", cerr)
+	if q.getFilingSourcePathByAccessionStmt != nil {
+		if cerr := q.getFilingSourcePathByAccessionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getFilingSourcePathByAccessionStmt: %w", cerr)
 		}
 	}
-	if q.filingStateStmt != nil {
-		if cerr := q.filingStateStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing filingStateStmt: %w", cerr)
+	if q.getFilingStateByAccessionStmt != nil {
+		if cerr := q.getFilingStateByAccessionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getFilingStateByAccessionStmt: %w", cerr)
 		}
 	}
-	if q.filingStatusStmt != nil {
-		if cerr := q.filingStatusStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing filingStatusStmt: %w", cerr)
+	if q.getFilingStatusByAccessionStmt != nil {
+		if cerr := q.getFilingStatusByAccessionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getFilingStatusByAccessionStmt: %w", cerr)
 		}
 	}
-	if q.latestCoverageStmt != nil {
-		if cerr := q.latestCoverageStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing latestCoverageStmt: %w", cerr)
+	if q.listCompanyBeneficialReportsStmt != nil {
+		if cerr := q.listCompanyBeneficialReportsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listCompanyBeneficialReportsStmt: %w", cerr)
 		}
 	}
-	if q.outcomeCountsStmt != nil {
-		if cerr := q.outcomeCountsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing outcomeCountsStmt: %w", cerr)
+	if q.listCompanyInsiderHoldingsStmt != nil {
+		if cerr := q.listCompanyInsiderHoldingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listCompanyInsiderHoldingsStmt: %w", cerr)
 		}
 	}
-	if q.rowCountStmt != nil {
-		if cerr := q.rowCountStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing rowCountStmt: %w", cerr)
+	if q.listCompanyInsiderTransactionsStmt != nil {
+		if cerr := q.listCompanyInsiderTransactionsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listCompanyInsiderTransactionsStmt: %w", cerr)
 		}
 	}
-	if q.saveBeneficialNarrativeStmt != nil {
-		if cerr := q.saveBeneficialNarrativeStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveBeneficialNarrativeStmt: %w", cerr)
+	if q.listLatestCoverageByFamilyStmt != nil {
+		if cerr := q.listLatestCoverageByFamilyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listLatestCoverageByFamilyStmt: %w", cerr)
 		}
 	}
-	if q.saveBeneficialReportStmt != nil {
-		if cerr := q.saveBeneficialReportStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveBeneficialReportStmt: %w", cerr)
+	if q.replaceSecurityIdentifierStmt != nil {
+		if cerr := q.replaceSecurityIdentifierStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing replaceSecurityIdentifierStmt: %w", cerr)
 		}
 	}
-	if q.saveCoverageStmt != nil {
-		if cerr := q.saveCoverageStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveCoverageStmt: %w", cerr)
+	if q.upsertCoverageStmt != nil {
+		if cerr := q.upsertCoverageStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertCoverageStmt: %w", cerr)
 		}
 	}
-	if q.saveFilingStmt != nil {
-		if cerr := q.saveFilingStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveFilingStmt: %w", cerr)
+	if q.upsertFilingStmt != nil {
+		if cerr := q.upsertFilingStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertFilingStmt: %w", cerr)
 		}
 	}
-	if q.saveFilingPartyStmt != nil {
-		if cerr := q.saveFilingPartyStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveFilingPartyStmt: %w", cerr)
+	if q.upsertPartyStmt != nil {
+		if cerr := q.upsertPartyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertPartyStmt: %w", cerr)
 		}
 	}
-	if q.saveFootnoteStmt != nil {
-		if cerr := q.saveFootnoteStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveFootnoteStmt: %w", cerr)
-		}
-	}
-	if q.saveInsiderHoldingStmt != nil {
-		if cerr := q.saveInsiderHoldingStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveInsiderHoldingStmt: %w", cerr)
-		}
-	}
-	if q.saveInsiderTransactionStmt != nil {
-		if cerr := q.saveInsiderTransactionStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveInsiderTransactionStmt: %w", cerr)
-		}
-	}
-	if q.saveInstitutionalNoticeStmt != nil {
-		if cerr := q.saveInstitutionalNoticeStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveInstitutionalNoticeStmt: %w", cerr)
-		}
-	}
-	if q.saveInstitutionalSummaryStmt != nil {
-		if cerr := q.saveInstitutionalSummaryStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveInstitutionalSummaryStmt: %w", cerr)
-		}
-	}
-	if q.savePartyStmt != nil {
-		if cerr := q.savePartyStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing savePartyStmt: %w", cerr)
-		}
-	}
-	if q.saveSecurityStmt != nil {
-		if cerr := q.saveSecurityStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveSecurityStmt: %w", cerr)
-		}
-	}
-	if q.saveSecurityIdentifierStmt != nil {
-		if cerr := q.saveSecurityIdentifierStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveSecurityIdentifierStmt: %w", cerr)
-		}
-	}
-	if q.saveSignatureStmt != nil {
-		if cerr := q.saveSignatureStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveSignatureStmt: %w", cerr)
+	if q.upsertSecurityStmt != nil {
+		if cerr := q.upsertSecurityStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertSecurityStmt: %w", cerr)
 		}
 	}
 	return err
@@ -340,9 +340,17 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                                      DBTX
 	tx                                      *sql.Tx
-	companyBeneficialStmt                   *sql.Stmt
-	companyInsiderHoldingsStmt              *sql.Stmt
-	companyInsiderTransactionsStmt          *sql.Stmt
+	countOutcomesByFamilyAndStatusStmt      *sql.Stmt
+	countRowsByTableStmt                    *sql.Stmt
+	createBeneficialNarrativeStmt           *sql.Stmt
+	createBeneficialReportStmt              *sql.Stmt
+	createFilingPartyStmt                   *sql.Stmt
+	createFootnoteStmt                      *sql.Stmt
+	createInsiderHoldingStmt                *sql.Stmt
+	createInsiderTransactionStmt            *sql.Stmt
+	createInstitutionalNoticeStmt           *sql.Stmt
+	createInstitutionalSummaryStmt          *sql.Stmt
+	createSignatureStmt                     *sql.Stmt
 	deleteBeneficialOwnershipNarrativesStmt *sql.Stmt
 	deleteBeneficialOwnershipReportsStmt    *sql.Stmt
 	deleteInsiderHoldingsStmt               *sql.Stmt
@@ -354,35 +362,35 @@ type Queries struct {
 	deleteOwnershipFootnotesStmt            *sql.Stmt
 	deleteOwnershipSecurityIdentifiersStmt  *sql.Stmt
 	deleteOwnershipSignaturesStmt           *sql.Stmt
-	filingSourcePathStmt                    *sql.Stmt
-	filingStateStmt                         *sql.Stmt
-	filingStatusStmt                        *sql.Stmt
-	latestCoverageStmt                      *sql.Stmt
-	outcomeCountsStmt                       *sql.Stmt
-	rowCountStmt                            *sql.Stmt
-	saveBeneficialNarrativeStmt             *sql.Stmt
-	saveBeneficialReportStmt                *sql.Stmt
-	saveCoverageStmt                        *sql.Stmt
-	saveFilingStmt                          *sql.Stmt
-	saveFilingPartyStmt                     *sql.Stmt
-	saveFootnoteStmt                        *sql.Stmt
-	saveInsiderHoldingStmt                  *sql.Stmt
-	saveInsiderTransactionStmt              *sql.Stmt
-	saveInstitutionalNoticeStmt             *sql.Stmt
-	saveInstitutionalSummaryStmt            *sql.Stmt
-	savePartyStmt                           *sql.Stmt
-	saveSecurityStmt                        *sql.Stmt
-	saveSecurityIdentifierStmt              *sql.Stmt
-	saveSignatureStmt                       *sql.Stmt
+	getFilingSourcePathByAccessionStmt      *sql.Stmt
+	getFilingStateByAccessionStmt           *sql.Stmt
+	getFilingStatusByAccessionStmt          *sql.Stmt
+	listCompanyBeneficialReportsStmt        *sql.Stmt
+	listCompanyInsiderHoldingsStmt          *sql.Stmt
+	listCompanyInsiderTransactionsStmt      *sql.Stmt
+	listLatestCoverageByFamilyStmt          *sql.Stmt
+	replaceSecurityIdentifierStmt           *sql.Stmt
+	upsertCoverageStmt                      *sql.Stmt
+	upsertFilingStmt                        *sql.Stmt
+	upsertPartyStmt                         *sql.Stmt
+	upsertSecurityStmt                      *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                                      tx,
 		tx:                                      tx,
-		companyBeneficialStmt:                   q.companyBeneficialStmt,
-		companyInsiderHoldingsStmt:              q.companyInsiderHoldingsStmt,
-		companyInsiderTransactionsStmt:          q.companyInsiderTransactionsStmt,
+		countOutcomesByFamilyAndStatusStmt:      q.countOutcomesByFamilyAndStatusStmt,
+		countRowsByTableStmt:                    q.countRowsByTableStmt,
+		createBeneficialNarrativeStmt:           q.createBeneficialNarrativeStmt,
+		createBeneficialReportStmt:              q.createBeneficialReportStmt,
+		createFilingPartyStmt:                   q.createFilingPartyStmt,
+		createFootnoteStmt:                      q.createFootnoteStmt,
+		createInsiderHoldingStmt:                q.createInsiderHoldingStmt,
+		createInsiderTransactionStmt:            q.createInsiderTransactionStmt,
+		createInstitutionalNoticeStmt:           q.createInstitutionalNoticeStmt,
+		createInstitutionalSummaryStmt:          q.createInstitutionalSummaryStmt,
+		createSignatureStmt:                     q.createSignatureStmt,
 		deleteBeneficialOwnershipNarrativesStmt: q.deleteBeneficialOwnershipNarrativesStmt,
 		deleteBeneficialOwnershipReportsStmt:    q.deleteBeneficialOwnershipReportsStmt,
 		deleteInsiderHoldingsStmt:               q.deleteInsiderHoldingsStmt,
@@ -394,25 +402,17 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		deleteOwnershipFootnotesStmt:            q.deleteOwnershipFootnotesStmt,
 		deleteOwnershipSecurityIdentifiersStmt:  q.deleteOwnershipSecurityIdentifiersStmt,
 		deleteOwnershipSignaturesStmt:           q.deleteOwnershipSignaturesStmt,
-		filingSourcePathStmt:                    q.filingSourcePathStmt,
-		filingStateStmt:                         q.filingStateStmt,
-		filingStatusStmt:                        q.filingStatusStmt,
-		latestCoverageStmt:                      q.latestCoverageStmt,
-		outcomeCountsStmt:                       q.outcomeCountsStmt,
-		rowCountStmt:                            q.rowCountStmt,
-		saveBeneficialNarrativeStmt:             q.saveBeneficialNarrativeStmt,
-		saveBeneficialReportStmt:                q.saveBeneficialReportStmt,
-		saveCoverageStmt:                        q.saveCoverageStmt,
-		saveFilingStmt:                          q.saveFilingStmt,
-		saveFilingPartyStmt:                     q.saveFilingPartyStmt,
-		saveFootnoteStmt:                        q.saveFootnoteStmt,
-		saveInsiderHoldingStmt:                  q.saveInsiderHoldingStmt,
-		saveInsiderTransactionStmt:              q.saveInsiderTransactionStmt,
-		saveInstitutionalNoticeStmt:             q.saveInstitutionalNoticeStmt,
-		saveInstitutionalSummaryStmt:            q.saveInstitutionalSummaryStmt,
-		savePartyStmt:                           q.savePartyStmt,
-		saveSecurityStmt:                        q.saveSecurityStmt,
-		saveSecurityIdentifierStmt:              q.saveSecurityIdentifierStmt,
-		saveSignatureStmt:                       q.saveSignatureStmt,
+		getFilingSourcePathByAccessionStmt:      q.getFilingSourcePathByAccessionStmt,
+		getFilingStateByAccessionStmt:           q.getFilingStateByAccessionStmt,
+		getFilingStatusByAccessionStmt:          q.getFilingStatusByAccessionStmt,
+		listCompanyBeneficialReportsStmt:        q.listCompanyBeneficialReportsStmt,
+		listCompanyInsiderHoldingsStmt:          q.listCompanyInsiderHoldingsStmt,
+		listCompanyInsiderTransactionsStmt:      q.listCompanyInsiderTransactionsStmt,
+		listLatestCoverageByFamilyStmt:          q.listLatestCoverageByFamilyStmt,
+		replaceSecurityIdentifierStmt:           q.replaceSecurityIdentifierStmt,
+		upsertCoverageStmt:                      q.upsertCoverageStmt,
+		upsertFilingStmt:                        q.upsertFilingStmt,
+		upsertPartyStmt:                         q.upsertPartyStmt,
+		upsertSecurityStmt:                      q.upsertSecurityStmt,
 	}
 }

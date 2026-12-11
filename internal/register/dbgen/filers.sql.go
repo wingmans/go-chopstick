@@ -10,7 +10,53 @@ import (
 	"database/sql"
 )
 
-const filerCIKsByName = `-- name: FilerCIKsByName :many
+const createFormerName = `-- name: CreateFormerName :exec
+INSERT INTO names (cik, observed_on, name, valid_from, valid_to)
+VALUES (?1, ?2, ?3, ?4, ?5)
+ON CONFLICT(cik, observed_on, name, valid_from, valid_to) DO NOTHING
+`
+
+type CreateFormerNameParams struct {
+	CIK        string
+	ObservedOn string
+	Name       string
+	ValidFrom  string
+	ValidTo    string
+}
+
+func (q *Queries) CreateFormerName(ctx context.Context, arg CreateFormerNameParams) error {
+	_, err := q.exec(ctx, q.createFormerNameStmt, createFormerName,
+		arg.CIK,
+		arg.ObservedOn,
+		arg.Name,
+		arg.ValidFrom,
+		arg.ValidTo,
+	)
+	return err
+}
+
+const getFilerSICAsOf = `-- name: GetFilerSICAsOf :one
+SELECT f.sic_code FROM filers f
+JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
+WHERE f.cik = ?1 AND f.observed_on <= ?2
+  AND i.imported_at IS NOT NULL AND f.sic_code IS NOT NULL AND f.sic_code != ''
+ORDER BY f.observed_on DESC
+LIMIT 1
+`
+
+type GetFilerSICAsOfParams struct {
+	CIK  string
+	AsOf string
+}
+
+func (q *Queries) GetFilerSICAsOf(ctx context.Context, arg GetFilerSICAsOfParams) (sql.NullString, error) {
+	row := q.queryRow(ctx, q.getFilerSICAsOfStmt, getFilerSICAsOf, arg.CIK, arg.AsOf)
+	var sic_code sql.NullString
+	err := row.Scan(&sic_code)
+	return sic_code, err
+}
+
+const listFilerCIKsByName = `-- name: ListFilerCIKsByName :many
 SELECT f.cik FROM filers f INDEXED BY idx_filers_search_name_observed_on_cik
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.search_name GLOB ?1
@@ -26,13 +72,13 @@ WHERE f.search_name GLOB ?1
 ORDER BY f.cik
 `
 
-type FilerCIKsByNameParams struct {
+type ListFilerCIKsByNameParams struct {
 	Prefix string
 	AsOf   string
 }
 
-func (q *Queries) FilerCIKsByName(ctx context.Context, arg FilerCIKsByNameParams) ([]string, error) {
-	rows, err := q.query(ctx, q.filerCIKsByNameStmt, filerCIKsByName, arg.Prefix, arg.AsOf)
+func (q *Queries) ListFilerCIKsByName(ctx context.Context, arg ListFilerCIKsByNameParams) ([]string, error) {
+	rows, err := q.query(ctx, q.listFilerCIKsByNameStmt, listFilerCIKsByName, arg.Prefix, arg.AsOf)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +100,7 @@ func (q *Queries) FilerCIKsByName(ctx context.Context, arg FilerCIKsByNameParams
 	return items, nil
 }
 
-const filerCIKsBySIC = `-- name: FilerCIKsBySIC :many
+const listFilerCIKsBySIC = `-- name: ListFilerCIKsBySIC :many
 SELECT f.cik FROM filers f INDEXED BY idx_filers_sic_code_observed_on_cik
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.sic_code >= ?1 AND f.sic_code <= ?2
@@ -70,14 +116,14 @@ WHERE f.sic_code >= ?1 AND f.sic_code <= ?2
 ORDER BY f.cik
 `
 
-type FilerCIKsBySICParams struct {
+type ListFilerCIKsBySICParams struct {
 	FirstCode sql.NullString
 	LastCode  sql.NullString
 	AsOf      string
 }
 
-func (q *Queries) FilerCIKsBySIC(ctx context.Context, arg FilerCIKsBySICParams) ([]string, error) {
-	rows, err := q.query(ctx, q.filerCIKsBySICStmt, filerCIKsBySIC, arg.FirstCode, arg.LastCode, arg.AsOf)
+func (q *Queries) ListFilerCIKsBySIC(ctx context.Context, arg ListFilerCIKsBySICParams) ([]string, error) {
+	rows, err := q.query(ctx, q.listFilerCIKsBySICStmt, listFilerCIKsBySIC, arg.FirstCode, arg.LastCode, arg.AsOf)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +145,7 @@ func (q *Queries) FilerCIKsBySIC(ctx context.Context, arg FilerCIKsBySICParams) 
 	return items, nil
 }
 
-const filerObservationsAsOf = `-- name: FilerObservationsAsOf :many
+const listFilerObservationsAsOf = `-- name: ListFilerObservationsAsOf :many
 SELECT f.cik, f.observed_on, f.name, f.search_name, f.entity_type, f.sic_code, f.sic_label, f.phone, f.website, f.ir_website, f.business_street1, f.business_street2, f.business_city, f.business_region_code, f.business_region, f.business_postal_code, f.business_country, f.mailing_street1, f.mailing_street2, f.mailing_city, f.mailing_region_code, f.mailing_region, f.mailing_postal_code, f.mailing_country, i.source_url FROM filers f
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.cik = ?1 AND f.observed_on <= ?2
@@ -107,12 +153,12 @@ WHERE f.cik = ?1 AND f.observed_on <= ?2
 ORDER BY f.observed_on DESC
 `
 
-type FilerObservationsAsOfParams struct {
+type ListFilerObservationsAsOfParams struct {
 	CIK  string
 	AsOf string
 }
 
-type FilerObservationsAsOfRow struct {
+type ListFilerObservationsAsOfRow struct {
 	CIK                string
 	ObservedOn         string
 	Name               string
@@ -140,15 +186,15 @@ type FilerObservationsAsOfRow struct {
 	SourceURL          string
 }
 
-func (q *Queries) FilerObservationsAsOf(ctx context.Context, arg FilerObservationsAsOfParams) ([]FilerObservationsAsOfRow, error) {
-	rows, err := q.query(ctx, q.filerObservationsAsOfStmt, filerObservationsAsOf, arg.CIK, arg.AsOf)
+func (q *Queries) ListFilerObservationsAsOf(ctx context.Context, arg ListFilerObservationsAsOfParams) ([]ListFilerObservationsAsOfRow, error) {
+	rows, err := q.query(ctx, q.listFilerObservationsAsOfStmt, listFilerObservationsAsOf, arg.CIK, arg.AsOf)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []FilerObservationsAsOfRow{}
+	items := []ListFilerObservationsAsOfRow{}
 	for rows.Next() {
-		var i FilerObservationsAsOfRow
+		var i ListFilerObservationsAsOfRow
 		if err := rows.Scan(
 			&i.CIK,
 			&i.ObservedOn,
@@ -189,28 +235,7 @@ func (q *Queries) FilerObservationsAsOf(ctx context.Context, arg FilerObservatio
 	return items, nil
 }
 
-const filerSICAsOf = `-- name: FilerSICAsOf :one
-SELECT f.sic_code FROM filers f
-JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
-WHERE f.cik = ?1 AND f.observed_on <= ?2
-  AND i.imported_at IS NOT NULL AND f.sic_code IS NOT NULL AND f.sic_code != ''
-ORDER BY f.observed_on DESC
-LIMIT 1
-`
-
-type FilerSICAsOfParams struct {
-	CIK  string
-	AsOf string
-}
-
-func (q *Queries) FilerSICAsOf(ctx context.Context, arg FilerSICAsOfParams) (sql.NullString, error) {
-	row := q.queryRow(ctx, q.filerSICAsOfStmt, filerSICAsOf, arg.CIK, arg.AsOf)
-	var sic_code sql.NullString
-	err := row.Scan(&sic_code)
-	return sic_code, err
-}
-
-const formerNamesAsOf = `-- name: FormerNamesAsOf :many
+const listFormerNamesAsOf = `-- name: ListFormerNamesAsOf :many
 SELECT n.cik, n.observed_on, n.name, n.valid_from, n.valid_to FROM names n
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = n.observed_on
 WHERE i.imported_at IS NOT NULL AND n.observed_on <= ?1
@@ -219,13 +244,13 @@ WHERE i.imported_at IS NOT NULL AND n.observed_on <= ?1
 ORDER BY n.observed_on DESC, n.name
 `
 
-type FormerNamesAsOfParams struct {
+type ListFormerNamesAsOfParams struct {
 	AsOf string
 	CIK  string
 }
 
-func (q *Queries) FormerNamesAsOf(ctx context.Context, arg FormerNamesAsOfParams) ([]Name, error) {
-	rows, err := q.query(ctx, q.formerNamesAsOfStmt, formerNamesAsOf, arg.AsOf, arg.CIK)
+func (q *Queries) ListFormerNamesAsOf(ctx context.Context, arg ListFormerNamesAsOfParams) ([]Name, error) {
+	rows, err := q.query(ctx, q.listFormerNamesAsOfStmt, listFormerNamesAsOf, arg.AsOf, arg.CIK)
 	if err != nil {
 		return nil, err
 	}
@@ -251,31 +276,6 @@ func (q *Queries) FormerNamesAsOf(ctx context.Context, arg FormerNamesAsOfParams
 		return nil, err
 	}
 	return items, nil
-}
-
-const insertFormerName = `-- name: InsertFormerName :exec
-INSERT INTO names (cik, observed_on, name, valid_from, valid_to)
-VALUES (?1, ?2, ?3, ?4, ?5)
-ON CONFLICT(cik, observed_on, name, valid_from, valid_to) DO NOTHING
-`
-
-type InsertFormerNameParams struct {
-	CIK        string
-	ObservedOn string
-	Name       string
-	ValidFrom  string
-	ValidTo    string
-}
-
-func (q *Queries) InsertFormerName(ctx context.Context, arg InsertFormerNameParams) error {
-	_, err := q.exec(ctx, q.insertFormerNameStmt, insertFormerName,
-		arg.CIK,
-		arg.ObservedOn,
-		arg.Name,
-		arg.ValidFrom,
-		arg.ValidTo,
-	)
-	return err
 }
 
 const upsertFiler = `-- name: UpsertFiler :exec

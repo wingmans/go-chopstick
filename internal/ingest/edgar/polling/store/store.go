@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -86,8 +87,12 @@ type FilingFilter struct {
 // GetFiling returns the retained reference for an accession.
 func (s *Store) GetFiling(ctx context.Context, accession string) (Filing, error) {
 	row, err := s.queries.GetFiling(ctx, accession)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = os.ErrNotExist
+	}
+
 	if err != nil {
-		return Filing{}, err
+		return Filing{}, fmt.Errorf("read polling filing %s: %w", accession, err)
 	}
 
 	return filingFromRow(row)
@@ -197,7 +202,7 @@ func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 
 // Stats returns the current durable pipeline counts.
 func (s *Store) Stats(ctx context.Context) (Stats, error) {
-	row, err := s.queries.PollingStats(ctx)
+	row, err := s.queries.GetPollingStats(ctx)
 	if err != nil {
 		return Stats{}, fmt.Errorf("read polling statistics: %w", err)
 	}

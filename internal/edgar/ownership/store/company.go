@@ -107,7 +107,7 @@ func (store *Store) LoadCompanyOwnership(ctx context.Context,
 }
 
 func companyBeneficial(ctx context.Context, queries *dbgen.Queries, issuerID string) ([]BeneficialCompanyReport, error) {
-	rows, err := queries.CompanyBeneficial(ctx, issuerID)
+	rows, err := queries.ListCompanyBeneficialReports(ctx, issuerID)
 	if err != nil {
 		return nil, fmt.Errorf("read company beneficial ownership: %w", err)
 	}
@@ -133,7 +133,7 @@ func companyBeneficial(ctx context.Context, queries *dbgen.Queries, issuerID str
 }
 
 func companyInsiderHoldings(ctx context.Context, queries *dbgen.Queries, issuerID string) ([]CompanyInsiderHolding, error) {
-	rows, err := queries.CompanyInsiderHoldings(ctx, issuerID)
+	rows, err := queries.ListCompanyInsiderHoldings(ctx, issuerID)
 	if err != nil {
 		return nil, fmt.Errorf("read company insider holdings: %w", err)
 	}
@@ -159,7 +159,7 @@ func companyInsiderHoldings(ctx context.Context, queries *dbgen.Queries, issuerI
 }
 
 func companyInsiderTransactions(ctx context.Context, queries *dbgen.Queries, issuerID string) ([]CompanyInsiderTransaction, error) {
-	rows, err := queries.CompanyInsiderTransactions(ctx, issuerID)
+	rows, err := queries.ListCompanyInsiderTransactions(ctx, issuerID)
 	if err != nil {
 		return nil, fmt.Errorf("read company insider transactions: %w", err)
 	}

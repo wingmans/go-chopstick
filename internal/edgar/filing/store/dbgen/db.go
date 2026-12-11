@@ -24,29 +24,29 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.createDividendEventStmt, err = db.PrepareContext(ctx, createDividendEvent); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateDividendEvent: %w", err)
+	}
+	if q.createDividendObservationStmt, err = db.PrepareContext(ctx, createDividendObservation); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateDividendObservation: %w", err)
+	}
 	if q.deleteDividendEventsStmt, err = db.PrepareContext(ctx, deleteDividendEvents); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteDividendEvents: %w", err)
 	}
 	if q.deleteDividendObservationsStmt, err = db.PrepareContext(ctx, deleteDividendObservations); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteDividendObservations: %w", err)
 	}
-	if q.dividendViewPayloadStmt, err = db.PrepareContext(ctx, dividendViewPayload); err != nil {
-		return nil, fmt.Errorf("error preparing query DividendViewPayload: %w", err)
+	if q.getDividendViewPayloadStmt, err = db.PrepareContext(ctx, getDividendViewPayload); err != nil {
+		return nil, fmt.Errorf("error preparing query GetDividendViewPayload: %w", err)
 	}
-	if q.filingViewPayloadStmt, err = db.PrepareContext(ctx, filingViewPayload); err != nil {
-		return nil, fmt.Errorf("error preparing query FilingViewPayload: %w", err)
+	if q.getFilingViewPayloadStmt, err = db.PrepareContext(ctx, getFilingViewPayload); err != nil {
+		return nil, fmt.Errorf("error preparing query GetFilingViewPayload: %w", err)
 	}
-	if q.filingViewStatusStmt, err = db.PrepareContext(ctx, filingViewStatus); err != nil {
-		return nil, fmt.Errorf("error preparing query FilingViewStatus: %w", err)
+	if q.getFilingViewStatusStmt, err = db.PrepareContext(ctx, getFilingViewStatus); err != nil {
+		return nil, fmt.Errorf("error preparing query GetFilingViewStatus: %w", err)
 	}
 	if q.hasFilingViewStmt, err = db.PrepareContext(ctx, hasFilingView); err != nil {
 		return nil, fmt.Errorf("error preparing query HasFilingView: %w", err)
-	}
-	if q.insertDividendEventStmt, err = db.PrepareContext(ctx, insertDividendEvent); err != nil {
-		return nil, fmt.Errorf("error preparing query InsertDividendEvent: %w", err)
-	}
-	if q.insertDividendObservationStmt, err = db.PrepareContext(ctx, insertDividendObservation); err != nil {
-		return nil, fmt.Errorf("error preparing query InsertDividendObservation: %w", err)
 	}
 	if q.listAnnualFilingViewPayloadsStmt, err = db.PrepareContext(ctx, listAnnualFilingViewPayloads); err != nil {
 		return nil, fmt.Errorf("error preparing query ListAnnualFilingViewPayloads: %w", err)
@@ -65,6 +65,16 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
+	if q.createDividendEventStmt != nil {
+		if cerr := q.createDividendEventStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createDividendEventStmt: %w", cerr)
+		}
+	}
+	if q.createDividendObservationStmt != nil {
+		if cerr := q.createDividendObservationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createDividendObservationStmt: %w", cerr)
+		}
+	}
 	if q.deleteDividendEventsStmt != nil {
 		if cerr := q.deleteDividendEventsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing deleteDividendEventsStmt: %w", cerr)
@@ -75,34 +85,24 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing deleteDividendObservationsStmt: %w", cerr)
 		}
 	}
-	if q.dividendViewPayloadStmt != nil {
-		if cerr := q.dividendViewPayloadStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing dividendViewPayloadStmt: %w", cerr)
+	if q.getDividendViewPayloadStmt != nil {
+		if cerr := q.getDividendViewPayloadStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getDividendViewPayloadStmt: %w", cerr)
 		}
 	}
-	if q.filingViewPayloadStmt != nil {
-		if cerr := q.filingViewPayloadStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing filingViewPayloadStmt: %w", cerr)
+	if q.getFilingViewPayloadStmt != nil {
+		if cerr := q.getFilingViewPayloadStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getFilingViewPayloadStmt: %w", cerr)
 		}
 	}
-	if q.filingViewStatusStmt != nil {
-		if cerr := q.filingViewStatusStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing filingViewStatusStmt: %w", cerr)
+	if q.getFilingViewStatusStmt != nil {
+		if cerr := q.getFilingViewStatusStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getFilingViewStatusStmt: %w", cerr)
 		}
 	}
 	if q.hasFilingViewStmt != nil {
 		if cerr := q.hasFilingViewStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing hasFilingViewStmt: %w", cerr)
-		}
-	}
-	if q.insertDividendEventStmt != nil {
-		if cerr := q.insertDividendEventStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing insertDividendEventStmt: %w", cerr)
-		}
-	}
-	if q.insertDividendObservationStmt != nil {
-		if cerr := q.insertDividendObservationStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing insertDividendObservationStmt: %w", cerr)
 		}
 	}
 	if q.listAnnualFilingViewPayloadsStmt != nil {
@@ -164,14 +164,14 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                               DBTX
 	tx                               *sql.Tx
+	createDividendEventStmt          *sql.Stmt
+	createDividendObservationStmt    *sql.Stmt
 	deleteDividendEventsStmt         *sql.Stmt
 	deleteDividendObservationsStmt   *sql.Stmt
-	dividendViewPayloadStmt          *sql.Stmt
-	filingViewPayloadStmt            *sql.Stmt
-	filingViewStatusStmt             *sql.Stmt
+	getDividendViewPayloadStmt       *sql.Stmt
+	getFilingViewPayloadStmt         *sql.Stmt
+	getFilingViewStatusStmt          *sql.Stmt
 	hasFilingViewStmt                *sql.Stmt
-	insertDividendEventStmt          *sql.Stmt
-	insertDividendObservationStmt    *sql.Stmt
 	listAnnualFilingViewPayloadsStmt *sql.Stmt
 	listFilingSummariesStmt          *sql.Stmt
 	upsertDividendViewStmt           *sql.Stmt
@@ -182,14 +182,14 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                               tx,
 		tx:                               tx,
+		createDividendEventStmt:          q.createDividendEventStmt,
+		createDividendObservationStmt:    q.createDividendObservationStmt,
 		deleteDividendEventsStmt:         q.deleteDividendEventsStmt,
 		deleteDividendObservationsStmt:   q.deleteDividendObservationsStmt,
-		dividendViewPayloadStmt:          q.dividendViewPayloadStmt,
-		filingViewPayloadStmt:            q.filingViewPayloadStmt,
-		filingViewStatusStmt:             q.filingViewStatusStmt,
+		getDividendViewPayloadStmt:       q.getDividendViewPayloadStmt,
+		getFilingViewPayloadStmt:         q.getFilingViewPayloadStmt,
+		getFilingViewStatusStmt:          q.getFilingViewStatusStmt,
 		hasFilingViewStmt:                q.hasFilingViewStmt,
-		insertDividendEventStmt:          q.insertDividendEventStmt,
-		insertDividendObservationStmt:    q.insertDividendObservationStmt,
 		listAnnualFilingViewPayloadsStmt: q.listAnnualFilingViewPayloadsStmt,
 		listFilingSummariesStmt:          q.listFilingSummariesStmt,
 		upsertDividendViewStmt:           q.upsertDividendViewStmt,

@@ -43,13 +43,13 @@ SELECT EXISTS(
       AND accession = sqlc.arg(accession)
 );
 
--- name: FilingViewStatus :one
+-- name: GetFilingViewStatus :one
 SELECT status
 FROM filing_views
 WHERE cik = sqlc.arg(cik)
   AND accession = sqlc.arg(accession);
 
--- name: FilingViewPayload :one
+-- name: GetFilingViewPayload :one
 SELECT payload
 FROM filing_views
 WHERE cik = sqlc.arg(cik)

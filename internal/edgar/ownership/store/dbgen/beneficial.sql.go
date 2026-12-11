@@ -9,91 +9,7 @@ import (
 	"context"
 )
 
-const companyBeneficial = `-- name: CompanyBeneficial :many
-SELECT
-        report.accession, report.form_type, report.filing_date,
-        filing.source_path, owner.cik, owner.name, report.event_date,
-        security.title, report.cusip, report.shares, report.percentage
-    FROM latest_beneficial_reports report
-    JOIN filings filing ON filing.accession = report.accession
-    JOIN parties owner ON owner.id = report.owner_party_id
-    JOIN securities security
-      ON security.id = report.security_id
-    WHERE report.issuer_party_id = ?1
-    ORDER BY CAST(NULLIF(report.shares, '') AS REAL) DESC,
-        CAST(NULLIF(report.percentage, '') AS REAL) DESC,
-        report.event_date DESC, report.filing_date DESC, owner.name
-    LIMIT 250
-`
-
-type CompanyBeneficialRow struct {
-	Accession  string
-	FormType   string
-	FilingDate string
-	SourcePath string
-	CIK        string
-	Name       string
-	EventDate  string
-	Title      string
-	CUSIP      string
-	Shares     string
-	Percentage string
-}
-
-func (q *Queries) CompanyBeneficial(ctx context.Context, issuerPartyID string) ([]CompanyBeneficialRow, error) {
-	rows, err := q.query(ctx, q.companyBeneficialStmt, companyBeneficial, issuerPartyID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CompanyBeneficialRow{}
-	for rows.Next() {
-		var i CompanyBeneficialRow
-		if err := rows.Scan(
-			&i.Accession,
-			&i.FormType,
-			&i.FilingDate,
-			&i.SourcePath,
-			&i.CIK,
-			&i.Name,
-			&i.EventDate,
-			&i.Title,
-			&i.CUSIP,
-			&i.Shares,
-			&i.Percentage,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const deleteBeneficialOwnershipNarratives = `-- name: DeleteBeneficialOwnershipNarratives :exec
-DELETE FROM beneficial_narratives WHERE accession = ?1
-`
-
-func (q *Queries) DeleteBeneficialOwnershipNarratives(ctx context.Context, accession string) error {
-	_, err := q.exec(ctx, q.deleteBeneficialOwnershipNarrativesStmt, deleteBeneficialOwnershipNarratives, accession)
-	return err
-}
-
-const deleteBeneficialOwnershipReports = `-- name: DeleteBeneficialOwnershipReports :exec
-DELETE FROM beneficial_reports WHERE accession = ?1
-`
-
-func (q *Queries) DeleteBeneficialOwnershipReports(ctx context.Context, accession string) error {
-	_, err := q.exec(ctx, q.deleteBeneficialOwnershipReportsStmt, deleteBeneficialOwnershipReports, accession)
-	return err
-}
-
-const saveBeneficialNarrative = `-- name: SaveBeneficialNarrative :exec
+const createBeneficialNarrative = `-- name: CreateBeneficialNarrative :exec
 INSERT INTO beneficial_narratives (
                 accession, row_number, item_name, field_name, field_text
             ) VALUES (
@@ -102,7 +18,7 @@ INSERT INTO beneficial_narratives (
             )
 `
 
-type SaveBeneficialNarrativeParams struct {
+type CreateBeneficialNarrativeParams struct {
 	Accession string
 	RowNumber int64
 	ItemName  string
@@ -110,8 +26,8 @@ type SaveBeneficialNarrativeParams struct {
 	FieldText string
 }
 
-func (q *Queries) SaveBeneficialNarrative(ctx context.Context, arg SaveBeneficialNarrativeParams) error {
-	_, err := q.exec(ctx, q.saveBeneficialNarrativeStmt, saveBeneficialNarrative,
+func (q *Queries) CreateBeneficialNarrative(ctx context.Context, arg CreateBeneficialNarrativeParams) error {
+	_, err := q.exec(ctx, q.createBeneficialNarrativeStmt, createBeneficialNarrative,
 		arg.Accession,
 		arg.RowNumber,
 		arg.ItemName,
@@ -121,7 +37,7 @@ func (q *Queries) SaveBeneficialNarrative(ctx context.Context, arg SaveBeneficia
 	return err
 }
 
-const saveBeneficialReport = `-- name: SaveBeneficialReport :exec
+const createBeneficialReport = `-- name: CreateBeneficialReport :exec
 INSERT INTO beneficial_reports (
             accession, row_number, issuer_party_id, owner_party_id,
             security_id, cusip, event_date, shares, percentage,
@@ -147,7 +63,7 @@ INSERT INTO beneficial_reports (
         )
 `
 
-type SaveBeneficialReportParams struct {
+type CreateBeneficialReportParams struct {
 	Accession              string
 	RowNumber              int64
 	IssuerPartyID          string
@@ -165,8 +81,8 @@ type SaveBeneficialReportParams struct {
 	FilerCategory          string
 }
 
-func (q *Queries) SaveBeneficialReport(ctx context.Context, arg SaveBeneficialReportParams) error {
-	_, err := q.exec(ctx, q.saveBeneficialReportStmt, saveBeneficialReport,
+func (q *Queries) CreateBeneficialReport(ctx context.Context, arg CreateBeneficialReportParams) error {
+	_, err := q.exec(ctx, q.createBeneficialReportStmt, createBeneficialReport,
 		arg.Accession,
 		arg.RowNumber,
 		arg.IssuerPartyID,
@@ -184,4 +100,88 @@ func (q *Queries) SaveBeneficialReport(ctx context.Context, arg SaveBeneficialRe
 		arg.FilerCategory,
 	)
 	return err
+}
+
+const deleteBeneficialOwnershipNarratives = `-- name: DeleteBeneficialOwnershipNarratives :exec
+DELETE FROM beneficial_narratives WHERE accession = ?1
+`
+
+func (q *Queries) DeleteBeneficialOwnershipNarratives(ctx context.Context, accession string) error {
+	_, err := q.exec(ctx, q.deleteBeneficialOwnershipNarrativesStmt, deleteBeneficialOwnershipNarratives, accession)
+	return err
+}
+
+const deleteBeneficialOwnershipReports = `-- name: DeleteBeneficialOwnershipReports :exec
+DELETE FROM beneficial_reports WHERE accession = ?1
+`
+
+func (q *Queries) DeleteBeneficialOwnershipReports(ctx context.Context, accession string) error {
+	_, err := q.exec(ctx, q.deleteBeneficialOwnershipReportsStmt, deleteBeneficialOwnershipReports, accession)
+	return err
+}
+
+const listCompanyBeneficialReports = `-- name: ListCompanyBeneficialReports :many
+SELECT
+        report.accession, report.form_type, report.filing_date,
+        filing.source_path, owner.cik, owner.name, report.event_date,
+        security.title, report.cusip, report.shares, report.percentage
+    FROM latest_beneficial_reports report
+    JOIN filings filing ON filing.accession = report.accession
+    JOIN parties owner ON owner.id = report.owner_party_id
+    JOIN securities security
+      ON security.id = report.security_id
+    WHERE report.issuer_party_id = ?1
+    ORDER BY CAST(NULLIF(report.shares, '') AS REAL) DESC,
+        CAST(NULLIF(report.percentage, '') AS REAL) DESC,
+        report.event_date DESC, report.filing_date DESC, owner.name
+    LIMIT 250
+`
+
+type ListCompanyBeneficialReportsRow struct {
+	Accession  string
+	FormType   string
+	FilingDate string
+	SourcePath string
+	CIK        string
+	Name       string
+	EventDate  string
+	Title      string
+	CUSIP      string
+	Shares     string
+	Percentage string
+}
+
+func (q *Queries) ListCompanyBeneficialReports(ctx context.Context, issuerPartyID string) ([]ListCompanyBeneficialReportsRow, error) {
+	rows, err := q.query(ctx, q.listCompanyBeneficialReportsStmt, listCompanyBeneficialReports, issuerPartyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCompanyBeneficialReportsRow{}
+	for rows.Next() {
+		var i ListCompanyBeneficialReportsRow
+		if err := rows.Scan(
+			&i.Accession,
+			&i.FormType,
+			&i.FilingDate,
+			&i.SourcePath,
+			&i.CIK,
+			&i.Name,
+			&i.EventDate,
+			&i.Title,
+			&i.CUSIP,
+			&i.Shares,
+			&i.Percentage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -1,19 +1,19 @@
--- name: FilingState :one
+-- name: GetFilingStateByAccession :one
 SELECT
         status, parser_version, source_path, source_sha256
         FROM filings WHERE accession = sqlc.arg(accession);
 
--- name: FilingSourcePath :one
+-- name: GetFilingSourcePathByAccession :one
 SELECT source_path
         FROM filings WHERE accession = sqlc.arg(accession);
 
--- name: FilingStatus :one
+-- name: GetFilingStatusByAccession :one
 SELECT
         accession, form_type, form_family, filing_date,
         parser_version, status, diagnostic
         FROM filings WHERE accession = sqlc.arg(accession);
 
--- name: SaveParty :exec
+-- name: UpsertParty :exec
 INSERT INTO parties (
         id, cik, name, party_type, updated_at
     ) VALUES (
@@ -28,7 +28,7 @@ INSERT INTO parties (
         END,
         updated_at = excluded.updated_at;
 
--- name: SaveFilingParty :exec
+-- name: CreateFilingParty :exec
 INSERT INTO filing_parties (
             accession, party_id, role, ordinal, is_director, is_officer,
             is_ten_percent_owner, is_other, officer_title, member_of_group
@@ -45,7 +45,7 @@ INSERT INTO filing_parties (
             sqlc.arg(member_of_group)
         );
 
--- name: SaveSecurity :exec
+-- name: UpsertSecurity :exec
 INSERT INTO securities (
             id, issuer_party_id, title, security_class,
             security_kind, updated_at
@@ -73,17 +73,17 @@ INSERT INTO securities (
             END,
             updated_at = excluded.updated_at;
 
--- name: SaveSignature :exec
+-- name: CreateSignature :exec
 INSERT INTO signatures (
         accession, ordinal, signer_name, signature_date
     ) VALUES (sqlc.arg(accession), sqlc.arg(ordinal), sqlc.arg(signer_name), sqlc.arg(signature_date));
 
--- name: SaveFootnote :exec
+-- name: CreateFootnote :exec
 INSERT INTO footnotes (
         accession, footnote_id, footnote_text
     ) VALUES (sqlc.arg(accession), sqlc.arg(footnote_id), sqlc.arg(footnote_text));
 
--- name: SaveFiling :exec
+-- name: UpsertFiling :exec
 INSERT INTO filings (
         accession, form_type, form_family, filing_date, report_date,
         source_path, source_sha256, parser_version, is_amendment,
@@ -126,7 +126,7 @@ INSERT INTO filings (
         diagnostic = excluded.diagnostic,
         updated_at = excluded.updated_at;
 
--- name: SaveCoverage :exec
+-- name: UpsertCoverage :exec
 INSERT INTO coverage_intervals (
         form_family, from_date, through_date, parser_version,
         expected_count, processed_count, failed_count, unsupported_count,
@@ -154,7 +154,7 @@ INSERT INTO coverage_intervals (
         started_at = excluded.started_at,
         completed_at = excluded.completed_at;
 
--- name: SaveSecurityIdentifier :exec
+-- name: ReplaceSecurityIdentifier :exec
 INSERT OR REPLACE INTO security_identifiers (
             security_id, identifier_type, identifier_value,
             source_accession, confidence
@@ -175,7 +175,7 @@ DELETE FROM signatures WHERE accession = sqlc.arg(accession);
 -- name: DeleteOwnershipFilingParties :exec
 DELETE FROM filing_parties WHERE accession = sqlc.arg(accession);
 
--- name: OutcomeCounts :many
+-- name: CountOutcomesByFamilyAndStatus :many
 SELECT
         form_family, status, COUNT(*) AS filing_count
         FROM filings
@@ -184,7 +184,7 @@ SELECT
         GROUP BY form_family, status
         ORDER BY form_family, status;
 
--- name: LatestCoverage :many
+-- name: ListLatestCoverageByFamily :many
 WITH ranked AS (
         SELECT
             form_family, from_date, through_date, parser_version,
@@ -205,7 +205,7 @@ WITH ranked AS (
     WHERE rank_number = 1
     ORDER BY form_family;
 
--- name: RowCount :one
+-- name: CountRowsByTable :one
 SELECT CAST(CASE CAST(sqlc.arg(table_name) AS TEXT)
     WHEN 'filings' THEN (SELECT COUNT(*) FROM filings)
     WHEN 'institutional_positions' THEN (SELECT COUNT(*) FROM institutional_positions)

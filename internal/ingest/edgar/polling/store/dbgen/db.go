@@ -30,29 +30,38 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.clearWorkFailuresStmt, err = db.PrepareContext(ctx, clearWorkFailures); err != nil {
 		return nil, fmt.Errorf("error preparing query ClearWorkFailures: %w", err)
 	}
+	if q.countPendingOutboxMessagesStmt, err = db.PrepareContext(ctx, countPendingOutboxMessages); err != nil {
+		return nil, fmt.Errorf("error preparing query CountPendingOutboxMessages: %w", err)
+	}
+	if q.createDeadLetterStmt, err = db.PrepareContext(ctx, createDeadLetter); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateDeadLetter: %w", err)
+	}
+	if q.createDiscoveredAccessionStmt, err = db.PrepareContext(ctx, createDiscoveredAccession); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateDiscoveredAccession: %w", err)
+	}
+	if q.enqueueOutboxMessageStmt, err = db.PrepareContext(ctx, enqueueOutboxMessage); err != nil {
+		return nil, fmt.Errorf("error preparing query EnqueueOutboxMessage: %w", err)
+	}
 	if q.getFilingStmt, err = db.PrepareContext(ctx, getFiling); err != nil {
 		return nil, fmt.Errorf("error preparing query GetFiling: %w", err)
 	}
-	if q.insertDiscoveredAccessionStmt, err = db.PrepareContext(ctx, insertDiscoveredAccession); err != nil {
-		return nil, fmt.Errorf("error preparing query InsertDiscoveredAccession: %w", err)
+	if q.getPollingStatsStmt, err = db.PrepareContext(ctx, getPollingStats); err != nil {
+		return nil, fmt.Errorf("error preparing query GetPollingStats: %w", err)
 	}
 	if q.listFilingsStmt, err = db.PrepareContext(ctx, listFilings); err != nil {
 		return nil, fmt.Errorf("error preparing query ListFilings: %w", err)
+	}
+	if q.listPendingOutboxMessagesStmt, err = db.PrepareContext(ctx, listPendingOutboxMessages); err != nil {
+		return nil, fmt.Errorf("error preparing query ListPendingOutboxMessages: %w", err)
+	}
+	if q.listWorkFailuresStmt, err = db.PrepareContext(ctx, listWorkFailures); err != nil {
+		return nil, fmt.Errorf("error preparing query ListWorkFailures: %w", err)
 	}
 	if q.markOutboxPublishedStmt, err = db.PrepareContext(ctx, markOutboxPublished); err != nil {
 		return nil, fmt.Errorf("error preparing query MarkOutboxPublished: %w", err)
 	}
 	if q.markWorkFailureRetryQueuedStmt, err = db.PrepareContext(ctx, markWorkFailureRetryQueued); err != nil {
 		return nil, fmt.Errorf("error preparing query MarkWorkFailureRetryQueued: %w", err)
-	}
-	if q.pendingOutboxCountStmt, err = db.PrepareContext(ctx, pendingOutboxCount); err != nil {
-		return nil, fmt.Errorf("error preparing query PendingOutboxCount: %w", err)
-	}
-	if q.pendingOutboxMessagesStmt, err = db.PrepareContext(ctx, pendingOutboxMessages); err != nil {
-		return nil, fmt.Errorf("error preparing query PendingOutboxMessages: %w", err)
-	}
-	if q.pollingStatsStmt, err = db.PrepareContext(ctx, pollingStats); err != nil {
-		return nil, fmt.Errorf("error preparing query PollingStats: %w", err)
 	}
 	if q.preferIndexPathStmt, err = db.PrepareContext(ctx, preferIndexPath); err != nil {
 		return nil, fmt.Errorf("error preparing query PreferIndexPath: %w", err)
@@ -65,15 +74,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.resolveWorkFailureStmt, err = db.PrepareContext(ctx, resolveWorkFailure); err != nil {
 		return nil, fmt.Errorf("error preparing query ResolveWorkFailure: %w", err)
-	}
-	if q.saveDeadLetterStmt, err = db.PrepareContext(ctx, saveDeadLetter); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveDeadLetter: %w", err)
-	}
-	if q.saveOutboxMessageStmt, err = db.PrepareContext(ctx, saveOutboxMessage); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveOutboxMessage: %w", err)
-	}
-	if q.workFailuresStmt, err = db.PrepareContext(ctx, workFailures); err != nil {
-		return nil, fmt.Errorf("error preparing query WorkFailures: %w", err)
 	}
 	return &q, nil
 }
@@ -90,19 +90,49 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing clearWorkFailuresStmt: %w", cerr)
 		}
 	}
+	if q.countPendingOutboxMessagesStmt != nil {
+		if cerr := q.countPendingOutboxMessagesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing countPendingOutboxMessagesStmt: %w", cerr)
+		}
+	}
+	if q.createDeadLetterStmt != nil {
+		if cerr := q.createDeadLetterStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createDeadLetterStmt: %w", cerr)
+		}
+	}
+	if q.createDiscoveredAccessionStmt != nil {
+		if cerr := q.createDiscoveredAccessionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createDiscoveredAccessionStmt: %w", cerr)
+		}
+	}
+	if q.enqueueOutboxMessageStmt != nil {
+		if cerr := q.enqueueOutboxMessageStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing enqueueOutboxMessageStmt: %w", cerr)
+		}
+	}
 	if q.getFilingStmt != nil {
 		if cerr := q.getFilingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing getFilingStmt: %w", cerr)
 		}
 	}
-	if q.insertDiscoveredAccessionStmt != nil {
-		if cerr := q.insertDiscoveredAccessionStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing insertDiscoveredAccessionStmt: %w", cerr)
+	if q.getPollingStatsStmt != nil {
+		if cerr := q.getPollingStatsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getPollingStatsStmt: %w", cerr)
 		}
 	}
 	if q.listFilingsStmt != nil {
 		if cerr := q.listFilingsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listFilingsStmt: %w", cerr)
+		}
+	}
+	if q.listPendingOutboxMessagesStmt != nil {
+		if cerr := q.listPendingOutboxMessagesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listPendingOutboxMessagesStmt: %w", cerr)
+		}
+	}
+	if q.listWorkFailuresStmt != nil {
+		if cerr := q.listWorkFailuresStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listWorkFailuresStmt: %w", cerr)
 		}
 	}
 	if q.markOutboxPublishedStmt != nil {
@@ -113,21 +143,6 @@ func (q *Queries) Close() error {
 	if q.markWorkFailureRetryQueuedStmt != nil {
 		if cerr := q.markWorkFailureRetryQueuedStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing markWorkFailureRetryQueuedStmt: %w", cerr)
-		}
-	}
-	if q.pendingOutboxCountStmt != nil {
-		if cerr := q.pendingOutboxCountStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing pendingOutboxCountStmt: %w", cerr)
-		}
-	}
-	if q.pendingOutboxMessagesStmt != nil {
-		if cerr := q.pendingOutboxMessagesStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing pendingOutboxMessagesStmt: %w", cerr)
-		}
-	}
-	if q.pollingStatsStmt != nil {
-		if cerr := q.pollingStatsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing pollingStatsStmt: %w", cerr)
 		}
 	}
 	if q.preferIndexPathStmt != nil {
@@ -148,21 +163,6 @@ func (q *Queries) Close() error {
 	if q.resolveWorkFailureStmt != nil {
 		if cerr := q.resolveWorkFailureStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing resolveWorkFailureStmt: %w", cerr)
-		}
-	}
-	if q.saveDeadLetterStmt != nil {
-		if cerr := q.saveDeadLetterStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveDeadLetterStmt: %w", cerr)
-		}
-	}
-	if q.saveOutboxMessageStmt != nil {
-		if cerr := q.saveOutboxMessageStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveOutboxMessageStmt: %w", cerr)
-		}
-	}
-	if q.workFailuresStmt != nil {
-		if cerr := q.workFailuresStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing workFailuresStmt: %w", cerr)
 		}
 	}
 	return err
@@ -206,21 +206,21 @@ type Queries struct {
 	tx                             *sql.Tx
 	clearOutboxStmt                *sql.Stmt
 	clearWorkFailuresStmt          *sql.Stmt
+	countPendingOutboxMessagesStmt *sql.Stmt
+	createDeadLetterStmt           *sql.Stmt
+	createDiscoveredAccessionStmt  *sql.Stmt
+	enqueueOutboxMessageStmt       *sql.Stmt
 	getFilingStmt                  *sql.Stmt
-	insertDiscoveredAccessionStmt  *sql.Stmt
+	getPollingStatsStmt            *sql.Stmt
 	listFilingsStmt                *sql.Stmt
+	listPendingOutboxMessagesStmt  *sql.Stmt
+	listWorkFailuresStmt           *sql.Stmt
 	markOutboxPublishedStmt        *sql.Stmt
 	markWorkFailureRetryQueuedStmt *sql.Stmt
-	pendingOutboxCountStmt         *sql.Stmt
-	pendingOutboxMessagesStmt      *sql.Stmt
-	pollingStatsStmt               *sql.Stmt
 	preferIndexPathStmt            *sql.Stmt
 	recordOutboxPublishFailureStmt *sql.Stmt
 	recordWorkFailureStmt          *sql.Stmt
 	resolveWorkFailureStmt         *sql.Stmt
-	saveDeadLetterStmt             *sql.Stmt
-	saveOutboxMessageStmt          *sql.Stmt
-	workFailuresStmt               *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -229,20 +229,20 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		tx:                             tx,
 		clearOutboxStmt:                q.clearOutboxStmt,
 		clearWorkFailuresStmt:          q.clearWorkFailuresStmt,
+		countPendingOutboxMessagesStmt: q.countPendingOutboxMessagesStmt,
+		createDeadLetterStmt:           q.createDeadLetterStmt,
+		createDiscoveredAccessionStmt:  q.createDiscoveredAccessionStmt,
+		enqueueOutboxMessageStmt:       q.enqueueOutboxMessageStmt,
 		getFilingStmt:                  q.getFilingStmt,
-		insertDiscoveredAccessionStmt:  q.insertDiscoveredAccessionStmt,
+		getPollingStatsStmt:            q.getPollingStatsStmt,
 		listFilingsStmt:                q.listFilingsStmt,
+		listPendingOutboxMessagesStmt:  q.listPendingOutboxMessagesStmt,
+		listWorkFailuresStmt:           q.listWorkFailuresStmt,
 		markOutboxPublishedStmt:        q.markOutboxPublishedStmt,
 		markWorkFailureRetryQueuedStmt: q.markWorkFailureRetryQueuedStmt,
-		pendingOutboxCountStmt:         q.pendingOutboxCountStmt,
-		pendingOutboxMessagesStmt:      q.pendingOutboxMessagesStmt,
-		pollingStatsStmt:               q.pollingStatsStmt,
 		preferIndexPathStmt:            q.preferIndexPathStmt,
 		recordOutboxPublishFailureStmt: q.recordOutboxPublishFailureStmt,
 		recordWorkFailureStmt:          q.recordWorkFailureStmt,
 		resolveWorkFailureStmt:         q.resolveWorkFailureStmt,
-		saveDeadLetterStmt:             q.saveDeadLetterStmt,
-		saveOutboxMessageStmt:          q.saveOutboxMessageStmt,
-		workFailuresStmt:               q.workFailuresStmt,
 	}
 }

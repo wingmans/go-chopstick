@@ -9,28 +9,37 @@ import (
 	"context"
 )
 
-const getFiling = `-- name: GetFiling :one
-SELECT accession_number, cik, company_name, form_type, filing_date, filing_path, filing_url, source_feed, processed_at FROM processed_accessions WHERE accession_number = ?1
+const createDeadLetter = `-- name: CreateDeadLetter :exec
+INSERT INTO dead_letters (feed_url, title, link, raw_entry, reason)
+VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5
+)
 `
 
-func (q *Queries) GetFiling(ctx context.Context, accessionNumber string) (ProcessedAccession, error) {
-	row := q.queryRow(ctx, q.getFilingStmt, getFiling, accessionNumber)
-	var i ProcessedAccession
-	err := row.Scan(
-		&i.AccessionNumber,
-		&i.CIK,
-		&i.CompanyName,
-		&i.FormType,
-		&i.FilingDate,
-		&i.FilingPath,
-		&i.FilingURL,
-		&i.SourceFeed,
-		&i.ProcessedAt,
-	)
-	return i, err
+type CreateDeadLetterParams struct {
+	FeedURL  string
+	Title    string
+	Link     string
+	RawEntry string
+	Reason   string
 }
 
-const insertDiscoveredAccession = `-- name: InsertDiscoveredAccession :execrows
+func (q *Queries) CreateDeadLetter(ctx context.Context, arg CreateDeadLetterParams) error {
+	_, err := q.exec(ctx, q.createDeadLetterStmt, createDeadLetter,
+		arg.FeedURL,
+		arg.Title,
+		arg.Link,
+		arg.RawEntry,
+		arg.Reason,
+	)
+	return err
+}
+
+const createDiscoveredAccession = `-- name: CreateDiscoveredAccession :execrows
 INSERT INTO processed_accessions (
     accession_number,
     cik,
@@ -53,7 +62,7 @@ INSERT INTO processed_accessions (
 ON CONFLICT(accession_number) DO NOTHING
 `
 
-type InsertDiscoveredAccessionParams struct {
+type CreateDiscoveredAccessionParams struct {
 	AccessionNumber string
 	CIK             string
 	CompanyName     string
@@ -64,8 +73,8 @@ type InsertDiscoveredAccessionParams struct {
 	SourceFeed      string
 }
 
-func (q *Queries) InsertDiscoveredAccession(ctx context.Context, arg InsertDiscoveredAccessionParams) (int64, error) {
-	result, err := q.exec(ctx, q.insertDiscoveredAccessionStmt, insertDiscoveredAccession,
+func (q *Queries) CreateDiscoveredAccession(ctx context.Context, arg CreateDiscoveredAccessionParams) (int64, error) {
+	result, err := q.exec(ctx, q.createDiscoveredAccessionStmt, createDiscoveredAccession,
 		arg.AccessionNumber,
 		arg.CIK,
 		arg.CompanyName,
@@ -79,6 +88,54 @@ func (q *Queries) InsertDiscoveredAccession(ctx context.Context, arg InsertDisco
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const getFiling = `-- name: GetFiling :one
+SELECT accession_number, cik, company_name, form_type, filing_date, filing_path, filing_url, source_feed, processed_at FROM processed_accessions WHERE accession_number = ?1
+`
+
+func (q *Queries) GetFiling(ctx context.Context, accessionNumber string) (ProcessedAccession, error) {
+	row := q.queryRow(ctx, q.getFilingStmt, getFiling, accessionNumber)
+	var i ProcessedAccession
+	err := row.Scan(
+		&i.AccessionNumber,
+		&i.CIK,
+		&i.CompanyName,
+		&i.FormType,
+		&i.FilingDate,
+		&i.FilingPath,
+		&i.FilingURL,
+		&i.SourceFeed,
+		&i.ProcessedAt,
+	)
+	return i, err
+}
+
+const getPollingStats = `-- name: GetPollingStats :one
+SELECT
+    (SELECT COUNT(*) FROM processed_accessions) AS accessions,
+    (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NULL) AS outbox_pending,
+    (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NOT NULL) AS outbox_published,
+    (SELECT COUNT(*) FROM work_failures WHERE resolved_at IS NULL) AS failures
+`
+
+type GetPollingStatsRow struct {
+	Accessions      int64
+	OutboxPending   int64
+	OutboxPublished int64
+	Failures        int64
+}
+
+func (q *Queries) GetPollingStats(ctx context.Context) (GetPollingStatsRow, error) {
+	row := q.queryRow(ctx, q.getPollingStatsStmt, getPollingStats)
+	var i GetPollingStatsRow
+	err := row.Scan(
+		&i.Accessions,
+		&i.OutboxPending,
+		&i.OutboxPublished,
+		&i.Failures,
+	)
+	return i, err
 }
 
 const listFilings = `-- name: ListFilings :many
@@ -150,33 +207,6 @@ func (q *Queries) ListFilings(ctx context.Context, arg ListFilingsParams) ([]Pro
 	return items, nil
 }
 
-const pollingStats = `-- name: PollingStats :one
-SELECT
-    (SELECT COUNT(*) FROM processed_accessions) AS accessions,
-    (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NULL) AS outbox_pending,
-    (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NOT NULL) AS outbox_published,
-    (SELECT COUNT(*) FROM work_failures WHERE resolved_at IS NULL) AS failures
-`
-
-type PollingStatsRow struct {
-	Accessions      int64
-	OutboxPending   int64
-	OutboxPublished int64
-	Failures        int64
-}
-
-func (q *Queries) PollingStats(ctx context.Context) (PollingStatsRow, error) {
-	row := q.queryRow(ctx, q.pollingStatsStmt, pollingStats)
-	var i PollingStatsRow
-	err := row.Scan(
-		&i.Accessions,
-		&i.OutboxPending,
-		&i.OutboxPublished,
-		&i.Failures,
-	)
-	return i, err
-}
-
 const preferIndexPath = `-- name: PreferIndexPath :exec
 UPDATE processed_accessions
 SET cik = ?1,
@@ -209,36 +239,6 @@ func (q *Queries) PreferIndexPath(ctx context.Context, arg PreferIndexPathParams
 		arg.FilingPath,
 		arg.FilingURL,
 		arg.AccessionNumber,
-	)
-	return err
-}
-
-const saveDeadLetter = `-- name: SaveDeadLetter :exec
-INSERT INTO dead_letters (feed_url, title, link, raw_entry, reason)
-VALUES (
-    ?1,
-    ?2,
-    ?3,
-    ?4,
-    ?5
-)
-`
-
-type SaveDeadLetterParams struct {
-	FeedURL  string
-	Title    string
-	Link     string
-	RawEntry string
-	Reason   string
-}
-
-func (q *Queries) SaveDeadLetter(ctx context.Context, arg SaveDeadLetterParams) error {
-	_, err := q.exec(ctx, q.saveDeadLetterStmt, saveDeadLetter,
-		arg.FeedURL,
-		arg.Title,
-		arg.Link,
-		arg.RawEntry,
-		arg.Reason,
 	)
 	return err
 }

@@ -10,40 +10,7 @@ import (
 	"database/sql"
 )
 
-const deleteDividendEvents = `-- name: DeleteDividendEvents :exec
-DELETE FROM dividend_events
-WHERE cik = ?1
-`
-
-func (q *Queries) DeleteDividendEvents(ctx context.Context, cik string) error {
-	_, err := q.exec(ctx, q.deleteDividendEventsStmt, deleteDividendEvents, cik)
-	return err
-}
-
-const deleteDividendObservations = `-- name: DeleteDividendObservations :exec
-DELETE FROM dividend_observations
-WHERE cik = ?1
-`
-
-func (q *Queries) DeleteDividendObservations(ctx context.Context, cik string) error {
-	_, err := q.exec(ctx, q.deleteDividendObservationsStmt, deleteDividendObservations, cik)
-	return err
-}
-
-const dividendViewPayload = `-- name: DividendViewPayload :one
-SELECT payload
-FROM dividend_views
-WHERE cik = ?1
-`
-
-func (q *Queries) DividendViewPayload(ctx context.Context, cik string) ([]byte, error) {
-	row := q.queryRow(ctx, q.dividendViewPayloadStmt, dividendViewPayload, cik)
-	var payload []byte
-	err := row.Scan(&payload)
-	return payload, err
-}
-
-const insertDividendEvent = `-- name: InsertDividendEvent :exec
+const createDividendEvent = `-- name: CreateDividendEvent :exec
 INSERT INTO dividend_events (
     cik,
     id,
@@ -73,7 +40,7 @@ INSERT INTO dividend_events (
 )
 `
 
-type InsertDividendEventParams struct {
+type CreateDividendEventParams struct {
 	CIK             string
 	ID              string
 	DeclarationDate sql.NullString
@@ -88,8 +55,8 @@ type InsertDividendEventParams struct {
 	Payload         []byte
 }
 
-func (q *Queries) InsertDividendEvent(ctx context.Context, arg InsertDividendEventParams) error {
-	_, err := q.exec(ctx, q.insertDividendEventStmt, insertDividendEvent,
+func (q *Queries) CreateDividendEvent(ctx context.Context, arg CreateDividendEventParams) error {
+	_, err := q.exec(ctx, q.createDividendEventStmt, createDividendEvent,
 		arg.CIK,
 		arg.ID,
 		arg.DeclarationDate,
@@ -106,7 +73,7 @@ func (q *Queries) InsertDividendEvent(ctx context.Context, arg InsertDividendEve
 	return err
 }
 
-const insertDividendObservation = `-- name: InsertDividendObservation :exec
+const createDividendObservation = `-- name: CreateDividendObservation :exec
 INSERT INTO dividend_observations (
     cik,
     id,
@@ -138,7 +105,7 @@ INSERT INTO dividend_observations (
 )
 `
 
-type InsertDividendObservationParams struct {
+type CreateDividendObservationParams struct {
 	CIK          string
 	ID           string
 	Kind         string
@@ -154,8 +121,8 @@ type InsertDividendObservationParams struct {
 	Payload      []byte
 }
 
-func (q *Queries) InsertDividendObservation(ctx context.Context, arg InsertDividendObservationParams) error {
-	_, err := q.exec(ctx, q.insertDividendObservationStmt, insertDividendObservation,
+func (q *Queries) CreateDividendObservation(ctx context.Context, arg CreateDividendObservationParams) error {
+	_, err := q.exec(ctx, q.createDividendObservationStmt, createDividendObservation,
 		arg.CIK,
 		arg.ID,
 		arg.Kind,
@@ -171,6 +138,39 @@ func (q *Queries) InsertDividendObservation(ctx context.Context, arg InsertDivid
 		arg.Payload,
 	)
 	return err
+}
+
+const deleteDividendEvents = `-- name: DeleteDividendEvents :exec
+DELETE FROM dividend_events
+WHERE cik = ?1
+`
+
+func (q *Queries) DeleteDividendEvents(ctx context.Context, cik string) error {
+	_, err := q.exec(ctx, q.deleteDividendEventsStmt, deleteDividendEvents, cik)
+	return err
+}
+
+const deleteDividendObservations = `-- name: DeleteDividendObservations :exec
+DELETE FROM dividend_observations
+WHERE cik = ?1
+`
+
+func (q *Queries) DeleteDividendObservations(ctx context.Context, cik string) error {
+	_, err := q.exec(ctx, q.deleteDividendObservationsStmt, deleteDividendObservations, cik)
+	return err
+}
+
+const getDividendViewPayload = `-- name: GetDividendViewPayload :one
+SELECT payload
+FROM dividend_views
+WHERE cik = ?1
+`
+
+func (q *Queries) GetDividendViewPayload(ctx context.Context, cik string) ([]byte, error) {
+	row := q.queryRow(ctx, q.getDividendViewPayloadStmt, getDividendViewPayload, cik)
+	var payload []byte
+	err := row.Scan(&payload)
+	return payload, err
 }
 
 const upsertDividendView = `-- name: UpsertDividendView :exec

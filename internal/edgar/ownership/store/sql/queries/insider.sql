@@ -1,4 +1,4 @@
--- name: SaveInsiderHolding :exec
+-- name: CreateInsiderHolding :exec
 INSERT INTO insider_holdings (
             accession, row_number, owner_ordinal, issuer_party_id,
             owner_party_id, security_id, report_date, is_derivative,
@@ -27,7 +27,7 @@ INSERT INTO insider_holdings (
             sqlc.arg(footnote_refs)
         );
 
--- name: SaveInsiderTransaction :exec
+-- name: CreateInsiderTransaction :exec
 INSERT INTO insider_transactions (
             accession, row_number, owner_ordinal, issuer_party_id,
             owner_party_id, security_id, report_date, is_derivative,
@@ -71,7 +71,7 @@ DELETE FROM insider_holdings WHERE accession = sqlc.arg(accession);
 -- name: DeleteInsiderTransactions :exec
 DELETE FROM insider_transactions WHERE accession = sqlc.arg(accession);
 
--- name: CompanyInsiderHoldings :many
+-- name: ListCompanyInsiderHoldings :many
 SELECT
         holding.accession, filing.form_type, filing.filing_date,
         filing.source_path, owner.cik, owner.name, holding.as_of_date,
@@ -87,7 +87,7 @@ SELECT
         holding.as_of_date DESC, owner.name, security.title
     LIMIT 250;
 
--- name: CompanyInsiderTransactions :many
+-- name: ListCompanyInsiderTransactions :many
 SELECT
         txn.accession, filing.form_type, filing.filing_date,
         filing.source_path, owner.cik, owner.name,

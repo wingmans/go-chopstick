@@ -1,4 +1,4 @@
--- name: SaveDeadLetter :exec
+-- name: CreateDeadLetter :exec
 INSERT INTO dead_letters (feed_url, title, link, raw_entry, reason)
 VALUES (
     sqlc.arg(feed_url),
@@ -8,7 +8,7 @@ VALUES (
     sqlc.arg(reason)
 );
 
--- name: InsertDiscoveredAccession :execrows
+-- name: CreateDiscoveredAccession :execrows
 INSERT INTO processed_accessions (
     accession_number,
     cik,
@@ -62,7 +62,7 @@ WHERE (
 ORDER BY filing_date DESC, processed_at DESC, accession_number DESC
 LIMIT sqlc.arg(row_limit);
 
--- name: PollingStats :one
+-- name: GetPollingStats :one
 SELECT
     (SELECT COUNT(*) FROM processed_accessions) AS accessions,
     (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NULL) AS outbox_pending,

@@ -1,4 +1,4 @@
--- name: SaveBeneficialReport :exec
+-- name: CreateBeneficialReport :exec
 INSERT INTO beneficial_reports (
             accession, row_number, issuer_party_id, owner_party_id,
             security_id, cusip, event_date, shares, percentage,
@@ -23,7 +23,7 @@ INSERT INTO beneficial_reports (
             sqlc.arg(filer_category)
         );
 
--- name: SaveBeneficialNarrative :exec
+-- name: CreateBeneficialNarrative :exec
 INSERT INTO beneficial_narratives (
                 accession, row_number, item_name, field_name, field_text
             ) VALUES (
@@ -37,7 +37,7 @@ DELETE FROM beneficial_reports WHERE accession = sqlc.arg(accession);
 -- name: DeleteBeneficialOwnershipNarratives :exec
 DELETE FROM beneficial_narratives WHERE accession = sqlc.arg(accession);
 
--- name: CompanyBeneficial :many
+-- name: ListCompanyBeneficialReports :many
 SELECT
         report.accession, report.form_type, report.filing_date,
         filing.source_path, owner.cik, owner.name, report.event_date,

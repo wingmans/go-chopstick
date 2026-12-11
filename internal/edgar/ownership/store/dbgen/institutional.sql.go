@@ -9,6 +9,73 @@ import (
 	"context"
 )
 
+const createInstitutionalNotice = `-- name: CreateInstitutionalNotice :exec
+INSERT INTO institutional_notices (
+            accession, row_number, manager_party_id, report_period,
+            notice_kind, reporting_manager_name, reporting_manager_file
+        ) VALUES (
+            ?1,
+            ?2,
+            ?3,
+            ?4,
+            ?5,
+            ?6,
+            ?7
+        )
+`
+
+type CreateInstitutionalNoticeParams struct {
+	Accession            string
+	RowNumber            int64
+	ManagerPartyID       string
+	ReportPeriod         string
+	NoticeKind           string
+	ReportingManagerName string
+	ReportingManagerFile string
+}
+
+func (q *Queries) CreateInstitutionalNotice(ctx context.Context, arg CreateInstitutionalNoticeParams) error {
+	_, err := q.exec(ctx, q.createInstitutionalNoticeStmt, createInstitutionalNotice,
+		arg.Accession,
+		arg.RowNumber,
+		arg.ManagerPartyID,
+		arg.ReportPeriod,
+		arg.NoticeKind,
+		arg.ReportingManagerName,
+		arg.ReportingManagerFile,
+	)
+	return err
+}
+
+const createInstitutionalSummary = `-- name: CreateInstitutionalSummary :exec
+INSERT INTO institutional_summaries (
+            accession, entry_count, total_value, included_manager_count,
+            has_confidential_omissions
+        ) VALUES (
+            ?1, ?2, ?3,
+            ?4, ?5
+        )
+`
+
+type CreateInstitutionalSummaryParams struct {
+	Accession                string
+	EntryCount               string
+	TotalValue               string
+	IncludedManagerCount     string
+	HasConfidentialOmissions int64
+}
+
+func (q *Queries) CreateInstitutionalSummary(ctx context.Context, arg CreateInstitutionalSummaryParams) error {
+	_, err := q.exec(ctx, q.createInstitutionalSummaryStmt, createInstitutionalSummary,
+		arg.Accession,
+		arg.EntryCount,
+		arg.TotalValue,
+		arg.IncludedManagerCount,
+		arg.HasConfidentialOmissions,
+	)
+	return err
+}
+
 const deleteInstitutionalNotices = `-- name: DeleteInstitutionalNotices :exec
 DELETE FROM institutional_notices WHERE accession = ?1
 `
@@ -33,72 +100,5 @@ DELETE FROM institutional_summaries WHERE accession = ?1
 
 func (q *Queries) DeleteInstitutionalSummaries(ctx context.Context, accession string) error {
 	_, err := q.exec(ctx, q.deleteInstitutionalSummariesStmt, deleteInstitutionalSummaries, accession)
-	return err
-}
-
-const saveInstitutionalNotice = `-- name: SaveInstitutionalNotice :exec
-INSERT INTO institutional_notices (
-            accession, row_number, manager_party_id, report_period,
-            notice_kind, reporting_manager_name, reporting_manager_file
-        ) VALUES (
-            ?1,
-            ?2,
-            ?3,
-            ?4,
-            ?5,
-            ?6,
-            ?7
-        )
-`
-
-type SaveInstitutionalNoticeParams struct {
-	Accession            string
-	RowNumber            int64
-	ManagerPartyID       string
-	ReportPeriod         string
-	NoticeKind           string
-	ReportingManagerName string
-	ReportingManagerFile string
-}
-
-func (q *Queries) SaveInstitutionalNotice(ctx context.Context, arg SaveInstitutionalNoticeParams) error {
-	_, err := q.exec(ctx, q.saveInstitutionalNoticeStmt, saveInstitutionalNotice,
-		arg.Accession,
-		arg.RowNumber,
-		arg.ManagerPartyID,
-		arg.ReportPeriod,
-		arg.NoticeKind,
-		arg.ReportingManagerName,
-		arg.ReportingManagerFile,
-	)
-	return err
-}
-
-const saveInstitutionalSummary = `-- name: SaveInstitutionalSummary :exec
-INSERT INTO institutional_summaries (
-            accession, entry_count, total_value, included_manager_count,
-            has_confidential_omissions
-        ) VALUES (
-            ?1, ?2, ?3,
-            ?4, ?5
-        )
-`
-
-type SaveInstitutionalSummaryParams struct {
-	Accession                string
-	EntryCount               string
-	TotalValue               string
-	IncludedManagerCount     string
-	HasConfidentialOmissions int64
-}
-
-func (q *Queries) SaveInstitutionalSummary(ctx context.Context, arg SaveInstitutionalSummaryParams) error {
-	_, err := q.exec(ctx, q.saveInstitutionalSummaryStmt, saveInstitutionalSummary,
-		arg.Accession,
-		arg.EntryCount,
-		arg.TotalValue,
-		arg.IncludedManagerCount,
-		arg.HasConfidentialOmissions,
-	)
 	return err
 }

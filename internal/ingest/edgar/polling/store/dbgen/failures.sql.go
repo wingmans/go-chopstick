@@ -18,6 +18,66 @@ func (q *Queries) ClearWorkFailures(ctx context.Context) error {
 	return err
 }
 
+const listWorkFailures = `-- name: ListWorkFailures :many
+SELECT
+    stage,
+    accession_number,
+    subject,
+    payload,
+    attempt_count,
+    last_failed_at,
+    last_error
+FROM work_failures
+WHERE resolved_at IS NULL
+  AND (
+    CAST(?1 AS TEXT) = ''
+    OR stage = CAST(?1 AS TEXT)
+    OR (?1 = 'ownership' AND stage = 'ownership-process')
+  )
+ORDER BY last_failed_at DESC, accession_number
+`
+
+type ListWorkFailuresRow struct {
+	Stage           string
+	AccessionNumber string
+	Subject         string
+	Payload         []byte
+	AttemptCount    int64
+	LastFailedAt    string
+	LastError       string
+}
+
+func (q *Queries) ListWorkFailures(ctx context.Context, filterStage string) ([]ListWorkFailuresRow, error) {
+	rows, err := q.query(ctx, q.listWorkFailuresStmt, listWorkFailures, filterStage)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkFailuresRow{}
+	for rows.Next() {
+		var i ListWorkFailuresRow
+		if err := rows.Scan(
+			&i.Stage,
+			&i.AccessionNumber,
+			&i.Subject,
+			&i.Payload,
+			&i.AttemptCount,
+			&i.LastFailedAt,
+			&i.LastError,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markWorkFailureRetryQueued = `-- name: MarkWorkFailureRetryQueued :exec
 UPDATE work_failures
 SET attempt_count = 0,
@@ -103,64 +163,4 @@ type ResolveWorkFailureParams struct {
 func (q *Queries) ResolveWorkFailure(ctx context.Context, arg ResolveWorkFailureParams) error {
 	_, err := q.exec(ctx, q.resolveWorkFailureStmt, resolveWorkFailure, arg.Stage, arg.AccessionNumber)
 	return err
-}
-
-const workFailures = `-- name: WorkFailures :many
-SELECT
-    stage,
-    accession_number,
-    subject,
-    payload,
-    attempt_count,
-    last_failed_at,
-    last_error
-FROM work_failures
-WHERE resolved_at IS NULL
-  AND (
-    CAST(?1 AS TEXT) = ''
-    OR stage = CAST(?1 AS TEXT)
-    OR (?1 = 'ownership' AND stage = 'ownership-process')
-  )
-ORDER BY last_failed_at DESC, accession_number
-`
-
-type WorkFailuresRow struct {
-	Stage           string
-	AccessionNumber string
-	Subject         string
-	Payload         []byte
-	AttemptCount    int64
-	LastFailedAt    string
-	LastError       string
-}
-
-func (q *Queries) WorkFailures(ctx context.Context, filterStage string) ([]WorkFailuresRow, error) {
-	rows, err := q.query(ctx, q.workFailuresStmt, workFailures, filterStage)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []WorkFailuresRow{}
-	for rows.Next() {
-		var i WorkFailuresRow
-		if err := rows.Scan(
-			&i.Stage,
-			&i.AccessionNumber,
-			&i.Subject,
-			&i.Payload,
-			&i.AttemptCount,
-			&i.LastFailedAt,
-			&i.LastError,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

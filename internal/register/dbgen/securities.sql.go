@@ -10,14 +10,14 @@ import (
 	"database/sql"
 )
 
-const associationsAsOf = `-- name: AssociationsAsOf :many
+const listAssociationsAsOf = `-- name: ListAssociationsAsOf :many
 SELECT a.id, a.security_id, a.entity_id, a.cik, a.role, a.status, a.valid_from, a.valid_to, a.verified_on, a.source, a.end_source, e.name AS entity_name, e.lei, e.source AS entity_source
 FROM associations a JOIN entities e ON e.id = a.entity_id
 WHERE a.valid_from <= ?1 AND (a.valid_to = '' OR a.valid_to > ?1)
 ORDER BY a.role, a.cik, a.id
 `
 
-type AssociationsAsOfRow struct {
+type ListAssociationsAsOfRow struct {
 	ID           string
 	SecurityID   string
 	EntityID     string
@@ -34,15 +34,15 @@ type AssociationsAsOfRow struct {
 	EntitySource string
 }
 
-func (q *Queries) AssociationsAsOf(ctx context.Context, asOf string) ([]AssociationsAsOfRow, error) {
-	rows, err := q.query(ctx, q.associationsAsOfStmt, associationsAsOf, asOf)
+func (q *Queries) ListAssociationsAsOf(ctx context.Context, asOf string) ([]ListAssociationsAsOfRow, error) {
+	rows, err := q.query(ctx, q.listAssociationsAsOfStmt, listAssociationsAsOf, asOf)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []AssociationsAsOfRow{}
+	items := []ListAssociationsAsOfRow{}
 	for rows.Next() {
-		var i AssociationsAsOfRow
+		var i ListAssociationsAsOfRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.SecurityID,
@@ -72,19 +72,19 @@ func (q *Queries) AssociationsAsOf(ctx context.Context, asOf string) ([]Associat
 	return items, nil
 }
 
-const listingHistoryAsOf = `-- name: ListingHistoryAsOf :many
+const listListingHistoryAsOf = `-- name: ListListingHistoryAsOf :many
 SELECT id, security_id, ticker, mic, figi, valid_from, valid_to, source, end_source FROM listings
 WHERE security_id = ?1 AND valid_from <= ?2
 ORDER BY valid_from DESC, ticker, mic, id
 `
 
-type ListingHistoryAsOfParams struct {
+type ListListingHistoryAsOfParams struct {
 	SecurityID string
 	AsOf       string
 }
 
-func (q *Queries) ListingHistoryAsOf(ctx context.Context, arg ListingHistoryAsOfParams) ([]Listing, error) {
-	rows, err := q.query(ctx, q.listingHistoryAsOfStmt, listingHistoryAsOf, arg.SecurityID, arg.AsOf)
+func (q *Queries) ListListingHistoryAsOf(ctx context.Context, arg ListListingHistoryAsOfParams) ([]Listing, error) {
+	rows, err := q.query(ctx, q.listListingHistoryAsOfStmt, listListingHistoryAsOf, arg.SecurityID, arg.AsOf)
 	if err != nil {
 		return nil, err
 	}
@@ -116,14 +116,14 @@ func (q *Queries) ListingHistoryAsOf(ctx context.Context, arg ListingHistoryAsOf
 	return items, nil
 }
 
-const listingsAsOf = `-- name: ListingsAsOf :many
+const listListingsAsOf = `-- name: ListListingsAsOf :many
 SELECT id, security_id, ticker, mic, figi, valid_from, valid_to, source, end_source FROM listings
 WHERE valid_from <= ?1 AND (valid_to = '' OR valid_to > ?1)
 ORDER BY ticker, mic, id
 `
 
-func (q *Queries) ListingsAsOf(ctx context.Context, asOf string) ([]Listing, error) {
-	rows, err := q.query(ctx, q.listingsAsOfStmt, listingsAsOf, asOf)
+func (q *Queries) ListListingsAsOf(ctx context.Context, asOf string) ([]Listing, error) {
+	rows, err := q.query(ctx, q.listListingsAsOfStmt, listListingsAsOf, asOf)
 	if err != nil {
 		return nil, err
 	}
@@ -155,13 +155,13 @@ func (q *Queries) ListingsAsOf(ctx context.Context, asOf string) ([]Listing, err
 	return items, nil
 }
 
-const securitiesAsOf = `-- name: SecuritiesAsOf :many
+const listSecuritiesAsOf = `-- name: ListSecuritiesAsOf :many
 SELECT s.id, s.isin, s.cusip, s.figi, s.kind, s.share_class, s.first_seen_on, s.source, s.underlying_security_id, s.underlying_units, s.depositary_units, s.underlying_source, CAST(COALESCE(u.isin, '') AS TEXT) AS underlying_isin
 FROM securities s LEFT JOIN securities u ON u.id = s.underlying_security_id
 WHERE s.first_seen_on <= ?1 ORDER BY s.isin
 `
 
-type SecuritiesAsOfRow struct {
+type ListSecuritiesAsOfRow struct {
 	ID                   string
 	ISIN                 string
 	CUSIP                string
@@ -177,15 +177,15 @@ type SecuritiesAsOfRow struct {
 	UnderlyingISIN       string
 }
 
-func (q *Queries) SecuritiesAsOf(ctx context.Context, asOf string) ([]SecuritiesAsOfRow, error) {
-	rows, err := q.query(ctx, q.securitiesAsOfStmt, securitiesAsOf, asOf)
+func (q *Queries) ListSecuritiesAsOf(ctx context.Context, asOf string) ([]ListSecuritiesAsOfRow, error) {
+	rows, err := q.query(ctx, q.listSecuritiesAsOfStmt, listSecuritiesAsOf, asOf)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SecuritiesAsOfRow{}
+	items := []ListSecuritiesAsOfRow{}
 	for rows.Next() {
-		var i SecuritiesAsOfRow
+		var i ListSecuritiesAsOfRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.ISIN,

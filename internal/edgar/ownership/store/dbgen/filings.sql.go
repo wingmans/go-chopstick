@@ -10,6 +10,161 @@ import (
 	"database/sql"
 )
 
+const countOutcomesByFamilyAndStatus = `-- name: CountOutcomesByFamilyAndStatus :many
+SELECT
+        form_family, status, COUNT(*) AS filing_count
+        FROM filings
+        WHERE (filing_date >= ?1 OR ?1 = '')
+          AND (filing_date <= ?2 OR ?2 = '')
+        GROUP BY form_family, status
+        ORDER BY form_family, status
+`
+
+type CountOutcomesByFamilyAndStatusParams struct {
+	FromDate    string
+	ThroughDate string
+}
+
+type CountOutcomesByFamilyAndStatusRow struct {
+	FormFamily  string
+	Status      string
+	FilingCount int64
+}
+
+func (q *Queries) CountOutcomesByFamilyAndStatus(ctx context.Context, arg CountOutcomesByFamilyAndStatusParams) ([]CountOutcomesByFamilyAndStatusRow, error) {
+	rows, err := q.query(ctx, q.countOutcomesByFamilyAndStatusStmt, countOutcomesByFamilyAndStatus, arg.FromDate, arg.ThroughDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountOutcomesByFamilyAndStatusRow{}
+	for rows.Next() {
+		var i CountOutcomesByFamilyAndStatusRow
+		if err := rows.Scan(&i.FormFamily, &i.Status, &i.FilingCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countRowsByTable = `-- name: CountRowsByTable :one
+SELECT CAST(CASE CAST(?1 AS TEXT)
+    WHEN 'filings' THEN (SELECT COUNT(*) FROM filings)
+    WHEN 'institutional_positions' THEN (SELECT COUNT(*) FROM institutional_positions)
+    WHEN 'institutional_notices' THEN (SELECT COUNT(*) FROM institutional_notices)
+    WHEN 'institutional_summaries' THEN (SELECT COUNT(*) FROM institutional_summaries)
+    WHEN 'beneficial_reports' THEN (SELECT COUNT(*) FROM beneficial_reports)
+    WHEN 'beneficial_narratives' THEN (SELECT COUNT(*) FROM beneficial_narratives)
+    WHEN 'insider_holdings' THEN (SELECT COUNT(*) FROM insider_holdings)
+    WHEN 'insider_transactions' THEN (SELECT COUNT(*) FROM insider_transactions)
+    WHEN 'signatures' THEN (SELECT COUNT(*) FROM signatures)
+    WHEN 'effective_institutional_positions' THEN (SELECT COUNT(*) FROM effective_institutional_positions)
+    WHEN 'latest_beneficial_reports' THEN (SELECT COUNT(*) FROM latest_beneficial_reports)
+    WHEN 'latest_insider_holdings' THEN (SELECT COUNT(*) FROM latest_insider_holdings)
+    ELSE -1 END AS INTEGER) AS row_count
+`
+
+func (q *Queries) CountRowsByTable(ctx context.Context, tableName string) (int64, error) {
+	row := q.queryRow(ctx, q.countRowsByTableStmt, countRowsByTable, tableName)
+	var row_count int64
+	err := row.Scan(&row_count)
+	return row_count, err
+}
+
+const createFilingParty = `-- name: CreateFilingParty :exec
+INSERT INTO filing_parties (
+            accession, party_id, role, ordinal, is_director, is_officer,
+            is_ten_percent_owner, is_other, officer_title, member_of_group
+        ) VALUES (
+            ?1,
+            ?2,
+            ?3,
+            ?4,
+            ?5,
+            ?6,
+            ?7,
+            ?8,
+            ?9,
+            ?10
+        )
+`
+
+type CreateFilingPartyParams struct {
+	Accession         string
+	PartyID           string
+	Role              string
+	Ordinal           int64
+	IsDirector        int64
+	IsOfficer         int64
+	IsTenPercentOwner int64
+	IsOther           int64
+	OfficerTitle      string
+	MemberOfGroup     string
+}
+
+func (q *Queries) CreateFilingParty(ctx context.Context, arg CreateFilingPartyParams) error {
+	_, err := q.exec(ctx, q.createFilingPartyStmt, createFilingParty,
+		arg.Accession,
+		arg.PartyID,
+		arg.Role,
+		arg.Ordinal,
+		arg.IsDirector,
+		arg.IsOfficer,
+		arg.IsTenPercentOwner,
+		arg.IsOther,
+		arg.OfficerTitle,
+		arg.MemberOfGroup,
+	)
+	return err
+}
+
+const createFootnote = `-- name: CreateFootnote :exec
+INSERT INTO footnotes (
+        accession, footnote_id, footnote_text
+    ) VALUES (?1, ?2, ?3)
+`
+
+type CreateFootnoteParams struct {
+	Accession    string
+	FootnoteID   string
+	FootnoteText string
+}
+
+func (q *Queries) CreateFootnote(ctx context.Context, arg CreateFootnoteParams) error {
+	_, err := q.exec(ctx, q.createFootnoteStmt, createFootnote, arg.Accession, arg.FootnoteID, arg.FootnoteText)
+	return err
+}
+
+const createSignature = `-- name: CreateSignature :exec
+INSERT INTO signatures (
+        accession, ordinal, signer_name, signature_date
+    ) VALUES (?1, ?2, ?3, ?4)
+`
+
+type CreateSignatureParams struct {
+	Accession     string
+	Ordinal       int64
+	SignerName    string
+	SignatureDate string
+}
+
+func (q *Queries) CreateSignature(ctx context.Context, arg CreateSignatureParams) error {
+	_, err := q.exec(ctx, q.createSignatureStmt, createSignature,
+		arg.Accession,
+		arg.Ordinal,
+		arg.SignerName,
+		arg.SignatureDate,
+	)
+	return err
+}
+
 const deleteOwnershipFilingParties = `-- name: DeleteOwnershipFilingParties :exec
 DELETE FROM filing_parties WHERE accession = ?1
 `
@@ -46,34 +201,34 @@ func (q *Queries) DeleteOwnershipSignatures(ctx context.Context, accession strin
 	return err
 }
 
-const filingSourcePath = `-- name: FilingSourcePath :one
+const getFilingSourcePathByAccession = `-- name: GetFilingSourcePathByAccession :one
 SELECT source_path
         FROM filings WHERE accession = ?1
 `
 
-func (q *Queries) FilingSourcePath(ctx context.Context, accession string) (string, error) {
-	row := q.queryRow(ctx, q.filingSourcePathStmt, filingSourcePath, accession)
+func (q *Queries) GetFilingSourcePathByAccession(ctx context.Context, accession string) (string, error) {
+	row := q.queryRow(ctx, q.getFilingSourcePathByAccessionStmt, getFilingSourcePathByAccession, accession)
 	var source_path string
 	err := row.Scan(&source_path)
 	return source_path, err
 }
 
-const filingState = `-- name: FilingState :one
+const getFilingStateByAccession = `-- name: GetFilingStateByAccession :one
 SELECT
         status, parser_version, source_path, source_sha256
         FROM filings WHERE accession = ?1
 `
 
-type FilingStateRow struct {
+type GetFilingStateByAccessionRow struct {
 	Status        string
 	ParserVersion string
 	SourcePath    string
 	SourceSHA256  string
 }
 
-func (q *Queries) FilingState(ctx context.Context, accession string) (FilingStateRow, error) {
-	row := q.queryRow(ctx, q.filingStateStmt, filingState, accession)
-	var i FilingStateRow
+func (q *Queries) GetFilingStateByAccession(ctx context.Context, accession string) (GetFilingStateByAccessionRow, error) {
+	row := q.queryRow(ctx, q.getFilingStateByAccessionStmt, getFilingStateByAccession, accession)
+	var i GetFilingStateByAccessionRow
 	err := row.Scan(
 		&i.Status,
 		&i.ParserVersion,
@@ -83,14 +238,14 @@ func (q *Queries) FilingState(ctx context.Context, accession string) (FilingStat
 	return i, err
 }
 
-const filingStatus = `-- name: FilingStatus :one
+const getFilingStatusByAccession = `-- name: GetFilingStatusByAccession :one
 SELECT
         accession, form_type, form_family, filing_date,
         parser_version, status, diagnostic
         FROM filings WHERE accession = ?1
 `
 
-type FilingStatusRow struct {
+type GetFilingStatusByAccessionRow struct {
 	Accession     string
 	FormType      string
 	FormFamily    string
@@ -100,9 +255,9 @@ type FilingStatusRow struct {
 	Diagnostic    string
 }
 
-func (q *Queries) FilingStatus(ctx context.Context, accession string) (FilingStatusRow, error) {
-	row := q.queryRow(ctx, q.filingStatusStmt, filingStatus, accession)
-	var i FilingStatusRow
+func (q *Queries) GetFilingStatusByAccession(ctx context.Context, accession string) (GetFilingStatusByAccessionRow, error) {
+	row := q.queryRow(ctx, q.getFilingStatusByAccessionStmt, getFilingStatusByAccession, accession)
+	var i GetFilingStatusByAccessionRow
 	err := row.Scan(
 		&i.Accession,
 		&i.FormType,
@@ -115,7 +270,7 @@ func (q *Queries) FilingStatus(ctx context.Context, accession string) (FilingSta
 	return i, err
 }
 
-const latestCoverage = `-- name: LatestCoverage :many
+const listLatestCoverageByFamily = `-- name: ListLatestCoverageByFamily :many
 WITH ranked AS (
         SELECT
             form_family, from_date, through_date, parser_version,
@@ -137,7 +292,7 @@ WITH ranked AS (
     ORDER BY form_family
 `
 
-type LatestCoverageRow struct {
+type ListLatestCoverageByFamilyRow struct {
 	FormFamily       string
 	FromDate         string
 	ThroughDate      string
@@ -151,15 +306,15 @@ type LatestCoverageRow struct {
 	CompletedAt      sql.NullString
 }
 
-func (q *Queries) LatestCoverage(ctx context.Context, parserVersion string) ([]LatestCoverageRow, error) {
-	rows, err := q.query(ctx, q.latestCoverageStmt, latestCoverage, parserVersion)
+func (q *Queries) ListLatestCoverageByFamily(ctx context.Context, parserVersion string) ([]ListLatestCoverageByFamilyRow, error) {
+	rows, err := q.query(ctx, q.listLatestCoverageByFamilyStmt, listLatestCoverageByFamily, parserVersion)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []LatestCoverageRow{}
+	items := []ListLatestCoverageByFamilyRow{}
 	for rows.Next() {
-		var i LatestCoverageRow
+		var i ListLatestCoverageByFamilyRow
 		if err := rows.Scan(
 			&i.FormFamily,
 			&i.FromDate,
@@ -186,75 +341,36 @@ func (q *Queries) LatestCoverage(ctx context.Context, parserVersion string) ([]L
 	return items, nil
 }
 
-const outcomeCounts = `-- name: OutcomeCounts :many
-SELECT
-        form_family, status, COUNT(*) AS filing_count
-        FROM filings
-        WHERE (filing_date >= ?1 OR ?1 = '')
-          AND (filing_date <= ?2 OR ?2 = '')
-        GROUP BY form_family, status
-        ORDER BY form_family, status
+const replaceSecurityIdentifier = `-- name: ReplaceSecurityIdentifier :exec
+INSERT OR REPLACE INTO security_identifiers (
+            security_id, identifier_type, identifier_value,
+            source_accession, confidence
+        ) VALUES (
+            ?1, ?2, ?3,
+            ?4, ?5
+        )
 `
 
-type OutcomeCountsParams struct {
-	FromDate    string
-	ThroughDate string
+type ReplaceSecurityIdentifierParams struct {
+	SecurityID      string
+	IdentifierType  string
+	IdentifierValue string
+	SourceAccession string
+	Confidence      string
 }
 
-type OutcomeCountsRow struct {
-	FormFamily  string
-	Status      string
-	FilingCount int64
+func (q *Queries) ReplaceSecurityIdentifier(ctx context.Context, arg ReplaceSecurityIdentifierParams) error {
+	_, err := q.exec(ctx, q.replaceSecurityIdentifierStmt, replaceSecurityIdentifier,
+		arg.SecurityID,
+		arg.IdentifierType,
+		arg.IdentifierValue,
+		arg.SourceAccession,
+		arg.Confidence,
+	)
+	return err
 }
 
-func (q *Queries) OutcomeCounts(ctx context.Context, arg OutcomeCountsParams) ([]OutcomeCountsRow, error) {
-	rows, err := q.query(ctx, q.outcomeCountsStmt, outcomeCounts, arg.FromDate, arg.ThroughDate)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []OutcomeCountsRow{}
-	for rows.Next() {
-		var i OutcomeCountsRow
-		if err := rows.Scan(&i.FormFamily, &i.Status, &i.FilingCount); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const rowCount = `-- name: RowCount :one
-SELECT CAST(CASE CAST(?1 AS TEXT)
-    WHEN 'filings' THEN (SELECT COUNT(*) FROM filings)
-    WHEN 'institutional_positions' THEN (SELECT COUNT(*) FROM institutional_positions)
-    WHEN 'institutional_notices' THEN (SELECT COUNT(*) FROM institutional_notices)
-    WHEN 'institutional_summaries' THEN (SELECT COUNT(*) FROM institutional_summaries)
-    WHEN 'beneficial_reports' THEN (SELECT COUNT(*) FROM beneficial_reports)
-    WHEN 'beneficial_narratives' THEN (SELECT COUNT(*) FROM beneficial_narratives)
-    WHEN 'insider_holdings' THEN (SELECT COUNT(*) FROM insider_holdings)
-    WHEN 'insider_transactions' THEN (SELECT COUNT(*) FROM insider_transactions)
-    WHEN 'signatures' THEN (SELECT COUNT(*) FROM signatures)
-    WHEN 'effective_institutional_positions' THEN (SELECT COUNT(*) FROM effective_institutional_positions)
-    WHEN 'latest_beneficial_reports' THEN (SELECT COUNT(*) FROM latest_beneficial_reports)
-    WHEN 'latest_insider_holdings' THEN (SELECT COUNT(*) FROM latest_insider_holdings)
-    ELSE -1 END AS INTEGER) AS row_count
-`
-
-func (q *Queries) RowCount(ctx context.Context, tableName string) (int64, error) {
-	row := q.queryRow(ctx, q.rowCountStmt, rowCount, tableName)
-	var row_count int64
-	err := row.Scan(&row_count)
-	return row_count, err
-}
-
-const saveCoverage = `-- name: SaveCoverage :exec
+const upsertCoverage = `-- name: UpsertCoverage :exec
 INSERT INTO coverage_intervals (
         form_family, from_date, through_date, parser_version,
         expected_count, processed_count, failed_count, unsupported_count,
@@ -283,7 +399,7 @@ INSERT INTO coverage_intervals (
         completed_at = excluded.completed_at
 `
 
-type SaveCoverageParams struct {
+type UpsertCoverageParams struct {
 	FormFamily       string
 	FromDate         string
 	ThroughDate      string
@@ -297,8 +413,8 @@ type SaveCoverageParams struct {
 	CompletedAt      sql.NullString
 }
 
-func (q *Queries) SaveCoverage(ctx context.Context, arg SaveCoverageParams) error {
-	_, err := q.exec(ctx, q.saveCoverageStmt, saveCoverage,
+func (q *Queries) UpsertCoverage(ctx context.Context, arg UpsertCoverageParams) error {
+	_, err := q.exec(ctx, q.upsertCoverageStmt, upsertCoverage,
 		arg.FormFamily,
 		arg.FromDate,
 		arg.ThroughDate,
@@ -314,7 +430,7 @@ func (q *Queries) SaveCoverage(ctx context.Context, arg SaveCoverageParams) erro
 	return err
 }
 
-const saveFiling = `-- name: SaveFiling :exec
+const upsertFiling = `-- name: UpsertFiling :exec
 INSERT INTO filings (
         accession, form_type, form_family, filing_date, report_date,
         source_path, source_sha256, parser_version, is_amendment,
@@ -358,7 +474,7 @@ INSERT INTO filings (
         updated_at = excluded.updated_at
 `
 
-type SaveFilingParams struct {
+type UpsertFilingParams struct {
 	Accession              string
 	FormType               string
 	FormFamily             string
@@ -378,8 +494,8 @@ type SaveFilingParams struct {
 	UpdatedAt              string
 }
 
-func (q *Queries) SaveFiling(ctx context.Context, arg SaveFilingParams) error {
-	_, err := q.exec(ctx, q.saveFilingStmt, saveFiling,
+func (q *Queries) UpsertFiling(ctx context.Context, arg UpsertFilingParams) error {
+	_, err := q.exec(ctx, q.upsertFilingStmt, upsertFiling,
 		arg.Accession,
 		arg.FormType,
 		arg.FormFamily,
@@ -401,71 +517,7 @@ func (q *Queries) SaveFiling(ctx context.Context, arg SaveFilingParams) error {
 	return err
 }
 
-const saveFilingParty = `-- name: SaveFilingParty :exec
-INSERT INTO filing_parties (
-            accession, party_id, role, ordinal, is_director, is_officer,
-            is_ten_percent_owner, is_other, officer_title, member_of_group
-        ) VALUES (
-            ?1,
-            ?2,
-            ?3,
-            ?4,
-            ?5,
-            ?6,
-            ?7,
-            ?8,
-            ?9,
-            ?10
-        )
-`
-
-type SaveFilingPartyParams struct {
-	Accession         string
-	PartyID           string
-	Role              string
-	Ordinal           int64
-	IsDirector        int64
-	IsOfficer         int64
-	IsTenPercentOwner int64
-	IsOther           int64
-	OfficerTitle      string
-	MemberOfGroup     string
-}
-
-func (q *Queries) SaveFilingParty(ctx context.Context, arg SaveFilingPartyParams) error {
-	_, err := q.exec(ctx, q.saveFilingPartyStmt, saveFilingParty,
-		arg.Accession,
-		arg.PartyID,
-		arg.Role,
-		arg.Ordinal,
-		arg.IsDirector,
-		arg.IsOfficer,
-		arg.IsTenPercentOwner,
-		arg.IsOther,
-		arg.OfficerTitle,
-		arg.MemberOfGroup,
-	)
-	return err
-}
-
-const saveFootnote = `-- name: SaveFootnote :exec
-INSERT INTO footnotes (
-        accession, footnote_id, footnote_text
-    ) VALUES (?1, ?2, ?3)
-`
-
-type SaveFootnoteParams struct {
-	Accession    string
-	FootnoteID   string
-	FootnoteText string
-}
-
-func (q *Queries) SaveFootnote(ctx context.Context, arg SaveFootnoteParams) error {
-	_, err := q.exec(ctx, q.saveFootnoteStmt, saveFootnote, arg.Accession, arg.FootnoteID, arg.FootnoteText)
-	return err
-}
-
-const saveParty = `-- name: SaveParty :exec
+const upsertParty = `-- name: UpsertParty :exec
 INSERT INTO parties (
         id, cik, name, party_type, updated_at
     ) VALUES (
@@ -481,7 +533,7 @@ INSERT INTO parties (
         updated_at = excluded.updated_at
 `
 
-type SavePartyParams struct {
+type UpsertPartyParams struct {
 	ID        string
 	CIK       string
 	Name      string
@@ -489,8 +541,8 @@ type SavePartyParams struct {
 	UpdatedAt string
 }
 
-func (q *Queries) SaveParty(ctx context.Context, arg SavePartyParams) error {
-	_, err := q.exec(ctx, q.savePartyStmt, saveParty,
+func (q *Queries) UpsertParty(ctx context.Context, arg UpsertPartyParams) error {
+	_, err := q.exec(ctx, q.upsertPartyStmt, upsertParty,
 		arg.ID,
 		arg.CIK,
 		arg.Name,
@@ -500,7 +552,7 @@ func (q *Queries) SaveParty(ctx context.Context, arg SavePartyParams) error {
 	return err
 }
 
-const saveSecurity = `-- name: SaveSecurity :exec
+const upsertSecurity = `-- name: UpsertSecurity :exec
 INSERT INTO securities (
             id, issuer_party_id, title, security_class,
             security_kind, updated_at
@@ -529,7 +581,7 @@ INSERT INTO securities (
             updated_at = excluded.updated_at
 `
 
-type SaveSecurityParams struct {
+type UpsertSecurityParams struct {
 	ID            string
 	IssuerPartyID sql.NullString
 	Title         string
@@ -538,66 +590,14 @@ type SaveSecurityParams struct {
 	UpdatedAt     string
 }
 
-func (q *Queries) SaveSecurity(ctx context.Context, arg SaveSecurityParams) error {
-	_, err := q.exec(ctx, q.saveSecurityStmt, saveSecurity,
+func (q *Queries) UpsertSecurity(ctx context.Context, arg UpsertSecurityParams) error {
+	_, err := q.exec(ctx, q.upsertSecurityStmt, upsertSecurity,
 		arg.ID,
 		arg.IssuerPartyID,
 		arg.Title,
 		arg.SecurityClass,
 		arg.SecurityKind,
 		arg.UpdatedAt,
-	)
-	return err
-}
-
-const saveSecurityIdentifier = `-- name: SaveSecurityIdentifier :exec
-INSERT OR REPLACE INTO security_identifiers (
-            security_id, identifier_type, identifier_value,
-            source_accession, confidence
-        ) VALUES (
-            ?1, ?2, ?3,
-            ?4, ?5
-        )
-`
-
-type SaveSecurityIdentifierParams struct {
-	SecurityID      string
-	IdentifierType  string
-	IdentifierValue string
-	SourceAccession string
-	Confidence      string
-}
-
-func (q *Queries) SaveSecurityIdentifier(ctx context.Context, arg SaveSecurityIdentifierParams) error {
-	_, err := q.exec(ctx, q.saveSecurityIdentifierStmt, saveSecurityIdentifier,
-		arg.SecurityID,
-		arg.IdentifierType,
-		arg.IdentifierValue,
-		arg.SourceAccession,
-		arg.Confidence,
-	)
-	return err
-}
-
-const saveSignature = `-- name: SaveSignature :exec
-INSERT INTO signatures (
-        accession, ordinal, signer_name, signature_date
-    ) VALUES (?1, ?2, ?3, ?4)
-`
-
-type SaveSignatureParams struct {
-	Accession     string
-	Ordinal       int64
-	SignerName    string
-	SignatureDate string
-}
-
-func (q *Queries) SaveSignature(ctx context.Context, arg SaveSignatureParams) error {
-	_, err := q.exec(ctx, q.saveSignatureStmt, saveSignature,
-		arg.Accession,
-		arg.Ordinal,
-		arg.SignerName,
-		arg.SignatureDate,
 	)
 	return err
 }

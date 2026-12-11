@@ -21,13 +21,13 @@ FROM rates
 GROUP BY currency, denomination
 ORDER BY currency, denomination;
 
--- name: ReadObservations :many
+-- name: ListObservations :many
 SELECT observation_date, rate
 FROM rates
 WHERE currency = sqlc.arg(currency) AND denomination = sqlc.arg(denomination)
 ORDER BY observation_date;
 
--- name: SaveObservation :exec
+-- name: UpsertObservation :exec
 INSERT INTO rates (currency, denomination, observation_date, rate)
 VALUES (sqlc.arg(currency), sqlc.arg(denomination), sqlc.arg(observation_date), sqlc.arg(rate))
 ON CONFLICT (currency, denomination, observation_date) DO UPDATE SET rate = excluded.rate;

@@ -72,7 +72,7 @@ ON CONFLICT(provider, symbol, observation_date) DO UPDATE SET
     volume = excluded.volume,
     updated_at = excluded.updated_at;
 
--- name: InspectPriceDates :many
+-- name: ListPriceDateRanges :many
 SELECT s.symbol,
        CAST(COALESCE((SELECT MIN(p.observation_date) FROM prices AS p
                       WHERE p.provider = s.provider AND p.symbol = s.symbol), '') AS TEXT) AS first_date,

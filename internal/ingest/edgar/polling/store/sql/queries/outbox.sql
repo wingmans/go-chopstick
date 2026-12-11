@@ -1,4 +1,4 @@
--- name: SaveOutboxMessage :execrows
+-- name: EnqueueOutboxMessage :execrows
 INSERT INTO outbox_messages (event_id, subject, payload)
 VALUES (sqlc.arg(event_id), sqlc.arg(subject), sqlc.arg(payload))
 ON CONFLICT(event_id) DO NOTHING;
@@ -6,7 +6,7 @@ ON CONFLICT(event_id) DO NOTHING;
 -- name: ClearOutbox :exec
 DELETE FROM outbox_messages;
 
--- name: PendingOutboxMessages :many
+-- name: ListPendingOutboxMessages :many
 SELECT id, event_id, subject, payload
 FROM outbox_messages
 WHERE published_at IS NULL
@@ -18,14 +18,14 @@ SET attempt_count = attempt_count + 1,
     last_error = sqlc.narg(last_error)
 WHERE id = sqlc.arg(id);
 
--- name: MarkOutboxPublished :exec
+-- name: MarkOutboxPublished :execrows
 UPDATE outbox_messages
 SET published_at = CURRENT_TIMESTAMP,
     attempt_count = attempt_count + 1,
     last_error = NULL
 WHERE id = sqlc.arg(id);
 
--- name: PendingOutboxCount :one
+-- name: CountPendingOutboxMessages :one
 SELECT COUNT(*)
 FROM outbox_messages
 WHERE published_at IS NULL;

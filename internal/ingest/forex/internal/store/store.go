@@ -80,7 +80,7 @@ type Observation struct {
 
 // ReadObservations returns all the pair's rates in publication date order.
 func (s *Store) ReadObservations(ctx context.Context, pair Pair) ([]Observation, error) {
-	rows, err := s.queries.ReadObservations(ctx, dbgen.ReadObservationsParams{
+	rows, err := s.queries.ListObservations(ctx, dbgen.ListObservationsParams{
 		Currency: pair.Currency, Denomination: pair.Denomination,
 	})
 	if err != nil {
@@ -158,7 +158,7 @@ func (s *Store) Save(ctx context.Context, pair Pair, observations []Observation)
 
 	queries := s.queries.WithTx(tx)
 	for _, observation := range observations {
-		if err := queries.SaveObservation(ctx, dbgen.SaveObservationParams{
+		if err := queries.UpsertObservation(ctx, dbgen.UpsertObservationParams{
 			Currency: pair.Currency, Denomination: pair.Denomination,
 			ObservationDate: observation.Date, Rate: observation.Value,
 		}); err != nil {

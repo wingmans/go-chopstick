@@ -56,12 +56,12 @@ ON CONFLICT(cik, observed_on) DO UPDATE SET
     mailing_postal_code = excluded.mailing_postal_code,
     mailing_country = excluded.mailing_country;
 
--- name: InsertFormerName :exec
+-- name: CreateFormerName :exec
 INSERT INTO names (cik, observed_on, name, valid_from, valid_to)
 VALUES (sqlc.arg(cik), sqlc.arg(observed_on), sqlc.arg(name), sqlc.arg(valid_from), sqlc.arg(valid_to))
 ON CONFLICT(cik, observed_on, name, valid_from, valid_to) DO NOTHING;
 
--- name: FormerNamesAsOf :many
+-- name: ListFormerNamesAsOf :many
 SELECT n.* FROM names n
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = n.observed_on
 WHERE i.imported_at IS NOT NULL AND n.observed_on <= sqlc.arg(as_of)
@@ -69,14 +69,14 @@ WHERE i.imported_at IS NOT NULL AND n.observed_on <= sqlc.arg(as_of)
   AND (n.valid_from = '' OR n.valid_from <= sqlc.arg(as_of))
 ORDER BY n.observed_on DESC, n.name;
 
--- name: FilerObservationsAsOf :many
+-- name: ListFilerObservationsAsOf :many
 SELECT f.*, i.source_url FROM filers f
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.cik = sqlc.arg(cik) AND f.observed_on <= sqlc.arg(as_of)
   AND i.imported_at IS NOT NULL
 ORDER BY f.observed_on DESC;
 
--- name: FilerCIKsByName :many
+-- name: ListFilerCIKsByName :many
 SELECT f.cik FROM filers f INDEXED BY idx_filers_search_name_observed_on_cik
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.search_name GLOB sqlc.arg(prefix)
@@ -91,7 +91,7 @@ WHERE f.search_name GLOB sqlc.arg(prefix)
   )
 ORDER BY f.cik;
 
--- name: FilerCIKsBySIC :many
+-- name: ListFilerCIKsBySIC :many
 SELECT f.cik FROM filers f INDEXED BY idx_filers_sic_code_observed_on_cik
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.sic_code >= sqlc.arg(first_code) AND f.sic_code <= sqlc.arg(last_code)
@@ -106,7 +106,7 @@ WHERE f.sic_code >= sqlc.arg(first_code) AND f.sic_code <= sqlc.arg(last_code)
   )
 ORDER BY f.cik;
 
--- name: FilerSICAsOf :one
+-- name: GetFilerSICAsOf :one
 SELECT f.sic_code FROM filers f
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.cik = sqlc.arg(cik) AND f.observed_on <= sqlc.arg(as_of)

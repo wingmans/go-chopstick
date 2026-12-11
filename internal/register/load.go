@@ -80,7 +80,7 @@ func (s Securities) searchTicker(ticker string) []Reference {
 }
 
 func loadFiler(ctx context.Context, queries *dbgen.Queries, asOf, cik string) (Filer, error) {
-	rows, err := queries.FilerObservationsAsOf(ctx, dbgen.FilerObservationsAsOfParams{CIK: cik, AsOf: asOf})
+	rows, err := queries.ListFilerObservationsAsOf(ctx, dbgen.ListFilerObservationsAsOfParams{CIK: cik, AsOf: asOf})
 	if err != nil || len(rows) == 0 {
 		return Filer{}, err
 	}
@@ -94,7 +94,7 @@ func loadFiler(ctx context.Context, queries *dbgen.Queries, asOf, cik string) (F
 	return filer, nil
 }
 
-func filerFromRow(row dbgen.FilerObservationsAsOfRow) Filer {
+func filerFromRow(row dbgen.ListFilerObservationsAsOfRow) Filer {
 	filer := Filer{
 		CIK: row.CIK, Name: row.Name, ObservedOn: row.ObservedOn, Source: row.SourceURL,
 		EntityType: FilerValue{Value: row.EntityType.String},
@@ -289,7 +289,7 @@ func loadReferences(ctx context.Context, queries *dbgen.Queries, asOf string) (S
 }
 
 func loadSecurities(ctx context.Context, queries *dbgen.Queries, asOf string) ([]Reference, error) {
-	rows, err := queries.SecuritiesAsOf(ctx, asOf)
+	rows, err := queries.ListSecuritiesAsOf(ctx, asOf)
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +316,7 @@ func loadSecurities(ctx context.Context, queries *dbgen.Queries, asOf string) ([
 }
 
 func loadListings(ctx context.Context, queries *dbgen.Queries, asOf string, index map[string]*Reference) error {
-	rows, err := queries.ListingsAsOf(ctx, asOf)
+	rows, err := queries.ListListingsAsOf(ctx, asOf)
 	if err != nil {
 		return err
 	}
@@ -340,7 +340,7 @@ func listingFromRow(row dbgen.Listing) Listing {
 func loadListingHistory(ctx context.Context, queries *dbgen.Queries, asOf string, securities []Reference) ([]Reference, error) {
 	history := slices.Clone(securities)
 	for i := range history {
-		rows, err := queries.ListingHistoryAsOf(ctx, dbgen.ListingHistoryAsOfParams{
+		rows, err := queries.ListListingHistoryAsOf(ctx, dbgen.ListListingHistoryAsOfParams{
 			SecurityID: history[i].ID, AsOf: asOf,
 		})
 		if err != nil {
@@ -356,7 +356,7 @@ func loadListingHistory(ctx context.Context, queries *dbgen.Queries, asOf string
 }
 
 func loadAssociations(ctx context.Context, queries *dbgen.Queries, asOf string, index map[string]*Reference) error {
-	rows, err := queries.AssociationsAsOf(ctx, asOf)
+	rows, err := queries.ListAssociationsAsOf(ctx, asOf)
 	if err != nil {
 		return err
 	}

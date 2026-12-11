@@ -55,7 +55,7 @@ func (s *Store) ResolveWorkFailure(ctx context.Context, stage, accession string)
 
 // WorkFailures returns unresolved failures, optionally for one stage.
 func (s *Store) WorkFailures(ctx context.Context, stage string) ([]WorkFailure, error) {
-	rows, err := s.queries.WorkFailures(ctx, stage)
+	rows, err := s.queries.ListWorkFailures(ctx, stage)
 	if err != nil {
 		return nil, fmt.Errorf("read work failures: %w", err)
 	}

@@ -21,7 +21,7 @@ func InspectPriceDates(ctx context.Context, path, provider, from, through string
 	}
 	defer func() { _ = store.Close() }()
 
-	rows, err := store.queries.InspectPriceDates(ctx, dbgen.InspectPriceDatesParams{
+	rows, err := store.queries.ListPriceDateRanges(ctx, dbgen.ListPriceDateRangesParams{
 		Provider: provider, FromDate: from, ThroughDate: through,
 	})
 	if err != nil {

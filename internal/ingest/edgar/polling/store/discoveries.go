@@ -18,7 +18,7 @@ type DeadLetter struct {
 
 // SaveDeadLetter persists a dead letter entry into the database.
 func (s *Store) SaveDeadLetter(ctx context.Context, letter DeadLetter) error {
-	return s.queries.SaveDeadLetter(ctx, dbgen.SaveDeadLetterParams{
+	return s.queries.CreateDeadLetter(ctx, dbgen.CreateDeadLetterParams{
 		FeedURL:  letter.FeedURL,
 		Title:    letter.Title,
 		Link:     letter.Link,
@@ -59,9 +59,9 @@ func (s *Store) saveDiscoveries(ctx context.Context, discoveries []events.Event,
 			return nil, fmt.Errorf("normalize CIK for %s: %w", event.AccessionNumber, err)
 		}
 
-		rowsAffected, err := queries.InsertDiscoveredAccession(
+		rowsAffected, err := queries.CreateDiscoveredAccession(
 			ctx,
-			dbgen.InsertDiscoveredAccessionParams{
+			dbgen.CreateDiscoveredAccessionParams{
 				AccessionNumber: event.AccessionNumber,
 				CIK:             cik,
 				CompanyName:     event.CompanyName,
@@ -99,9 +99,9 @@ func (s *Store) saveDiscoveries(ctx context.Context, discoveries []events.Event,
 			subject := events.SubjectFor(events.DiscoverySubject,
 				event.FormType)
 
-			count, err := queries.SaveOutboxMessage(
+			count, err := queries.EnqueueOutboxMessage(
 				ctx,
-				dbgen.SaveOutboxMessageParams{
+				dbgen.EnqueueOutboxMessageParams{
 					EventID: event.EventID,
 					Subject: subject,
 					Payload: payload,

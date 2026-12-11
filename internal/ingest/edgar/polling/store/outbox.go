@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"os"
 	"wingmans/chopstick/internal/ingest/edgar/polling/store/dbgen"
 )
 
@@ -15,7 +17,7 @@ type OutboxMessage struct {
 }
 
 func (s *Store) PendingOutboxMessages(ctx context.Context) ([]OutboxMessage, error) {
-	rows, err := s.queries.PendingOutboxMessages(ctx)
+	rows, err := s.queries.ListPendingOutboxMessages(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -36,12 +38,21 @@ func (s *Store) RecordOutboxPublishFailure(ctx context.Context, id int64, lastEr
 }
 
 func (s *Store) MarkOutboxPublished(ctx context.Context, id int64) error {
-	return s.queries.MarkOutboxPublished(ctx, id)
+	rows, err := s.queries.MarkOutboxPublished(ctx, id)
+	if err == nil && rows == 0 {
+		err = os.ErrNotExist
+	}
+
+	if err != nil {
+		return fmt.Errorf("mark outbox message %d published: %w", id, err)
+	}
+
+	return nil
 }
 
 // PendingOutbox returns the number of discovery events awaiting publication.
 func (s *Store) PendingOutbox(ctx context.Context) (int, error) {
-	count, err := s.queries.PendingOutboxCount(ctx)
+	count, err := s.queries.CountPendingOutboxMessages(ctx)
 	if err != nil {
 		return 0, err
 	}

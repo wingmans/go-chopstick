@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/ingest/prices/internal/store/dbgen"
@@ -249,15 +250,22 @@ func (store *Store) SaveSyncResult(ctx context.Context, item WorkItem, prices []
 
 	switch item.Kind {
 	case WorkRepair:
-		if err := queries.CompleteRepair(ctx, dbgen.CompleteRepairParams{
+		from, through := formatDate(item.From), formatDate(item.Through)
+
+		rows, err := queries.CompleteRepair(ctx, dbgen.CompleteRepairParams{
 			CompletedAt: validString(formatTime(now)),
 			Provider:    item.Provider,
 			Symbol:      item.Security.Symbol,
-			FromDate:    formatDate(item.From),
-			ThroughDate: formatDate(item.Through),
-		}); err != nil {
-			return false, fmt.Errorf("complete repair for %s: %w",
-				item.Security.Symbol, err)
+			FromDate:    from,
+			ThroughDate: through,
+		})
+		if err == nil && rows == 0 {
+			err = os.ErrNotExist
+		}
+
+		if err != nil {
+			return false, fmt.Errorf("complete %s/%s repair from %s through %s: %w",
+				item.Provider, item.Security.Symbol, from, through, err)
 		}
 	case WorkBootstrap, WorkReconcile:
 		if err := queries.CompleteCoveredRepairs(
@@ -400,7 +408,7 @@ func actionDiffers(
 	item WorkItem,
 	action CorporateAction,
 ) (bool, error) {
-	stored, err := queries.MarketAction(ctx, dbgen.MarketActionParams{
+	stored, err := queries.GetActionBySourceID(ctx, dbgen.GetActionBySourceIDParams{
 		Provider: item.Provider,
 		Symbol:   item.Security.Symbol,
 		SourceID: action.SourceID,

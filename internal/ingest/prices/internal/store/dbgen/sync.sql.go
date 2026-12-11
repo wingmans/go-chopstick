@@ -189,7 +189,7 @@ func (q *Queries) CompleteCoveredRepairs(ctx context.Context, arg CompleteCovere
 	return err
 }
 
-const completeRepair = `-- name: CompleteRepair :exec
+const completeRepair = `-- name: CompleteRepair :execrows
 UPDATE repairs
 SET completed_at = ?1
 WHERE provider = ?2
@@ -206,15 +206,18 @@ type CompleteRepairParams struct {
 	ThroughDate string
 }
 
-func (q *Queries) CompleteRepair(ctx context.Context, arg CompleteRepairParams) error {
-	_, err := q.exec(ctx, q.completeRepairStmt, completeRepair,
+func (q *Queries) CompleteRepair(ctx context.Context, arg CompleteRepairParams) (int64, error) {
+	result, err := q.exec(ctx, q.completeRepairStmt, completeRepair,
 		arg.CompletedAt,
 		arg.Provider,
 		arg.Symbol,
 		arg.FromDate,
 		arg.ThroughDate,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const getLeaseExpiresAt = `-- name: GetLeaseExpiresAt :one

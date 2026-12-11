@@ -2,12 +2,10 @@ package register
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"time"
 	"wingmans/chopstick/internal/platform/sqlite"
-	"wingmans/chopstick/internal/register/dbgen"
 )
 
 // Register contains the paths shared by the operator and viewer.
@@ -26,14 +24,7 @@ func (r Register) Setup(ctx context.Context) error {
 		return err
 	}
 
-	queries, err := dbgen.Prepare(ctx, db)
-	if err != nil {
-		_ = db.Close()
-
-		return fmt.Errorf("prepare register queries: %w", err)
-	}
-
-	return errors.Join(queries.Close(), db.Close())
+	return db.Close()
 }
 
 func timestamp() string {

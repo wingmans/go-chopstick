@@ -90,7 +90,7 @@ SET is_reconciliation_required = 0
 WHERE provider = sqlc.arg(provider)
   AND symbol = sqlc.arg(symbol);
 
--- name: CompleteRepair :exec
+-- name: CompleteRepair :execrows
 UPDATE repairs
 SET completed_at = sqlc.arg(completed_at)
 WHERE provider = sqlc.arg(provider)

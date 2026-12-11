@@ -1,6 +1,8 @@
 package store
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"wingmans/chopstick/internal/edgar/events"
@@ -27,6 +29,10 @@ func TestCatalogNormalizesCIK(t *testing.T) {
 	filing, err := store.GetFiling(ctx, "unknown")
 	if err != nil || filing.CIK != "" {
 		t.Fatalf("get filing with unknown CIK = %+v, %v", filing, err)
+	}
+
+	if _, err := store.GetFiling(ctx, "missing"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("get missing filing = %v, want os.ErrNotExist", err)
 	}
 
 	for _, filter := range []string{"123", "0000000123"} {

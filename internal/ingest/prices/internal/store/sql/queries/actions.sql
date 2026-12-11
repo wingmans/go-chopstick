@@ -12,7 +12,7 @@ DELETE FROM corporate_actions
 WHERE provider = sqlc.arg(provider)
   AND symbol = sqlc.arg(symbol);
 
--- name: MarketAction :one
+-- name: GetActionBySourceID :one
 SELECT action_date, action_type, amount, numerator, denominator
 FROM corporate_actions
 WHERE provider = sqlc.arg(provider)

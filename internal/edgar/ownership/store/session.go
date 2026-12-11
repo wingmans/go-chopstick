@@ -28,17 +28,22 @@ func (store *Store) BeginImportSession(ctx context.Context) (*ImportSession, err
 	return &ImportSession{conn: conn}, nil
 }
 
-// MarkSeen records the accession and reports whether this import first saw it.
+// MarkSeen uses the reserved connection that owns the temporary seen_accessions table.
+// It reports whether this import first saw the accession.
 func (session *ImportSession) MarkSeen(ctx context.Context, accession string) (bool, error) {
-	result, err := session.conn.ExecContext(ctx,
-		"INSERT OR IGNORE INTO temp.seen_accessions (accession) VALUES (?)", accession)
+	result, err := session.conn.ExecContext(ctx, `
+		INSERT INTO temp.seen_accessions (accession) VALUES (:accession)
+		ON CONFLICT(accession) DO NOTHING`, sql.Named("accession", accession))
 	if err != nil {
-		return false, fmt.Errorf("record ownership run accession: %w", err)
+		return false, fmt.Errorf("record ownership run accession %s: %w", accession, err)
 	}
 
 	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("count recorded ownership run accession %s: %w", accession, err)
+	}
 
-	return rows == 1, err
+	return rows == 1, nil
 }
 
 // Close drops the session table before returning the connection to the pool.

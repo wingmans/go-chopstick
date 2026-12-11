@@ -97,19 +97,17 @@ rebuild, stop web during file replacement and restart it at the
   Market groups its queries into prices, actions, and sync. Analysis groups
   its queries into filings and dividends. Register groups its queries into
   securities, filers, and sources.
-- All `sqlc` queries with parameters use named arguments. Standardize query
-  verbs where the existing names obscure intent.
+- All `sqlc` queries with parameters use named arguments. Query names use
+  standard read and mutation verbs and retain explicit state transitions.
 - Market lease claims and polling discovery and outbox inserts use
-  `:execrows` for affected-row counts. Decide how repair completion and
-  outbox publication should handle a missing target.
-- Review ownership's raw batch insert and pinned-session SQL. Preserve the
-  existing transaction and connection boundaries. Keep a documented
-  exception where generated queries would add avoidable import cost.
-- Apply a consistent prepared-query policy across Register and long-lived
-  stores.
-- Align entity lookup errors and use repository-owned result types. Polling
-  now owns its filing type. Register's source status still exposes a
-  generated type.
+  `:execrows` for affected-row counts. Single-repair completion and outbox
+  publication also use `:execrows` and report missing targets.
+- Ownership keeps bounded position batches and its connection-local
+  deduplication SQL. The latter targets conflicts on `accession`.
+- Reusable handles and Register imports prepare queries. Short-lived
+  Register reads use `dbgen.New`, bound to the transaction for snapshots.
+- Entity lookup errors match `os.ErrNotExist`. Polling's filing record and
+  Register's import status use repository-owned types.
 - Documented natural and composite keys, role-qualified references, missing
   values, and numeric precision and units in the
   [database conventions](docs/database-conventions.md).

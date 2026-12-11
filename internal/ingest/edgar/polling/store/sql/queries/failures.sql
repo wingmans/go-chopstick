@@ -37,7 +37,7 @@ WHERE stage = sqlc.arg(stage)
   AND accession_number = sqlc.arg(accession_number)
   AND resolved_at IS NULL;
 
--- name: WorkFailures :many
+-- name: ListWorkFailures :many
 SELECT
     stage,
     accession_number,

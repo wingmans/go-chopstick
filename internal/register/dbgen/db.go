@@ -24,53 +24,53 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
-	if q.associationsAsOfStmt, err = db.PrepareContext(ctx, associationsAsOf); err != nil {
-		return nil, fmt.Errorf("error preparing query AssociationsAsOf: %w", err)
-	}
 	if q.clearCodesStmt, err = db.PrepareContext(ctx, clearCodes); err != nil {
 		return nil, fmt.Errorf("error preparing query ClearCodes: %w", err)
 	}
-	if q.filerCIKsByNameStmt, err = db.PrepareContext(ctx, filerCIKsByName); err != nil {
-		return nil, fmt.Errorf("error preparing query FilerCIKsByName: %w", err)
+	if q.createCodeStmt, err = db.PrepareContext(ctx, createCode); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateCode: %w", err)
 	}
-	if q.filerCIKsBySICStmt, err = db.PrepareContext(ctx, filerCIKsBySIC); err != nil {
-		return nil, fmt.Errorf("error preparing query FilerCIKsBySIC: %w", err)
+	if q.createFormerNameStmt, err = db.PrepareContext(ctx, createFormerName); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateFormerName: %w", err)
 	}
-	if q.filerObservationsAsOfStmt, err = db.PrepareContext(ctx, filerObservationsAsOf); err != nil {
-		return nil, fmt.Errorf("error preparing query FilerObservationsAsOf: %w", err)
+	if q.getFilerSICAsOfStmt, err = db.PrepareContext(ctx, getFilerSICAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query GetFilerSICAsOf: %w", err)
 	}
-	if q.filerSICAsOfStmt, err = db.PrepareContext(ctx, filerSICAsOf); err != nil {
-		return nil, fmt.Errorf("error preparing query FilerSICAsOf: %w", err)
+	if q.getSICLabelStmt, err = db.PrepareContext(ctx, getSICLabel); err != nil {
+		return nil, fmt.Errorf("error preparing query GetSICLabel: %w", err)
 	}
-	if q.formerNamesAsOfStmt, err = db.PrepareContext(ctx, formerNamesAsOf); err != nil {
-		return nil, fmt.Errorf("error preparing query FormerNamesAsOf: %w", err)
+	if q.listAssociationsAsOfStmt, err = db.PrepareContext(ctx, listAssociationsAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ListAssociationsAsOf: %w", err)
 	}
-	if q.importsBySourceStmt, err = db.PrepareContext(ctx, importsBySource); err != nil {
-		return nil, fmt.Errorf("error preparing query ImportsBySource: %w", err)
+	if q.listFilerCIKsByNameStmt, err = db.PrepareContext(ctx, listFilerCIKsByName); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFilerCIKsByName: %w", err)
 	}
-	if q.insertCodeStmt, err = db.PrepareContext(ctx, insertCode); err != nil {
-		return nil, fmt.Errorf("error preparing query InsertCode: %w", err)
+	if q.listFilerCIKsBySICStmt, err = db.PrepareContext(ctx, listFilerCIKsBySIC); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFilerCIKsBySIC: %w", err)
 	}
-	if q.insertFormerNameStmt, err = db.PrepareContext(ctx, insertFormerName); err != nil {
-		return nil, fmt.Errorf("error preparing query InsertFormerName: %w", err)
+	if q.listFilerObservationsAsOfStmt, err = db.PrepareContext(ctx, listFilerObservationsAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFilerObservationsAsOf: %w", err)
 	}
-	if q.listingHistoryAsOfStmt, err = db.PrepareContext(ctx, listingHistoryAsOf); err != nil {
-		return nil, fmt.Errorf("error preparing query ListingHistoryAsOf: %w", err)
+	if q.listFormerNamesAsOfStmt, err = db.PrepareContext(ctx, listFormerNamesAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFormerNamesAsOf: %w", err)
 	}
-	if q.listingsAsOfStmt, err = db.PrepareContext(ctx, listingsAsOf); err != nil {
-		return nil, fmt.Errorf("error preparing query ListingsAsOf: %w", err)
+	if q.listImportsBySourceStmt, err = db.PrepareContext(ctx, listImportsBySource); err != nil {
+		return nil, fmt.Errorf("error preparing query ListImportsBySource: %w", err)
+	}
+	if q.listListingHistoryAsOfStmt, err = db.PrepareContext(ctx, listListingHistoryAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ListListingHistoryAsOf: %w", err)
+	}
+	if q.listListingsAsOfStmt, err = db.PrepareContext(ctx, listListingsAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ListListingsAsOf: %w", err)
+	}
+	if q.listSICCodesStmt, err = db.PrepareContext(ctx, listSICCodes); err != nil {
+		return nil, fmt.Errorf("error preparing query ListSICCodes: %w", err)
+	}
+	if q.listSecuritiesAsOfStmt, err = db.PrepareContext(ctx, listSecuritiesAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ListSecuritiesAsOf: %w", err)
 	}
 	if q.recordImportStmt, err = db.PrepareContext(ctx, recordImport); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordImport: %w", err)
-	}
-	if q.sICCodesStmt, err = db.PrepareContext(ctx, sICCodes); err != nil {
-		return nil, fmt.Errorf("error preparing query SICCodes: %w", err)
-	}
-	if q.sICLabelStmt, err = db.PrepareContext(ctx, sICLabel); err != nil {
-		return nil, fmt.Errorf("error preparing query SICLabel: %w", err)
-	}
-	if q.securitiesAsOfStmt, err = db.PrepareContext(ctx, securitiesAsOf); err != nil {
-		return nil, fmt.Errorf("error preparing query SecuritiesAsOf: %w", err)
 	}
 	if q.upsertFilerStmt, err = db.PrepareContext(ctx, upsertFiler); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertFiler: %w", err)
@@ -80,84 +80,84 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
-	if q.associationsAsOfStmt != nil {
-		if cerr := q.associationsAsOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing associationsAsOfStmt: %w", cerr)
-		}
-	}
 	if q.clearCodesStmt != nil {
 		if cerr := q.clearCodesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing clearCodesStmt: %w", cerr)
 		}
 	}
-	if q.filerCIKsByNameStmt != nil {
-		if cerr := q.filerCIKsByNameStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing filerCIKsByNameStmt: %w", cerr)
+	if q.createCodeStmt != nil {
+		if cerr := q.createCodeStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createCodeStmt: %w", cerr)
 		}
 	}
-	if q.filerCIKsBySICStmt != nil {
-		if cerr := q.filerCIKsBySICStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing filerCIKsBySICStmt: %w", cerr)
+	if q.createFormerNameStmt != nil {
+		if cerr := q.createFormerNameStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createFormerNameStmt: %w", cerr)
 		}
 	}
-	if q.filerObservationsAsOfStmt != nil {
-		if cerr := q.filerObservationsAsOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing filerObservationsAsOfStmt: %w", cerr)
+	if q.getFilerSICAsOfStmt != nil {
+		if cerr := q.getFilerSICAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getFilerSICAsOfStmt: %w", cerr)
 		}
 	}
-	if q.filerSICAsOfStmt != nil {
-		if cerr := q.filerSICAsOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing filerSICAsOfStmt: %w", cerr)
+	if q.getSICLabelStmt != nil {
+		if cerr := q.getSICLabelStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getSICLabelStmt: %w", cerr)
 		}
 	}
-	if q.formerNamesAsOfStmt != nil {
-		if cerr := q.formerNamesAsOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing formerNamesAsOfStmt: %w", cerr)
+	if q.listAssociationsAsOfStmt != nil {
+		if cerr := q.listAssociationsAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listAssociationsAsOfStmt: %w", cerr)
 		}
 	}
-	if q.importsBySourceStmt != nil {
-		if cerr := q.importsBySourceStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing importsBySourceStmt: %w", cerr)
+	if q.listFilerCIKsByNameStmt != nil {
+		if cerr := q.listFilerCIKsByNameStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFilerCIKsByNameStmt: %w", cerr)
 		}
 	}
-	if q.insertCodeStmt != nil {
-		if cerr := q.insertCodeStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing insertCodeStmt: %w", cerr)
+	if q.listFilerCIKsBySICStmt != nil {
+		if cerr := q.listFilerCIKsBySICStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFilerCIKsBySICStmt: %w", cerr)
 		}
 	}
-	if q.insertFormerNameStmt != nil {
-		if cerr := q.insertFormerNameStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing insertFormerNameStmt: %w", cerr)
+	if q.listFilerObservationsAsOfStmt != nil {
+		if cerr := q.listFilerObservationsAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFilerObservationsAsOfStmt: %w", cerr)
 		}
 	}
-	if q.listingHistoryAsOfStmt != nil {
-		if cerr := q.listingHistoryAsOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listingHistoryAsOfStmt: %w", cerr)
+	if q.listFormerNamesAsOfStmt != nil {
+		if cerr := q.listFormerNamesAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFormerNamesAsOfStmt: %w", cerr)
 		}
 	}
-	if q.listingsAsOfStmt != nil {
-		if cerr := q.listingsAsOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listingsAsOfStmt: %w", cerr)
+	if q.listImportsBySourceStmt != nil {
+		if cerr := q.listImportsBySourceStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listImportsBySourceStmt: %w", cerr)
+		}
+	}
+	if q.listListingHistoryAsOfStmt != nil {
+		if cerr := q.listListingHistoryAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listListingHistoryAsOfStmt: %w", cerr)
+		}
+	}
+	if q.listListingsAsOfStmt != nil {
+		if cerr := q.listListingsAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listListingsAsOfStmt: %w", cerr)
+		}
+	}
+	if q.listSICCodesStmt != nil {
+		if cerr := q.listSICCodesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listSICCodesStmt: %w", cerr)
+		}
+	}
+	if q.listSecuritiesAsOfStmt != nil {
+		if cerr := q.listSecuritiesAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listSecuritiesAsOfStmt: %w", cerr)
 		}
 	}
 	if q.recordImportStmt != nil {
 		if cerr := q.recordImportStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing recordImportStmt: %w", cerr)
-		}
-	}
-	if q.sICCodesStmt != nil {
-		if cerr := q.sICCodesStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing sICCodesStmt: %w", cerr)
-		}
-	}
-	if q.sICLabelStmt != nil {
-		if cerr := q.sICLabelStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing sICLabelStmt: %w", cerr)
-		}
-	}
-	if q.securitiesAsOfStmt != nil {
-		if cerr := q.securitiesAsOfStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing securitiesAsOfStmt: %w", cerr)
 		}
 	}
 	if q.upsertFilerStmt != nil {
@@ -202,47 +202,47 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db                        DBTX
-	tx                        *sql.Tx
-	associationsAsOfStmt      *sql.Stmt
-	clearCodesStmt            *sql.Stmt
-	filerCIKsByNameStmt       *sql.Stmt
-	filerCIKsBySICStmt        *sql.Stmt
-	filerObservationsAsOfStmt *sql.Stmt
-	filerSICAsOfStmt          *sql.Stmt
-	formerNamesAsOfStmt       *sql.Stmt
-	importsBySourceStmt       *sql.Stmt
-	insertCodeStmt            *sql.Stmt
-	insertFormerNameStmt      *sql.Stmt
-	listingHistoryAsOfStmt    *sql.Stmt
-	listingsAsOfStmt          *sql.Stmt
-	recordImportStmt          *sql.Stmt
-	sICCodesStmt              *sql.Stmt
-	sICLabelStmt              *sql.Stmt
-	securitiesAsOfStmt        *sql.Stmt
-	upsertFilerStmt           *sql.Stmt
+	db                            DBTX
+	tx                            *sql.Tx
+	clearCodesStmt                *sql.Stmt
+	createCodeStmt                *sql.Stmt
+	createFormerNameStmt          *sql.Stmt
+	getFilerSICAsOfStmt           *sql.Stmt
+	getSICLabelStmt               *sql.Stmt
+	listAssociationsAsOfStmt      *sql.Stmt
+	listFilerCIKsByNameStmt       *sql.Stmt
+	listFilerCIKsBySICStmt        *sql.Stmt
+	listFilerObservationsAsOfStmt *sql.Stmt
+	listFormerNamesAsOfStmt       *sql.Stmt
+	listImportsBySourceStmt       *sql.Stmt
+	listListingHistoryAsOfStmt    *sql.Stmt
+	listListingsAsOfStmt          *sql.Stmt
+	listSICCodesStmt              *sql.Stmt
+	listSecuritiesAsOfStmt        *sql.Stmt
+	recordImportStmt              *sql.Stmt
+	upsertFilerStmt               *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:                        tx,
-		tx:                        tx,
-		associationsAsOfStmt:      q.associationsAsOfStmt,
-		clearCodesStmt:            q.clearCodesStmt,
-		filerCIKsByNameStmt:       q.filerCIKsByNameStmt,
-		filerCIKsBySICStmt:        q.filerCIKsBySICStmt,
-		filerObservationsAsOfStmt: q.filerObservationsAsOfStmt,
-		filerSICAsOfStmt:          q.filerSICAsOfStmt,
-		formerNamesAsOfStmt:       q.formerNamesAsOfStmt,
-		importsBySourceStmt:       q.importsBySourceStmt,
-		insertCodeStmt:            q.insertCodeStmt,
-		insertFormerNameStmt:      q.insertFormerNameStmt,
-		listingHistoryAsOfStmt:    q.listingHistoryAsOfStmt,
-		listingsAsOfStmt:          q.listingsAsOfStmt,
-		recordImportStmt:          q.recordImportStmt,
-		sICCodesStmt:              q.sICCodesStmt,
-		sICLabelStmt:              q.sICLabelStmt,
-		securitiesAsOfStmt:        q.securitiesAsOfStmt,
-		upsertFilerStmt:           q.upsertFilerStmt,
+		db:                            tx,
+		tx:                            tx,
+		clearCodesStmt:                q.clearCodesStmt,
+		createCodeStmt:                q.createCodeStmt,
+		createFormerNameStmt:          q.createFormerNameStmt,
+		getFilerSICAsOfStmt:           q.getFilerSICAsOfStmt,
+		getSICLabelStmt:               q.getSICLabelStmt,
+		listAssociationsAsOfStmt:      q.listAssociationsAsOfStmt,
+		listFilerCIKsByNameStmt:       q.listFilerCIKsByNameStmt,
+		listFilerCIKsBySICStmt:        q.listFilerCIKsBySICStmt,
+		listFilerObservationsAsOfStmt: q.listFilerObservationsAsOfStmt,
+		listFormerNamesAsOfStmt:       q.listFormerNamesAsOfStmt,
+		listImportsBySourceStmt:       q.listImportsBySourceStmt,
+		listListingHistoryAsOfStmt:    q.listListingHistoryAsOfStmt,
+		listListingsAsOfStmt:          q.listListingsAsOfStmt,
+		listSICCodesStmt:              q.listSICCodesStmt,
+		listSecuritiesAsOfStmt:        q.listSecuritiesAsOfStmt,
+		recordImportStmt:              q.recordImportStmt,
+		upsertFilerStmt:               q.upsertFilerStmt,
 	}
 }

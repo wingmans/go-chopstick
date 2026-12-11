@@ -37,8 +37,19 @@ func secSources(source string) ([]string, error) {
 	}
 }
 
+// ImportStatus describes one stored SEC snapshot and its import state.
+type ImportStatus struct {
+	Source     string
+	ObservedOn string
+	SourceURL  string
+	SyncedAt   sql.NullString
+	ImportedAt sql.NullString
+	LastError  sql.NullString
+	RowCount   int64
+}
+
 // SourceStatus reports the stored SEC snapshots and their import state.
-func (r Register) SourceStatus(ctx context.Context, source string) ([]dbgen.Import, error) {
+func (r Register) SourceStatus(ctx context.Context, source string) ([]ImportStatus, error) {
 	sources, err := secSources(source)
 	if err != nil {
 		return nil, err
@@ -53,15 +64,17 @@ func (r Register) SourceStatus(ctx context.Context, source string) ([]dbgen.Impo
 
 	queries := dbgen.New(db)
 
-	var imports []dbgen.Import
+	var imports []ImportStatus
 
 	for _, source := range sources {
-		snapshots, err := queries.ImportsBySource(ctx, source)
+		snapshots, err := queries.ListImportsBySource(ctx, source)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("list imports for %s: %w", source, err)
 		}
 
-		imports = append(imports, snapshots...)
+		for _, snapshot := range snapshots {
+			imports = append(imports, ImportStatus(snapshot))
+		}
 	}
 
 	return imports, nil
@@ -116,7 +129,7 @@ func processSEC(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 	completed := make(map[string]bool)
 
 	if client != nil {
-		imports, err := queries.ImportsBySource(ctx, source)
+		imports, err := queries.ListImportsBySource(ctx, source)
 		if err != nil {
 			return err
 		}
@@ -320,7 +333,7 @@ func storeSIC(ctx context.Context, queries *dbgen.Queries, path string) (int, er
 	}
 
 	for _, code := range codes {
-		if err := queries.InsertCode(ctx, code); err != nil {
+		if err := queries.CreateCode(ctx, code); err != nil {
 			return 0, err
 		}
 	}
@@ -328,7 +341,7 @@ func storeSIC(ctx context.Context, queries *dbgen.Queries, path string) (int, er
 	return len(codes), nil
 }
 
-func parseSIC(input io.Reader) ([]dbgen.InsertCodeParams, error) {
+func parseSIC(input io.Reader) ([]dbgen.CreateCodeParams, error) {
 	document, err := html.Parse(input)
 	if err != nil {
 		return nil, err
@@ -349,8 +362,8 @@ func parseSIC(input io.Reader) ([]dbgen.InsertCodeParams, error) {
 }
 
 // parseSICTable parses an HTML table node containing SIC codes and returns a slice of InsertCodeParams.
-func parseSICTable(table *html.Node) ([]dbgen.InsertCodeParams, error) {
-	var codes []dbgen.InsertCodeParams
+func parseSICTable(table *html.Node) ([]dbgen.CreateCodeParams, error) {
+	var codes []dbgen.CreateCodeParams
 
 	seen := make(map[string]string)
 	header := false
@@ -389,7 +402,7 @@ func parseSICTable(table *html.Node) ([]dbgen.InsertCodeParams, error) {
 		}
 
 		seen[code] = label
-		codes = append(codes, dbgen.InsertCodeParams{Code: code, Label: label})
+		codes = append(codes, dbgen.CreateCodeParams{Code: code, Label: label})
 	}
 
 	return codes, nil
@@ -425,7 +438,7 @@ func (r Register) SICOptions(ctx context.Context, term string) ([]SICOption, err
 	}
 	defer func() { _ = db.Close() }()
 
-	codes, err := dbgen.New(db).SICCodes(ctx)
+	codes, err := dbgen.New(db).ListSICCodes(ctx)
 	if err != nil {
 		return nil, err
 	}

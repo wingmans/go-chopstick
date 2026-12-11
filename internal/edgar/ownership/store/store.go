@@ -125,13 +125,13 @@ func (store *Store) Close() error {
 func (store *Store) NeedsImport(ctx context.Context, accession,
 	parserVersion string,
 ) (bool, error) {
-	state, err := store.queries.FilingState(ctx, accession)
+	state, err := store.queries.GetFilingStateByAccession(ctx, accession)
 	if errors.Is(err, sql.ErrNoRows) {
 		return true, nil
 	}
 
 	if err != nil {
-		return false, fmt.Errorf("read ownership filing state: %w", err)
+		return false, fmt.Errorf("read ownership filing state for %s: %w", accession, err)
 	}
 
 	return state.ParserVersion != parserVersion || state.Status == "failed" ||
@@ -142,17 +142,13 @@ func (store *Store) NeedsImport(ctx context.Context, accession,
 func (store *Store) FilingSourcePath(ctx context.Context,
 	accession string,
 ) (string, error) {
-	sourcePath, err := store.queries.FilingSourcePath(ctx, accession)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", os.ErrNotExist
+	sourcePath, err := store.queries.GetFilingSourcePathByAccession(ctx, accession)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && strings.TrimSpace(sourcePath) == "") {
+		err = os.ErrNotExist
 	}
 
 	if err != nil {
-		return "", fmt.Errorf("read ownership filing source: %w", err)
-	}
-
-	if strings.TrimSpace(sourcePath) == "" {
-		return "", os.ErrNotExist
+		return "", fmt.Errorf("read ownership filing source for %s: %w", accession, err)
 	}
 
 	return sourcePath, nil
@@ -162,9 +158,13 @@ func (store *Store) FilingSourcePath(ctx context.Context,
 func (store *Store) Status(ctx context.Context,
 	accession string,
 ) (FilingStatus, error) {
-	row, err := store.queries.FilingStatus(ctx, accession)
+	row, err := store.queries.GetFilingStatusByAccession(ctx, accession)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = os.ErrNotExist
+	}
+
 	if err != nil {
-		return FilingStatus{}, fmt.Errorf("read ownership filing status: %w", err)
+		return FilingStatus{}, fmt.Errorf("read ownership filing status for %s: %w", accession, err)
 	}
 
 	return FilingStatus{
@@ -256,7 +256,7 @@ func saveParties(ctx context.Context, queries *dbgen.Queries, filing ownership.F
 		partyIDs[party.Key] = id
 		partyOrdinals[party.Key] = index + 1
 
-		if err := queries.SaveParty(ctx, dbgen.SavePartyParams{
+		if err := queries.UpsertParty(ctx, dbgen.UpsertPartyParams{
 			ID:        id,
 			CIK:       cik,
 			Name:      party.Name,
@@ -267,7 +267,7 @@ func saveParties(ctx context.Context, queries *dbgen.Queries, filing ownership.F
 				party.Key, err)
 		}
 
-		if err := queries.SaveFilingParty(ctx, dbgen.SaveFilingPartyParams{
+		if err := queries.CreateFilingParty(ctx, dbgen.CreateFilingPartyParams{
 			Accession:         filing.Accession,
 			PartyID:           id,
 			Role:              party.Role,
@@ -296,7 +296,7 @@ func saveSecurities(ctx context.Context, queries *dbgen.Queries, filing ownershi
 		id := securityIdentity(issuerID, security)
 		securityIDs[security.Key] = id
 
-		if err := queries.SaveSecurity(ctx, dbgen.SaveSecurityParams{
+		if err := queries.UpsertSecurity(ctx, dbgen.UpsertSecurityParams{
 			ID:            id,
 			IssuerPartyID: sql.NullString{String: issuerID, Valid: issuerID != ""},
 			Title:         security.Title,
@@ -325,7 +325,7 @@ func saveSecurities(ctx context.Context, queries *dbgen.Queries, filing ownershi
 		}
 
 		for _, identifier := range identifiers {
-			if err := queries.SaveSecurityIdentifier(ctx, dbgen.SaveSecurityIdentifierParams{
+			if err := queries.ReplaceSecurityIdentifier(ctx, dbgen.ReplaceSecurityIdentifierParams{
 				SecurityID:      id,
 				IdentifierType:  identifier[0],
 				IdentifierValue: identifier[1],
@@ -344,7 +344,7 @@ func saveSignatures(ctx context.Context, queries *dbgen.Queries,
 	filing ownership.Filing,
 ) error {
 	for index, signature := range filing.Signatures {
-		if err := queries.SaveSignature(ctx, dbgen.SaveSignatureParams{
+		if err := queries.CreateSignature(ctx, dbgen.CreateSignatureParams{
 			Accession:     filing.Accession,
 			Ordinal:       int64(index + 1),
 			SignerName:    signature.Name,
@@ -365,7 +365,7 @@ func saveFootnotes(ctx context.Context, queries *dbgen.Queries,
 			continue
 		}
 
-		if err := queries.SaveFootnote(ctx, dbgen.SaveFootnoteParams{
+		if err := queries.CreateFootnote(ctx, dbgen.CreateFootnoteParams{
 			Accession:    filing.Accession,
 			FootnoteID:   footnote.ID,
 			FootnoteText: footnote.Text,
@@ -418,7 +418,7 @@ func (store *Store) RecordOutcome(ctx context.Context, outcome Outcome) error {
 func upsertFiling(ctx context.Context, queries *dbgen.Queries, filing ownership.Filing,
 	status, diagnostic, now string,
 ) error {
-	err := queries.SaveFiling(ctx, dbgen.SaveFilingParams{
+	err := queries.UpsertFiling(ctx, dbgen.UpsertFilingParams{
 		Accession:              filing.Accession,
 		FormType:               filing.FormType,
 		FormFamily:             filing.Family,
@@ -473,7 +473,7 @@ func saveInstitutional(ctx context.Context, tx *sql.Tx, queries *dbgen.Queries,
 	filing ownership.Filing, partyIDs, securityIDs map[string]string,
 ) error {
 	if filing.InstitutionalSummary != nil {
-		err := queries.SaveInstitutionalSummary(ctx, dbgen.SaveInstitutionalSummaryParams{
+		err := queries.CreateInstitutionalSummary(ctx, dbgen.CreateInstitutionalSummaryParams{
 			Accession:                filing.Accession,
 			EntryCount:               filing.InstitutionalSummary.EntryCount,
 			TotalValue:               filing.InstitutionalSummary.TotalValue,
@@ -491,7 +491,7 @@ func saveInstitutional(ctx context.Context, tx *sql.Tx, queries *dbgen.Queries,
 	}
 
 	for _, notice := range filing.InstitutionalNotices {
-		err := queries.SaveInstitutionalNotice(ctx, dbgen.SaveInstitutionalNoticeParams{
+		err := queries.CreateInstitutionalNotice(ctx, dbgen.CreateInstitutionalNoticeParams{
 			Accession:            filing.Accession,
 			RowNumber:            int64(notice.Row),
 			ManagerPartyID:       partyIDs[notice.ManagerKey],
@@ -509,6 +509,8 @@ func saveInstitutional(ctx context.Context, tx *sql.Tx, queries *dbgen.Queries,
 	return nil
 }
 
+// Batch positions on the filing transaction to avoid executing one statement
+// per position in large 13F filings.
 func saveInstitutionalPositions(ctx context.Context, tx *sql.Tx,
 	filing ownership.Filing, partyIDs, securityIDs map[string]string,
 ) error {
@@ -562,7 +564,7 @@ func saveBeneficial(ctx context.Context, queries *dbgen.Queries,
 	filing ownership.Filing, partyIDs, securityIDs map[string]string,
 ) error {
 	for _, report := range filing.BeneficialReports {
-		err := queries.SaveBeneficialReport(ctx, dbgen.SaveBeneficialReportParams{
+		err := queries.CreateBeneficialReport(ctx, dbgen.CreateBeneficialReportParams{
 			Accession:              filing.Accession,
 			RowNumber:              int64(report.Row),
 			IssuerPartyID:          partyIDs[report.IssuerKey],
@@ -586,7 +588,7 @@ func saveBeneficial(ctx context.Context, queries *dbgen.Queries,
 	}
 
 	for _, narrative := range filing.BeneficialNarratives {
-		err := queries.SaveBeneficialNarrative(ctx, dbgen.SaveBeneficialNarrativeParams{
+		err := queries.CreateBeneficialNarrative(ctx, dbgen.CreateBeneficialNarrativeParams{
 			Accession: filing.Accession,
 			RowNumber: int64(narrative.Row),
 			ItemName:  narrative.Item,
@@ -607,7 +609,7 @@ func saveInsider(ctx context.Context, queries *dbgen.Queries,
 	partyOrdinals map[string]int, securityIDs map[string]string,
 ) error {
 	for _, holding := range filing.InsiderHoldings {
-		err := queries.SaveInsiderHolding(ctx, dbgen.SaveInsiderHoldingParams{
+		err := queries.CreateInsiderHolding(ctx, dbgen.CreateInsiderHoldingParams{
 			Accession:           filing.Accession,
 			RowNumber:           int64(holding.Row),
 			OwnerOrdinal:        int64(partyOrdinals[holding.OwnerKey]),
@@ -633,7 +635,7 @@ func saveInsider(ctx context.Context, queries *dbgen.Queries,
 	}
 
 	for _, transaction := range filing.InsiderTransactions {
-		err := queries.SaveInsiderTransaction(ctx, dbgen.SaveInsiderTransactionParams{
+		err := queries.CreateInsiderTransaction(ctx, dbgen.CreateInsiderTransactionParams{
 			Accession:           filing.Accession,
 			RowNumber:           int64(transaction.Row),
 			OwnerOrdinal:        int64(partyOrdinals[transaction.OwnerKey]),
@@ -673,7 +675,7 @@ func saveInsider(ctx context.Context, queries *dbgen.Queries,
 func (store *Store) SaveCoverage(ctx context.Context,
 	coverage Coverage,
 ) error {
-	err := store.queries.SaveCoverage(ctx, dbgen.SaveCoverageParams{
+	err := store.queries.UpsertCoverage(ctx, dbgen.UpsertCoverageParams{
 		FormFamily:       coverage.Family,
 		FromDate:         coverage.FromDate,
 		ThroughDate:      coverage.ThroughDate,
@@ -697,7 +699,7 @@ func (store *Store) SaveCoverage(ctx context.Context,
 func (store *Store) Counts(ctx context.Context, fromDate,
 	throughDate string,
 ) ([]Count, error) {
-	rows, err := store.queries.OutcomeCounts(ctx, dbgen.OutcomeCountsParams{
+	rows, err := store.queries.CountOutcomesByFamilyAndStatus(ctx, dbgen.CountOutcomesByFamilyAndStatusParams{
 		FromDate: fromDate, ThroughDate: throughDate,
 	})
 	if err != nil {
@@ -717,7 +719,7 @@ func (store *Store) Counts(ctx context.Context, fromDate,
 func (store *Store) LatestCoverage(ctx context.Context,
 	parserVersion string,
 ) ([]Coverage, error) {
-	rows, err := store.queries.LatestCoverage(ctx, parserVersion)
+	rows, err := store.queries.ListLatestCoverageByFamily(ctx, parserVersion)
 	if err != nil {
 		return nil, fmt.Errorf("read ownership coverage: %w", err)
 	}
@@ -748,7 +750,7 @@ func (store *Store) LatestCoverage(ctx context.Context,
 
 // RowCount returns the number of rows in a known ownership table or view.
 func (store *Store) RowCount(ctx context.Context, name string) (int64, error) {
-	count, err := store.queries.RowCount(ctx, name)
+	count, err := store.queries.CountRowsByTable(ctx, name)
 	if err != nil {
 		return 0, fmt.Errorf("count %s: %w", name, err)
 	}

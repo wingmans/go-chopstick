@@ -129,7 +129,7 @@ func storeSubmission(ctx context.Context, queries *dbgen.Queries, entry *zip.Fil
 			continue
 		}
 
-		if err := queries.InsertFormerName(ctx, dbgen.InsertFormerNameParams{
+		if err := queries.CreateFormerName(ctx, dbgen.CreateFormerNameParams{
 			CIK: cik, ObservedOn: date, Name: name, ValidFrom: submissionDate(former.From), ValidTo: submissionDate(former.To),
 		}); err != nil {
 			return err

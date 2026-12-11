@@ -190,7 +190,7 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 
 	var sicCIKs []string
 	if firstCode != "" {
-		sicCIKs, err = queries.FilerCIKsBySIC(ctx, dbgen.FilerCIKsBySICParams{
+		sicCIKs, err = queries.ListFilerCIKsBySIC(ctx, dbgen.ListFilerCIKsBySICParams{
 			FirstCode: sql.NullString{String: firstCode, Valid: true},
 			LastCode:  sql.NullString{String: lastCode, Valid: true},
 			AsOf:      securities.AsOf,
@@ -209,7 +209,8 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 			return nil
 		}
 		prefix := strings.NewReplacer("[", "[[]", "*", "[*]", "?", "[?]").Replace(name) + "*"
-		candidates, err = queries.FilerCIKsByName(ctx, dbgen.FilerCIKsByNameParams{Prefix: prefix, AsOf: securities.AsOf})
+
+		candidates, err = queries.ListFilerCIKsByName(ctx, dbgen.ListFilerCIKsByNameParams{Prefix: prefix, AsOf: securities.AsOf})
 		if err != nil {
 			return err
 		}
@@ -259,7 +260,7 @@ func securitySICCodes(ctx context.Context, queries *dbgen.Queries, asOf string, 
 		}
 		code, ok := byCIK[match.CIK]
 		if !ok {
-			value, err := queries.FilerSICAsOf(ctx, dbgen.FilerSICAsOfParams{CIK: match.CIK, AsOf: asOf})
+			value, err := queries.GetFilerSICAsOf(ctx, dbgen.GetFilerSICAsOfParams{CIK: match.CIK, AsOf: asOf})
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return nil, err
 			}
@@ -291,7 +292,7 @@ func sicRange(input string) (first, last string, err error) {
 }
 
 func loadFilerDetails(ctx context.Context, queries *dbgen.Queries, asOf string, filer *Filer) error {
-	rows, err := queries.FormerNamesAsOf(ctx, dbgen.FormerNamesAsOfParams{AsOf: asOf, CIK: filer.CIK})
+	rows, err := queries.ListFormerNamesAsOf(ctx, dbgen.ListFormerNamesAsOfParams{AsOf: asOf, CIK: filer.CIK})
 	if err != nil {
 		return err
 	}
@@ -309,7 +310,7 @@ func loadFilerDetails(ctx context.Context, queries *dbgen.Queries, asOf string, 
 		return nil
 	}
 
-	label, err := queries.SICLabel(ctx, industry.Code)
+	label, err := queries.GetSICLabel(ctx, industry.Code)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}

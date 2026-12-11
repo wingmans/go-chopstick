@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"wingmans/chopstick/internal/platform/sqlite"
@@ -74,6 +75,10 @@ func TestOutboxClearsLastErrorOnPublication(t *testing.T) {
 	err = store.db.QueryRowContext(ctx, `SELECT last_error FROM outbox_messages WHERE id = ?`, id).Scan(&lastError)
 	if err != nil || lastError.Valid {
 		t.Fatalf("published outbox last_error = %v, %v, want NULL", lastError, err)
+	}
+
+	if err := store.MarkOutboxPublished(ctx, id+1); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("publish missing outbox message = %v, want os.ErrNotExist", err)
 	}
 }
 

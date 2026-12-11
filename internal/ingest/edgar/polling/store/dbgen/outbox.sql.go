@@ -19,55 +19,62 @@ func (q *Queries) ClearOutbox(ctx context.Context) error {
 	return err
 }
 
-const markOutboxPublished = `-- name: MarkOutboxPublished :exec
-UPDATE outbox_messages
-SET published_at = CURRENT_TIMESTAMP,
-    attempt_count = attempt_count + 1,
-    last_error = NULL
-WHERE id = ?1
-`
-
-func (q *Queries) MarkOutboxPublished(ctx context.Context, id int64) error {
-	_, err := q.exec(ctx, q.markOutboxPublishedStmt, markOutboxPublished, id)
-	return err
-}
-
-const pendingOutboxCount = `-- name: PendingOutboxCount :one
+const countPendingOutboxMessages = `-- name: CountPendingOutboxMessages :one
 SELECT COUNT(*)
 FROM outbox_messages
 WHERE published_at IS NULL
 `
 
-func (q *Queries) PendingOutboxCount(ctx context.Context) (int64, error) {
-	row := q.queryRow(ctx, q.pendingOutboxCountStmt, pendingOutboxCount)
+func (q *Queries) CountPendingOutboxMessages(ctx context.Context) (int64, error) {
+	row := q.queryRow(ctx, q.countPendingOutboxMessagesStmt, countPendingOutboxMessages)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
-const pendingOutboxMessages = `-- name: PendingOutboxMessages :many
+const enqueueOutboxMessage = `-- name: EnqueueOutboxMessage :execrows
+INSERT INTO outbox_messages (event_id, subject, payload)
+VALUES (?1, ?2, ?3)
+ON CONFLICT(event_id) DO NOTHING
+`
+
+type EnqueueOutboxMessageParams struct {
+	EventID string
+	Subject string
+	Payload []byte
+}
+
+func (q *Queries) EnqueueOutboxMessage(ctx context.Context, arg EnqueueOutboxMessageParams) (int64, error) {
+	result, err := q.exec(ctx, q.enqueueOutboxMessageStmt, enqueueOutboxMessage, arg.EventID, arg.Subject, arg.Payload)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const listPendingOutboxMessages = `-- name: ListPendingOutboxMessages :many
 SELECT id, event_id, subject, payload
 FROM outbox_messages
 WHERE published_at IS NULL
 ORDER BY id
 `
 
-type PendingOutboxMessagesRow struct {
+type ListPendingOutboxMessagesRow struct {
 	ID      int64
 	EventID string
 	Subject string
 	Payload []byte
 }
 
-func (q *Queries) PendingOutboxMessages(ctx context.Context) ([]PendingOutboxMessagesRow, error) {
-	rows, err := q.query(ctx, q.pendingOutboxMessagesStmt, pendingOutboxMessages)
+func (q *Queries) ListPendingOutboxMessages(ctx context.Context) ([]ListPendingOutboxMessagesRow, error) {
+	rows, err := q.query(ctx, q.listPendingOutboxMessagesStmt, listPendingOutboxMessages)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []PendingOutboxMessagesRow{}
+	items := []ListPendingOutboxMessagesRow{}
 	for rows.Next() {
-		var i PendingOutboxMessagesRow
+		var i ListPendingOutboxMessagesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.EventID,
@@ -87,6 +94,22 @@ func (q *Queries) PendingOutboxMessages(ctx context.Context) ([]PendingOutboxMes
 	return items, nil
 }
 
+const markOutboxPublished = `-- name: MarkOutboxPublished :execrows
+UPDATE outbox_messages
+SET published_at = CURRENT_TIMESTAMP,
+    attempt_count = attempt_count + 1,
+    last_error = NULL
+WHERE id = ?1
+`
+
+func (q *Queries) MarkOutboxPublished(ctx context.Context, id int64) (int64, error) {
+	result, err := q.exec(ctx, q.markOutboxPublishedStmt, markOutboxPublished, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const recordOutboxPublishFailure = `-- name: RecordOutboxPublishFailure :exec
 UPDATE outbox_messages
 SET attempt_count = attempt_count + 1,
@@ -102,24 +125,4 @@ type RecordOutboxPublishFailureParams struct {
 func (q *Queries) RecordOutboxPublishFailure(ctx context.Context, arg RecordOutboxPublishFailureParams) error {
 	_, err := q.exec(ctx, q.recordOutboxPublishFailureStmt, recordOutboxPublishFailure, arg.LastError, arg.ID)
 	return err
-}
-
-const saveOutboxMessage = `-- name: SaveOutboxMessage :execrows
-INSERT INTO outbox_messages (event_id, subject, payload)
-VALUES (?1, ?2, ?3)
-ON CONFLICT(event_id) DO NOTHING
-`
-
-type SaveOutboxMessageParams struct {
-	EventID string
-	Subject string
-	Payload []byte
-}
-
-func (q *Queries) SaveOutboxMessage(ctx context.Context, arg SaveOutboxMessageParams) (int64, error) {
-	result, err := q.exec(ctx, q.saveOutboxMessageStmt, saveOutboxMessage, arg.EventID, arg.Subject, arg.Payload)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
 }

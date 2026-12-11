@@ -115,7 +115,7 @@ func (s *Store) HasFilingView(ctx context.Context, cik, accession string) (bool,
 		Accession: accession,
 	})
 	if err != nil {
-		return false, fmt.Errorf("check filing view: %w", err)
+		return false, fmt.Errorf("check filing view for %s/%s: %w", cik, accession, err)
 	}
 
 	return exists, nil
@@ -126,16 +126,16 @@ func (s *Store) HasFilingView(ctx context.Context, cik, accession string) (bool,
 func (s *Store) HasReusableFilingView(ctx context.Context, cik, accession string) (bool, error) {
 	cik = padNumericCIK(cik)
 
-	status, err := s.queries.FilingViewStatus(
+	status, err := s.queries.GetFilingViewStatus(
 		ctx,
-		dbgen.FilingViewStatusParams{CIK: cik, Accession: accession},
+		dbgen.GetFilingViewStatusParams{CIK: cik, Accession: accession},
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 
 	if err != nil {
-		return false, fmt.Errorf("check filing view status: %w", err)
+		return false, fmt.Errorf("check filing view status for %s/%s: %w", cik, accession, err)
 	}
 
 	return status == "complete" || status == "no_xbrl" || status == "unsupported", nil
@@ -188,9 +188,9 @@ func saveDividendView(ctx context.Context, queries *dbgen.Queries, view dividend
 			return fmt.Errorf("encode dividend event: %w", err)
 		}
 
-		if err := queries.InsertDividendEvent(
+		if err := queries.CreateDividendEvent(
 			ctx,
-			dbgen.InsertDividendEventParams{
+			dbgen.CreateDividendEventParams{
 				CIK:             view.CIK,
 				ID:              event.ID,
 				DeclarationDate: nullString(event.DeclarationDate),
@@ -219,9 +219,9 @@ func saveDividendView(ctx context.Context, queries *dbgen.Queries, view dividend
 			return fmt.Errorf("encode dividend observation: %w", err)
 		}
 
-		if err := queries.InsertDividendObservation(
+		if err := queries.CreateDividendObservation(
 			ctx,
-			dbgen.InsertDividendObservationParams{
+			dbgen.CreateDividendObservationParams{
 				ID:           observationID(observation),
 				CIK:          view.CIK,
 				Kind:         observation.Kind,
@@ -287,21 +287,21 @@ func padNumericCIK(value string) string {
 func (s *Store) LoadFilingView(ctx context.Context, cik, accession string) (filingview.View, error) {
 	cik = padNumericCIK(cik)
 
-	payload, err := s.queries.FilingViewPayload(
+	payload, err := s.queries.GetFilingViewPayload(
 		ctx,
-		dbgen.FilingViewPayloadParams{CIK: cik, Accession: accession},
+		dbgen.GetFilingViewPayloadParams{CIK: cik, Accession: accession},
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return filingview.View{}, os.ErrNotExist
+			err = os.ErrNotExist
 		}
 
-		return filingview.View{}, fmt.Errorf("load filing view: %w", err)
+		return filingview.View{}, fmt.Errorf("load filing view for %s/%s: %w", cik, accession, err)
 	}
 
 	var view filingview.View
 	if err := json.Unmarshal(payload, &view); err != nil {
-		return filingview.View{}, fmt.Errorf("decode filing view: %w", err)
+		return filingview.View{}, fmt.Errorf("decode filing view for %s/%s: %w", cik, accession, err)
 	}
 
 	return view, nil
@@ -332,18 +332,18 @@ func (s *Store) ListAnnualFilingViews(ctx context.Context, cik string) ([]filing
 func (s *Store) LoadDividendView(ctx context.Context, cik string) (dividendview.View, error) {
 	cik = padNumericCIK(cik)
 
-	payload, err := s.queries.DividendViewPayload(ctx, cik)
+	payload, err := s.queries.GetDividendViewPayload(ctx, cik)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return dividendview.View{}, os.ErrNotExist
+			err = os.ErrNotExist
 		}
 
-		return dividendview.View{}, fmt.Errorf("load dividend view: %w", err)
+		return dividendview.View{}, fmt.Errorf("load dividend view for %s: %w", cik, err)
 	}
 
 	var view dividendview.View
 	if err := json.Unmarshal(payload, &view); err != nil {
-		return dividendview.View{}, fmt.Errorf("decode dividend view: %w", err)
+		return dividendview.View{}, fmt.Errorf("decode dividend view for %s: %w", cik, err)
 	}
 
 	return view, nil

@@ -26,6 +26,41 @@ func (q *Queries) DeleteActions(ctx context.Context, arg DeleteActionsParams) er
 	return err
 }
 
+const getActionBySourceID = `-- name: GetActionBySourceID :one
+SELECT action_date, action_type, amount, numerator, denominator
+FROM corporate_actions
+WHERE provider = ?1
+  AND symbol = ?2
+  AND source_id = ?3
+`
+
+type GetActionBySourceIDParams struct {
+	Provider string
+	Symbol   string
+	SourceID string
+}
+
+type GetActionBySourceIDRow struct {
+	ActionDate  string
+	ActionType  string
+	Amount      sql.NullFloat64
+	Numerator   sql.NullFloat64
+	Denominator sql.NullFloat64
+}
+
+func (q *Queries) GetActionBySourceID(ctx context.Context, arg GetActionBySourceIDParams) (GetActionBySourceIDRow, error) {
+	row := q.queryRow(ctx, q.getActionBySourceIDStmt, getActionBySourceID, arg.Provider, arg.Symbol, arg.SourceID)
+	var i GetActionBySourceIDRow
+	err := row.Scan(
+		&i.ActionDate,
+		&i.ActionType,
+		&i.Amount,
+		&i.Numerator,
+		&i.Denominator,
+	)
+	return i, err
+}
+
 const listChartActions = `-- name: ListChartActions :many
 SELECT action_date, action_type, amount, numerator, denominator
 FROM corporate_actions
@@ -83,41 +118,6 @@ func (q *Queries) ListChartActions(ctx context.Context, arg ListChartActionsPara
 		return nil, err
 	}
 	return items, nil
-}
-
-const marketAction = `-- name: MarketAction :one
-SELECT action_date, action_type, amount, numerator, denominator
-FROM corporate_actions
-WHERE provider = ?1
-  AND symbol = ?2
-  AND source_id = ?3
-`
-
-type MarketActionParams struct {
-	Provider string
-	Symbol   string
-	SourceID string
-}
-
-type MarketActionRow struct {
-	ActionDate  string
-	ActionType  string
-	Amount      sql.NullFloat64
-	Numerator   sql.NullFloat64
-	Denominator sql.NullFloat64
-}
-
-func (q *Queries) MarketAction(ctx context.Context, arg MarketActionParams) (MarketActionRow, error) {
-	row := q.queryRow(ctx, q.marketActionStmt, marketAction, arg.Provider, arg.Symbol, arg.SourceID)
-	var i MarketActionRow
-	err := row.Scan(
-		&i.ActionDate,
-		&i.ActionType,
-		&i.Amount,
-		&i.Numerator,
-		&i.Denominator,
-	)
-	return i, err
 }
 
 const upsertAction = `-- name: UpsertAction :exec

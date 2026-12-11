@@ -9,39 +9,39 @@ import (
 	"context"
 )
 
-const filingViewPayload = `-- name: FilingViewPayload :one
+const getFilingViewPayload = `-- name: GetFilingViewPayload :one
 SELECT payload
 FROM filing_views
 WHERE cik = ?1
   AND accession = ?2
 `
 
-type FilingViewPayloadParams struct {
+type GetFilingViewPayloadParams struct {
 	CIK       string
 	Accession string
 }
 
-func (q *Queries) FilingViewPayload(ctx context.Context, arg FilingViewPayloadParams) ([]byte, error) {
-	row := q.queryRow(ctx, q.filingViewPayloadStmt, filingViewPayload, arg.CIK, arg.Accession)
+func (q *Queries) GetFilingViewPayload(ctx context.Context, arg GetFilingViewPayloadParams) ([]byte, error) {
+	row := q.queryRow(ctx, q.getFilingViewPayloadStmt, getFilingViewPayload, arg.CIK, arg.Accession)
 	var payload []byte
 	err := row.Scan(&payload)
 	return payload, err
 }
 
-const filingViewStatus = `-- name: FilingViewStatus :one
+const getFilingViewStatus = `-- name: GetFilingViewStatus :one
 SELECT status
 FROM filing_views
 WHERE cik = ?1
   AND accession = ?2
 `
 
-type FilingViewStatusParams struct {
+type GetFilingViewStatusParams struct {
 	CIK       string
 	Accession string
 }
 
-func (q *Queries) FilingViewStatus(ctx context.Context, arg FilingViewStatusParams) (string, error) {
-	row := q.queryRow(ctx, q.filingViewStatusStmt, filingViewStatus, arg.CIK, arg.Accession)
+func (q *Queries) GetFilingViewStatus(ctx context.Context, arg GetFilingViewStatusParams) (string, error) {
+	row := q.queryRow(ctx, q.getFilingViewStatusStmt, getFilingViewStatus, arg.CIK, arg.Accession)
 	var status string
 	err := row.Scan(&status)
 	return status, err

@@ -1,6 +1,8 @@
 package store
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"wingmans/chopstick/internal/platform/sqlite"
@@ -20,6 +22,19 @@ func TestPriceUpsertReplacesFullObservation(t *testing.T) {
 	legacy := Price{Date: date, Open: new(99.0), Close: 101, AdjustedClose: 100}
 	full := legacy
 	full.High, full.Low, full.Volume = new(104.0), new(97.0), new(int64(5_000))
+
+	if _, err := writer.SaveSyncResult(ctx, item, []Price{full}, nil, date); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("save result for missing repair = %v, want os.ErrNotExist", err)
+	}
+
+	state, err := writer.ReadSyncState(ctx, item.Provider, security.Symbol)
+	if err != nil || state.HasPrices || state.CoveredThrough != "" {
+		t.Fatalf("market state after failed repair = %+v, %v", state, err)
+	}
+
+	if err := writer.QueueRepair(ctx, item.Provider, security, item.From, item.Through, date); err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := writer.SaveSyncResult(ctx, item, []Price{full}, nil, date); err != nil {
 		t.Fatal(err)

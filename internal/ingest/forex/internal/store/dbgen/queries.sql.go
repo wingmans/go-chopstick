@@ -61,6 +61,46 @@ func (q *Queries) ListCoverageDates(ctx context.Context, arg ListCoverageDatesPa
 	return items, nil
 }
 
+const listObservations = `-- name: ListObservations :many
+SELECT observation_date, rate
+FROM rates
+WHERE currency = ?1 AND denomination = ?2
+ORDER BY observation_date
+`
+
+type ListObservationsParams struct {
+	Currency     string
+	Denomination string
+}
+
+type ListObservationsRow struct {
+	ObservationDate string
+	Rate            float64
+}
+
+func (q *Queries) ListObservations(ctx context.Context, arg ListObservationsParams) ([]ListObservationsRow, error) {
+	rows, err := q.query(ctx, q.listObservationsStmt, listObservations, arg.Currency, arg.Denomination)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListObservationsRow{}
+	for rows.Next() {
+		var i ListObservationsRow
+		if err := rows.Scan(&i.ObservationDate, &i.Rate); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSeries = `-- name: ListSeries :many
 SELECT currency, denomination, CAST(MIN(observation_date) AS TEXT) AS first_date,
        CAST(MAX(observation_date) AS TEXT) AS latest_date, COUNT(*) AS observations
@@ -106,61 +146,21 @@ func (q *Queries) ListSeries(ctx context.Context) ([]ListSeriesRow, error) {
 	return items, nil
 }
 
-const readObservations = `-- name: ReadObservations :many
-SELECT observation_date, rate
-FROM rates
-WHERE currency = ?1 AND denomination = ?2
-ORDER BY observation_date
-`
-
-type ReadObservationsParams struct {
-	Currency     string
-	Denomination string
-}
-
-type ReadObservationsRow struct {
-	ObservationDate string
-	Rate            float64
-}
-
-func (q *Queries) ReadObservations(ctx context.Context, arg ReadObservationsParams) ([]ReadObservationsRow, error) {
-	rows, err := q.query(ctx, q.readObservationsStmt, readObservations, arg.Currency, arg.Denomination)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ReadObservationsRow{}
-	for rows.Next() {
-		var i ReadObservationsRow
-		if err := rows.Scan(&i.ObservationDate, &i.Rate); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const saveObservation = `-- name: SaveObservation :exec
+const upsertObservation = `-- name: UpsertObservation :exec
 INSERT INTO rates (currency, denomination, observation_date, rate)
 VALUES (?1, ?2, ?3, ?4)
 ON CONFLICT (currency, denomination, observation_date) DO UPDATE SET rate = excluded.rate
 `
 
-type SaveObservationParams struct {
+type UpsertObservationParams struct {
 	Currency        string
 	Denomination    string
 	ObservationDate string
 	Rate            float64
 }
 
-func (q *Queries) SaveObservation(ctx context.Context, arg SaveObservationParams) error {
-	_, err := q.exec(ctx, q.saveObservationStmt, saveObservation,
+func (q *Queries) UpsertObservation(ctx context.Context, arg UpsertObservationParams) error {
+	_, err := q.exec(ctx, q.upsertObservationStmt, upsertObservation,
 		arg.Currency,
 		arg.Denomination,
 		arg.ObservationDate,

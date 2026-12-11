@@ -9,162 +9,7 @@ import (
 	"context"
 )
 
-const companyInsiderHoldings = `-- name: CompanyInsiderHoldings :many
-SELECT
-        holding.accession, filing.form_type, filing.filing_date,
-        filing.source_path, owner.cik, owner.name, holding.as_of_date,
-        security.title, holding.amount, holding.direct_or_indirect,
-        holding.is_derivative
-    FROM latest_insider_holdings holding
-    JOIN filings filing ON filing.accession = holding.accession
-    JOIN parties owner ON owner.id = holding.owner_party_id
-    JOIN securities security
-      ON security.id = holding.security_id
-    WHERE holding.issuer_party_id = ?1
-    ORDER BY CAST(NULLIF(holding.amount, '') AS REAL) DESC,
-        holding.as_of_date DESC, owner.name, security.title
-    LIMIT 250
-`
-
-type CompanyInsiderHoldingsRow struct {
-	Accession        string
-	FormType         string
-	FilingDate       string
-	SourcePath       string
-	CIK              string
-	Name             string
-	AsOfDate         string
-	Title            string
-	Amount           string
-	DirectOrIndirect string
-	IsDerivative     int64
-}
-
-func (q *Queries) CompanyInsiderHoldings(ctx context.Context, issuerPartyID string) ([]CompanyInsiderHoldingsRow, error) {
-	rows, err := q.query(ctx, q.companyInsiderHoldingsStmt, companyInsiderHoldings, issuerPartyID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CompanyInsiderHoldingsRow{}
-	for rows.Next() {
-		var i CompanyInsiderHoldingsRow
-		if err := rows.Scan(
-			&i.Accession,
-			&i.FormType,
-			&i.FilingDate,
-			&i.SourcePath,
-			&i.CIK,
-			&i.Name,
-			&i.AsOfDate,
-			&i.Title,
-			&i.Amount,
-			&i.DirectOrIndirect,
-			&i.IsDerivative,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const companyInsiderTransactions = `-- name: CompanyInsiderTransactions :many
-SELECT
-        txn.accession, filing.form_type, filing.filing_date,
-        filing.source_path, owner.cik, owner.name,
-        txn.transaction_date, security.title,
-        txn.transaction_code, txn.acquired_disposed,
-        txn.amount, txn.price, txn.shares_after
-    FROM insider_transactions txn
-    JOIN filings filing ON filing.accession = txn.accession
-    JOIN parties owner ON owner.id = txn.owner_party_id
-    JOIN securities security
-      ON security.id = txn.security_id
-    WHERE txn.issuer_party_id = ?1 AND filing.status = 'processed'
-    ORDER BY txn.transaction_date DESC, filing.filing_date DESC,
-        txn.accession DESC
-    LIMIT 100
-`
-
-type CompanyInsiderTransactionsRow struct {
-	Accession        string
-	FormType         string
-	FilingDate       string
-	SourcePath       string
-	CIK              string
-	Name             string
-	TransactionDate  string
-	Title            string
-	TransactionCode  string
-	AcquiredDisposed string
-	Amount           string
-	Price            string
-	SharesAfter      string
-}
-
-func (q *Queries) CompanyInsiderTransactions(ctx context.Context, issuerPartyID string) ([]CompanyInsiderTransactionsRow, error) {
-	rows, err := q.query(ctx, q.companyInsiderTransactionsStmt, companyInsiderTransactions, issuerPartyID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CompanyInsiderTransactionsRow{}
-	for rows.Next() {
-		var i CompanyInsiderTransactionsRow
-		if err := rows.Scan(
-			&i.Accession,
-			&i.FormType,
-			&i.FilingDate,
-			&i.SourcePath,
-			&i.CIK,
-			&i.Name,
-			&i.TransactionDate,
-			&i.Title,
-			&i.TransactionCode,
-			&i.AcquiredDisposed,
-			&i.Amount,
-			&i.Price,
-			&i.SharesAfter,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const deleteInsiderHoldings = `-- name: DeleteInsiderHoldings :exec
-DELETE FROM insider_holdings WHERE accession = ?1
-`
-
-func (q *Queries) DeleteInsiderHoldings(ctx context.Context, accession string) error {
-	_, err := q.exec(ctx, q.deleteInsiderHoldingsStmt, deleteInsiderHoldings, accession)
-	return err
-}
-
-const deleteInsiderTransactions = `-- name: DeleteInsiderTransactions :exec
-DELETE FROM insider_transactions WHERE accession = ?1
-`
-
-func (q *Queries) DeleteInsiderTransactions(ctx context.Context, accession string) error {
-	_, err := q.exec(ctx, q.deleteInsiderTransactionsStmt, deleteInsiderTransactions, accession)
-	return err
-}
-
-const saveInsiderHolding = `-- name: SaveInsiderHolding :exec
+const createInsiderHolding = `-- name: CreateInsiderHolding :exec
 INSERT INTO insider_holdings (
             accession, row_number, owner_ordinal, issuer_party_id,
             owner_party_id, security_id, report_date, is_derivative,
@@ -194,7 +39,7 @@ INSERT INTO insider_holdings (
         )
 `
 
-type SaveInsiderHoldingParams struct {
+type CreateInsiderHoldingParams struct {
 	Accession           string
 	RowNumber           int64
 	OwnerOrdinal        int64
@@ -215,8 +60,8 @@ type SaveInsiderHoldingParams struct {
 	FootnoteRefs        string
 }
 
-func (q *Queries) SaveInsiderHolding(ctx context.Context, arg SaveInsiderHoldingParams) error {
-	_, err := q.exec(ctx, q.saveInsiderHoldingStmt, saveInsiderHolding,
+func (q *Queries) CreateInsiderHolding(ctx context.Context, arg CreateInsiderHoldingParams) error {
+	_, err := q.exec(ctx, q.createInsiderHoldingStmt, createInsiderHolding,
 		arg.Accession,
 		arg.RowNumber,
 		arg.OwnerOrdinal,
@@ -239,7 +84,7 @@ func (q *Queries) SaveInsiderHolding(ctx context.Context, arg SaveInsiderHolding
 	return err
 }
 
-const saveInsiderTransaction = `-- name: SaveInsiderTransaction :exec
+const createInsiderTransaction = `-- name: CreateInsiderTransaction :exec
 INSERT INTO insider_transactions (
             accession, row_number, owner_ordinal, issuer_party_id,
             owner_party_id, security_id, report_date, is_derivative,
@@ -278,7 +123,7 @@ INSERT INTO insider_transactions (
         )
 `
 
-type SaveInsiderTransactionParams struct {
+type CreateInsiderTransactionParams struct {
 	Accession           string
 	RowNumber           int64
 	OwnerOrdinal        int64
@@ -306,8 +151,8 @@ type SaveInsiderTransactionParams struct {
 	FootnoteRefs        string
 }
 
-func (q *Queries) SaveInsiderTransaction(ctx context.Context, arg SaveInsiderTransactionParams) error {
-	_, err := q.exec(ctx, q.saveInsiderTransactionStmt, saveInsiderTransaction,
+func (q *Queries) CreateInsiderTransaction(ctx context.Context, arg CreateInsiderTransactionParams) error {
+	_, err := q.exec(ctx, q.createInsiderTransactionStmt, createInsiderTransaction,
 		arg.Accession,
 		arg.RowNumber,
 		arg.OwnerOrdinal,
@@ -335,4 +180,159 @@ func (q *Queries) SaveInsiderTransaction(ctx context.Context, arg SaveInsiderTra
 		arg.FootnoteRefs,
 	)
 	return err
+}
+
+const deleteInsiderHoldings = `-- name: DeleteInsiderHoldings :exec
+DELETE FROM insider_holdings WHERE accession = ?1
+`
+
+func (q *Queries) DeleteInsiderHoldings(ctx context.Context, accession string) error {
+	_, err := q.exec(ctx, q.deleteInsiderHoldingsStmt, deleteInsiderHoldings, accession)
+	return err
+}
+
+const deleteInsiderTransactions = `-- name: DeleteInsiderTransactions :exec
+DELETE FROM insider_transactions WHERE accession = ?1
+`
+
+func (q *Queries) DeleteInsiderTransactions(ctx context.Context, accession string) error {
+	_, err := q.exec(ctx, q.deleteInsiderTransactionsStmt, deleteInsiderTransactions, accession)
+	return err
+}
+
+const listCompanyInsiderHoldings = `-- name: ListCompanyInsiderHoldings :many
+SELECT
+        holding.accession, filing.form_type, filing.filing_date,
+        filing.source_path, owner.cik, owner.name, holding.as_of_date,
+        security.title, holding.amount, holding.direct_or_indirect,
+        holding.is_derivative
+    FROM latest_insider_holdings holding
+    JOIN filings filing ON filing.accession = holding.accession
+    JOIN parties owner ON owner.id = holding.owner_party_id
+    JOIN securities security
+      ON security.id = holding.security_id
+    WHERE holding.issuer_party_id = ?1
+    ORDER BY CAST(NULLIF(holding.amount, '') AS REAL) DESC,
+        holding.as_of_date DESC, owner.name, security.title
+    LIMIT 250
+`
+
+type ListCompanyInsiderHoldingsRow struct {
+	Accession        string
+	FormType         string
+	FilingDate       string
+	SourcePath       string
+	CIK              string
+	Name             string
+	AsOfDate         string
+	Title            string
+	Amount           string
+	DirectOrIndirect string
+	IsDerivative     int64
+}
+
+func (q *Queries) ListCompanyInsiderHoldings(ctx context.Context, issuerPartyID string) ([]ListCompanyInsiderHoldingsRow, error) {
+	rows, err := q.query(ctx, q.listCompanyInsiderHoldingsStmt, listCompanyInsiderHoldings, issuerPartyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCompanyInsiderHoldingsRow{}
+	for rows.Next() {
+		var i ListCompanyInsiderHoldingsRow
+		if err := rows.Scan(
+			&i.Accession,
+			&i.FormType,
+			&i.FilingDate,
+			&i.SourcePath,
+			&i.CIK,
+			&i.Name,
+			&i.AsOfDate,
+			&i.Title,
+			&i.Amount,
+			&i.DirectOrIndirect,
+			&i.IsDerivative,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCompanyInsiderTransactions = `-- name: ListCompanyInsiderTransactions :many
+SELECT
+        txn.accession, filing.form_type, filing.filing_date,
+        filing.source_path, owner.cik, owner.name,
+        txn.transaction_date, security.title,
+        txn.transaction_code, txn.acquired_disposed,
+        txn.amount, txn.price, txn.shares_after
+    FROM insider_transactions txn
+    JOIN filings filing ON filing.accession = txn.accession
+    JOIN parties owner ON owner.id = txn.owner_party_id
+    JOIN securities security
+      ON security.id = txn.security_id
+    WHERE txn.issuer_party_id = ?1 AND filing.status = 'processed'
+    ORDER BY txn.transaction_date DESC, filing.filing_date DESC,
+        txn.accession DESC
+    LIMIT 100
+`
+
+type ListCompanyInsiderTransactionsRow struct {
+	Accession        string
+	FormType         string
+	FilingDate       string
+	SourcePath       string
+	CIK              string
+	Name             string
+	TransactionDate  string
+	Title            string
+	TransactionCode  string
+	AcquiredDisposed string
+	Amount           string
+	Price            string
+	SharesAfter      string
+}
+
+func (q *Queries) ListCompanyInsiderTransactions(ctx context.Context, issuerPartyID string) ([]ListCompanyInsiderTransactionsRow, error) {
+	rows, err := q.query(ctx, q.listCompanyInsiderTransactionsStmt, listCompanyInsiderTransactions, issuerPartyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCompanyInsiderTransactionsRow{}
+	for rows.Next() {
+		var i ListCompanyInsiderTransactionsRow
+		if err := rows.Scan(
+			&i.Accession,
+			&i.FormType,
+			&i.FilingDate,
+			&i.SourcePath,
+			&i.CIK,
+			&i.Name,
+			&i.TransactionDate,
+			&i.Title,
+			&i.TransactionCode,
+			&i.AcquiredDisposed,
+			&i.Amount,
+			&i.Price,
+			&i.SharesAfter,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

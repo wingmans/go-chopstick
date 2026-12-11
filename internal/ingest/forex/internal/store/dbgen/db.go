@@ -27,14 +27,14 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listCoverageDatesStmt, err = db.PrepareContext(ctx, listCoverageDates); err != nil {
 		return nil, fmt.Errorf("error preparing query ListCoverageDates: %w", err)
 	}
+	if q.listObservationsStmt, err = db.PrepareContext(ctx, listObservations); err != nil {
+		return nil, fmt.Errorf("error preparing query ListObservations: %w", err)
+	}
 	if q.listSeriesStmt, err = db.PrepareContext(ctx, listSeries); err != nil {
 		return nil, fmt.Errorf("error preparing query ListSeries: %w", err)
 	}
-	if q.readObservationsStmt, err = db.PrepareContext(ctx, readObservations); err != nil {
-		return nil, fmt.Errorf("error preparing query ReadObservations: %w", err)
-	}
-	if q.saveObservationStmt, err = db.PrepareContext(ctx, saveObservation); err != nil {
-		return nil, fmt.Errorf("error preparing query SaveObservation: %w", err)
+	if q.upsertObservationStmt, err = db.PrepareContext(ctx, upsertObservation); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertObservation: %w", err)
 	}
 	return &q, nil
 }
@@ -46,19 +46,19 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listCoverageDatesStmt: %w", cerr)
 		}
 	}
+	if q.listObservationsStmt != nil {
+		if cerr := q.listObservationsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listObservationsStmt: %w", cerr)
+		}
+	}
 	if q.listSeriesStmt != nil {
 		if cerr := q.listSeriesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listSeriesStmt: %w", cerr)
 		}
 	}
-	if q.readObservationsStmt != nil {
-		if cerr := q.readObservationsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing readObservationsStmt: %w", cerr)
-		}
-	}
-	if q.saveObservationStmt != nil {
-		if cerr := q.saveObservationStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing saveObservationStmt: %w", cerr)
+	if q.upsertObservationStmt != nil {
+		if cerr := q.upsertObservationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertObservationStmt: %w", cerr)
 		}
 	}
 	return err
@@ -101,9 +101,9 @@ type Queries struct {
 	db                    DBTX
 	tx                    *sql.Tx
 	listCoverageDatesStmt *sql.Stmt
+	listObservationsStmt  *sql.Stmt
 	listSeriesStmt        *sql.Stmt
-	readObservationsStmt  *sql.Stmt
-	saveObservationStmt   *sql.Stmt
+	upsertObservationStmt *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -111,8 +111,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		db:                    tx,
 		tx:                    tx,
 		listCoverageDatesStmt: q.listCoverageDatesStmt,
+		listObservationsStmt:  q.listObservationsStmt,
 		listSeriesStmt:        q.listSeriesStmt,
-		readObservationsStmt:  q.readObservationsStmt,
-		saveObservationStmt:   q.saveObservationStmt,
+		upsertObservationStmt: q.upsertObservationStmt,
 	}
 }

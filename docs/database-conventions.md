@@ -47,3 +47,25 @@ resolution separately in `resolved_at`. Register listing and association
 If a market-to-analysis dividend comparison needs decimal equality, use a
 shared decimal representation and compare amounts in the same currency per
 share. An exact comparison would need the provider's original decimal amount.
+
+## Queries and repositories
+
+Use `Get`, `List`, and `Count` for reads, and `Create`, `Update`, `Delete`, or
+`Upsert` for mutations. Keep domain verbs such as `ClaimWork` and
+`MarkOutboxPublished` when they describe a state transition. Use `:execrows`
+when the caller needs an affected-row count. Finishing a specific market
+repair or marking an outbox message published requires the target row.
+Bulk repair completion and failure resolution can succeed with zero matches.
+
+Prepare query sets on reusable store handles and for Register imports.
+Bind those queries to transactions with `WithTx`. Use `dbgen.New` for
+short-lived Register reads, binding it to the transaction for snapshot reads.
+
+Keep generated rows inside the repository. A missing entity lookup returns
+an error matching `os.ErrNotExist`. Lists, existence checks, and optional
+state reads preserve their empty-result behavior.
+
+Ownership batches 13F positions in bounded inserts inside the filing
+transaction to reduce statement executions. Its import deduplication uses
+SQL on the reserved connection that owns the temporary table and ignores
+conflicts on `accession`.

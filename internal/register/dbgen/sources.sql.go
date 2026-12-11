@@ -19,12 +19,37 @@ func (q *Queries) ClearCodes(ctx context.Context) error {
 	return err
 }
 
-const importsBySource = `-- name: ImportsBySource :many
+const createCode = `-- name: CreateCode :exec
+INSERT INTO codes (code, label) VALUES (?1, ?2)
+`
+
+type CreateCodeParams struct {
+	Code  string
+	Label string
+}
+
+func (q *Queries) CreateCode(ctx context.Context, arg CreateCodeParams) error {
+	_, err := q.exec(ctx, q.createCodeStmt, createCode, arg.Code, arg.Label)
+	return err
+}
+
+const getSICLabel = `-- name: GetSICLabel :one
+SELECT label FROM codes WHERE code = ?1
+`
+
+func (q *Queries) GetSICLabel(ctx context.Context, code string) (string, error) {
+	row := q.queryRow(ctx, q.getSICLabelStmt, getSICLabel, code)
+	var label string
+	err := row.Scan(&label)
+	return label, err
+}
+
+const listImportsBySource = `-- name: ListImportsBySource :many
 SELECT source, observed_on, source_url, synced_at, imported_at, last_error, row_count FROM imports WHERE source = ?1 ORDER BY observed_on
 `
 
-func (q *Queries) ImportsBySource(ctx context.Context, source string) ([]Import, error) {
-	rows, err := q.query(ctx, q.importsBySourceStmt, importsBySource, source)
+func (q *Queries) ListImportsBySource(ctx context.Context, source string) ([]Import, error) {
+	rows, err := q.query(ctx, q.listImportsBySourceStmt, listImportsBySource, source)
 	if err != nil {
 		return nil, err
 	}
@@ -54,18 +79,31 @@ func (q *Queries) ImportsBySource(ctx context.Context, source string) ([]Import,
 	return items, nil
 }
 
-const insertCode = `-- name: InsertCode :exec
-INSERT INTO codes (code, label) VALUES (?1, ?2)
+const listSICCodes = `-- name: ListSICCodes :many
+SELECT code, label FROM codes ORDER BY code
 `
 
-type InsertCodeParams struct {
-	Code  string
-	Label string
-}
-
-func (q *Queries) InsertCode(ctx context.Context, arg InsertCodeParams) error {
-	_, err := q.exec(ctx, q.insertCodeStmt, insertCode, arg.Code, arg.Label)
-	return err
+func (q *Queries) ListSICCodes(ctx context.Context) ([]Code, error) {
+	rows, err := q.query(ctx, q.listSICCodesStmt, listSICCodes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Code{}
+	for rows.Next() {
+		var i Code
+		if err := rows.Scan(&i.Code, &i.Label); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const recordImport = `-- name: RecordImport :exec
@@ -107,42 +145,4 @@ func (q *Queries) RecordImport(ctx context.Context, arg RecordImportParams) erro
 		arg.RowCount,
 	)
 	return err
-}
-
-const sICCodes = `-- name: SICCodes :many
-SELECT code, label FROM codes ORDER BY code
-`
-
-func (q *Queries) SICCodes(ctx context.Context) ([]Code, error) {
-	rows, err := q.query(ctx, q.sICCodesStmt, sICCodes)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Code{}
-	for rows.Next() {
-		var i Code
-		if err := rows.Scan(&i.Code, &i.Label); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const sICLabel = `-- name: SICLabel :one
-SELECT label FROM codes WHERE code = ?1
-`
-
-func (q *Queries) SICLabel(ctx context.Context, code string) (string, error) {
-	row := q.queryRow(ctx, q.sICLabelStmt, sICLabel, code)
-	var label string
-	err := row.Scan(&label)
-	return label, err
 }
