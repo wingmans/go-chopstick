@@ -12,7 +12,8 @@ import (
 const latestObservation = `-- name: LatestObservation :one
 SELECT CAST(COALESCE(MAX(observation_date), '') AS TEXT) AS latest
 FROM rates
-WHERE currency = ? AND denomination = ? AND observation_date <= ?3
+WHERE currency = ?1 AND denomination = ?2
+  AND observation_date <= ?3
 `
 
 type LatestObservationParams struct {
@@ -76,7 +77,7 @@ func (q *Queries) ListSeries(ctx context.Context) ([]ListSeriesRow, error) {
 const observationDates = `-- name: ObservationDates :many
 SELECT observation_date
 FROM rates
-WHERE currency = ? AND denomination = ?
+WHERE currency = ?1 AND denomination = ?2
   AND observation_date >= ?3 AND observation_date <= ?4
 ORDER BY observation_date
 `
@@ -119,7 +120,7 @@ func (q *Queries) ObservationDates(ctx context.Context, arg ObservationDatesPara
 const readObservations = `-- name: ReadObservations :many
 SELECT observation_date, rate
 FROM rates
-WHERE currency = ? AND denomination = ?
+WHERE currency = ?1 AND denomination = ?2
 ORDER BY observation_date
 `
 
@@ -158,7 +159,7 @@ func (q *Queries) ReadObservations(ctx context.Context, arg ReadObservationsPara
 
 const saveObservation = `-- name: SaveObservation :exec
 INSERT INTO rates (currency, denomination, observation_date, rate)
-VALUES (?, ?, ?, ?)
+VALUES (?1, ?2, ?3, ?4)
 ON CONFLICT (currency, denomination, observation_date) DO UPDATE SET rate = excluded.rate
 `
 

@@ -1,12 +1,13 @@
 -- name: LatestObservation :one
 SELECT CAST(COALESCE(MAX(observation_date), '') AS TEXT) AS latest
 FROM rates
-WHERE currency = ? AND denomination = ? AND observation_date <= sqlc.arg(through_date);
+WHERE currency = sqlc.arg(currency) AND denomination = sqlc.arg(denomination)
+  AND observation_date <= sqlc.arg(through_date);
 
 -- name: ObservationDates :many
 SELECT observation_date
 FROM rates
-WHERE currency = ? AND denomination = ?
+WHERE currency = sqlc.arg(currency) AND denomination = sqlc.arg(denomination)
   AND observation_date >= sqlc.arg(from_date) AND observation_date <= sqlc.arg(through_date)
 ORDER BY observation_date;
 
@@ -20,10 +21,10 @@ ORDER BY currency, denomination;
 -- name: ReadObservations :many
 SELECT observation_date, rate
 FROM rates
-WHERE currency = ? AND denomination = ?
+WHERE currency = sqlc.arg(currency) AND denomination = sqlc.arg(denomination)
 ORDER BY observation_date;
 
 -- name: SaveObservation :exec
 INSERT INTO rates (currency, denomination, observation_date, rate)
-VALUES (?, ?, ?, ?)
+VALUES (sqlc.arg(currency), sqlc.arg(denomination), sqlc.arg(observation_date), sqlc.arg(rate))
 ON CONFLICT (currency, denomination, observation_date) DO UPDATE SET rate = excluded.rate;
