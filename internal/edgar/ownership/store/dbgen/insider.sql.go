@@ -172,7 +172,26 @@ INSERT INTO insider_holdings (
             transaction_form_type, exercise_price, exercise_date,
             expiration_date, underlying_title, underlying_shares,
             footnote_refs
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (
+            ?1,
+            ?2,
+            ?3,
+            ?4,
+            ?5,
+            ?6,
+            ?7,
+            ?8,
+            ?9,
+            ?10,
+            ?11,
+            ?12,
+            ?13,
+            ?14,
+            ?15,
+            ?16,
+            ?17,
+            ?18
+        )
 `
 
 type SaveInsiderHoldingParams struct {
@@ -230,8 +249,33 @@ INSERT INTO insider_transactions (
             nature_of_ownership, exercise_price, exercise_date,
             expiration_date, underlying_title, underlying_shares,
             footnote_refs
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (
+            ?1,
+            ?2,
+            ?3,
+            ?4,
+            ?5,
+            ?6,
+            ?7,
+            ?8,
+            ?9,
+            ?10,
+            ?11,
+            ?12,
+            ?13,
+            ?14,
+            ?15,
+            ?16,
+            ?17,
+            ?18,
+            ?19,
+            ?20,
+            ?21,
+            ?22,
+            ?23,
+            ?24,
+            ?25
+        )
 `
 
 type SaveInsiderTransactionParams struct {

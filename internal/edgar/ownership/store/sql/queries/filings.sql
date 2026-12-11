@@ -69,7 +69,25 @@ INSERT INTO filings (
         source_path, source_sha256, parser_version, is_amendment,
         amendment_type, amendment_number, original_submission_date,
         previous_accession, report_kind, status, diagnostic, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (
+        sqlc.arg(accession),
+        sqlc.arg(form_type),
+        sqlc.arg(form_family),
+        sqlc.arg(filing_date),
+        sqlc.arg(report_date),
+        sqlc.arg(source_path),
+        sqlc.arg(source_sha256),
+        sqlc.arg(parser_version),
+        sqlc.arg(is_amendment),
+        sqlc.arg(amendment_type),
+        sqlc.arg(amendment_number),
+        sqlc.arg(original_submission_date),
+        sqlc.arg(previous_accession),
+        sqlc.arg(report_kind),
+        sqlc.arg(status),
+        sqlc.arg(diagnostic),
+        sqlc.arg(updated_at)
+    )
     ON CONFLICT(accession) DO UPDATE SET
         form_type = excluded.form_type,
         form_family = excluded.form_family,

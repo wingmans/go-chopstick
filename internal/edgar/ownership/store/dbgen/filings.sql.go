@@ -308,7 +308,25 @@ INSERT INTO filings (
         source_path, source_sha256, parser_version, is_amendment,
         amendment_type, amendment_number, original_submission_date,
         previous_accession, report_kind, status, diagnostic, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (
+        ?1,
+        ?2,
+        ?3,
+        ?4,
+        ?5,
+        ?6,
+        ?7,
+        ?8,
+        ?9,
+        ?10,
+        ?11,
+        ?12,
+        ?13,
+        ?14,
+        ?15,
+        ?16,
+        ?17
+    )
     ON CONFLICT(accession) DO UPDATE SET
         form_type = excluded.form_type,
         form_family = excluded.form_family,

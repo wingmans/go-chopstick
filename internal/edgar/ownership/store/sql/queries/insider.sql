@@ -6,7 +6,26 @@ INSERT INTO insider_holdings (
             transaction_form_type, exercise_price, exercise_date,
             expiration_date, underlying_title, underlying_shares,
             footnote_refs
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        ) VALUES (
+            sqlc.arg(accession),
+            sqlc.arg(row_number),
+            sqlc.arg(owner_ordinal),
+            sqlc.arg(issuer_party_id),
+            sqlc.arg(owner_party_id),
+            sqlc.arg(security_id),
+            sqlc.arg(report_date),
+            sqlc.arg(is_derivative),
+            sqlc.arg(amount),
+            sqlc.arg(direct_or_indirect),
+            sqlc.arg(nature_of_ownership),
+            sqlc.arg(transaction_form_type),
+            sqlc.arg(exercise_price),
+            sqlc.arg(exercise_date),
+            sqlc.arg(expiration_date),
+            sqlc.arg(underlying_title),
+            sqlc.arg(underlying_shares),
+            sqlc.arg(footnote_refs)
+        );
 
 -- name: SaveInsiderTransaction :exec
 INSERT INTO insider_transactions (
@@ -18,8 +37,33 @@ INSERT INTO insider_transactions (
             nature_of_ownership, exercise_price, exercise_date,
             expiration_date, underlying_title, underlying_shares,
             footnote_refs
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-            ?, ?, ?, ?, ?, ?, ?);
+        ) VALUES (
+            sqlc.arg(accession),
+            sqlc.arg(row_number),
+            sqlc.arg(owner_ordinal),
+            sqlc.arg(issuer_party_id),
+            sqlc.arg(owner_party_id),
+            sqlc.arg(security_id),
+            sqlc.arg(report_date),
+            sqlc.arg(is_derivative),
+            sqlc.arg(transaction_date),
+            sqlc.arg(execution_date),
+            sqlc.arg(transaction_form_type),
+            sqlc.arg(transaction_code),
+            sqlc.arg(equity_swap_involved),
+            sqlc.arg(acquired_disposed),
+            sqlc.arg(amount),
+            sqlc.arg(price),
+            sqlc.arg(shares_after),
+            sqlc.arg(direct_or_indirect),
+            sqlc.arg(nature_of_ownership),
+            sqlc.arg(exercise_price),
+            sqlc.arg(exercise_date),
+            sqlc.arg(expiration_date),
+            sqlc.arg(underlying_title),
+            sqlc.arg(underlying_shares),
+            sqlc.arg(footnote_refs)
+        );
 
 -- name: DeleteInsiderHoldings :exec
 DELETE FROM insider_holdings WHERE accession = ?;
