@@ -6,7 +6,32 @@ INSERT INTO filers (
     mailing_street1, mailing_street2, mailing_city, mailing_region_code,
     mailing_region, mailing_postal_code, mailing_country
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (
+    sqlc.arg(cik),
+    sqlc.arg(observed_on),
+    sqlc.arg(name),
+    sqlc.arg(search_name),
+    sqlc.narg(entity_type),
+    sqlc.narg(sic_code),
+    sqlc.narg(sic_label),
+    sqlc.narg(phone),
+    sqlc.narg(website),
+    sqlc.narg(ir_website),
+    sqlc.narg(business_street1),
+    sqlc.narg(business_street2),
+    sqlc.narg(business_city),
+    sqlc.narg(business_region_code),
+    sqlc.narg(business_region),
+    sqlc.narg(business_postal_code),
+    sqlc.narg(business_country),
+    sqlc.narg(mailing_street1),
+    sqlc.narg(mailing_street2),
+    sqlc.narg(mailing_city),
+    sqlc.narg(mailing_region_code),
+    sqlc.narg(mailing_region),
+    sqlc.narg(mailing_postal_code),
+    sqlc.narg(mailing_country)
+)
 ON CONFLICT(cik, observed_on) DO UPDATE SET
     name = excluded.name,
     search_name = excluded.search_name,

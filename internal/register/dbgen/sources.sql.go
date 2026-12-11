@@ -70,7 +70,15 @@ func (q *Queries) InsertCode(ctx context.Context, arg InsertCodeParams) error {
 
 const recordImport = `-- name: RecordImport :exec
 INSERT INTO imports (source, observed_on, source_url, synced_at, imported_at, last_error, row_count)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5,
+    ?6,
+    ?7
+)
 ON CONFLICT(source, observed_on) DO UPDATE SET
     synced_at = coalesce(excluded.synced_at, imports.synced_at),
     imported_at = coalesce(excluded.imported_at, imports.imported_at),

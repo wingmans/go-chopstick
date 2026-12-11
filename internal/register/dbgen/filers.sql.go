@@ -285,7 +285,32 @@ INSERT INTO filers (
     mailing_street1, mailing_street2, mailing_city, mailing_region_code,
     mailing_region, mailing_postal_code, mailing_country
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (
+    ?1,
+    ?2,
+    ?3,
+    ?4,
+    ?5,
+    ?6,
+    ?7,
+    ?8,
+    ?9,
+    ?10,
+    ?11,
+    ?12,
+    ?13,
+    ?14,
+    ?15,
+    ?16,
+    ?17,
+    ?18,
+    ?19,
+    ?20,
+    ?21,
+    ?22,
+    ?23,
+    ?24
+)
 ON CONFLICT(cik, observed_on) DO UPDATE SET
     name = excluded.name,
     search_name = excluded.search_name,
