@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"sync"
 	"wingmans/chopstick/internal/config"
@@ -34,18 +33,23 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer func() { _ = lock.Close() }()
 
-	for _, store := range []struct {
-		label, path, flags string
-		inspect            func(context.Context, string) error
-	}{
-		{"Polling", cfg.PollingDB, "--polling --polling-db", ingest.InspectPolling},
-		{"Analysis", cfg.AnalysisDB, "--analysis --analysis-db", filingstore.InspectSchema},
-		{"Ownership", cfg.OwnershipDB, "--ownership --ownership-db", ownershipstore.InspectSchema},
-	} {
-		if err := store.inspect(ctx, store.path); err != nil {
-			return sqlite.SetupError(err, store.label, store.path, "./bin/chop setup "+store.flags+" "+xerr.ShellArg(store.path))
-		}
+	failures, err := ingest.OpenFailureStore(ctx, cfg.PollingDB)
+	if err != nil {
+		return sqlite.SetupError(err, "Polling", cfg.PollingDB, "./bin/chop setup --polling --polling-db "+xerr.ShellArg(cfg.PollingDB))
 	}
+	defer func() { _ = failures.Close() }()
+
+	analysis, err := filingstore.OpenExisting(ctx, cfg.AnalysisDB)
+	if err != nil {
+		return sqlite.SetupError(err, "Analysis", cfg.AnalysisDB, "./bin/chop setup --analysis --analysis-db "+xerr.ShellArg(cfg.AnalysisDB))
+	}
+	defer func() { _ = analysis.Close() }()
+
+	ownership, err := ownershipstore.OpenExisting(ctx, cfg.OwnershipDB)
+	if err != nil {
+		return sqlite.SetupError(err, "Ownership", cfg.OwnershipDB, "./bin/chop setup --ownership --ownership-db "+xerr.ShellArg(cfg.OwnershipDB))
+	}
+	defer func() { _ = ownership.Close() }()
 
 	bus, err := events.Connect(ctx, cfg.NATSURL)
 	if err != nil {
@@ -61,12 +65,14 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 
 	logger.Info("starting processing", "filings", cfg.FilingsDirectory)
+	extraction := extractionConfig(cfg, failures)
+	extraction.AnalysisStore = analysis
 
 	var running sync.WaitGroup
 	for _, role := range []string{"process", "ownership"} {
 		running.Go(func() {
 			workers.Supervise(ctx, role, logger, func() error {
-				return runRole(ctx, role, cfg, logger.With("role", role))
+				return runRole(ctx, role, cfg.NATSURL, extraction, ownership, logger.With("role", role))
 			})
 		})
 	}
@@ -76,31 +82,21 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	return nil
 }
 
-func runRole(ctx context.Context, role string, cfg config.Config, logger *slog.Logger) error {
+func runRole(ctx context.Context, role, natsURL string, extraction edgar.ExtractionConfig,
+	ownership *ownershipstore.Store, logger *slog.Logger,
+) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
 
-	bus, err := events.Connect(ctx, cfg.NATSURL)
+	bus, err := events.Connect(ctx, natsURL)
 	if err != nil {
 		return err
 	}
 
 	defer func() { _ = bus.Close() }()
 
-	failures, err := ingest.OpenFailureStore(ctx, cfg.PollingDB)
-	if err != nil {
-		return err
-	}
-	defer closeStore(failures)
-
-	extraction := extractionConfig(cfg, failures)
-
 	if role == "ownership" {
-		return edgar.RunOwnership(ctx, bus, extraction, cfg.OwnershipDB, logger)
+		return edgar.RunOwnership(ctx, bus, extraction, ownership, logger)
 	}
 
 	return edgar.RunExtraction(ctx, bus, extraction, logger)
-}
-
-func closeStore(store io.Closer) {
-	_ = store.Close()
 }

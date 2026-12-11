@@ -26,7 +26,7 @@ func PlanInfrastructureRepair(ctx context.Context, config appconfig.Config) Infr
 	var plan InfrastructureRepair
 
 	for _, database := range databases(config) {
-		err := database.inspect(ctx, database.path)
+		err := openAndClose(ctx, database.path, database.read)
 		switch {
 		case sqlite.NeedsSetup(err):
 			plan.Create = append(plan.Create, fmt.Sprintf("%s SQLite database at %s",

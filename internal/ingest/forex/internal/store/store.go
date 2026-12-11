@@ -103,23 +103,19 @@ type Coverage struct {
 
 // ReadCoverage reads the latest date through the end date and the dates in the window.
 func (s *Store) ReadCoverage(ctx context.Context, pair Pair, from, through string) (Coverage, error) {
-	latest, err := s.queries.LatestObservation(ctx, dbgen.LatestObservationParams{
-		Currency: pair.Currency, Denomination: pair.Denomination, ThroughDate: through,
-	})
-	if err != nil {
-		return Coverage{}, err
-	}
-
-	dates, err := s.queries.ObservationDates(ctx, dbgen.ObservationDatesParams{
+	dates, err := s.queries.ListCoverageDates(ctx, dbgen.ListCoverageDatesParams{
 		Currency: pair.Currency, Denomination: pair.Denomination, FromDate: from, ThroughDate: through,
 	})
 	if err != nil {
 		return Coverage{}, err
 	}
 
-	result := Coverage{Latest: latest, Dates: make(map[string]struct{}, len(dates))}
+	result := Coverage{Dates: make(map[string]struct{}, len(dates))}
 	for _, date := range dates {
-		result.Dates[date] = struct{}{}
+		result.Latest = max(result.Latest, date)
+		if date >= from {
+			result.Dates[date] = struct{}{}
+		}
 	}
 
 	return result, nil

@@ -172,4 +172,24 @@ VALUES ('a-issuer', 'a', 'company', '0001652044', 'issuer', 'confirmed', '2026-1
 	if a, b := find(SearchFilter{CIK: "1652044", AsOf: date}), find(SearchFilter{CIK: "0001652044", AsOf: date}); !reflect.DeepEqual(a, b) {
 		t.Fatalf("padded and unpadded CIKs differ: %+v, %+v", a, b)
 	}
+
+	if _, err := db.ExecContext(ctx, `UPDATE filers SET sic_code = '0101' WHERE cik = '0000000100'`); err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+
+	err = store.Search(ctx, SearchFilter{SIC: "01xx", AsOf: date}, func(result SearchResult) error {
+		names = append(names, result.Filer.Name)
+		if len(names) == 1 {
+			_, err := db.ExecContext(ctx, `UPDATE filers SET name = 'Changed' WHERE cik = '0001652044'`)
+
+			return err
+		}
+
+		return nil
+	})
+	if err != nil || !reflect.DeepEqual(names, []string{"Second Company", "Néw Name"}) {
+		t.Fatalf("search across a writer commit = %v, %v", names, err)
+	}
 }

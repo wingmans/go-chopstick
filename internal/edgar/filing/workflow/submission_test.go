@@ -107,6 +107,36 @@ func TestProcessingReuseAndForce(t *testing.T) {
 	}
 }
 
+func TestProcessingRetriesCompatibilityViewWrite(t *testing.T) {
+	path := writeSubmission(t, submissionText(testInstance, testInstanceFilename))
+	cfg := processingConfig(t)
+
+	blocked := filepath.Join(cfg.Directory, "0000000123", "dividend-view.json")
+	if err := os.MkdirAll(blocked, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		result, err := ProcessSubmission(t.Context(), path, cfg)
+		if err == nil || !strings.Contains(err.Error(), "write dividend compatibility view") || result.Action != "" {
+			t.Fatalf("failed write action = %q, error = %v", result.Action, err)
+		}
+	}
+
+	if err := os.Remove(blocked); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := ProcessSubmission(t.Context(), path, cfg)
+	if err != nil || result.Action != ActionReused {
+		t.Fatalf("retry action = %q, error = %v", result.Action, err)
+	}
+
+	if info, err := os.Stat(blocked); err != nil || !info.Mode().IsRegular() {
+		t.Fatalf("retry did not write dividend view: %v", err)
+	}
+}
+
 func TestProcessingInvalidatesStaleResults(t *testing.T) {
 	for _, reason := range []string{"source", "parser", "schema", "corrupt", "identity", "status", "location"} {
 		t.Run(reason, func(t *testing.T) {

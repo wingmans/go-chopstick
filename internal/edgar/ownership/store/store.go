@@ -101,16 +101,6 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	return prepare(ctx, db)
 }
 
-// InspectSchema checks the schema of an existing ownership database.
-func InspectSchema(ctx context.Context, path string) error {
-	store, err := OpenReadOnly(ctx, path)
-	if err != nil {
-		return err
-	}
-
-	return store.Close()
-}
-
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 	// Bulk imports reserve one connection for their temporary table.
 	db.SetMaxOpenConns(2)

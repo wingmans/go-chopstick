@@ -42,8 +42,11 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.deleteActionsStmt, err = db.PrepareContext(ctx, deleteActions); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteActions: %w", err)
 	}
-	if q.hasPricesStmt, err = db.PrepareContext(ctx, hasPrices); err != nil {
-		return nil, fmt.Errorf("error preparing query HasPrices: %w", err)
+	if q.getLeaseExpiresAtStmt, err = db.PrepareContext(ctx, getLeaseExpiresAt); err != nil {
+		return nil, fmt.Errorf("error preparing query GetLeaseExpiresAt: %w", err)
+	}
+	if q.getSyncStateStmt, err = db.PrepareContext(ctx, getSyncState); err != nil {
+		return nil, fmt.Errorf("error preparing query GetSyncState: %w", err)
 	}
 	if q.inspectPriceDatesStmt, err = db.PrepareContext(ctx, inspectPriceDates); err != nil {
 		return nil, fmt.Errorf("error preparing query InspectPriceDates: %w", err)
@@ -54,14 +57,8 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listDailyBarsStmt, err = db.PrepareContext(ctx, listDailyBars); err != nil {
 		return nil, fmt.Errorf("error preparing query ListDailyBars: %w", err)
 	}
-	if q.loadSyncStateStmt, err = db.PrepareContext(ctx, loadSyncState); err != nil {
-		return nil, fmt.Errorf("error preparing query LoadSyncState: %w", err)
-	}
 	if q.marketActionStmt, err = db.PrepareContext(ctx, marketAction); err != nil {
 		return nil, fmt.Errorf("error preparing query MarketAction: %w", err)
-	}
-	if q.pendingRepairStmt, err = db.PrepareContext(ctx, pendingRepair); err != nil {
-		return nil, fmt.Errorf("error preparing query PendingRepair: %w", err)
 	}
 	if q.queueRepairStmt, err = db.PrepareContext(ctx, queueRepair); err != nil {
 		return nil, fmt.Errorf("error preparing query QueueRepair: %w", err)
@@ -116,9 +113,14 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing deleteActionsStmt: %w", cerr)
 		}
 	}
-	if q.hasPricesStmt != nil {
-		if cerr := q.hasPricesStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing hasPricesStmt: %w", cerr)
+	if q.getLeaseExpiresAtStmt != nil {
+		if cerr := q.getLeaseExpiresAtStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getLeaseExpiresAtStmt: %w", cerr)
+		}
+	}
+	if q.getSyncStateStmt != nil {
+		if cerr := q.getSyncStateStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getSyncStateStmt: %w", cerr)
 		}
 	}
 	if q.inspectPriceDatesStmt != nil {
@@ -136,19 +138,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listDailyBarsStmt: %w", cerr)
 		}
 	}
-	if q.loadSyncStateStmt != nil {
-		if cerr := q.loadSyncStateStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing loadSyncStateStmt: %w", cerr)
-		}
-	}
 	if q.marketActionStmt != nil {
 		if cerr := q.marketActionStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing marketActionStmt: %w", cerr)
-		}
-	}
-	if q.pendingRepairStmt != nil {
-		if cerr := q.pendingRepairStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing pendingRepairStmt: %w", cerr)
 		}
 	}
 	if q.queueRepairStmt != nil {
@@ -226,13 +218,12 @@ type Queries struct {
 	completeCoveredRepairsStmt *sql.Stmt
 	completeRepairStmt         *sql.Stmt
 	deleteActionsStmt          *sql.Stmt
-	hasPricesStmt              *sql.Stmt
+	getLeaseExpiresAtStmt      *sql.Stmt
+	getSyncStateStmt           *sql.Stmt
 	inspectPriceDatesStmt      *sql.Stmt
 	listChartActionsStmt       *sql.Stmt
 	listDailyBarsStmt          *sql.Stmt
-	loadSyncStateStmt          *sql.Stmt
 	marketActionStmt           *sql.Stmt
-	pendingRepairStmt          *sql.Stmt
 	queueRepairStmt            *sql.Stmt
 	recordFailureStmt          *sql.Stmt
 	registerSecurityStmt       *sql.Stmt
@@ -251,13 +242,12 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		completeCoveredRepairsStmt: q.completeCoveredRepairsStmt,
 		completeRepairStmt:         q.completeRepairStmt,
 		deleteActionsStmt:          q.deleteActionsStmt,
-		hasPricesStmt:              q.hasPricesStmt,
+		getLeaseExpiresAtStmt:      q.getLeaseExpiresAtStmt,
+		getSyncStateStmt:           q.getSyncStateStmt,
 		inspectPriceDatesStmt:      q.inspectPriceDatesStmt,
 		listChartActionsStmt:       q.listChartActionsStmt,
 		listDailyBarsStmt:          q.listDailyBarsStmt,
-		loadSyncStateStmt:          q.loadSyncStateStmt,
 		marketActionStmt:           q.marketActionStmt,
-		pendingRepairStmt:          q.pendingRepairStmt,
 		queueRepairStmt:            q.queueRepairStmt,
 		recordFailureStmt:          q.recordFailureStmt,
 		registerSecurityStmt:       q.registerSecurityStmt,

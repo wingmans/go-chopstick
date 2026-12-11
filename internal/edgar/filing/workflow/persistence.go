@@ -30,67 +30,57 @@ func persistSubmission(ctx context.Context, source string, cfg ProcessingConfig,
 }
 
 func saveViews(ctx context.Context, cfg ProcessingConfig, filing *parser.ParsedFiling) error {
-	if !cfg.SkipDividendView {
-		if err := updateDividendView(ctx, cfg, filing); err != nil {
-			return err
-		}
-	}
-
-	return saveFilingView(ctx, cfg, filing)
-}
-
-func updateDividendView(ctx context.Context, cfg ProcessingConfig, filing *parser.ParsedFiling) error {
-	store, closeStore, err := getAnalysisStore(ctx, cfg)
-	if err != nil {
-		return err
-	}
-	defer closeStore()
-
-	view, err := store.LoadDividendView(ctx, filing.Metadata.CIK)
-	if errors.Is(err, os.ErrNotExist) {
-		view = dividendview.View{}
-	} else if err != nil {
-		return fmt.Errorf("load dividend view for %s: %w", filing.Metadata.CIK, err)
-	}
-
-	view, err = dividendview.ReplaceFilingContribution(ctx, view, cfg.Directory,
-		cfg.FilingsDirectory, filing)
-	if err != nil {
-		return fmt.Errorf("build dividend view for %s: %w", filing.Metadata.CIK, err)
-	}
-
-	if err := store.SaveDividendView(ctx, view); err != nil {
-		return fmt.Errorf("save dividend view for %s: %w", filing.Metadata.CIK, err)
-	}
-
-	if _, err := dividendview.Save(cfg.Directory, view); err != nil {
-		return fmt.Errorf("write dividend compatibility view for %s: %w", filing.Metadata.CIK, err)
-	}
-
-	return nil
-}
-
-func saveFilingView(ctx context.Context, cfg ProcessingConfig, filing *parser.ParsedFiling) error {
 	view, err := filingnormalize.Build(filing)
 	if err != nil {
 		return fmt.Errorf("build filing view: %w", err)
 	}
 
-	if _, err := filingview.Save(cfg.Directory, view); err != nil {
-		return fmt.Errorf("write filing view: %w", err)
-	}
-
 	store, closeStore, err := getAnalysisStore(ctx, cfg)
 	if err != nil {
 		return err
 	}
 	defer closeStore()
 
-	if err := store.SaveFilingView(ctx, view); err != nil {
-		return fmt.Errorf("save filing view: %w", err)
+	var dividends *dividendview.View
+
+	if !cfg.SkipDividendView {
+		built, err := buildDividendView(ctx, store, cfg, filing)
+		if err != nil {
+			return err
+		}
+
+		dividends = &built
 	}
 
-	return nil
+	// Write JSON before the filing becomes eligible for SQLite-based reuse.
+	if _, err := filingview.Save(cfg.Directory, view); err != nil {
+		return fmt.Errorf("write filing view: %w", err)
+	}
+
+	if dividends != nil {
+		if _, err := dividendview.Save(cfg.Directory, *dividends); err != nil {
+			return fmt.Errorf("write dividend compatibility view for %s: %w", filing.Metadata.CIK, err)
+		}
+	}
+
+	return store.SaveViews(ctx, view, dividends)
+}
+
+func buildDividendView(ctx context.Context, store *filingstore.Store, cfg ProcessingConfig,
+	filing *parser.ParsedFiling,
+) (dividendview.View, error) {
+	view, err := store.LoadDividendView(ctx, filing.Metadata.CIK)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return dividendview.View{}, fmt.Errorf("load dividend view for %s: %w", filing.Metadata.CIK, err)
+	}
+
+	view, err = dividendview.ReplaceFilingContribution(ctx, view, cfg.Directory,
+		cfg.FilingsDirectory, filing)
+	if err != nil {
+		return dividendview.View{}, fmt.Errorf("build dividend view for %s: %w", filing.Metadata.CIK, err)
+	}
+
+	return view, nil
 }
 
 func getAnalysisStore(ctx context.Context, cfg ProcessingConfig) (*filingstore.Store, func(), error) {

@@ -242,3 +242,34 @@ func TestDividendViewFailureRollsBackAllRows(t *testing.T) {
 		t.Fatal("failed transaction left a dividend view behind")
 	}
 }
+
+func TestSaveViewsRollsBackDividendReplacementOnFilingError(t *testing.T) {
+	store := testStore(t)
+	ctx := t.Context()
+	filing := filingview.View{
+		Metadata: filingview.Metadata{CIK: "1", Accession: "filing"},
+		Counts:   filingview.Counts{Status: "complete"},
+	}
+
+	dividends := dividendview.View{CIK: "1", Events: []dividendview.Event{{ID: "original"}}}
+	if err := store.SaveViews(ctx, filing, &dividends); err != nil {
+		t.Fatal(err)
+	}
+
+	filing.Counts.Status = "invalid"
+	dividends.Events[0].ID = "replacement"
+
+	if err := store.SaveViews(ctx, filing, &dividends); err == nil {
+		t.Fatal("expected invalid filing status to fail")
+	}
+
+	got, err := store.LoadDividendView(ctx, "1")
+	if err != nil || len(got.Events) != 1 || got.Events[0].ID != "original" {
+		t.Fatalf("dividend view after failed replacement = %+v, %v", got, err)
+	}
+
+	var id string
+	if err := store.db.QueryRowContext(ctx, `SELECT id FROM dividend_events`).Scan(&id); err != nil || id != "original" {
+		t.Fatalf("queryable dividend event after failed replacement = %q, %v", id, err)
+	}
+}

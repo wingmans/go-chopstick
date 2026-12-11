@@ -10,10 +10,7 @@ import (
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/ingest/daemon"
-	"wingmans/chopstick/internal/ingest/forex"
-	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/platform/appdata"
-	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/site"
 )
 
@@ -61,18 +58,6 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 	}
 
 	defer func() { _ = application.Close() }()
-
-	if err := prices.InspectSchema(ctx, appdata.Path("market.db")); err != nil {
-		return err
-	}
-
-	if err := forex.InspectSchema(ctx, appdata.Path("forex.db")); err != nil {
-		return err
-	}
-
-	if err := register.At(appdata.Root()).InspectSchema(ctx); err != nil {
-		return err
-	}
 
 	server := &http.Server{
 		Addr: cfg.HTTPAddress, Handler: application, ReadHeaderTimeout: 5 * time.Second,

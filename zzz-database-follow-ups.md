@@ -69,22 +69,23 @@ rebuild, stop web during file replacement and restart it at the
   table on its reserved connection.
 - Market stores the complete daily observation in `prices`. Later replay
   rows replace earlier observations for the same provider, symbol, and date.
-  The Register inspection path still relies on the version alone.
-- Setup verifies that SQLite enabled WAL. Verification on ordinary opens
-  remains open. Writable connections enable foreign keys, and all connections
-  use a busy timeout.
+- Setup verifies that SQLite enabled WAL. Keep this check in setup, where
+  journal mode is set. Writable connections enable foreign keys, and all
+  connections use a busy timeout.
+- SQLite opens check the schema version. Feature queries surface wrong-file
+  errors. Services use the stores they open at startup, and web opens Market,
+  Forex, and Register when a request needs them.
 - SQLite handles default to one connection. Ownership reserves two for its
   import session.
 
 ## Read and write boundaries
 
-- Give compound results a coherent read snapshot where the caller relies on
-  one. Review ownership company reports, forex coverage, market sync state,
-  and Register search. Register's securities load already uses one read
-  transaction.
-- Decide whether one filing's analysis and dividend projections must publish
-  together. If so, commit them in one SQLite transaction and make
-  compatibility-file writes independently retryable.
+- Ownership company reports and Register search use a read transaction.
+  Direct Register profiles include listing history in that same read. Forex
+  coverage and market sync state each use one SQL statement.
+- Filing analysis and its dividend update publish in one SQLite transaction.
+  The workflow writes the compatibility JSON before it commits the database
+  views, so it can retry a failed write without publishing partial SQLite data.
 - Fixed polling retry accounting. The failure upsert uses
   `RETURNING attempt_count` so the consumer receives the count from its own
   mutation.

@@ -10,27 +10,6 @@ import (
 	"database/sql"
 )
 
-const hasPrices = `-- name: HasPrices :one
-SELECT EXISTS(
-    SELECT 1
-    FROM prices
-    WHERE provider = ?1
-      AND symbol = ?2
-)
-`
-
-type HasPricesParams struct {
-	Provider string
-	Symbol   string
-}
-
-func (q *Queries) HasPrices(ctx context.Context, arg HasPricesParams) (bool, error) {
-	row := q.queryRow(ctx, q.hasPricesStmt, hasPrices, arg.Provider, arg.Symbol)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const inspectPriceDates = `-- name: InspectPriceDates :many
 SELECT s.symbol,
        CAST(COALESCE((SELECT MIN(p.observation_date) FROM prices AS p

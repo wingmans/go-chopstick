@@ -6,6 +6,8 @@ import (
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/process/internal/edgar"
+
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
 // DrainExtraction processes the retained financial filings queued for backfill.
@@ -22,10 +24,16 @@ func DrainExtraction(ctx context.Context, bus *events.NATS, cfg config.Config,
 func DrainOwnership(ctx context.Context, bus *events.NATS, cfg config.Config,
 	failures events.FailureStore, logger *slog.Logger,
 ) error {
+	store, err := ownershipstore.OpenExisting(ctx, cfg.OwnershipDB)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = store.Close() }()
+
 	job := extractionConfig(cfg, failures)
 	job.Drain = true
 
-	return edgar.RunOwnership(ctx, bus, job, cfg.OwnershipDB, logger)
+	return edgar.RunOwnership(ctx, bus, job, store, logger)
 }
 
 func extractionConfig(cfg config.Config, failures events.FailureStore) edgar.ExtractionConfig {

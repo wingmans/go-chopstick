@@ -106,14 +106,13 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) error {
 		}
 		if view.Filer == nil {
 			view.Notice = "No matching company for this date."
-			return nil
 		}
-		view.Filer.Securities, err = p.store.LoadListingHistory(ctx, asOf, view.Filer.Securities)
-		return err
+
+		return nil
 	}
 
 	if view.Query == "" && view.SIC == "" {
-		return p.store.InspectSchema(ctx)
+		return nil
 	}
 
 	page, err := strconv.Atoi(r.URL.Query().Get("page"))

@@ -36,7 +36,19 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer func() { _ = lock.Close() }()
 
-	if err := checkDependencies(ctx, cfg); err != nil {
+	store, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
+	if err != nil {
+		return sqlite.SetupError(err, "Polling", cfg.PollingDB, "./bin/chop setup --polling --polling-db "+xerr.ShellArg(cfg.PollingDB))
+	}
+	defer func() { _ = store.Close() }()
+
+	ownership, err := ownershipstore.OpenReadOnly(ctx, cfg.OwnershipDB)
+	if err != nil {
+		return sqlite.SetupError(err, "Ownership", cfg.OwnershipDB, "./bin/chop setup --ownership --ownership-db "+xerr.ShellArg(cfg.OwnershipDB))
+	}
+	defer func() { _ = ownership.Close() }()
+
+	if err := checkJetStream(ctx, cfg.NATSURL); err != nil {
 		return err
 	}
 
@@ -45,6 +57,11 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 
 	admin := &adminHandler{config: cfg, startedAt: time.Now().UTC(), logger: logger}
 	gate := sec.NewRequestGate()
+	acquisition := edgar.SubmissionConfig{
+		Directory: cfg.FilingsDirectory, UserAgent: cfg.UserAgent,
+		BaseURL: cfg.BaseURL, MaxAttempts: cfg.MaxAttempts,
+		Store: store, Ownership: ownership, RequestGate: gate,
+	}
 
 	var running sync.WaitGroup
 
@@ -60,7 +77,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	for _, role := range []string{"atom", "selection", "submission"} {
 		running.Go(func() {
 			workers.Supervise(ctx, role, logger, func() error {
-				return runRole(ctx, role, cfg, logger, gate)
+				return runRole(ctx, role, cfg, acquisition, logger)
 			})
 		})
 	}
@@ -83,20 +100,8 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	return err
 }
 
-func checkDependencies(ctx context.Context, cfg config.Config) error {
-	for _, db := range []struct {
-		label, path, flags string
-		inspect            func(context.Context, string) error
-	}{
-		{"Polling", cfg.PollingDB, "--polling --polling-db", pollingstore.InspectSchema},
-		{"Ownership", cfg.OwnershipDB, "--ownership --ownership-db", ownershipstore.InspectSchema},
-	} {
-		if err := db.inspect(ctx, db.path); err != nil {
-			return sqlite.SetupError(err, db.label, db.path, "./bin/chop setup "+db.flags+" "+xerr.ShellArg(db.path))
-		}
-	}
-
-	bus, err := events.Connect(ctx, cfg.NATSURL)
+func checkJetStream(ctx context.Context, natsURL string) error {
+	bus, err := events.Connect(ctx, natsURL)
 	if err != nil {
 		return err
 	}
@@ -111,7 +116,7 @@ func checkDependencies(ctx context.Context, cfg config.Config) error {
 }
 
 func runRole(ctx context.Context, role string, cfg config.Config,
-	logger *slog.Logger, gate *sec.RequestGate,
+	acquisition edgar.SubmissionConfig, logger *slog.Logger,
 ) error {
 	logger = logger.With("role", role)
 	ctx = ctxlog.WithLogger(ctx, logger)
@@ -126,26 +131,14 @@ func runRole(ctx context.Context, role string, cfg config.Config,
 	switch role {
 	case "atom":
 		return edgar.RunAtom(ctx, edgar.AtomConfig{
-			Interval: cfg.Interval, DBPath: cfg.PollingDB, UserAgent: cfg.UserAgent,
-			Publisher: bus, RequestGate: gate,
+			Interval: cfg.Interval, Store: acquisition.Store, UserAgent: cfg.UserAgent,
+			Publisher: bus, RequestGate: acquisition.RequestGate,
 		})
 	case "selection":
 		return edgar.RunSelection(ctx, bus, edgar.SelectionConfig{
 			SetName: cfg.SetName, CIKs: cfg.CIKs, FormTypes: cfg.FormTypes,
 		}, logger)
 	case "submission":
-		store, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = store.Close() }()
-
-		acquisition := edgar.SubmissionConfig{
-			Directory: cfg.FilingsDirectory, UserAgent: cfg.UserAgent,
-			BaseURL: cfg.BaseURL, MaxAttempts: cfg.MaxAttempts,
-			Store: store, OwnershipDB: cfg.OwnershipDB, RequestGate: gate,
-		}
-
 		return edgar.RunSubmission(ctx, bus, acquisition, logger)
 	default:
 		return fmt.Errorf("unknown ingest role %q", role)

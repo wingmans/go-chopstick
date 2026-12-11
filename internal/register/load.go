@@ -255,8 +255,16 @@ func (r Register) LoadSecurities(ctx context.Context, asOfDate string) (Securiti
 
 	defer func() { _ = tx.Rollback() }()
 
-	queries := dbgen.New(tx)
+	result, err = loadReferences(ctx, dbgen.New(tx), asOf)
+	if err != nil {
+		return result, err
+	}
 
+	return result, tx.Commit()
+}
+
+func loadReferences(ctx context.Context, queries *dbgen.Queries, asOf string) (Securities, error) {
+	result := Securities{AsOf: asOf}
 	references, err := loadSecurities(ctx, queries, asOf)
 	if err != nil {
 		return result, err
@@ -277,7 +285,7 @@ func (r Register) LoadSecurities(ctx context.Context, asOfDate string) (Securiti
 
 	result.references = references
 
-	return result, tx.Commit()
+	return result, nil
 }
 
 func loadSecurities(ctx context.Context, queries *dbgen.Queries, asOf string) ([]Reference, error) {
@@ -329,19 +337,7 @@ func listingFromRow(row dbgen.Listing) Listing {
 	}
 }
 
-// LoadListingHistory includes active and closed listings for the given securities.
-func (r Register) LoadListingHistory(ctx context.Context, asOf string, securities []Reference) ([]Reference, error) {
-	if len(securities) == 0 {
-		return securities, nil
-	}
-
-	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
-	if err != nil {
-		return nil, setupError(err)
-	}
-	defer func() { _ = db.Close() }()
-
-	queries := dbgen.New(db)
+func loadListingHistory(ctx context.Context, queries *dbgen.Queries, asOf string, securities []Reference) ([]Reference, error) {
 	history := slices.Clone(securities)
 	for i := range history {
 		rows, err := queries.ListingHistoryAsOf(ctx, dbgen.ListingHistoryAsOfParams{

@@ -24,14 +24,11 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
-	if q.latestObservationStmt, err = db.PrepareContext(ctx, latestObservation); err != nil {
-		return nil, fmt.Errorf("error preparing query LatestObservation: %w", err)
+	if q.listCoverageDatesStmt, err = db.PrepareContext(ctx, listCoverageDates); err != nil {
+		return nil, fmt.Errorf("error preparing query ListCoverageDates: %w", err)
 	}
 	if q.listSeriesStmt, err = db.PrepareContext(ctx, listSeries); err != nil {
 		return nil, fmt.Errorf("error preparing query ListSeries: %w", err)
-	}
-	if q.observationDatesStmt, err = db.PrepareContext(ctx, observationDates); err != nil {
-		return nil, fmt.Errorf("error preparing query ObservationDates: %w", err)
 	}
 	if q.readObservationsStmt, err = db.PrepareContext(ctx, readObservations); err != nil {
 		return nil, fmt.Errorf("error preparing query ReadObservations: %w", err)
@@ -44,19 +41,14 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
-	if q.latestObservationStmt != nil {
-		if cerr := q.latestObservationStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing latestObservationStmt: %w", cerr)
+	if q.listCoverageDatesStmt != nil {
+		if cerr := q.listCoverageDatesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listCoverageDatesStmt: %w", cerr)
 		}
 	}
 	if q.listSeriesStmt != nil {
 		if cerr := q.listSeriesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listSeriesStmt: %w", cerr)
-		}
-	}
-	if q.observationDatesStmt != nil {
-		if cerr := q.observationDatesStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing observationDatesStmt: %w", cerr)
 		}
 	}
 	if q.readObservationsStmt != nil {
@@ -108,9 +100,8 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                    DBTX
 	tx                    *sql.Tx
-	latestObservationStmt *sql.Stmt
+	listCoverageDatesStmt *sql.Stmt
 	listSeriesStmt        *sql.Stmt
-	observationDatesStmt  *sql.Stmt
 	readObservationsStmt  *sql.Stmt
 	saveObservationStmt   *sql.Stmt
 }
@@ -119,9 +110,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                    tx,
 		tx:                    tx,
-		latestObservationStmt: q.latestObservationStmt,
+		listCoverageDatesStmt: q.listCoverageDatesStmt,
 		listSeriesStmt:        q.listSeriesStmt,
-		observationDatesStmt:  q.observationDatesStmt,
 		readObservationsStmt:  q.readObservationsStmt,
 		saveObservationStmt:   q.saveObservationStmt,
 	}

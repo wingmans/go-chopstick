@@ -298,14 +298,14 @@ func (store *Store) UpsertRetainedRows(ctx context.Context, item WorkItem, price
 
 	queries := store.queries.WithTx(tx)
 
-	state, err := queries.LoadSyncState(ctx, dbgen.LoadSyncStateParams{
+	leaseExpiresAt, err := queries.GetLeaseExpiresAt(ctx, dbgen.GetLeaseExpiresAtParams{
 		Provider: item.Provider, Symbol: item.Security.Symbol,
 	})
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("inspect price sync state: %w", err)
 	}
 
-	if parseOptionalTime(state.LeaseExpiresAt.String).After(now) {
+	if parseOptionalTime(leaseExpiresAt.String).After(now) {
 		return fmt.Errorf("price work for %s is already in progress", item.Security.Symbol)
 	}
 
@@ -470,31 +470,18 @@ func (store *Store) QueueRepair(ctx context.Context, provider string, security S
 
 // ReadSyncState reads the recorded progress for a provider symbol.
 func (store *Store) ReadSyncState(ctx context.Context, provider, symbol string) (SyncState, error) {
-	stored, err := store.queries.LoadSyncState(ctx, dbgen.LoadSyncStateParams{
+	stored, err := store.queries.GetSyncState(ctx, dbgen.GetSyncStateParams{
 		Provider: provider, Symbol: symbol,
 	})
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) {
+		return SyncState{}, nil
+	}
+	if err != nil {
 		return SyncState{}, fmt.Errorf("load market sync state: %w", err)
 	}
 
-	repair, err := store.queries.PendingRepair(ctx, dbgen.PendingRepairParams{
-		Provider: provider, Symbol: symbol,
-	})
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return SyncState{}, fmt.Errorf("load pending market repair: %w", err)
-	}
-
-	repairPending := err == nil
-
-	hasPrices, err := store.queries.HasPrices(ctx, dbgen.HasPricesParams{
-		Provider: provider, Symbol: symbol,
-	})
-	if err != nil {
-		return SyncState{}, fmt.Errorf("check stored market prices: %w", err)
-	}
-
 	return SyncState{
-		HasPrices:              hasPrices,
+		HasPrices:              stored.HasPrices,
 		BootstrapComplete:      stored.IsBootstrapComplete != 0,
 		CoveredFrom:            stored.CoveredFrom.String,
 		CoveredThrough:         stored.CoveredThrough.String,
@@ -504,9 +491,9 @@ func (store *Store) ReadSyncState(ctx context.Context, provider, symbol string) 
 		LeaseUntil:             parseOptionalTime(stored.LeaseExpiresAt.String),
 		FailureCount:           int(stored.FailureCount),
 		LastError:              stored.LastError.String,
-		RepairPending:          repairPending,
-		RepairFrom:             repair.FromDate,
-		RepairThrough:          repair.ThroughDate,
+		RepairPending:          stored.RepairFrom.Valid,
+		RepairFrom:             stored.RepairFrom.String,
+		RepairThrough:          stored.RepairThrough.String,
 	}, nil
 }
 

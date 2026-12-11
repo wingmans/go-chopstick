@@ -60,16 +60,6 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	return prepare(ctx, db)
 }
 
-// InspectSchema checks the schema of an existing polling database.
-func InspectSchema(ctx context.Context, path string) error {
-	work, err := OpenReadOnly(ctx, path)
-	if err != nil {
-		return err
-	}
-
-	return work.Close()
-}
-
 // Filing is one catalog entry keyed by SEC accession.
 type Filing struct {
 	AccessionNumber string

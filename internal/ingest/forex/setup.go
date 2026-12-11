@@ -17,16 +17,6 @@ func Setup(ctx context.Context, path string) error {
 	return nil
 }
 
-// InspectSchema checks that the forex database can be opened for chart reads.
-func InspectSchema(ctx context.Context, path string) error {
-	db, err := store.OpenReadOnly(ctx, path)
-	if err != nil {
-		return databaseError(path, err)
-	}
-
-	return db.Close()
-}
-
 func databaseError(path string, err error) error {
 	command := "./bin/chop setup --forex"
 	if path != appdata.Path("forex.db") {

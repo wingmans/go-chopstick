@@ -36,16 +36,6 @@ func (r Register) Setup(ctx context.Context) error {
 	return errors.Join(queries.Close(), db.Close())
 }
 
-// InspectSchema checks that the register database can be opened for reads.
-func (r Register) InspectSchema(ctx context.Context) error {
-	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
-	if err != nil {
-		return sqlite.SetupError(err, "Register", r.Database, "./bin/chop setup --register")
-	}
-
-	return db.Close()
-}
-
 func timestamp() string {
 	return time.Now().UTC().Format(sqlite.TimestampLayout)
 }

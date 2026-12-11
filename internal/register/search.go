@@ -128,6 +128,7 @@ type FilerName struct {
 }
 
 // Search finds companies by name prefix or SIC and securities by ticker.
+// A direct CIK lookup includes listing history for linked securities.
 func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(SearchResult) error) error {
 	cik, err := normalizeCIK(filter.CIK)
 	if err != nil {
@@ -142,7 +143,7 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 		return nil
 	}
 
-	securities, err := r.LoadSecurities(ctx, filter.AsOf)
+	asOf, err := AsOf(filter.AsOf)
 	if err != nil {
 		return err
 	}
@@ -152,7 +153,18 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 	}
 	defer func() { _ = db.Close() }()
 
-	queries := dbgen.New(db)
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	queries := dbgen.New(tx)
+
+	securities, err := loadReferences(ctx, queries, asOf)
+	if err != nil {
+		return err
+	}
 	links := securities.confirmedFilers()
 	if cik == "" && query != "" {
 		if matches := securities.searchTicker(query); len(matches) != 0 {
@@ -171,7 +183,8 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 					return err
 				}
 			}
-			return nil
+
+			return tx.Commit()
 		}
 	}
 
@@ -222,13 +235,18 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 			if err := loadFilerDetails(ctx, queries, securities.AsOf, &filer); err != nil {
 				return err
 			}
+
+			filer.Securities, err = loadListingHistory(ctx, queries, securities.AsOf, filer.Securities)
+			if err != nil {
+				return err
+			}
 		}
 		if err := visit(SearchResult{Filer: &filer}); err != nil {
 			return err
 		}
 	}
 
-	return nil
+	return tx.Commit()
 }
 
 func securitySICCodes(ctx context.Context, queries *dbgen.Queries, asOf string, ref Reference,

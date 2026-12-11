@@ -1,15 +1,18 @@
--- name: LatestObservation :one
-SELECT CAST(COALESCE(MAX(observation_date), '') AS TEXT) AS latest
-FROM rates
-WHERE currency = sqlc.arg(currency) AND denomination = sqlc.arg(denomination)
-  AND observation_date <= sqlc.arg(through_date);
-
--- name: ObservationDates :many
-SELECT observation_date
-FROM rates
-WHERE currency = sqlc.arg(currency) AND denomination = sqlc.arg(denomination)
-  AND observation_date >= sqlc.arg(from_date) AND observation_date <= sqlc.arg(through_date)
-ORDER BY observation_date;
+-- name: ListCoverageDates :many
+WITH previous AS (
+    SELECT r.observation_date
+    FROM rates AS r
+    WHERE r.currency = sqlc.arg(currency) AND r.denomination = sqlc.arg(denomination)
+      AND r.observation_date < sqlc.arg(from_date) AND r.observation_date <= sqlc.arg(through_date)
+    ORDER BY r.observation_date DESC
+    LIMIT 1
+)
+SELECT previous.observation_date FROM previous
+UNION ALL
+SELECT r.observation_date
+FROM rates AS r
+WHERE r.currency = sqlc.arg(currency) AND r.denomination = sqlc.arg(denomination)
+  AND r.observation_date >= sqlc.arg(from_date) AND r.observation_date <= sqlc.arg(through_date);
 
 -- name: ListSeries :many
 SELECT currency, denomination, CAST(MIN(observation_date) AS TEXT) AS first_date,

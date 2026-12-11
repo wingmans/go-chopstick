@@ -8,6 +8,7 @@ import (
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar"
 
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
@@ -55,7 +56,17 @@ func (b *Backfill) Select(ctx context.Context, logger *slog.Logger) error {
 
 // Download drains the shared filing download backlog.
 func (b *Backfill) Download(ctx context.Context, logger *slog.Logger) error {
-	return edgar.RunSubmission(ctx, b.bus, b.submissionConfig(), logger)
+	ownership, err := ownershipstore.OpenReadOnly(ctx, b.cfg.OwnershipDB)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = ownership.Close() }()
+
+	return edgar.RunSubmission(ctx, b.bus, edgar.SubmissionConfig{
+		Directory: b.cfg.FilingsDirectory, UserAgent: b.cfg.UserAgent,
+		BaseURL: b.cfg.BaseURL, Drain: true, MaxAttempts: b.cfg.MaxAttempts,
+		Store: b.store, Ownership: ownership, RequestGate: b.gate,
+	}, logger)
 }
 
 // Failures lets processing stages record and resolve backfill failures.
@@ -73,12 +84,4 @@ func (b *Backfill) UnresolvedFailures(ctx context.Context) (int, error) {
 // Close releases the polling database used by the backfill.
 func (b *Backfill) Close() error {
 	return b.store.Close()
-}
-
-func (b *Backfill) submissionConfig() edgar.SubmissionConfig {
-	return edgar.SubmissionConfig{
-		Directory: b.cfg.FilingsDirectory, UserAgent: b.cfg.UserAgent,
-		BaseURL: b.cfg.BaseURL, Drain: true, MaxAttempts: b.cfg.MaxAttempts,
-		Store: b.store, OwnershipDB: b.cfg.OwnershipDB, RequestGate: b.gate,
-	}
 }

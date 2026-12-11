@@ -59,11 +59,11 @@ To initialize one database without NATS, run `chop setup` with one of
 `--register`. Use `--polling-db`, `--analysis-db`, or `--ownership-db` to
 set a custom path for the corresponding EDGAR database.
 
-Ingest and processing require JetStream and the provisioned SQLite stores.
-Web requires the analysis, ownership, news, market, forex, and Register
-databases. If a required database is missing or uninitialized, the service
-exits and prints the setup command. Run that command, then restart the
-service. `./bin/chop doctor` reports infrastructure and gateway health
+Ingest and processing open their SQLite stores at startup and require
+JetStream. Web opens the analysis, ownership, and polling stores at startup.
+When a startup database is missing, the service prints its setup command and
+exits. Web opens the Market, Forex, and Register databases when a request
+needs them. `./bin/chop doctor` reports infrastructure and gateway health
 separately.
 
 For an existing installation, preview the repair before applying it.

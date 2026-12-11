@@ -2,9 +2,11 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/edgar/ownership/store/dbgen"
 )
 
 // CompanyOwnership contains the bounded beneficial and insider ownership
@@ -64,7 +66,7 @@ type CompanyInsiderTransaction struct {
 	SharesAfter      string
 }
 
-// LoadCompanyOwnership returns beneficial and insider ownership for an issuer CIK.
+// LoadCompanyOwnership returns beneficial and insider ownership from one snapshot.
 func (store *Store) LoadCompanyOwnership(ctx context.Context,
 	cik string,
 ) (CompanyOwnership, error) {
@@ -73,30 +75,39 @@ func (store *Store) LoadCompanyOwnership(ctx context.Context,
 		return CompanyOwnership{}, fmt.Errorf("normalize issuer CIK: %w", err)
 	}
 
+	tx, err := store.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return CompanyOwnership{}, fmt.Errorf("begin company ownership read: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
 	issuerID := "cik:" + normalized
+	queries := store.queries.WithTx(tx)
 
 	var result CompanyOwnership
 
-	if result.Beneficial, err = store.companyBeneficial(
-		ctx, issuerID); err != nil {
+	if result.Beneficial, err = companyBeneficial(ctx, queries, issuerID); err != nil {
 		return CompanyOwnership{}, err
 	}
 
-	if result.InsiderHoldings, err = store.companyInsiderHoldings(
-		ctx, issuerID); err != nil {
+	if result.InsiderHoldings, err = companyInsiderHoldings(ctx, queries, issuerID); err != nil {
 		return CompanyOwnership{}, err
 	}
 
-	if result.InsiderTransactions, err = store.companyInsiderTransactions(
-		ctx, issuerID); err != nil {
+	if result.InsiderTransactions, err = companyInsiderTransactions(ctx, queries, issuerID); err != nil {
 		return CompanyOwnership{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return CompanyOwnership{}, fmt.Errorf("finish company ownership read: %w", err)
 	}
 
 	return result, nil
 }
 
-func (store *Store) companyBeneficial(ctx context.Context, issuerID string) ([]BeneficialCompanyReport, error) {
-	rows, err := store.queries.CompanyBeneficial(ctx, issuerID)
+func companyBeneficial(ctx context.Context, queries *dbgen.Queries, issuerID string) ([]BeneficialCompanyReport, error) {
+	rows, err := queries.CompanyBeneficial(ctx, issuerID)
 	if err != nil {
 		return nil, fmt.Errorf("read company beneficial ownership: %w", err)
 	}
@@ -121,8 +132,8 @@ func (store *Store) companyBeneficial(ctx context.Context, issuerID string) ([]B
 	return result, nil
 }
 
-func (store *Store) companyInsiderHoldings(ctx context.Context, issuerID string) ([]CompanyInsiderHolding, error) {
-	rows, err := store.queries.CompanyInsiderHoldings(ctx, issuerID)
+func companyInsiderHoldings(ctx context.Context, queries *dbgen.Queries, issuerID string) ([]CompanyInsiderHolding, error) {
+	rows, err := queries.CompanyInsiderHoldings(ctx, issuerID)
 	if err != nil {
 		return nil, fmt.Errorf("read company insider holdings: %w", err)
 	}
@@ -147,8 +158,8 @@ func (store *Store) companyInsiderHoldings(ctx context.Context, issuerID string)
 	return result, nil
 }
 
-func (store *Store) companyInsiderTransactions(ctx context.Context, issuerID string) ([]CompanyInsiderTransaction, error) {
-	rows, err := store.queries.CompanyInsiderTransactions(ctx, issuerID)
+func companyInsiderTransactions(ctx context.Context, queries *dbgen.Queries, issuerID string) ([]CompanyInsiderTransaction, error) {
+	rows, err := queries.CompanyInsiderTransactions(ctx, issuerID)
 	if err != nil {
 		return nil, fmt.Errorf("read company insider transactions: %w", err)
 	}

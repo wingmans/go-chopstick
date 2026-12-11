@@ -48,8 +48,3 @@ func InitializePolling(ctx context.Context, path string) (io.Closer, error) {
 
 	return store, nil
 }
-
-// InspectPolling checks the polling schema without allowing writes.
-func InspectPolling(ctx context.Context, path string) error {
-	return pollingstore.InspectSchema(ctx, path)
-}

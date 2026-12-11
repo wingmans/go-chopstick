@@ -72,14 +72,6 @@ ON CONFLICT(provider, symbol, observation_date) DO UPDATE SET
     volume = excluded.volume,
     updated_at = excluded.updated_at;
 
--- name: HasPrices :one
-SELECT EXISTS(
-    SELECT 1
-    FROM prices
-    WHERE provider = sqlc.arg(provider)
-      AND symbol = sqlc.arg(symbol)
-);
-
 -- name: InspectPriceDates :many
 SELECT s.symbol,
        CAST(COALESCE((SELECT MIN(p.observation_date) FROM prices AS p

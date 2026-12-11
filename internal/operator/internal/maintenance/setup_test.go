@@ -138,7 +138,6 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatalf("check infrastructure: %v", err)
 	}
 
-	setupViewerDatabases(t)
 	verifyServicesRejectMissingDatabases(t, config, logger)
 	verifyViewerStarts(t, web.Defaults(), logger)
 }
@@ -175,9 +174,6 @@ func verifyServicesRejectMissingDatabases(t *testing.T, cfg appconfig.Config, lo
 		{"web catalog", webCfg.PollingDB, "./bin/chop setup --polling --polling-db", startWeb},
 		{"web analysis", webCfg.AnalysisDB, "./bin/chop setup --analysis", startWeb},
 		{"web ownership", webCfg.OwnershipDB, "./bin/chop setup --ownership", startWeb},
-		{"web market", appdata.Path("market.db"), "./bin/chop setup --market", startWeb},
-		{"web forex", appdata.Path("forex.db"), "./bin/chop setup --forex", startWeb},
-		{"web register", appdata.Path("register.db"), "./bin/chop setup --register", startWeb},
 		{"ingest catalog", cfg.PollingDB, "./bin/chop setup --polling --polling-db", startIngest},
 		{"processing analysis", cfg.AnalysisDB, "./bin/chop setup --analysis --analysis-db", startProcess},
 	} {

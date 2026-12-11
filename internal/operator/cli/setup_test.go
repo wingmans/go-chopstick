@@ -1,24 +1,19 @@
 package cli
 
 import (
-	"context"
 	"path/filepath"
 	"testing"
-	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/platform/appdata"
-
-	filingstore "wingmans/chopstick/internal/edgar/filing/store"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 func TestSetupInitializesOnlyTheSelectedEDGARDatabase(t *testing.T) {
 	for _, target := range []struct {
-		name    string
-		inspect func(context.Context, string) error
+		name, table string
 	}{
-		{"polling", ingest.InspectPolling},
-		{"analysis", filingstore.InspectSchema},
-		{"ownership", ownershipstore.InspectSchema},
+		{"polling", "processed_accessions"},
+		{"analysis", "filing_views"},
+		{"ownership", "filings"},
 	} {
 		t.Run(target.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -45,8 +40,17 @@ func TestSetupInitializesOnlyTheSelectedEDGARDatabase(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if err := target.inspect(t.Context(), path); err != nil {
+			db, err := sqlite.OpenReadOnly(t.Context(), path, 1)
+			if err != nil {
 				t.Fatal(err)
+			}
+
+			t.Cleanup(func() { _ = db.Close() })
+
+			var table string
+			if err := db.QueryRowContext(t.Context(), `SELECT name FROM sqlite_schema WHERE type = 'table' AND name = ?`,
+				target.table).Scan(&table); err != nil {
+				t.Fatalf("missing expected table %s: %v", target.table, err)
 			}
 
 			databases, err := filepath.Glob(filepath.Join(root, "*.db"))

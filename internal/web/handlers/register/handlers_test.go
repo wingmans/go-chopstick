@@ -17,7 +17,9 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	store := register.At(root)
 
-	missing := requestServer(t, server, "/register")
+	requireResponse(t, requestServer(t, server, "/register"), `name="q"`)
+
+	missing := requestServer(t, server, "/register?q=alphabet")
 	if missing.Code != http.StatusServiceUnavailable ||
 		!strings.Contains(missing.Body.String(), "chop setup --register") {
 		t.Fatalf("missing register response: %d %s", missing.Code, missing.Body)

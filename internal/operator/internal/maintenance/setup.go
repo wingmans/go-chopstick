@@ -20,6 +20,7 @@ import (
 	appconfig "wingmans/chopstick/internal/config"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 // Setup provisions the application databases and JetStream resources.
@@ -59,7 +60,7 @@ func initializeInfrastructure(ctx context.Context, config appconfig.Config) erro
 	var pending []database
 
 	for _, database := range databases(config) {
-		err := database.inspect(ctx, database.path)
+		err := openAndClose(ctx, database.path, database.read)
 		if err == nil {
 			continue
 		}
@@ -233,17 +234,17 @@ func ConfigurationError(err error) error {
 }
 
 type database struct {
-	label   string
-	path    string
-	open    func(context.Context, string) (io.Closer, error)
-	inspect func(context.Context, string) error
+	label string
+	path  string
+	open  func(context.Context, string) (io.Closer, error)
+	read  func(context.Context, string) (io.Closer, error)
 }
 
 func databases(config appconfig.Config) []database {
 	return []database{
-		{"polling", config.PollingDB, opener(ingest.OpenFailureStore), ingest.InspectPolling},
-		{"analysis", config.AnalysisDB, opener(filingstore.OpenExisting), filingstore.InspectSchema},
-		{"ownership", config.OwnershipDB, opener(ownershipstore.OpenExisting), ownershipstore.InspectSchema},
+		{"polling", config.PollingDB, opener(ingest.OpenFailureStore), opener(pollingstore.OpenReadOnly)},
+		{"analysis", config.AnalysisDB, opener(filingstore.OpenExisting), opener(filingstore.OpenReadOnly)},
+		{"ownership", config.OwnershipDB, opener(ownershipstore.OpenExisting), opener(ownershipstore.OpenReadOnly)},
 	}
 }
 

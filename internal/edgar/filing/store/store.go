@@ -56,16 +56,6 @@ func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	return prepare(ctx, db)
 }
 
-// InspectSchema checks the schema of an existing analysis database.
-func InspectSchema(ctx context.Context, path string) error {
-	store, err := OpenReadOnly(ctx, path)
-	if err != nil {
-		return err
-	}
-
-	return store.Close()
-}
-
 func prepare(ctx context.Context, db *sql.DB) (*Store, error) {
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {
@@ -84,6 +74,10 @@ func (s *Store) Close() error {
 
 // SaveFilingView atomically replaces one filing view.
 func (s *Store) SaveFilingView(ctx context.Context, view filingview.View) error {
+	return saveFilingView(ctx, s.queries, view)
+}
+
+func saveFilingView(ctx context.Context, queries *dbgen.Queries, view filingview.View) error {
 	view.Metadata.CIK = padNumericCIK(view.Metadata.CIK)
 
 	payload, err := json.Marshal(view)
@@ -91,14 +85,7 @@ func (s *Store) SaveFilingView(ctx context.Context, view filingview.View) error 
 		return fmt.Errorf("encode filing view: %w", err)
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin filing view transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
 	metadata := view.Metadata
-	queries := s.queries.WithTx(tx)
 
 	if err := queries.UpsertFilingView(ctx, dbgen.UpsertFilingViewParams{
 		CIK:           metadata.CIK,
@@ -114,10 +101,6 @@ func (s *Store) SaveFilingView(ctx context.Context, view filingview.View) error 
 		UpdatedAt:     time.Now().UTC().Format(sqlite.TimestampLayout),
 	}); err != nil {
 		return fmt.Errorf("save filing view: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit filing view: %w", err)
 	}
 
 	return nil
@@ -161,21 +144,26 @@ func (s *Store) HasReusableFilingView(ctx context.Context, cik, accession string
 // SaveDividendView atomically replaces a company's aggregate dividend view
 // and its queryable event and observation projections.
 func (s *Store) SaveDividendView(ctx context.Context, view dividendview.View) error {
+	return s.saveViews(ctx, nil, view)
+}
+
+// SaveViews publishes a filing view and its dividend update together.
+// A nil dividend view publishes only the filing view.
+func (s *Store) SaveViews(ctx context.Context, filing filingview.View, dividends *dividendview.View) error {
+	if dividends == nil {
+		return s.SaveFilingView(ctx, filing)
+	}
+
+	return s.saveViews(ctx, &filing, *dividends)
+}
+
+func saveDividendView(ctx context.Context, queries *dbgen.Queries, view dividendview.View) error {
 	view.CIK = padNumericCIK(view.CIK)
 
 	payload, err := json.Marshal(view)
 	if err != nil {
 		return fmt.Errorf("encode dividend view: %w", err)
 	}
-
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin dividend view transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	now := time.Now().UTC().Format(sqlite.TimestampLayout)
-	queries := s.queries.WithTx(tx)
 
 	if err := queries.UpsertDividendView(
 		ctx,
@@ -184,7 +172,7 @@ func (s *Store) SaveDividendView(ctx context.Context, view dividendview.View) er
 			Company:       view.Company,
 			SchemaVersion: int64(view.SchemaVersion),
 			Payload:       payload,
-			UpdatedAt:     now,
+			UpdatedAt:     time.Now().UTC().Format(sqlite.TimestampLayout),
 		},
 	); err != nil {
 		return fmt.Errorf("save dividend view: %w", err)
@@ -251,10 +239,6 @@ func (s *Store) SaveDividendView(ctx context.Context, view dividendview.View) er
 		); err != nil {
 			return fmt.Errorf("save dividend observation: %w", err)
 		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit dividend view: %w", err)
 	}
 
 	return nil
@@ -363,4 +347,29 @@ func (s *Store) LoadDividendView(ctx context.Context, cik string) (dividendview.
 	}
 
 	return view, nil
+}
+
+func (s *Store) saveViews(ctx context.Context, filing *filingview.View, dividends dividendview.View) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin analysis views transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	queries := s.queries.WithTx(tx)
+	if err := saveDividendView(ctx, queries, dividends); err != nil {
+		return err
+	}
+
+	if filing != nil {
+		if err := saveFilingView(ctx, queries, *filing); err != nil {
+			return err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit analysis views: %w", err)
+	}
+
+	return nil
 }

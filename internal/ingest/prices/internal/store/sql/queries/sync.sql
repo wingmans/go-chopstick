@@ -147,26 +147,40 @@ INSERT INTO repairs (
 ON CONFLICT(provider, symbol, from_date, through_date)
 DO UPDATE SET completed_at = NULL;
 
--- name: LoadSyncState :one
+-- name: GetLeaseExpiresAt :one
+SELECT lease_expires_at
+FROM sync_states
+WHERE provider = sqlc.arg(provider)
+  AND symbol = sqlc.arg(symbol);
+
+-- name: GetSyncState :one
+WITH pending_repair AS (
+    SELECT from_date, through_date
+    FROM repairs
+    WHERE provider = sqlc.arg(provider)
+      AND symbol = sqlc.arg(symbol)
+      AND completed_at IS NULL
+    ORDER BY from_date
+    LIMIT 1
+)
 SELECT
-    state.is_bootstrap_complete,
+    CAST(COALESCE(state.is_bootstrap_complete, 0) AS INTEGER) AS is_bootstrap_complete,
     state.covered_from,
     state.covered_through,
     state.observed_through,
-    state.is_reconciliation_required,
+    CAST(COALESCE(state.is_reconciliation_required, 0) AS INTEGER) AS is_reconciliation_required,
     state.next_attempt_at,
-    state.failure_count,
+    CAST(COALESCE(state.failure_count, 0) AS INTEGER) AS failure_count,
     state.last_error,
-    state.lease_expires_at
-FROM sync_states state
-WHERE state.provider = sqlc.arg(provider)
-  AND state.symbol = sqlc.arg(symbol);
-
--- name: PendingRepair :one
-SELECT from_date, through_date
-FROM repairs
-WHERE provider = sqlc.arg(provider)
-  AND symbol = sqlc.arg(symbol)
-  AND completed_at IS NULL
-ORDER BY from_date
-LIMIT 1;
+    state.lease_expires_at,
+    repair.from_date AS repair_from,
+    repair.through_date AS repair_through,
+    EXISTS (
+        SELECT 1 FROM prices
+        WHERE provider = security.provider AND symbol = security.symbol
+    ) AS has_prices
+FROM securities AS security
+LEFT JOIN sync_states AS state USING (provider, symbol)
+LEFT JOIN pending_repair AS repair ON TRUE
+WHERE security.provider = sqlc.arg(provider)
+  AND security.symbol = sqlc.arg(symbol);

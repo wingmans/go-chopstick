@@ -9,24 +9,56 @@ import (
 	"context"
 )
 
-const latestObservation = `-- name: LatestObservation :one
-SELECT CAST(COALESCE(MAX(observation_date), '') AS TEXT) AS latest
-FROM rates
-WHERE currency = ?1 AND denomination = ?2
-  AND observation_date <= ?3
+const listCoverageDates = `-- name: ListCoverageDates :many
+WITH previous AS (
+    SELECT r.observation_date
+    FROM rates AS r
+    WHERE r.currency = ?1 AND r.denomination = ?2
+      AND r.observation_date < ?3 AND r.observation_date <= ?4
+    ORDER BY r.observation_date DESC
+    LIMIT 1
+)
+SELECT previous.observation_date FROM previous
+UNION ALL
+SELECT r.observation_date
+FROM rates AS r
+WHERE r.currency = ?1 AND r.denomination = ?2
+  AND r.observation_date >= ?3 AND r.observation_date <= ?4
 `
 
-type LatestObservationParams struct {
+type ListCoverageDatesParams struct {
 	Currency     string
 	Denomination string
+	FromDate     string
 	ThroughDate  string
 }
 
-func (q *Queries) LatestObservation(ctx context.Context, arg LatestObservationParams) (string, error) {
-	row := q.queryRow(ctx, q.latestObservationStmt, latestObservation, arg.Currency, arg.Denomination, arg.ThroughDate)
-	var latest string
-	err := row.Scan(&latest)
-	return latest, err
+func (q *Queries) ListCoverageDates(ctx context.Context, arg ListCoverageDatesParams) ([]string, error) {
+	rows, err := q.query(ctx, q.listCoverageDatesStmt, listCoverageDates,
+		arg.Currency,
+		arg.Denomination,
+		arg.FromDate,
+		arg.ThroughDate,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var observation_date string
+		if err := rows.Scan(&observation_date); err != nil {
+			return nil, err
+		}
+		items = append(items, observation_date)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listSeries = `-- name: ListSeries :many
@@ -64,49 +96,6 @@ func (q *Queries) ListSeries(ctx context.Context) ([]ListSeriesRow, error) {
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const observationDates = `-- name: ObservationDates :many
-SELECT observation_date
-FROM rates
-WHERE currency = ?1 AND denomination = ?2
-  AND observation_date >= ?3 AND observation_date <= ?4
-ORDER BY observation_date
-`
-
-type ObservationDatesParams struct {
-	Currency     string
-	Denomination string
-	FromDate     string
-	ThroughDate  string
-}
-
-func (q *Queries) ObservationDates(ctx context.Context, arg ObservationDatesParams) ([]string, error) {
-	rows, err := q.query(ctx, q.observationDatesStmt, observationDates,
-		arg.Currency,
-		arg.Denomination,
-		arg.FromDate,
-		arg.ThroughDate,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var observation_date string
-		if err := rows.Scan(&observation_date); err != nil {
-			return nil, err
-		}
-		items = append(items, observation_date)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

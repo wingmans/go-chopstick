@@ -16,7 +16,7 @@ import (
 // AtomConfig configures the continuous SEC Atom source.
 type AtomConfig struct {
 	Interval    time.Duration
-	DBPath      string
+	Store       *pollingstore.Store
 	UserAgent   string
 	Publisher   events.Publisher
 	RequestGate *sec.RequestGate
@@ -33,15 +33,9 @@ func RunAtom(ctx context.Context, cfg AtomConfig) error {
 
 	go emitLogs(ctx, logger, out)
 
-	store, err := pollingstore.OpenExisting(ctx, cfg.DBPath)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = store.Close() }()
-
 	worker := NewWorker(NewSECFetcherWithGate(cfg.UserAgent, cfg.RequestGate),
-		store, out)
-	if err := runCycle(ctx, worker, store, cfg.Publisher); err != nil {
+		cfg.Store, out)
+	if err := runCycle(ctx, worker, cfg.Store, cfg.Publisher); err != nil {
 		logger.Warn("polling cycle failed", "error", err)
 	}
 
@@ -57,7 +51,7 @@ func RunAtom(ctx context.Context, cfg AtomConfig) error {
 
 			return nil
 		case <-ticker.C:
-			if err := runCycle(ctx, worker, store, cfg.Publisher); err != nil {
+			if err := runCycle(ctx, worker, cfg.Store, cfg.Publisher); err != nil {
 				logger.Warn("polling cycle failed", "error", err)
 			}
 		}

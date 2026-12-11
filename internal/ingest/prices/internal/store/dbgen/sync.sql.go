@@ -217,28 +217,64 @@ func (q *Queries) CompleteRepair(ctx context.Context, arg CompleteRepairParams) 
 	return err
 }
 
-const loadSyncState = `-- name: LoadSyncState :one
-SELECT
-    state.is_bootstrap_complete,
-    state.covered_from,
-    state.covered_through,
-    state.observed_through,
-    state.is_reconciliation_required,
-    state.next_attempt_at,
-    state.failure_count,
-    state.last_error,
-    state.lease_expires_at
-FROM sync_states state
-WHERE state.provider = ?1
-  AND state.symbol = ?2
+const getLeaseExpiresAt = `-- name: GetLeaseExpiresAt :one
+SELECT lease_expires_at
+FROM sync_states
+WHERE provider = ?1
+  AND symbol = ?2
 `
 
-type LoadSyncStateParams struct {
+type GetLeaseExpiresAtParams struct {
 	Provider string
 	Symbol   string
 }
 
-type LoadSyncStateRow struct {
+func (q *Queries) GetLeaseExpiresAt(ctx context.Context, arg GetLeaseExpiresAtParams) (sql.NullString, error) {
+	row := q.queryRow(ctx, q.getLeaseExpiresAtStmt, getLeaseExpiresAt, arg.Provider, arg.Symbol)
+	var lease_expires_at sql.NullString
+	err := row.Scan(&lease_expires_at)
+	return lease_expires_at, err
+}
+
+const getSyncState = `-- name: GetSyncState :one
+WITH pending_repair AS (
+    SELECT from_date, through_date
+    FROM repairs
+    WHERE provider = ?1
+      AND symbol = ?2
+      AND completed_at IS NULL
+    ORDER BY from_date
+    LIMIT 1
+)
+SELECT
+    CAST(COALESCE(state.is_bootstrap_complete, 0) AS INTEGER) AS is_bootstrap_complete,
+    state.covered_from,
+    state.covered_through,
+    state.observed_through,
+    CAST(COALESCE(state.is_reconciliation_required, 0) AS INTEGER) AS is_reconciliation_required,
+    state.next_attempt_at,
+    CAST(COALESCE(state.failure_count, 0) AS INTEGER) AS failure_count,
+    state.last_error,
+    state.lease_expires_at,
+    repair.from_date AS repair_from,
+    repair.through_date AS repair_through,
+    EXISTS (
+        SELECT 1 FROM prices
+        WHERE provider = security.provider AND symbol = security.symbol
+    ) AS has_prices
+FROM securities AS security
+LEFT JOIN sync_states AS state USING (provider, symbol)
+LEFT JOIN pending_repair AS repair ON TRUE
+WHERE security.provider = ?1
+  AND security.symbol = ?2
+`
+
+type GetSyncStateParams struct {
+	Provider string
+	Symbol   string
+}
+
+type GetSyncStateRow struct {
 	IsBootstrapComplete      int64
 	CoveredFrom              sql.NullString
 	CoveredThrough           sql.NullString
@@ -248,11 +284,14 @@ type LoadSyncStateRow struct {
 	FailureCount             int64
 	LastError                sql.NullString
 	LeaseExpiresAt           sql.NullString
+	RepairFrom               sql.NullString
+	RepairThrough            sql.NullString
+	HasPrices                bool
 }
 
-func (q *Queries) LoadSyncState(ctx context.Context, arg LoadSyncStateParams) (LoadSyncStateRow, error) {
-	row := q.queryRow(ctx, q.loadSyncStateStmt, loadSyncState, arg.Provider, arg.Symbol)
-	var i LoadSyncStateRow
+func (q *Queries) GetSyncState(ctx context.Context, arg GetSyncStateParams) (GetSyncStateRow, error) {
+	row := q.queryRow(ctx, q.getSyncStateStmt, getSyncState, arg.Provider, arg.Symbol)
+	var i GetSyncStateRow
 	err := row.Scan(
 		&i.IsBootstrapComplete,
 		&i.CoveredFrom,
@@ -263,34 +302,10 @@ func (q *Queries) LoadSyncState(ctx context.Context, arg LoadSyncStateParams) (L
 		&i.FailureCount,
 		&i.LastError,
 		&i.LeaseExpiresAt,
+		&i.RepairFrom,
+		&i.RepairThrough,
+		&i.HasPrices,
 	)
-	return i, err
-}
-
-const pendingRepair = `-- name: PendingRepair :one
-SELECT from_date, through_date
-FROM repairs
-WHERE provider = ?1
-  AND symbol = ?2
-  AND completed_at IS NULL
-ORDER BY from_date
-LIMIT 1
-`
-
-type PendingRepairParams struct {
-	Provider string
-	Symbol   string
-}
-
-type PendingRepairRow struct {
-	FromDate    string
-	ThroughDate string
-}
-
-func (q *Queries) PendingRepair(ctx context.Context, arg PendingRepairParams) (PendingRepairRow, error) {
-	row := q.queryRow(ctx, q.pendingRepairStmt, pendingRepair, arg.Provider, arg.Symbol)
-	var i PendingRepairRow
-	err := row.Scan(&i.FromDate, &i.ThroughDate)
 	return i, err
 }
 

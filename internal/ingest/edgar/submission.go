@@ -24,12 +24,6 @@ const submissionTimeout = 30 * time.Second
 func RunSubmission(ctx context.Context, bus *events.NATS, cfg SubmissionConfig,
 	logger *slog.Logger,
 ) error {
-	owned, err := ownershipstore.OpenReadOnly(ctx, cfg.OwnershipDB)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = owned.Close() }()
-
 	downloader, err := sec.NewFilingDownloader(
 		outbound.NewClient(submissionTimeout), sec.FilingDownloadConfig{
 			Directory: cfg.Directory, UserAgent: cfg.UserAgent,
@@ -59,7 +53,7 @@ func RunSubmission(ctx context.Context, bus *events.NATS, cfg SubmissionConfig,
 
 		isOwnership := ownership.RecognizesForm(filing.FormType)
 		if isOwnership && event.SelectionMode != "on-demand" {
-			needed, err := owned.NeedsImport(ctx, event.AccessionNumber, ownership.ParserVersion)
+			needed, err := cfg.Ownership.NeedsImport(ctx, event.AccessionNumber, ownership.ParserVersion)
 			if err != nil {
 				return "", err
 			}
@@ -112,7 +106,7 @@ func RunSubmission(ctx context.Context, bus *events.NATS, cfg SubmissionConfig,
 // SubmissionConfig configures the serial submission-acquisition worker.
 type SubmissionConfig struct {
 	Directory   string
-	OwnershipDB string
+	Ownership   *ownershipstore.Store
 	UserAgent   string
 	BaseURL     string
 	Drain       bool

@@ -15,14 +15,8 @@ import (
 
 // RunOwnership consumes acquisition outcomes and applies them from local files.
 func RunOwnership(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
-	databasePath string, logger *slog.Logger,
+	store *ownershipstore.Store, logger *slog.Logger,
 ) error {
-	store, err := ownershipstore.OpenExisting(ctx, databasePath)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = store.Close() }()
-
 	subscription, err := events.Subscribe(bus,
 		events.OwnershipAcquiredSubject+".>", events.OwnershipProcessDurable)
 	if err != nil {
