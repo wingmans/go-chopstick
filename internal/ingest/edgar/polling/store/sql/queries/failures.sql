@@ -55,9 +55,9 @@ WHERE resolved_at IS NULL
   )
 ORDER BY last_failed_at DESC, accession_number;
 
--- name: MarkWorkFailureRetryQueued :exec
+-- name: ResetWorkFailureAttempts :execrows
 UPDATE work_failures
-SET attempt_count = 0,
-    last_error = 'retry queued'
+SET attempt_count = 0
 WHERE stage = sqlc.arg(stage)
-  AND accession_number = sqlc.arg(accession_number);
+  AND accession_number = sqlc.arg(accession_number)
+  AND resolved_at IS NULL;

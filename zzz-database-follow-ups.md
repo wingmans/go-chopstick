@@ -2,8 +2,7 @@
 
 The [original audit](zzz-audit-results.md) records the findings before the
 schema changes.
-This note tracks the work still open after the first iteration and standalone
-setup changes.
+This note tracks the cleanup and its follow-up audit.
 
 The first iteration standardized SQL naming and Go initialisms, applied
 `STRICT` and non-null text keys, normalized polling CIKs, and scoped dividend
@@ -112,10 +111,97 @@ rebuild, stop web during file replacement and restart it at the
   values, and numeric precision and units in the
   [database conventions](docs/database-conventions.md).
 
-## Repeat the audit after cleanup
+## Repeat audit on 2026-12-11
 
-Run the [original audit prompt](zzz-sql-audit.md) against the updated
-repository. Compare each [original finding](zzz-audit-results.md) with the
-current code and mark it fixed, open, superseded, or consciously rejected.
-Record the reason for each conscious rejection and capture new findings
-separately.
+Reviewed `41abce9` against the [original prompt](zzz-sql-audit.md). Of the 27
+original findings, 23 are fixed, one is superseded, and three are closed by
+explicit design choices. The findings below record subsequent decisions.
+
+### Original findings
+
+Naming and DDL (five fixed)
+
+- Fixed · Table names and database namespaces.
+- Fixed · Generic, natural, composite, and role-qualified key names.
+- Fixed · Index, unique constraint, and check constraint names.
+- Fixed · Boolean, timestamp, calendar-date, and count column names.
+- Fixed · Go initialisms across all six SQL configurations.
+
+Data model (seven fixed, one superseded)
+
+- Fixed · Strict typing and key nullability, including the import temp table.
+- Fixed · Sortable UTC timestamps and the lease and coverage comparisons.
+- Fixed · Polling CIK normalization on catalog writes and filters.
+- Fixed · Issuer-scoped dividend child keys and cascade deletes.
+- Fixed · The named checks for the original market, ownership, Register,
+  and analysis cases.
+- Superseded · Market bar table and trigger drift. Bar fields live in
+  `prices`, so there is no separate DDL or compatibility path to maintain.
+- Fixed · Mandatory receipt time and `NULL` for optional operational times
+  and cleared optional errors.
+- Fixed · Documented numeric precision and units. Exact cross-source dividend
+  equality remains conditional on a feature requiring it.
+
+SQL and repositories (seven fixed, one design choice)
+
+- Fixed · The failure upsert returns its own attempt count.
+- Fixed · Query file layout by aggregate.
+- Fixed · Query naming and explicit verbs for state transitions.
+- Fixed · Named parameters in hand-written `sqlc` queries.
+- Fixed · Affected-row contracts for the original five mutations.
+- Design choice · Keep bounded 13F inserts and pinned temp-table SQL. The
+  former avoids one statement per position. The latter targets duplicate
+  accessions and runs on the connection that owns the table.
+- Fixed · Documented prepared-query policy for reusable stores and imports.
+- Fixed · Repository-owned types and consistent lookup miss handling.
+
+Connection and transaction safety (four fixed, two design choices)
+
+- Fixed · Register commits each SEC snapshot and its success marker together.
+- Design choice · Setup verifies WAL, where it changes journal mode. Normal
+  opens rely on provisioned files, and the legacy forex opener is gone.
+- Fixed · The four original compound reads use one snapshot each.
+- Fixed · Analysis commits filing and dividend SQLite projections together.
+- Design choice · Keep `user_version = 1` and use real store operations to
+  surface a wrong file. Skip a feature identity or inspection preflight.
+- Fixed · Explicit pool limits, including the ownership import exception.
+
+The ingest and process role locks remain. Web has no role lock or shared
+maintenance lock and uses read-only SQLite handles.
+
+### New findings
+
+- **Fixed · Manual EDGAR retry ordering (Medium).** `RetryWorkFailures` now
+  resets the attempt count before publishing and preserves the last error.
+  A worker that runs immediately gets a fresh retry budget, and a failed
+  publish leaves the item eligible for another manual retry.
+  [Retry workflow](internal/ingest/edgar/polling/failures.go#L13)
+- **Low · Outbox updates can overwrite a published row.** A late timeout
+  from one flush can restore `last_error` after a second flush has
+  acknowledged the same row. A second success can rewrite the publication
+  time and increment the count. Limit both updates to pending rows and
+  accept an already-published row as a no-op while still reporting a
+  genuinely missing row.
+  [Outbox SQL](internal/ingest/edgar/polling/store/sql/queries/outbox.sql#L15)
+- **Deferred · Market chart reads can mix commits (Low).** A sync can commit
+  corrected prices and new actions between chart queries. The possible
+  mismatch affects one chart response during a concurrent sync. Keep the
+  existing reads given the low risk and revisit if it becomes visible.
+  [Chart load](internal/web/handlers/charts/series.go#L142)
+- **Low · Forex allows positive infinity.** The ECB parser rejects it, but
+  `rates.rate` accepts it. Use the finite positive check already used for
+  market prices.
+  [Forex DDL](internal/ingest/forex/internal/store/sql/schema.sql#L5)
+- **Low · Negative operational counts remain valid outside Market.** Probes
+  inserted a negative polling attempt count, Register import row count, and
+  ownership coverage failure count. Add named nonnegative checks to those
+  computed counters. Keep SEC-reported quantities as source text.
+  [Polling DDL](internal/ingest/edgar/polling/store/sql/schema.sql#L26) ·
+  [Register DDL](internal/register/sql/schema.sql#L127) ·
+  [Ownership DDL](internal/edgar/ownership/store/sql/schema.sql#L286)
+
+`sqlc compile` and the full Go test suite passed. SQLite probes verified 39
+strict persistent tables, one strict temporary table, and the data checks
+above. Temporary Go probes reproduced both polling orderings and verified
+WAL, the five-second busy timeout, writer foreign keys, and the default
+one-connection pool. No live databases were audited or modified.

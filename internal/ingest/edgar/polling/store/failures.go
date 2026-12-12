@@ -82,13 +82,14 @@ func (s *Store) WorkFailures(ctx context.Context, stage string) ([]WorkFailure, 
 	return failures, nil
 }
 
-func (s *Store) MarkWorkFailureRetryQueued(ctx context.Context, stage, accession string) error {
-	err := s.queries.MarkWorkFailureRetryQueued(ctx, dbgen.MarkWorkFailureRetryQueuedParams{
+// ResetWorkFailureAttempts resets the retry budget for a still-unresolved item.
+func (s *Store) ResetWorkFailureAttempts(ctx context.Context, stage, accession string) (bool, error) {
+	rows, err := s.queries.ResetWorkFailureAttempts(ctx, dbgen.ResetWorkFailureAttemptsParams{
 		Stage: stage, AccessionNumber: accession,
 	})
 	if err != nil {
-		return fmt.Errorf("mark retry queued: %w", err)
+		return false, fmt.Errorf("reset %s attempts for %s: %w", stage, accession, err)
 	}
 
-	return nil
+	return rows == 1, nil
 }

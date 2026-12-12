@@ -60,9 +60,6 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.markOutboxPublishedStmt, err = db.PrepareContext(ctx, markOutboxPublished); err != nil {
 		return nil, fmt.Errorf("error preparing query MarkOutboxPublished: %w", err)
 	}
-	if q.markWorkFailureRetryQueuedStmt, err = db.PrepareContext(ctx, markWorkFailureRetryQueued); err != nil {
-		return nil, fmt.Errorf("error preparing query MarkWorkFailureRetryQueued: %w", err)
-	}
 	if q.preferIndexPathStmt, err = db.PrepareContext(ctx, preferIndexPath); err != nil {
 		return nil, fmt.Errorf("error preparing query PreferIndexPath: %w", err)
 	}
@@ -71,6 +68,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.recordWorkFailureStmt, err = db.PrepareContext(ctx, recordWorkFailure); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordWorkFailure: %w", err)
+	}
+	if q.resetWorkFailureAttemptsStmt, err = db.PrepareContext(ctx, resetWorkFailureAttempts); err != nil {
+		return nil, fmt.Errorf("error preparing query ResetWorkFailureAttempts: %w", err)
 	}
 	if q.resolveWorkFailureStmt, err = db.PrepareContext(ctx, resolveWorkFailure); err != nil {
 		return nil, fmt.Errorf("error preparing query ResolveWorkFailure: %w", err)
@@ -140,11 +140,6 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing markOutboxPublishedStmt: %w", cerr)
 		}
 	}
-	if q.markWorkFailureRetryQueuedStmt != nil {
-		if cerr := q.markWorkFailureRetryQueuedStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing markWorkFailureRetryQueuedStmt: %w", cerr)
-		}
-	}
 	if q.preferIndexPathStmt != nil {
 		if cerr := q.preferIndexPathStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing preferIndexPathStmt: %w", cerr)
@@ -158,6 +153,11 @@ func (q *Queries) Close() error {
 	if q.recordWorkFailureStmt != nil {
 		if cerr := q.recordWorkFailureStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing recordWorkFailureStmt: %w", cerr)
+		}
+	}
+	if q.resetWorkFailureAttemptsStmt != nil {
+		if cerr := q.resetWorkFailureAttemptsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing resetWorkFailureAttemptsStmt: %w", cerr)
 		}
 	}
 	if q.resolveWorkFailureStmt != nil {
@@ -216,10 +216,10 @@ type Queries struct {
 	listPendingOutboxMessagesStmt  *sql.Stmt
 	listWorkFailuresStmt           *sql.Stmt
 	markOutboxPublishedStmt        *sql.Stmt
-	markWorkFailureRetryQueuedStmt *sql.Stmt
 	preferIndexPathStmt            *sql.Stmt
 	recordOutboxPublishFailureStmt *sql.Stmt
 	recordWorkFailureStmt          *sql.Stmt
+	resetWorkFailureAttemptsStmt   *sql.Stmt
 	resolveWorkFailureStmt         *sql.Stmt
 }
 
@@ -239,10 +239,10 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listPendingOutboxMessagesStmt:  q.listPendingOutboxMessagesStmt,
 		listWorkFailuresStmt:           q.listWorkFailuresStmt,
 		markOutboxPublishedStmt:        q.markOutboxPublishedStmt,
-		markWorkFailureRetryQueuedStmt: q.markWorkFailureRetryQueuedStmt,
 		preferIndexPathStmt:            q.preferIndexPathStmt,
 		recordOutboxPublishFailureStmt: q.recordOutboxPublishFailureStmt,
 		recordWorkFailureStmt:          q.recordWorkFailureStmt,
+		resetWorkFailureAttemptsStmt:   q.resetWorkFailureAttemptsStmt,
 		resolveWorkFailureStmt:         q.resolveWorkFailureStmt,
 	}
 }

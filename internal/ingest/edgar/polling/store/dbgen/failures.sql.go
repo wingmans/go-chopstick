@@ -78,24 +78,6 @@ func (q *Queries) ListWorkFailures(ctx context.Context, filterStage string) ([]L
 	return items, nil
 }
 
-const markWorkFailureRetryQueued = `-- name: MarkWorkFailureRetryQueued :exec
-UPDATE work_failures
-SET attempt_count = 0,
-    last_error = 'retry queued'
-WHERE stage = ?1
-  AND accession_number = ?2
-`
-
-type MarkWorkFailureRetryQueuedParams struct {
-	Stage           string
-	AccessionNumber string
-}
-
-func (q *Queries) MarkWorkFailureRetryQueued(ctx context.Context, arg MarkWorkFailureRetryQueuedParams) error {
-	_, err := q.exec(ctx, q.markWorkFailureRetryQueuedStmt, markWorkFailureRetryQueued, arg.Stage, arg.AccessionNumber)
-	return err
-}
-
 const recordWorkFailure = `-- name: RecordWorkFailure :one
 INSERT INTO work_failures (
     stage,
@@ -145,6 +127,27 @@ func (q *Queries) RecordWorkFailure(ctx context.Context, arg RecordWorkFailurePa
 	var attempt_count int64
 	err := row.Scan(&attempt_count)
 	return attempt_count, err
+}
+
+const resetWorkFailureAttempts = `-- name: ResetWorkFailureAttempts :execrows
+UPDATE work_failures
+SET attempt_count = 0
+WHERE stage = ?1
+  AND accession_number = ?2
+  AND resolved_at IS NULL
+`
+
+type ResetWorkFailureAttemptsParams struct {
+	Stage           string
+	AccessionNumber string
+}
+
+func (q *Queries) ResetWorkFailureAttempts(ctx context.Context, arg ResetWorkFailureAttemptsParams) (int64, error) {
+	result, err := q.exec(ctx, q.resetWorkFailureAttemptsStmt, resetWorkFailureAttempts, arg.Stage, arg.AccessionNumber)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const resolveWorkFailure = `-- name: ResolveWorkFailure :exec

@@ -8,8 +8,8 @@ import (
 	"wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
-// RetryWorkFailures republishes unresolved items and resets their consecutive
-// attempt count. The failure remains visible until the worker succeeds.
+// RetryWorkFailures resets the attempt count and republishes unresolved items.
+// The failure remains visible until the worker succeeds.
 func RetryWorkFailures(ctx context.Context, db *store.Store, stage string, publisher events.Publisher) (int, error) {
 	failures, err := db.WorkFailures(ctx, stage)
 	if err != nil {
@@ -19,14 +19,21 @@ func RetryWorkFailures(ctx context.Context, db *store.Store, stage string, publi
 	retried := 0
 
 	for _, failure := range failures {
+		// A worker can handle the message before Publish returns. Reset the
+		// filing's retry budget first and keep its last error if publishing fails.
+		reset, err := db.ResetWorkFailureAttempts(ctx, failure.Stage, failure.AccessionNumber)
+		if err != nil {
+			return retried, err
+		}
+
+		if !reset {
+			continue // The worker may have resolved the failure since we listed it.
+		}
+
 		messageID := fmt.Sprintf("filing.retry:%s:%s:%d", failure.Stage,
 			failure.AccessionNumber, time.Now().UTC().UnixNano())
 		if err := publisher.Publish(ctx, failure.Subject, messageID,
 			failure.Payload); err != nil {
-			return retried, err
-		}
-
-		if err := db.MarkWorkFailureRetryQueued(ctx, failure.Stage, failure.AccessionNumber); err != nil {
 			return retried, err
 		}
 
