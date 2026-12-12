@@ -73,7 +73,10 @@ CREATE TABLE attempts (
     attempt_count INTEGER NOT NULL,
     processed_count INTEGER NOT NULL DEFAULT 0,
     total_count INTEGER NOT NULL DEFAULT 0,
-    last_error TEXT
+    last_error TEXT,
+    CONSTRAINT chk_attempts_attempt_count CHECK (attempt_count >= 0),
+    CONSTRAINT chk_attempts_processed_count CHECK (processed_count >= 0),
+    CONSTRAINT chk_attempts_total_count CHECK (total_count >= 0)
 ) STRICT;
 
 CREATE TABLE codes (
@@ -132,5 +135,6 @@ CREATE TABLE imports (
     imported_at TEXT,
     last_error TEXT,
     row_count INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (source, observed_on)
+    PRIMARY KEY (source, observed_on),
+    CONSTRAINT chk_imports_row_count CHECK (row_count >= 0)
 ) STRICT;

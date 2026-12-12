@@ -2,6 +2,7 @@ package polling
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
@@ -36,7 +37,7 @@ func PublishPending(ctx context.Context, db *store.Store,
 	for index, message := range messages {
 		if err := publisher.Publish(ctx, message.Subject, message.EventID,
 			message.Payload); err != nil {
-			_ = db.RecordOutboxPublishFailure(ctx, message.ID, err.Error())
+			err = errors.Join(err, db.RecordOutboxPublishFailure(ctx, message.ID, err.Error()))
 
 			logger.Error("outbox flush failed",
 				"published", published,

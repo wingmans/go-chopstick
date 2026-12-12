@@ -296,6 +296,10 @@ CREATE TABLE coverage_intervals (
     started_at TEXT,
     completed_at TEXT,
     PRIMARY KEY (form_family, from_date, through_date, parser_version),
+    CONSTRAINT chk_coverage_intervals_expected_count CHECK (expected_count >= 0),
+    CONSTRAINT chk_coverage_intervals_processed_count CHECK (processed_count >= 0),
+    CONSTRAINT chk_coverage_intervals_failed_count CHECK (failed_count >= 0),
+    CONSTRAINT chk_coverage_intervals_unsupported_count CHECK (unsupported_count >= 0),
     CONSTRAINT chk_coverage_intervals_status CHECK (coverage_status IN ('pending', 'running', 'partial', 'complete'))
 ) STRICT;
 

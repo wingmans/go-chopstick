@@ -31,7 +31,8 @@ CREATE TABLE outbox_messages (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     published_at TEXT,
     attempt_count INTEGER NOT NULL DEFAULT 0,
-    last_error TEXT
+    last_error TEXT,
+    CONSTRAINT chk_outbox_messages_attempt_count CHECK (attempt_count >= 0)
 ) STRICT;
 
 CREATE TABLE work_failures (
@@ -44,5 +45,6 @@ CREATE TABLE work_failures (
     last_failed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_error TEXT NOT NULL,
     resolved_at TEXT,
-    PRIMARY KEY (stage, accession_number)
+    PRIMARY KEY (stage, accession_number),
+    CONSTRAINT chk_work_failures_attempt_count CHECK (attempt_count >= 0)
 ) STRICT;

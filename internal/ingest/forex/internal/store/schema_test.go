@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"math"
 	"path/filepath"
 	"testing"
 	"wingmans/chopstick/internal/platform/sqlite"
@@ -33,7 +34,7 @@ func TestForexRequiresVersionedSchema(t *testing.T) {
 	}
 }
 
-func TestForexRejectsNonNumericRate(t *testing.T) {
+func TestForexRequiresFinitePositiveRate(t *testing.T) {
 	ctx := t.Context()
 
 	path := filepath.Join(t.TempDir(), "forex.db")
@@ -47,9 +48,16 @@ func TestForexRejectsNonNumericRate(t *testing.T) {
 	}
 	defer func() { _ = store.Close() }()
 
-	if _, err := store.db.ExecContext(ctx, `INSERT INTO rates
+	const insert = `INSERT INTO rates
 		(currency, denomination, observation_date, rate)
-		VALUES ('USD', 'EUR', '2026-01-01', 'invalid')`); err == nil {
-		t.Fatal("non-numeric rate accepted")
+		VALUES ('USD', 'EUR', '2026-01-01', ?)`
+	for _, rate := range []any{"invalid", 0, -1, math.Inf(1)} {
+		if _, err := store.db.ExecContext(ctx, insert, rate); err == nil {
+			t.Fatalf("invalid rate %v accepted", rate)
+		}
+	}
+
+	if _, err := store.db.ExecContext(ctx, insert, 1.25); err != nil {
+		t.Fatalf("valid rate rejected: %v", err)
 	}
 }

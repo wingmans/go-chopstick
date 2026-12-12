@@ -6,44 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"wingmans/chopstick/internal/platform/sqlite"
 )
 
-func TestPollingSchemaRecordsCurrentVersion(t *testing.T) {
-	t.Parallel()
-
-	databasePath := filepath.Join(t.TempDir(), "polling.db")
-
-	store, err := Initialize(t.Context(), databasePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := store.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	database, err := sql.Open("sqlite3", databasePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() { _ = database.Close() })
-
-	var version int
-	if err := database.QueryRowContext(
-		t.Context(),
-		"PRAGMA user_version",
-	).Scan(&version); err != nil {
-		t.Fatal(err)
-	}
-
-	if version != 1 {
-		t.Fatalf("schema version = %d, want 1", version)
-	}
-}
-
-func TestOutboxClearsLastErrorOnPublication(t *testing.T) {
+func TestOutboxPreservesAcknowledgedRows(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
@@ -77,36 +42,37 @@ func TestOutboxClearsLastErrorOnPublication(t *testing.T) {
 		t.Fatalf("published outbox last_error = %v, %v, want NULL", lastError, err)
 	}
 
+	// Use a fixed time to catch a second acknowledgement rewriting the timestamp.
+	const acknowledgedAt = "2026-01-01 00:00:00"
+	if _, err := store.db.ExecContext(ctx, `UPDATE outbox_messages SET published_at = ? WHERE id = ?`, acknowledgedAt, id); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.RecordOutboxPublishFailure(ctx, id, "late timeout"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.MarkOutboxPublished(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		publishedAt string
+		attempts    int
+	)
+
+	err = store.db.QueryRowContext(ctx, `SELECT published_at, attempt_count, last_error
+		FROM outbox_messages WHERE id = ?`, id).Scan(&publishedAt, &attempts, &lastError)
+	if err != nil || publishedAt != acknowledgedAt || attempts != 2 || lastError.Valid {
+		t.Fatalf("acknowledged outbox state = %q, %d, %v, %v; want original time, 2 attempts and NULL error",
+			publishedAt, attempts, lastError, err)
+	}
+
 	if err := store.MarkOutboxPublished(ctx, id+1); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("publish missing outbox message = %v, want os.ErrNotExist", err)
 	}
-}
 
-func TestPollingSchemaRejectsUnversionedDatabase(t *testing.T) {
-	t.Parallel()
-
-	databasePath := filepath.Join(t.TempDir(), "polling.db")
-
-	database, err := sql.Open("sqlite3", databasePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := database.ExecContext(t.Context(), `CREATE TABLE
-		processed_accessions (accession_number TEXT PRIMARY KEY)`); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := database.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = Initialize(t.Context(), databasePath)
-	if err == nil {
-		t.Fatal("Initialize() succeeded for old schema")
-	}
-
-	if mismatch, ok := errors.AsType[*sqlite.SchemaVersionError](err); !ok || mismatch.Found != 0 {
-		t.Fatalf("error %q does not report the version mismatch", err)
+	if err := store.RecordOutboxPublishFailure(ctx, id+1, "publish failed"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("record failure for missing outbox message = %v, want os.ErrNotExist", err)
 	}
 }

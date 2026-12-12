@@ -12,18 +12,21 @@ FROM outbox_messages
 WHERE published_at IS NULL
 ORDER BY id;
 
--- name: RecordOutboxPublishFailure :exec
+-- name: RecordOutboxPublishFailure :execrows
 UPDATE outbox_messages
 SET attempt_count = attempt_count + 1,
     last_error = sqlc.narg(last_error)
-WHERE id = sqlc.arg(id);
+WHERE id = sqlc.arg(id) AND published_at IS NULL;
 
 -- name: MarkOutboxPublished :execrows
 UPDATE outbox_messages
 SET published_at = CURRENT_TIMESTAMP,
     attempt_count = attempt_count + 1,
     last_error = NULL
-WHERE id = sqlc.arg(id);
+WHERE id = sqlc.arg(id) AND published_at IS NULL;
+
+-- name: HasOutboxMessage :one
+SELECT EXISTS(SELECT 1 FROM outbox_messages WHERE id = sqlc.arg(id));
 
 -- name: CountPendingOutboxMessages :one
 SELECT COUNT(*)

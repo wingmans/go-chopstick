@@ -176,29 +176,29 @@ maintenance lock and uses read-only SQLite handles.
   A worker that runs immediately gets a fresh retry budget, and a failed
   publish leaves the item eligible for another manual retry.
   [Retry workflow](internal/ingest/edgar/polling/failures.go#L13)
-- **Low · Outbox updates can overwrite a published row.** A late timeout
-  from one flush can restore `last_error` after a second flush has
-  acknowledged the same row. A second success can rewrite the publication
-  time and increment the count. Limit both updates to pending rows and
-  accept an already-published row as a no-op while still reporting a
-  genuinely missing row.
+- **Fixed · Outbox updates can overwrite a published row (Low).** Both
+  publication updates now apply to pending rows only. An acknowledged row
+  keeps its publication time, attempt count, and cleared error. A missing
+  row returns `os.ErrNotExist`.
   [Outbox SQL](internal/ingest/edgar/polling/store/sql/queries/outbox.sql#L15)
 - **Deferred · Market chart reads can mix commits (Low).** A sync can commit
   corrected prices and new actions between chart queries. The possible
   mismatch affects one chart response during a concurrent sync. Keep the
   existing reads given the low risk and revisit if it becomes visible.
   [Chart load](internal/web/handlers/charts/series.go#L142)
-- **Low · Forex allows positive infinity.** The ECB parser rejects it, but
-  `rates.rate` accepts it. Use the finite positive check already used for
-  market prices.
+- **Fixed · Forex allows positive infinity (Low).** `rates.rate` now uses
+  the same finite positive check as market prices.
   [Forex DDL](internal/ingest/forex/internal/store/sql/schema.sql#L5)
-- **Low · Negative operational counts remain valid outside Market.** Probes
-  inserted a negative polling attempt count, Register import row count, and
-  ownership coverage failure count. Add named nonnegative checks to those
-  computed counters. Keep SEC-reported quantities as source text.
+- **Fixed · Negative operational counts outside Market (Low).** Named
+  checks enforce nonnegative polling attempt counts, Register import and
+  attempt counts, and ownership coverage counts. SEC-reported quantities
+  remain source text.
   [Polling DDL](internal/ingest/edgar/polling/store/sql/schema.sql#L26) ·
   [Register DDL](internal/register/sql/schema.sql#L127) ·
   [Ownership DDL](internal/edgar/ownership/store/sql/schema.sql#L286)
+
+Recreate `forex.db`, `polling.db`, `register.db`, and `ownership.db` and
+replay their inputs to apply these checks at `user_version = 1`.
 
 `sqlc compile` and the full Go test suite passed. SQLite probes verified 39
 strict persistent tables, one strict temporary table, and the data checks

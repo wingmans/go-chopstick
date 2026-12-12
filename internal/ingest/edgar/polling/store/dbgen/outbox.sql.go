@@ -52,6 +52,17 @@ func (q *Queries) EnqueueOutboxMessage(ctx context.Context, arg EnqueueOutboxMes
 	return result.RowsAffected()
 }
 
+const hasOutboxMessage = `-- name: HasOutboxMessage :one
+SELECT EXISTS(SELECT 1 FROM outbox_messages WHERE id = ?1)
+`
+
+func (q *Queries) HasOutboxMessage(ctx context.Context, id int64) (bool, error) {
+	row := q.queryRow(ctx, q.hasOutboxMessageStmt, hasOutboxMessage, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listPendingOutboxMessages = `-- name: ListPendingOutboxMessages :many
 SELECT id, event_id, subject, payload
 FROM outbox_messages
@@ -99,7 +110,7 @@ UPDATE outbox_messages
 SET published_at = CURRENT_TIMESTAMP,
     attempt_count = attempt_count + 1,
     last_error = NULL
-WHERE id = ?1
+WHERE id = ?1 AND published_at IS NULL
 `
 
 func (q *Queries) MarkOutboxPublished(ctx context.Context, id int64) (int64, error) {
@@ -110,11 +121,11 @@ func (q *Queries) MarkOutboxPublished(ctx context.Context, id int64) (int64, err
 	return result.RowsAffected()
 }
 
-const recordOutboxPublishFailure = `-- name: RecordOutboxPublishFailure :exec
+const recordOutboxPublishFailure = `-- name: RecordOutboxPublishFailure :execrows
 UPDATE outbox_messages
 SET attempt_count = attempt_count + 1,
     last_error = ?1
-WHERE id = ?2
+WHERE id = ?2 AND published_at IS NULL
 `
 
 type RecordOutboxPublishFailureParams struct {
@@ -122,7 +133,10 @@ type RecordOutboxPublishFailureParams struct {
 	ID        int64
 }
 
-func (q *Queries) RecordOutboxPublishFailure(ctx context.Context, arg RecordOutboxPublishFailureParams) error {
-	_, err := q.exec(ctx, q.recordOutboxPublishFailureStmt, recordOutboxPublishFailure, arg.LastError, arg.ID)
-	return err
+func (q *Queries) RecordOutboxPublishFailure(ctx context.Context, arg RecordOutboxPublishFailureParams) (int64, error) {
+	result, err := q.exec(ctx, q.recordOutboxPublishFailureStmt, recordOutboxPublishFailure, arg.LastError, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
