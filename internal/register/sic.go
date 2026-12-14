@@ -55,7 +55,7 @@ func (r Register) SourceStatus(ctx context.Context, source string) ([]ImportStat
 		return nil, err
 	}
 
-	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
+	db, err := sqlite.OpenReadOnly(ctx, r.Database)
 	if err != nil {
 		return nil, setupError(err)
 	}
@@ -96,7 +96,7 @@ func (r Register) processSources(ctx context.Context, client *http.Client, cache
 		return err
 	}
 
-	db, err := sqlite.OpenExisting(ctx, r.Database, schemaVersion)
+	db, err := sqlite.OpenExisting(ctx, r.Database)
 	if err != nil {
 		return setupError(err)
 	}
@@ -432,7 +432,7 @@ func (r Register) SICOptions(ctx context.Context, term string) ([]SICOption, err
 		return nil, nil
 	}
 
-	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
+	db, err := sqlite.OpenReadOnly(ctx, r.Database)
 	if err != nil {
 		return nil, setupError(err)
 	}

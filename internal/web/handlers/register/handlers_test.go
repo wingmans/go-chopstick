@@ -137,7 +137,7 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 		t.Fatalf("register POST status = %d", post.Code)
 	}
 
-	db, err := sqlite.OpenExisting(t.Context(), store.Database, 1)
+	db, err := sqlite.OpenExisting(t.Context(), store.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 func seedRegister(t *testing.T, store register.Register) {
 	t.Helper()
 
-	db, err := sqlite.OpenExisting(t.Context(), store.Database, 1)
+	db, err := sqlite.OpenExisting(t.Context(), store.Database)
 	if err != nil {
 		t.Fatal(err)
 	}

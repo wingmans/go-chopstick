@@ -374,8 +374,8 @@ func runTestService[T any](t *testing.T, parent context.Context, cfg T,
 			if err != nil && !errors.Is(err, context.Canceled) {
 				t.Errorf("service exit: %v", err)
 			}
-		case <-time.After(5 * time.Second):
-			t.Error("service did not stop")
+		case <-time.After(10 * time.Second):
+			t.Errorf("service %T did not stop", cfg)
 		}
 	}
 	t.Cleanup(stop)
@@ -403,6 +403,9 @@ func requestStatus(ctx context.Context, method, url string) int {
 	if err != nil {
 		return 0
 	}
+
+	// Each probe closes its connection so web shutdown can finish promptly.
+	request.Close = true
 
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {

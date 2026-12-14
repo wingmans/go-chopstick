@@ -147,7 +147,8 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 	if err != nil {
 		return err
 	}
-	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
+
+	db, err := sqlite.OpenReadOnly(ctx, r.Database)
 	if err != nil {
 		return setupError(err)
 	}

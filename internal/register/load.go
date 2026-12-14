@@ -241,7 +241,7 @@ func (r Register) LoadSecurities(ctx context.Context, asOfDate string) (Securiti
 		return result, err
 	}
 
-	db, err := sqlite.OpenReadOnly(ctx, r.Database, schemaVersion)
+	db, err := sqlite.OpenReadOnly(ctx, r.Database)
 	if err != nil {
 		return result, setupError(err)
 	}

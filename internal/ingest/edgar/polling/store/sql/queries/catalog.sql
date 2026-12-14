@@ -62,6 +62,15 @@ WHERE (
 ORDER BY filing_date DESC, processed_at DESC, accession_number DESC
 LIMIT sqlc.arg(row_limit);
 
+-- name: ListCalendarFilings :many
+SELECT * FROM processed_accessions
+WHERE accession_number > sqlc.arg(after_accession)
+  AND filing_date >= sqlc.arg(from_date)
+  AND cik IN (SELECT value FROM json_each(CAST(sqlc.arg(cik_json) AS TEXT)))
+  AND form_type IN (SELECT value FROM json_each(sqlc.arg(forms)))
+ORDER BY accession_number
+LIMIT 500;
+
 -- name: GetPollingStats :one
 SELECT
     (SELECT COUNT(*) FROM processed_accessions) AS accessions,

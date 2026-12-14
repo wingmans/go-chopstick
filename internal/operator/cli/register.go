@@ -13,6 +13,7 @@ type registerCLI struct {
 	Sync      registerSyncCLI      `cmd:"" help:"Synchronize enabled SEC sources or a selected source."`
 	Reprocess registerReprocessCLI `cmd:"" help:"Import retained register files offline."`
 	Report    registerReportCLI    `cmd:"" help:"Show CIK coverage for distinct securities."`
+	Calendar  registerCalendarCLI  `cmd:"" help:"Acquire and replay EDGAR calendar filings."`
 }
 
 type (

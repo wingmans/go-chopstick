@@ -63,15 +63,16 @@ rebuild, stop web during file replacement and restart it at the
 
 ## Schema lifecycle and connection checks
 
-- All six databases use `user_version = 1`. Schema changes use fresh
-  databases and replay. Ownership's import session creates a temporary
-  table on its reserved connection.
+- Setup stamps new databases with `user_version = 1`. Apply schema changes
+  by recreating the database and replaying inputs. Keep v1 until the user
+  explicitly directs a version change. Ownership's import session creates
+  a temporary table on its reserved connection.
 - Market stores the complete daily observation in `prices`. Later replay
   rows replace earlier observations for the same provider, symbol, and date.
 - Setup verifies that SQLite enabled WAL. Keep this check in setup, where
   journal mode is set. Writable connections enable foreign keys, and all
   connections use a busy timeout.
-- SQLite opens check the schema version. Feature queries surface wrong-file
+- SQLite opens detect empty databases. Feature queries surface wrong-file
   errors. Services use the stores they open at startup, and web opens Market,
   Forex, and Register when a request needs them.
 - SQLite handles default to one connection. Ownership reserves two for its
@@ -205,3 +206,15 @@ strict persistent tables, one strict temporary table, and the data checks
 above. Temporary Go probes reproduced both polling orderings and verified
 WAL, the five-second busy timeout, writer foreign keys, and the default
 one-connection pool. No live databases were audited or modified.
+
+## Corporate calendar follow-up
+
+- Resolve events by reconciliation key first. Use date matching for
+  revisions and send revisions without a single match to review.
+- Refresh filing metadata during retries of incomplete accessions so
+  historical reports use the corrected disclosure date.
+- Calendar terms use JSON objects. Calendar SQL follows the named
+  constraint, typed JSON, and prepared query conventions. Recreate and
+  replay `register.db` at v1 to apply the DDL.
+- Polling catalog pagination can pick up concurrent inserts on the next
+  run. A snapshot across pages is deferred.

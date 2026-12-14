@@ -138,3 +138,80 @@ CREATE TABLE imports (
     PRIMARY KEY (source, observed_on),
     CONSTRAINT chk_imports_row_count CHECK (row_count >= 0)
 ) STRICT;
+
+CREATE TABLE event_sources (
+    id INTEGER PRIMARY KEY,
+    source TEXT NOT NULL,
+    source_key TEXT NOT NULL,
+    cik TEXT NOT NULL,
+    company TEXT NOT NULL,
+    form_type TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    raw_path TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    filing_date TEXT NOT NULL,
+    disclosed_on TEXT NOT NULL,
+    disclosure_precision TEXT NOT NULL,
+    CONSTRAINT uq_event_sources_source_source_key UNIQUE (source, source_key)
+) STRICT;
+
+CREATE TABLE event_extractions (
+    id INTEGER PRIMARY KEY,
+    source_id INTEGER NOT NULL REFERENCES event_sources(id),
+    parser_version TEXT NOT NULL,
+    processed_at TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    diagnostic TEXT,
+    CONSTRAINT chk_event_extractions_outcome CHECK (outcome IN ('processed', 'empty', 'review', 'failed'))
+) STRICT;
+
+CREATE INDEX idx_event_extractions_source_id_id ON event_extractions(source_id, id DESC);
+CREATE UNIQUE INDEX uq_event_extractions_source_id ON event_extractions(source_id)
+    WHERE outcome != 'failed';
+
+CREATE TABLE events (
+    id TEXT NOT NULL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    reconciliation_key TEXT NOT NULL,
+    CONSTRAINT uq_events_kind_reconciliation_key UNIQUE (kind, reconciliation_key)
+) STRICT;
+
+CREATE TABLE event_observations (
+    id INTEGER PRIMARY KEY,
+    extraction_id INTEGER NOT NULL REFERENCES event_extractions(id),
+    event_id TEXT NOT NULL REFERENCES events(id),
+    related_event_id TEXT REFERENCES events(id),
+    milestone TEXT NOT NULL,
+    status TEXT NOT NULL,
+    local_date TEXT NOT NULL,
+    local_time TEXT NOT NULL,
+    time_zone TEXT NOT NULL,
+    exchange TEXT NOT NULL,
+    document_sequence TEXT NOT NULL,
+    document_name TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    terms TEXT NOT NULL,
+    is_revision INTEGER NOT NULL,
+    is_context_required INTEGER NOT NULL,
+    CONSTRAINT chk_event_observations_status CHECK (status IN ('scheduled', 'occurred', 'postponed', 'cancelled', 'review')),
+    CONSTRAINT chk_event_observations_terms CHECK (json_valid(terms) AND json_type(terms) = 'object'),
+    CONSTRAINT chk_event_observations_is_revision CHECK (is_revision IN (0, 1)),
+    CONSTRAINT chk_event_observations_is_context_required CHECK (is_context_required IN (0, 1))
+) STRICT;
+
+CREATE INDEX idx_event_observations_event_id ON event_observations(event_id);
+CREATE INDEX idx_event_observations_extraction_id ON event_observations(extraction_id);
+
+CREATE TABLE event_participants (
+    id INTEGER PRIMARY KEY,
+    observation_id INTEGER NOT NULL REFERENCES event_observations(id),
+    role TEXT NOT NULL,
+    name TEXT NOT NULL,
+    search_name TEXT NOT NULL,
+    cik TEXT NOT NULL,
+    entity_id TEXT REFERENCES entities(id),
+    security_id TEXT REFERENCES securities(id),
+    listing_id TEXT REFERENCES listings(id)
+) STRICT;
+
+CREATE INDEX idx_event_participants_observation_id ON event_participants(observation_id);

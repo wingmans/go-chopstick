@@ -6,10 +6,9 @@ import (
 	"math"
 	"path/filepath"
 	"testing"
-	"wingmans/chopstick/internal/platform/sqlite"
 )
 
-func TestForexRequiresVersionedSchema(t *testing.T) {
+func TestForexOpensCurrentSchemaWithoutVersionMarker(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "forex.db")
 
@@ -24,13 +23,12 @@ func TestForexRequiresVersionedSchema(t *testing.T) {
 	}
 
 	store, err := OpenExisting(ctx, path)
-	if store != nil {
-		_ = store.Close()
+	if err != nil {
+		t.Fatalf("open forex database without version marker: %v", err)
 	}
 
-	mismatch, ok := errors.AsType[*sqlite.SchemaVersionError](err)
-	if !ok || mismatch.Found != 0 || mismatch.Want != 1 {
-		t.Fatalf("open unversioned forex database = %v", err)
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
 	}
 }
 

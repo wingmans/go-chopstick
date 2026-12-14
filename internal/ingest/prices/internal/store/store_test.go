@@ -3,11 +3,10 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
-	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 func TestRegisterSecuritiesUpdatesIssuerMetadata(t *testing.T) {
@@ -116,7 +115,7 @@ func TestClaimExpiresLegacyAndCurrentLeases(t *testing.T) {
 	}
 }
 
-func TestOpenRejectsUnversionedDatabase(t *testing.T) {
+func TestMarketSetupRejectsIncompatibleSchema(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "market.db")
@@ -136,12 +135,8 @@ func TestOpenRejectsUnversionedDatabase(t *testing.T) {
 	}
 
 	_, err = Initialize(t.Context(), path)
-	if err == nil {
-		t.Fatal("Initialize() succeeded for an unversioned market database")
-	}
-
-	if mismatch, ok := errors.AsType[*sqlite.SchemaVersionError](err); !ok || mismatch.Found != 0 {
-		t.Fatalf("error %q does not report the version mismatch", err)
+	if err == nil || !strings.Contains(err.Error(), "has no column named symbol") {
+		t.Fatalf("initialize incompatible market database = %v, want missing symbol column", err)
 	}
 }
 
@@ -174,9 +169,8 @@ func TestMarketSchemaRecordsCurrentVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if version != marketSchemaVersion {
-		t.Fatalf("schema version = %d, want %d", version,
-			marketSchemaVersion)
+	if version != 1 {
+		t.Fatalf("schema version = %d, want 1", version)
 	}
 }
 

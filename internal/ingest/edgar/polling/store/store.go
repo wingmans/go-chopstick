@@ -33,7 +33,7 @@ type Stats struct {
 
 // Initialize creates the polling schema during setup.
 func Initialize(ctx context.Context, path string) (*Store, error) {
-	db, _, err := sqlite.Initialize(ctx, path, "polling", pollingSchemaVersion, pollingSchema)
+	db, _, err := sqlite.Initialize(ctx, path, "polling", pollingSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func Initialize(ctx context.Context, path string) (*Store, error) {
 
 // OpenExisting opens the provisioned polling database.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
-	db, err := sqlite.OpenExisting(ctx, path, pollingSchemaVersion)
+	db, err := sqlite.OpenExisting(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 
 // OpenReadOnly opens the filing catalog for readers.
 func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
-	db, err := sqlite.OpenReadOnly(ctx, path, pollingSchemaVersion)
+	db, err := sqlite.OpenReadOnly(ctx, path)
 	if err != nil {
 		return nil, err
 	}

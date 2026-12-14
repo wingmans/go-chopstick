@@ -1,0 +1,146 @@
+package register
+
+import (
+	templpkg "github.com/a-h/templ"
+	"wingmans/chopstick/internal/edgar/calendar"
+	"wingmans/chopstick/internal/register"
+	"wingmans/chopstick/internal/web/templates/base"
+	"wingmans/chopstick/internal/web/templates/partials"
+)
+
+templ CalendarPage(data CalendarView) {
+	@base.Shell(base.Page{Title: "Corporate calendar", ActivePath: base.RegisterPath}) {
+		<section id="workspace" class="workspace register-workspace">
+			<header class="module-header">
+				<h1>Corporate calendar</h1>
+				<a class="button" href={ templpkg.URL(base.RegisterPath) }>Register</a>
+			</header>
+			<main class="module-content">
+				<form id="calendar-filters" class="filter-form filter-panel" role="search"
+					method="get" action={ base.CalendarPath } hx-get={ base.CalendarPath }
+					hx-target="#calendar-results" hx-select="#calendar-results"
+					hx-swap="outerHTML" hx-push-url="true"
+					hx-trigger="change delay:200ms, submit" hx-sync="this:replace">
+					<label class="filter-field filter-query">
+						Company
+						<input type="search" name="company" value={ data.Filter.Company } placeholder="Company name or CIK"/>
+					</label>
+					<label class="filter-field">
+						Event type
+						<select name="event">
+							<option value="">All events</option>
+							for _, kind := range calendar.EventTypes() {
+								<option value={ kind.Kind } selected?={ data.Filter.Kind == kind.Kind }>{ kind.Label }</option>
+							}
+						</select>
+					</label>
+					<label class="filter-field filter-date">
+						From
+						<input type="date" name="from" value={ data.Filter.From }/>
+					</label>
+					if data.Filter.AsOf != "" {
+						<input type="hidden" name="as_of" value={ data.Filter.AsOf }/>
+					}
+					if data.Filter.KnownAt != "" {
+						<input type="hidden" name="known_at" value={ data.Filter.KnownAt }/>
+					}
+					@partials.Submit("Filter")
+					<a class="button" href={ templpkg.URL(base.CalendarPath) } aria-label="Clear filters">Clear</a>
+				</form>
+				@CalendarResults(data)
+			</main>
+		</section>
+	}
+}
+
+templ CalendarResults(data CalendarView) {
+	<section id="calendar-results" class="panel register-results" aria-label="Calendar results" aria-live="polite">
+		if data.Notice != "" {
+			<p class="empty" role="alert">{ data.Notice }</p>
+		} else if len(data.Report.Entries) == 0 {
+			if data.Report.HasData {
+				<p class="empty">No events match these filters.</p>
+			} else {
+				<p class="empty">No calendar data imported yet.</p>
+			}
+		} else {
+			<div class="table-wrap">
+				@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Date", "Time", "Company", "Event type", "Milestone", "Status")) {
+					for _, entry := range data.Report.Entries {
+						<tr>
+							<td><time datetime={ entry.Date }>{ entry.Date }</time></td>
+							<td>{ partials.DashIfEmpty(calendarTime(entry)) }</td>
+							<td>{ partials.DashIfEmpty(entry.Company) }</td>
+							<td><a href={ templpkg.URL(data.URL(data.Page, entry.EventID)) }>{ calendarKind(entry.Kind) }</a></td>
+							<td>
+								{ calendarLabel(entry.Milestone) }
+								if entry.Exchange != "" {
+									<div class="muted">{ entry.Exchange }</div>
+								}
+							</td>
+							<td><span class="badge badge-muted">{ calendarLabel(entry.Status) }</span></td>
+						</tr>
+					}
+				}
+			</div>
+		}
+		if data.Page > 1 || data.Report.HasNextPage {
+			<nav class="panel-heading register-pagination" aria-label="Calendar results pages">
+				if data.Page > 1 {
+					<a href={ templpkg.URL(data.URL(data.Page-1, "")) }>Previous</a>
+				}
+				if data.Report.HasNextPage {
+					<a href={ templpkg.URL(data.URL(data.Page+1, "")) }>Next</a>
+				}
+			</nav>
+		}
+	</section>
+}
+
+templ CalendarEvidence(data CalendarView, entries []register.CalendarEntry) {
+	@base.Shell(base.Page{Title: "Calendar event", ActivePath: base.RegisterPath}) {
+		<section id="workspace" class="workspace register-workspace">
+			<header class="module-header">
+				<h1>
+					if len(entries) == 0 {
+						Calendar event
+					} else {
+						{ calendarKind(entries[0].Kind) }
+					}
+				</h1>
+				<a class="button" href={ templpkg.URL(data.URL(data.Page, "")) }>Back to calendar</a>
+			</header>
+			<main class="module-content">
+				if data.Notice != "" {
+					<p role="alert">{ data.Notice }</p>
+				}
+				for _, entry := range entries {
+					<section class="panel">
+						<div class="panel-heading">
+							<h2>{ calendarLabel(entry.Milestone) }</h2>
+							<span>{ calendarLabel(entry.Status) }</span>
+						</div>
+						<div class="panel-body">
+							<p>{ entry.Company } · { partials.DashIfEmpty(entry.Date) } { calendarTime(entry) } { entry.Exchange }</p>
+							<p>
+								<a href={ templpkg.URL(entry.SourceURL) }>{ entry.Form } · { entry.Accession }</a>
+								<span class="muted"> · { entry.Document } · Filed { entry.DisclosedOn } · Processed { entry.ProcessedAt } UTC</span>
+							</p>
+							<blockquote>{ entry.Evidence }</blockquote>
+							if len(entry.Terms) > 0 {
+								<dl class="register-fields">
+									for term, value := range entry.Terms {
+										<div><dt>{ calendarLabel(term) }</dt><dd>{ value }</dd></div>
+									}
+								</dl>
+							}
+							if entry.RelatedEventID != "" {
+								<a href={ templpkg.URL(data.URL(data.Page, entry.RelatedEventID)) }>Related event</a>
+							}
+						</div>
+					</section>
+				}
+			</main>
+		</section>
+	}
+}

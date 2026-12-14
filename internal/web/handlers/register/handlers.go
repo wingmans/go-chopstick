@@ -29,6 +29,8 @@ func Register(mux *http.ServeMux, dataDir string, logger *slog.Logger) {
 	page := registerPage{store: register.At(dataDir), logger: logger}
 	mux.HandleFunc("GET "+base.RegisterPath, page.serve)
 	mux.HandleFunc("GET "+base.SICOptionsPath, page.sicOptions)
+	mux.HandleFunc("GET "+base.CalendarPath, page.calendarReport)
+	mux.HandleFunc("GET "+base.CalendarPath+"/{event_id}", page.calendarEvidence)
 }
 
 func (p registerPage) sicOptions(w http.ResponseWriter, r *http.Request) {

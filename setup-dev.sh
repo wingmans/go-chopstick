@@ -176,15 +176,8 @@ build_web_command() {
     "$web_command" "$web_pid_file" "$log_dir/chop-web.log"
 }
 
-open_web_terminal() {
-  /usr/bin/osascript - "$web_command" >/dev/null <<'APPLESCRIPT'
-on run arguments
-  tell application "Terminal"
-    do script ("/bin/bash -c " & quoted form of (item 1 of arguments))
-    activate
-  end tell
-end run
-APPLESCRIPT
+open_web_ghostty() {
+  /usr/bin/open -na Ghostty.app --args -e /bin/bash -c "$web_command"
 }
 
 wait_for_web() {
@@ -223,18 +216,18 @@ start_services() {
   "$noop" || start_workers
   run ./bin/chop --verbose status
 
-  printf '  + Open a new macOS Terminal window for ./bin/chop-web --verbose\n'
+  printf '  + Open a new Ghostty window for ./bin/chop-web --verbose\n'
   printf '  + Check the web listener\n'
   "$noop" && return 0
   build_web_command
-  open_web_terminal || {
-    printf 'Could not open Terminal. Run this command in a new terminal:\n' >&2
+  open_web_ghostty || {
+    printf 'Could not open Ghostty. Run this command in a terminal:\n' >&2
     printf '  /bin/bash -c %q\n' "$web_command" >&2
     return 1
   }
-  wait_for_web || fail "Web did not open a listener. Check the new Terminal window and $log_dir/chop-web.log"
+  wait_for_web || fail "Web did not open a listener. Check the new Ghostty window and $log_dir/chop-web.log"
   kill -0 "$process_pid" "$ingest_pid" 2>/dev/null || fail "A worker exited. See $log_dir"
-  printf 'Web is running in the new Terminal window.\n'
+  printf 'Web is running in the new Ghostty window.\n'
 }
 
 setup_data() {
@@ -256,6 +249,9 @@ setup_data() {
     [[ "$replay_result" == complete ]] || restore_cached_master
     printf 'EDGAR replay: %s\n' "$replay_result"
   }
+  run ./bin/chop --verbose register calendar reprocess \
+    "--from=$EDGAR_FROM_YEAR-01-01" "--set=$EDGAR_SET" \
+    --cik=0000217410 --cik=0002071668 --cik=0002058707 --cik=0002132873
   start_services
 }
 

@@ -16,6 +16,7 @@ templ Page(ctx context.Context, data View) {
 		<section id="workspace" class="workspace register-workspace">
 			<header class="module-header">
 				<h1>Securities register</h1>
+				<a class="button" href={ templpkg.URL(base.CalendarPath) }>Calendar</a>
 			</header>
 			<main class="module-content">
 				<form method="get" action={ base.RegisterPath } role="search" class="filter-form filter-panel register-search">

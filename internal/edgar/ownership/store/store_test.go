@@ -272,8 +272,8 @@ func TestOwnershipSchemaVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if version != schemaVersion {
-		t.Fatalf("schema version = %d, want %d", version, schemaVersion)
+	if version != 1 {
+		t.Fatalf("schema version = %d, want 1", version)
 	}
 }
 

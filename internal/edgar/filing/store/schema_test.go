@@ -2,10 +2,9 @@ package store
 
 import (
 	"database/sql"
-	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
-	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 func TestAnalysisSchemaRecordsCurrentVersion(t *testing.T) {
@@ -37,13 +36,12 @@ func TestAnalysisSchemaRecordsCurrentVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if version != analysisSchemaVersion {
-		t.Fatalf("schema version = %d, want %d", version,
-			analysisSchemaVersion)
+	if version != 1 {
+		t.Fatalf("schema version = %d, want 1", version)
 	}
 }
 
-func TestAnalysisSchemaRejectsUnversionedDatabase(t *testing.T) {
+func TestAnalysisSetupRejectsIncompatibleSchema(t *testing.T) {
 	t.Parallel()
 
 	databasePath := filepath.Join(t.TempDir(), "analysis.db")
@@ -63,11 +61,7 @@ func TestAnalysisSchemaRejectsUnversionedDatabase(t *testing.T) {
 	}
 
 	_, err = Initialize(t.Context(), databasePath)
-	if err == nil {
-		t.Fatal("Initialize() succeeded for an unversioned analysis database")
-	}
-
-	if mismatch, ok := errors.AsType[*sqlite.SchemaVersionError](err); !ok || mismatch.Found != 0 {
-		t.Fatalf("error %q does not report the version mismatch", err)
+	if err == nil || !strings.Contains(err.Error(), "no such") {
+		t.Fatalf("initialize incompatible analysis database = %v, want missing table or column", err)
 	}
 }

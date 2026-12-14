@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/platform/xerr"
@@ -17,32 +16,22 @@ import (
 	"github.com/mattn/go-sqlite3"
 )
 
-// ErrUninitialized identifies a SQLite file without a feature schema.
+// ErrUninitialized identifies a SQLite file without application schema objects.
 var ErrUninitialized = errors.New("database schema is uninitialized")
-
-// SchemaVersionError reports a populated database with an unexpected version.
-type SchemaVersionError struct {
-	Found int
-	Want  int
-}
-
-func (e *SchemaVersionError) Error() string {
-	return fmt.Sprintf("database schema version is %d, expected %d", e.Found, e.Want)
-}
 
 const writerOptions = "&_txlock=immediate&_foreign_keys=on"
 
 // OpenExisting opens a provisioned database for writing without creating it.
-func OpenExisting(ctx context.Context, path string, version int) (*sql.DB, error) {
-	return openExisting(ctx, path, "mode=rw"+writerOptions, version)
+func OpenExisting(ctx context.Context, path string) (*sql.DB, error) {
+	return openExisting(ctx, path, "mode=rw"+writerOptions)
 }
 
 // OpenReadOnly opens a provisioned database for inspection.
-func OpenReadOnly(ctx context.Context, path string, version int) (*sql.DB, error) {
-	return openExisting(ctx, path, "mode=ro", version)
+func OpenReadOnly(ctx context.Context, path string) (*sql.DB, error) {
+	return openExisting(ctx, path, "mode=ro")
 }
 
-func openExisting(ctx context.Context, path, options string, version int) (*sql.DB, error) {
+func openExisting(ctx context.Context, path, options string) (*sql.DB, error) {
 	if err := checkFile(path); err != nil {
 		return nil, err
 	}
@@ -52,17 +41,22 @@ func openExisting(ctx context.Context, path, options string, version int) (*sql.
 		return nil, err
 	}
 
-	if err := checkSchema(ctx, db, version); err != nil {
-		_ = db.Close()
+	populated, err := hasSchema(ctx, db)
+	if err == nil && populated {
+		return db, nil
+	}
 
+	_ = db.Close()
+
+	if err != nil {
 		return nil, err
 	}
 
-	return db, nil
+	return nil, ErrUninitialized
 }
 
 // Initialize applies the current schema only to a new or empty database.
-func Initialize(ctx context.Context, path, label string, version int, schema string) (*sql.DB, bool, error) {
+func Initialize(ctx context.Context, path, label, schema string) (*sql.DB, bool, error) {
 	if err := checkFile(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, false, err
 	}
@@ -76,7 +70,7 @@ func Initialize(ctx context.Context, path, label string, version int, schema str
 		return nil, false, err
 	}
 
-	created, err := initializeSchema(ctx, db, version, schema)
+	created, err := initializeSchema(ctx, db, schema)
 	if err != nil {
 		_ = db.Close()
 
@@ -84,8 +78,7 @@ func Initialize(ctx context.Context, path, label string, version int, schema str
 	}
 
 	if created {
-		ctxlog.FromContext(ctx).Info("database created", "database", label,
-			"path", path, "schema_version", version)
+		ctxlog.FromContext(ctx).Info("database created", "database", label, "path", path)
 	}
 
 	return db, created, nil
@@ -133,34 +126,19 @@ type schemaReader interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-func checkSchema(ctx context.Context, db schemaReader, want int) error {
-	var version int
-	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return fmt.Errorf("read database schema version: %w", err)
+func hasSchema(ctx context.Context, db schemaReader) (bool, error) {
+	var populated bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'
+	)`).Scan(&populated); err != nil {
+		return false, fmt.Errorf("read database schema: %w", err)
 	}
 
-	if version == want {
-		return nil
-	}
-
-	if version == 0 {
-		var populated bool
-		if err := db.QueryRowContext(ctx, `SELECT EXISTS (
-			SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'
-		)`).Scan(&populated); err != nil {
-			return fmt.Errorf("inspect database schema: %w", err)
-		}
-
-		if !populated {
-			return ErrUninitialized
-		}
-	}
-
-	return &SchemaVersionError{Found: version, Want: want}
+	return populated, nil
 }
 
-func initializeSchema(ctx context.Context, db *sql.DB, version int, schema string) (bool, error) {
-	created, err := applySchema(ctx, db, version, schema)
+func initializeSchema(ctx context.Context, db *sql.DB, schema string) (bool, error) {
+	created, err := applySchema(ctx, db, schema)
 	if err != nil {
 		return false, err
 	}
@@ -177,27 +155,27 @@ func initializeSchema(ctx context.Context, db *sql.DB, version int, schema strin
 	return created, nil
 }
 
-func applySchema(ctx context.Context, db *sql.DB, version int, schema string) (bool, error) {
+func applySchema(ctx context.Context, db *sql.DB, schema string) (bool, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, fmt.Errorf("begin schema transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	err = checkSchema(ctx, tx, version)
-	if err == nil {
-		return false, tx.Commit()
+	populated, err := hasSchema(ctx, tx)
+	if err != nil {
+		return false, err
 	}
 
-	if !errors.Is(err, ErrUninitialized) {
-		return false, err
+	if populated {
+		return false, tx.Commit()
 	}
 
 	if _, err := tx.ExecContext(ctx, schema); err != nil {
 		return false, fmt.Errorf("create database schema: %w", err)
 	}
 
-	if _, err := tx.ExecContext(ctx, "PRAGMA user_version = "+strconv.Itoa(version)); err != nil {
+	if _, err := tx.ExecContext(ctx, "PRAGMA user_version = 1"); err != nil {
 		return false, fmt.Errorf("record database schema version: %w", err)
 	}
 

@@ -10,6 +10,7 @@ const (
 	RegisterPath  = "/register"
 
 	SICOptionsPath = RegisterPath + "/sic-options"
+	CalendarPath   = RegisterPath + "/calendar"
 )
 
 type moduleLink struct {

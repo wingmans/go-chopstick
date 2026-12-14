@@ -51,6 +51,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.hasOutboxMessageStmt, err = db.PrepareContext(ctx, hasOutboxMessage); err != nil {
 		return nil, fmt.Errorf("error preparing query HasOutboxMessage: %w", err)
 	}
+	if q.listCalendarFilingsStmt, err = db.PrepareContext(ctx, listCalendarFilings); err != nil {
+		return nil, fmt.Errorf("error preparing query ListCalendarFilings: %w", err)
+	}
 	if q.listFilingsStmt, err = db.PrepareContext(ctx, listFilings); err != nil {
 		return nil, fmt.Errorf("error preparing query ListFilings: %w", err)
 	}
@@ -126,6 +129,11 @@ func (q *Queries) Close() error {
 	if q.hasOutboxMessageStmt != nil {
 		if cerr := q.hasOutboxMessageStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing hasOutboxMessageStmt: %w", cerr)
+		}
+	}
+	if q.listCalendarFilingsStmt != nil {
+		if cerr := q.listCalendarFilingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listCalendarFilingsStmt: %w", cerr)
 		}
 	}
 	if q.listFilingsStmt != nil {
@@ -221,6 +229,7 @@ type Queries struct {
 	getFilingStmt                  *sql.Stmt
 	getPollingStatsStmt            *sql.Stmt
 	hasOutboxMessageStmt           *sql.Stmt
+	listCalendarFilingsStmt        *sql.Stmt
 	listFilingsStmt                *sql.Stmt
 	listPendingOutboxMessagesStmt  *sql.Stmt
 	listWorkFailuresStmt           *sql.Stmt
@@ -245,6 +254,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		getFilingStmt:                  q.getFilingStmt,
 		getPollingStatsStmt:            q.getPollingStatsStmt,
 		hasOutboxMessageStmt:           q.hasOutboxMessageStmt,
+		listCalendarFilingsStmt:        q.listCalendarFilingsStmt,
 		listFilingsStmt:                q.listFilingsStmt,
 		listPendingOutboxMessagesStmt:  q.listPendingOutboxMessagesStmt,
 		listWorkFailuresStmt:           q.listWorkFailuresStmt,

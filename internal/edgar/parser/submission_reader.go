@@ -74,6 +74,20 @@ type SubmissionSource struct {
 // ParseSubmissionSource reads a SEC envelope and its extracted XBRL instances
 // without requiring the submission to come from the filesystem.
 func ParseSubmissionSource(ctx context.Context, source SubmissionSource) (*ParsedFiling, error) {
+	result, err := ReadSubmissionInventory(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := result.extractInstances(ctx, source.Reader); err != nil {
+		return nil, err
+	}
+
+	return result, nil
+}
+
+// ReadSubmissionInventory returns the verified envelope and document ranges.
+func ReadSubmissionInventory(ctx context.Context, source SubmissionSource) (*ParsedFiling, error) {
 	if err := validateSubmissionSource(source); err != nil {
 		return nil, err
 	}
@@ -97,9 +111,6 @@ func ParseSubmissionSource(ctx context.Context, source SubmissionSource) (*Parse
 	}
 
 	result.SourceSHA256 = hex.EncodeToString(hash.Sum(nil))
-	if err := result.extractInstances(ctx, source.Reader); err != nil {
-		return nil, err
-	}
 
 	return &result, nil
 }

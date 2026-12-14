@@ -17,7 +17,7 @@ type Store struct {
 
 // Initialize prepares the forex database for use by setup.
 func Initialize(ctx context.Context, path string) error {
-	db, _, err := sqlite.Initialize(ctx, path, "forex", schemaVersion, schema)
+	db, _, err := sqlite.Initialize(ctx, path, "forex", schema)
 	if err != nil {
 		return err
 	}
@@ -32,7 +32,7 @@ func Initialize(ctx context.Context, path string) error {
 
 // OpenExisting opens a provisioned forex database.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
-	db, err := sqlite.OpenExisting(ctx, path, schemaVersion)
+	db, err := sqlite.OpenExisting(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 
 // OpenReadOnly opens a provisioned forex database for inspection.
 func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
-	db, err := sqlite.OpenReadOnly(ctx, path, schemaVersion)
+	db, err := sqlite.OpenReadOnly(ctx, path)
 	if err != nil {
 		return nil, err
 	}

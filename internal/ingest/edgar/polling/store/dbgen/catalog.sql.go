@@ -138,6 +138,61 @@ func (q *Queries) GetPollingStats(ctx context.Context) (GetPollingStatsRow, erro
 	return i, err
 }
 
+const listCalendarFilings = `-- name: ListCalendarFilings :many
+SELECT accession_number, cik, company_name, form_type, filing_date, filing_path, filing_url, source_feed, processed_at FROM processed_accessions
+WHERE accession_number > ?1
+  AND filing_date >= ?2
+  AND cik IN (SELECT value FROM json_each(CAST(?3 AS TEXT)))
+  AND form_type IN (SELECT value FROM json_each(?4))
+ORDER BY accession_number
+LIMIT 500
+`
+
+type ListCalendarFilingsParams struct {
+	AfterAccession string
+	FromDate       string
+	CIKJSON        string
+	Forms          interface{}
+}
+
+func (q *Queries) ListCalendarFilings(ctx context.Context, arg ListCalendarFilingsParams) ([]ProcessedAccession, error) {
+	rows, err := q.query(ctx, q.listCalendarFilingsStmt, listCalendarFilings,
+		arg.AfterAccession,
+		arg.FromDate,
+		arg.CIKJSON,
+		arg.Forms,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProcessedAccession{}
+	for rows.Next() {
+		var i ProcessedAccession
+		if err := rows.Scan(
+			&i.AccessionNumber,
+			&i.CIK,
+			&i.CompanyName,
+			&i.FormType,
+			&i.FilingDate,
+			&i.FilingPath,
+			&i.FilingURL,
+			&i.SourceFeed,
+			&i.ProcessedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFilings = `-- name: ListFilings :many
 SELECT accession_number, cik, company_name, form_type, filing_date, filing_path, filing_url, source_feed, processed_at FROM processed_accessions
 WHERE (

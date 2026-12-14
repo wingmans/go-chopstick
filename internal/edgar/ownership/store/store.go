@@ -73,7 +73,7 @@ type Count struct {
 
 // Initialize prepares the ownership database for use by setup.
 func Initialize(ctx context.Context, path string) (*Store, error) {
-	db, _, err := sqlite.Initialize(ctx, path, "ownership", schemaVersion, schemaSQL)
+	db, _, err := sqlite.Initialize(ctx, path, "ownership", schemaSQL)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func Initialize(ctx context.Context, path string) (*Store, error) {
 
 // OpenExisting opens a provisioned ownership database.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
-	db, err := sqlite.OpenExisting(ctx, path, schemaVersion)
+	db, err := sqlite.OpenExisting(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 
 // OpenReadOnly opens a provisioned ownership database for inspection.
 func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
-	db, err := sqlite.OpenReadOnly(ctx, path, schemaVersion)
+	db, err := sqlite.OpenReadOnly(ctx, path)
 	if err != nil {
 		return nil, err
 	}

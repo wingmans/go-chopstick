@@ -19,7 +19,7 @@ func At(root string) Register {
 }
 
 func (r Register) Setup(ctx context.Context) error {
-	db, _, err := sqlite.Initialize(ctx, r.Database, "register", schemaVersion, schema)
+	db, _, err := sqlite.Initialize(ctx, r.Database, "register", schema)
 	if err != nil {
 		return err
 	}

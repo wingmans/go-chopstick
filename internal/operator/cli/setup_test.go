@@ -40,7 +40,7 @@ func TestSetupInitializesOnlyTheSelectedEDGARDatabase(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			db, err := sqlite.OpenReadOnly(t.Context(), path, 1)
+			db, err := sqlite.OpenReadOnly(t.Context(), path)
 			if err != nil {
 				t.Fatal(err)
 			}

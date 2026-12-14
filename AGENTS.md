@@ -14,8 +14,10 @@ verification artifacts in task-owned system temporary directories and remove
 them when verification finishes.
 
 SQLite databases are disposable. Keep persistent DDL in each store's current
-schema. Apply schema changes by recreating the database and replaying inputs.
-Use only the current database schema at runtime.
+schema. Stamp new databases with `PRAGMA user_version = 1`. Keep all stores
+on v1 unless the user explicitly directs a version change. Apply schema
+changes by recreating the database and replaying inputs. Do not add version
+checks, migrations, or legacy schema paths.
 
 ## Database names
 

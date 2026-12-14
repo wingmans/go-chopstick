@@ -438,6 +438,19 @@ Your reference register must answer both:
 That second question is critical for processing historical institutional
 ownership.
 
+### Temporal design note
+
+Design Register tables so a past state can be reconstructed later. Use
+date-only validity ranges for listings and identifier associations. Keep
+the start inclusive and the end exclusive, following `valid_from` and
+`valid_to`. Store when a fact was observed or imported separately from
+when it took effect. Use UTC for stored processing timestamps, and preserve
+the original precision and time zone of any reported event time.
+
+Keep dated versions and their source evidence so a later correction can
+be traced to the earlier record. Defer new reconstruction commands and
+historical views to a future feature.
+
 ### The complete reference model
 
 | Identifier | Identifies |
@@ -478,3 +491,42 @@ If you want, I can:
 [unilever-retained-stake]: https://www.sec.gov/Archives/edgar/data/217410/000021741026000057/ul-20260630.htm
 [unilever-submissions]: https://data.sec.gov/submissions/CIK0000217410.json
 [unilever-terms]: https://www.sec.gov/Archives/edgar/data/217410/000021741025000064/demergerupdate.htm
+
+## EDGAR corporate calendar
+
+Open **Calendar** from the Register page at `/register/calendar`. The latest
+milestone dates appear first. Filter by the displayed company’s name prefix
+or exact CIK, event type, and the first event-local date to include.
+The report includes earnings releases and calls, shareholder meetings, cash
+dividends, IPOs, spin-offs, stock splits, and mergers. Open an event for the
+quoted filing evidence and earlier disclosures. The optional `as_of` URL
+parameter filters by SEC disclosure date. The `known_at` URL parameter uses
+when this Register database committed each extraction.
+
+| Table | Contents |
+| --- | --- |
+| `event_sources` | SEC accession, source URL, retained submission path and hash, and filing and disclosure dates. |
+| `event_extractions` | Parser version, processing time, outcome, and any diagnostic for a source. |
+| `events` | Stable identity for a corporate event and its reconciliation key. |
+| `event_observations` | Dated milestones, status, local time and exchange, terms, related events, and document-level evidence. |
+| `event_participants` | Reported companies and roles with optional links to Register entities, securities, and listings. |
+
+The calendar shares `register.db`. Register's normal setup creates its
+tables. For a schema change, use the repository's Register recreation
+procedure with retained inputs. Restore the Register SEC sources before
+replaying the calendar. Local processing history starts with the recreated
+database.
+
+```sh
+./bin/chop setup --register
+./bin/chop register reprocess
+./bin/chop register calendar reprocess --from 2025-01-01 --set us-gaap \
+  --cik 0000217410 --cik 0002071668 --cik 0002058707 --cik 0002132873
+```
+
+`setup-dev.sh` runs offline calendar replay after its EDGAR backfill and
+before starting the web service. Use `register calendar status` with the
+same scope to see missing submissions and extraction diagnostics. Use
+`register calendar sync` to fetch missing raw filings explicitly. Moving
+`--from` earlier extends the scope. Both import commands skip completed
+accessions before opening a raw file or making an SEC request.

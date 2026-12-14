@@ -97,7 +97,7 @@ type SyncState struct {
 
 // Initialize prepares the market database for use by setup.
 func Initialize(ctx context.Context, path string) (*Store, error) {
-	db, _, err := sqlite.Initialize(ctx, path, "market", marketSchemaVersion, marketSchema)
+	db, _, err := sqlite.Initialize(ctx, path, "market", marketSchema)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func Initialize(ctx context.Context, path string) (*Store, error) {
 
 // OpenExisting opens a provisioned market database.
 func OpenExisting(ctx context.Context, path string) (*Store, error) {
-	db, err := sqlite.OpenExisting(ctx, path, marketSchemaVersion)
+	db, err := sqlite.OpenExisting(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func OpenExisting(ctx context.Context, path string) (*Store, error) {
 
 // OpenReadOnly opens a provisioned market database for inspection.
 func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
-	db, err := sqlite.OpenReadOnly(ctx, path, marketSchemaVersion)
+	db, err := sqlite.OpenReadOnly(ctx, path)
 	if err != nil {
 		return nil, err
 	}

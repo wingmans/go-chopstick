@@ -77,7 +77,7 @@ func TestFailedSICCompletionPreservesCodes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	db, err := sqlite.OpenExisting(ctx, store.Database, schemaVersion)
+	db, err := sqlite.OpenExisting(ctx, store.Database)
 	if err != nil {
 		t.Fatal(err)
 	}

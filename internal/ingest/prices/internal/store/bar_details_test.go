@@ -61,7 +61,7 @@ func TestMarketRejectsOtherV1Database(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "other.db")
 
-	db, _, err := sqlite.Initialize(ctx, path, "other", marketSchemaVersion, `CREATE TABLE filers (cik TEXT)`)
+	db, _, err := sqlite.Initialize(ctx, path, "other", `CREATE TABLE filers (cik TEXT)`)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,8 +30,23 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.createCodeStmt, err = db.PrepareContext(ctx, createCode); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateCode: %w", err)
 	}
+	if q.createEventStmt, err = db.PrepareContext(ctx, createEvent); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateEvent: %w", err)
+	}
+	if q.createEventExtractionStmt, err = db.PrepareContext(ctx, createEventExtraction); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateEventExtraction: %w", err)
+	}
+	if q.createEventObservationStmt, err = db.PrepareContext(ctx, createEventObservation); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateEventObservation: %w", err)
+	}
+	if q.createEventParticipantStmt, err = db.PrepareContext(ctx, createEventParticipant); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateEventParticipant: %w", err)
+	}
 	if q.createFormerNameStmt, err = db.PrepareContext(ctx, createFormerName); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateFormerName: %w", err)
+	}
+	if q.getEventIDByReconciliationKeyStmt, err = db.PrepareContext(ctx, getEventIDByReconciliationKey); err != nil {
+		return nil, fmt.Errorf("error preparing query GetEventIDByReconciliationKey: %w", err)
 	}
 	if q.getFilerSICAsOfStmt, err = db.PrepareContext(ctx, getFilerSICAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query GetFilerSICAsOf: %w", err)
@@ -39,8 +54,17 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.getSICLabelStmt, err = db.PrepareContext(ctx, getSICLabel); err != nil {
 		return nil, fmt.Errorf("error preparing query GetSICLabel: %w", err)
 	}
+	if q.hasCalendarDataStmt, err = db.PrepareContext(ctx, hasCalendarData); err != nil {
+		return nil, fmt.Errorf("error preparing query HasCalendarData: %w", err)
+	}
 	if q.listAssociationsAsOfStmt, err = db.PrepareContext(ctx, listAssociationsAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListAssociationsAsOf: %w", err)
+	}
+	if q.listEventObservationsStmt, err = db.PrepareContext(ctx, listEventObservations); err != nil {
+		return nil, fmt.Errorf("error preparing query ListEventObservations: %w", err)
+	}
+	if q.listEventSourceStatesStmt, err = db.PrepareContext(ctx, listEventSourceStates); err != nil {
+		return nil, fmt.Errorf("error preparing query ListEventSourceStates: %w", err)
 	}
 	if q.listFilerCIKsByNameStmt, err = db.PrepareContext(ctx, listFilerCIKsByName); err != nil {
 		return nil, fmt.Errorf("error preparing query ListFilerCIKsByName: %w", err)
@@ -63,6 +87,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listListingsAsOfStmt, err = db.PrepareContext(ctx, listListingsAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListListingsAsOf: %w", err)
 	}
+	if q.listMatchingCalendarEventsStmt, err = db.PrepareContext(ctx, listMatchingCalendarEvents); err != nil {
+		return nil, fmt.Errorf("error preparing query ListMatchingCalendarEvents: %w", err)
+	}
 	if q.listSICCodesStmt, err = db.PrepareContext(ctx, listSICCodes); err != nil {
 		return nil, fmt.Errorf("error preparing query ListSICCodes: %w", err)
 	}
@@ -71,6 +98,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.recordImportStmt, err = db.PrepareContext(ctx, recordImport); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordImport: %w", err)
+	}
+	if q.updateEventExtractionResultStmt, err = db.PrepareContext(ctx, updateEventExtractionResult); err != nil {
+		return nil, fmt.Errorf("error preparing query UpdateEventExtractionResult: %w", err)
+	}
+	if q.upsertEventSourceStmt, err = db.PrepareContext(ctx, upsertEventSource); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertEventSource: %w", err)
 	}
 	if q.upsertFilerStmt, err = db.PrepareContext(ctx, upsertFiler); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertFiler: %w", err)
@@ -90,9 +123,34 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing createCodeStmt: %w", cerr)
 		}
 	}
+	if q.createEventStmt != nil {
+		if cerr := q.createEventStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createEventStmt: %w", cerr)
+		}
+	}
+	if q.createEventExtractionStmt != nil {
+		if cerr := q.createEventExtractionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createEventExtractionStmt: %w", cerr)
+		}
+	}
+	if q.createEventObservationStmt != nil {
+		if cerr := q.createEventObservationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createEventObservationStmt: %w", cerr)
+		}
+	}
+	if q.createEventParticipantStmt != nil {
+		if cerr := q.createEventParticipantStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createEventParticipantStmt: %w", cerr)
+		}
+	}
 	if q.createFormerNameStmt != nil {
 		if cerr := q.createFormerNameStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing createFormerNameStmt: %w", cerr)
+		}
+	}
+	if q.getEventIDByReconciliationKeyStmt != nil {
+		if cerr := q.getEventIDByReconciliationKeyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getEventIDByReconciliationKeyStmt: %w", cerr)
 		}
 	}
 	if q.getFilerSICAsOfStmt != nil {
@@ -105,9 +163,24 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing getSICLabelStmt: %w", cerr)
 		}
 	}
+	if q.hasCalendarDataStmt != nil {
+		if cerr := q.hasCalendarDataStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing hasCalendarDataStmt: %w", cerr)
+		}
+	}
 	if q.listAssociationsAsOfStmt != nil {
 		if cerr := q.listAssociationsAsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listAssociationsAsOfStmt: %w", cerr)
+		}
+	}
+	if q.listEventObservationsStmt != nil {
+		if cerr := q.listEventObservationsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listEventObservationsStmt: %w", cerr)
+		}
+	}
+	if q.listEventSourceStatesStmt != nil {
+		if cerr := q.listEventSourceStatesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listEventSourceStatesStmt: %w", cerr)
 		}
 	}
 	if q.listFilerCIKsByNameStmt != nil {
@@ -145,6 +218,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listListingsAsOfStmt: %w", cerr)
 		}
 	}
+	if q.listMatchingCalendarEventsStmt != nil {
+		if cerr := q.listMatchingCalendarEventsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listMatchingCalendarEventsStmt: %w", cerr)
+		}
+	}
 	if q.listSICCodesStmt != nil {
 		if cerr := q.listSICCodesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listSICCodesStmt: %w", cerr)
@@ -158,6 +236,16 @@ func (q *Queries) Close() error {
 	if q.recordImportStmt != nil {
 		if cerr := q.recordImportStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing recordImportStmt: %w", cerr)
+		}
+	}
+	if q.updateEventExtractionResultStmt != nil {
+		if cerr := q.updateEventExtractionResultStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing updateEventExtractionResultStmt: %w", cerr)
+		}
+	}
+	if q.upsertEventSourceStmt != nil {
+		if cerr := q.upsertEventSourceStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertEventSourceStmt: %w", cerr)
 		}
 	}
 	if q.upsertFilerStmt != nil {
@@ -202,47 +290,69 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db                            DBTX
-	tx                            *sql.Tx
-	clearCodesStmt                *sql.Stmt
-	createCodeStmt                *sql.Stmt
-	createFormerNameStmt          *sql.Stmt
-	getFilerSICAsOfStmt           *sql.Stmt
-	getSICLabelStmt               *sql.Stmt
-	listAssociationsAsOfStmt      *sql.Stmt
-	listFilerCIKsByNameStmt       *sql.Stmt
-	listFilerCIKsBySICStmt        *sql.Stmt
-	listFilerObservationsAsOfStmt *sql.Stmt
-	listFormerNamesAsOfStmt       *sql.Stmt
-	listImportsBySourceStmt       *sql.Stmt
-	listListingHistoryAsOfStmt    *sql.Stmt
-	listListingsAsOfStmt          *sql.Stmt
-	listSICCodesStmt              *sql.Stmt
-	listSecuritiesAsOfStmt        *sql.Stmt
-	recordImportStmt              *sql.Stmt
-	upsertFilerStmt               *sql.Stmt
+	db                                DBTX
+	tx                                *sql.Tx
+	clearCodesStmt                    *sql.Stmt
+	createCodeStmt                    *sql.Stmt
+	createEventStmt                   *sql.Stmt
+	createEventExtractionStmt         *sql.Stmt
+	createEventObservationStmt        *sql.Stmt
+	createEventParticipantStmt        *sql.Stmt
+	createFormerNameStmt              *sql.Stmt
+	getEventIDByReconciliationKeyStmt *sql.Stmt
+	getFilerSICAsOfStmt               *sql.Stmt
+	getSICLabelStmt                   *sql.Stmt
+	hasCalendarDataStmt               *sql.Stmt
+	listAssociationsAsOfStmt          *sql.Stmt
+	listEventObservationsStmt         *sql.Stmt
+	listEventSourceStatesStmt         *sql.Stmt
+	listFilerCIKsByNameStmt           *sql.Stmt
+	listFilerCIKsBySICStmt            *sql.Stmt
+	listFilerObservationsAsOfStmt     *sql.Stmt
+	listFormerNamesAsOfStmt           *sql.Stmt
+	listImportsBySourceStmt           *sql.Stmt
+	listListingHistoryAsOfStmt        *sql.Stmt
+	listListingsAsOfStmt              *sql.Stmt
+	listMatchingCalendarEventsStmt    *sql.Stmt
+	listSICCodesStmt                  *sql.Stmt
+	listSecuritiesAsOfStmt            *sql.Stmt
+	recordImportStmt                  *sql.Stmt
+	updateEventExtractionResultStmt   *sql.Stmt
+	upsertEventSourceStmt             *sql.Stmt
+	upsertFilerStmt                   *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:                            tx,
-		tx:                            tx,
-		clearCodesStmt:                q.clearCodesStmt,
-		createCodeStmt:                q.createCodeStmt,
-		createFormerNameStmt:          q.createFormerNameStmt,
-		getFilerSICAsOfStmt:           q.getFilerSICAsOfStmt,
-		getSICLabelStmt:               q.getSICLabelStmt,
-		listAssociationsAsOfStmt:      q.listAssociationsAsOfStmt,
-		listFilerCIKsByNameStmt:       q.listFilerCIKsByNameStmt,
-		listFilerCIKsBySICStmt:        q.listFilerCIKsBySICStmt,
-		listFilerObservationsAsOfStmt: q.listFilerObservationsAsOfStmt,
-		listFormerNamesAsOfStmt:       q.listFormerNamesAsOfStmt,
-		listImportsBySourceStmt:       q.listImportsBySourceStmt,
-		listListingHistoryAsOfStmt:    q.listListingHistoryAsOfStmt,
-		listListingsAsOfStmt:          q.listListingsAsOfStmt,
-		listSICCodesStmt:              q.listSICCodesStmt,
-		listSecuritiesAsOfStmt:        q.listSecuritiesAsOfStmt,
-		recordImportStmt:              q.recordImportStmt,
-		upsertFilerStmt:               q.upsertFilerStmt,
+		db:                                tx,
+		tx:                                tx,
+		clearCodesStmt:                    q.clearCodesStmt,
+		createCodeStmt:                    q.createCodeStmt,
+		createEventStmt:                   q.createEventStmt,
+		createEventExtractionStmt:         q.createEventExtractionStmt,
+		createEventObservationStmt:        q.createEventObservationStmt,
+		createEventParticipantStmt:        q.createEventParticipantStmt,
+		createFormerNameStmt:              q.createFormerNameStmt,
+		getEventIDByReconciliationKeyStmt: q.getEventIDByReconciliationKeyStmt,
+		getFilerSICAsOfStmt:               q.getFilerSICAsOfStmt,
+		getSICLabelStmt:                   q.getSICLabelStmt,
+		hasCalendarDataStmt:               q.hasCalendarDataStmt,
+		listAssociationsAsOfStmt:          q.listAssociationsAsOfStmt,
+		listEventObservationsStmt:         q.listEventObservationsStmt,
+		listEventSourceStatesStmt:         q.listEventSourceStatesStmt,
+		listFilerCIKsByNameStmt:           q.listFilerCIKsByNameStmt,
+		listFilerCIKsBySICStmt:            q.listFilerCIKsBySICStmt,
+		listFilerObservationsAsOfStmt:     q.listFilerObservationsAsOfStmt,
+		listFormerNamesAsOfStmt:           q.listFormerNamesAsOfStmt,
+		listImportsBySourceStmt:           q.listImportsBySourceStmt,
+		listListingHistoryAsOfStmt:        q.listListingHistoryAsOfStmt,
+		listListingsAsOfStmt:              q.listListingsAsOfStmt,
+		listMatchingCalendarEventsStmt:    q.listMatchingCalendarEventsStmt,
+		listSICCodesStmt:                  q.listSICCodesStmt,
+		listSecuritiesAsOfStmt:            q.listSecuritiesAsOfStmt,
+		recordImportStmt:                  q.recordImportStmt,
+		updateEventExtractionResultStmt:   q.updateEventExtractionResultStmt,
+		upsertEventSourceStmt:             q.upsertEventSourceStmt,
+		upsertFilerStmt:                   q.upsertFilerStmt,
 	}
 }
