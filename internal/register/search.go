@@ -3,6 +3,7 @@ package register
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -79,21 +80,22 @@ type SearchResult struct {
 }
 
 type Filer struct {
-	ID         string
-	CIK        string
-	Name       string
-	ObservedOn string
-	Source     string
-	LEI        string
-	EntityType FilerValue
-	Phone      FilerValue
-	Website    FilerValue
-	IRWebsite  FilerValue
-	SIC        Industry
-	Business   FilerAddress
-	Mailing    FilerAddress
-	Names      []FilerName
-	Securities []Reference
+	ID            string
+	CIK           string
+	Name          string
+	ObservedOn    string
+	Source        string
+	LEI           string
+	EntityType    FilerValue
+	Phone         FilerValue
+	Website       FilerValue
+	IRWebsite     FilerValue
+	FiscalYearEnd FilerValue
+	SIC           Industry
+	Business      FilerAddress
+	Mailing       FilerAddress
+	Names         []FilerName
+	Securities    []Reference
 }
 
 type FilerValue struct {
@@ -125,6 +127,149 @@ type FilerName struct {
 	ObservedOn string
 	From       string
 	To         string
+}
+
+// SearchPage loads company summaries for the Register grid.
+// An exact ticker match takes precedence over the company name search.
+func (r Register) SearchPage(ctx context.Context, filter SearchFilter, offset, limit int) ([]SearchResult, error) {
+	offset, limit = max(0, offset), max(0, limit)
+
+	asOf, err := AsOf(filter.AsOf)
+	if err != nil {
+		return nil, err
+	}
+
+	firstCode, lastCode, err := sicRange(filter.SIC)
+	if err != nil {
+		return nil, err
+	}
+
+	db, err := sqlite.OpenReadOnly(ctx, r.Database)
+	if err != nil {
+		return nil, setupError(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	queries := dbgen.New(tx)
+	query := strings.TrimSpace(filter.Query)
+
+	if query != "" {
+		// SQLite's NOCASE handles ASCII. Apply the same Unicode folding as
+		// searchTicker to the returned candidates.
+		candidates, err := queries.ListTickerCandidatesAsOf(ctx, dbgen.ListTickerCandidatesAsOfParams{
+			Ticker: strings.ToUpper(strings.ToLower(query)), AsOf: asOf,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		if slices.ContainsFunc(candidates, func(ticker string) bool { return strings.EqualFold(query, ticker) }) {
+			securities, err := loadReferences(ctx, queries, asOf)
+			if err != nil {
+				return nil, err
+			}
+
+			var results []SearchResult
+
+			if err := visitTickerMatches(ctx, queries, securities, securities.searchTicker(query), firstCode, lastCode, func(result SearchResult) error {
+				results = append(results, result)
+
+				return nil
+			}); err != nil {
+				return nil, err
+			}
+
+			start := min(offset, len(results))
+			end := start + min(limit, len(results)-start)
+
+			return results[start:end], tx.Commit()
+		}
+	}
+
+	rows, err := listFilerSummaries(ctx, queries, query, asOf, firstCode, lastCode, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(rows) == 0 {
+		return nil, tx.Commit()
+	}
+
+	ciks := make([]string, 0, len(rows))
+	for _, row := range rows {
+		ciks = append(ciks, row.CIK)
+	}
+
+	profiles, err := listFilerProfileFields(ctx, queries, asOf, ciks)
+	if err != nil {
+		return nil, err
+	}
+
+	byCIK := make(map[string]dbgen.ListFilerProfileFieldsAsOfRow, len(profiles))
+	for _, row := range profiles {
+		byCIK[row.CIK] = row
+	}
+
+	results := make([]SearchResult, 0, len(rows))
+	for _, row := range rows {
+		profile := byCIK[row.CIK]
+		results = append(results, SearchResult{Filer: &Filer{
+			CIK: row.CIK, Name: row.Name, SIC: Industry{Code: row.SICCode},
+			Website: FilerValue{Value: profile.Website}, IRWebsite: FilerValue{Value: profile.IRWebsite},
+			FiscalYearEnd: FilerValue{Value: profile.FiscalYearEnd},
+		}})
+	}
+
+	return results, tx.Commit()
+}
+
+func listFilerProfileFields(ctx context.Context, queries *dbgen.Queries, asOf string, ciks []string) ([]dbgen.ListFilerProfileFieldsAsOfRow, error) {
+	cikJSON, err := json.Marshal(ciks)
+	if err != nil {
+		return nil, err
+	}
+
+	return queries.ListFilerProfileFieldsAsOf(ctx, dbgen.ListFilerProfileFieldsAsOfParams{AsOf: asOf, CIKJSON: string(cikJSON)})
+}
+
+func listFilerSummaries(ctx context.Context, queries *dbgen.Queries, query, asOf, firstCode, lastCode string,
+	offset, limit int,
+) ([]dbgen.ListFilerSummariesRow, error) {
+	if query == "" && firstCode != "" {
+		rows, err := queries.ListFilerSummariesBySIC(ctx, dbgen.ListFilerSummariesBySICParams{
+			FirstCode: sql.NullString{String: firstCode, Valid: true},
+			LastCode:  sql.NullString{String: lastCode, Valid: true},
+			AsOf:      asOf, PageOffset: int64(offset), PageSize: int64(limit),
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		summaries := make([]dbgen.ListFilerSummariesRow, 0, len(rows))
+		for _, row := range rows {
+			summaries = append(summaries, dbgen.ListFilerSummariesRow(row))
+		}
+
+		return summaries, nil
+	}
+
+	name := normalizeSearchName(query)
+	if query != "" && name == "" {
+		return nil, nil
+	}
+
+	prefix := strings.NewReplacer("[", "[[]", "*", "[*]", "?", "[?]").Replace(name) + "*"
+
+	return queries.ListFilerSummaries(ctx, dbgen.ListFilerSummariesParams{
+		Prefix: prefix, AsOf: asOf, FirstCode: firstCode, LastCode: lastCode,
+		PageOffset: int64(offset), PageSize: int64(limit),
+	})
 }
 
 // Search finds companies by name prefix or SIC and securities by ticker.
@@ -166,68 +311,41 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 	if err != nil {
 		return err
 	}
-	links := securities.confirmedFilers()
 	if cik == "" && query != "" {
 		if matches := securities.searchTicker(query); len(matches) != 0 {
-			byCIK := make(map[string]string)
-			for _, ref := range matches {
-				codes, err := securitySICCodes(ctx, queries, securities.AsOf, ref, links, byCIK)
-				if err != nil {
-					return err
-				}
-				if firstCode != "" && !slices.ContainsFunc(codes, func(code string) bool {
-					return code >= firstCode && code <= lastCode
-				}) {
-					continue
-				}
-				if err := visit(SearchResult{Security: &ref, SICCodes: codes}); err != nil {
-					return err
-				}
+			if err := visitTickerMatches(ctx, queries, securities, matches, firstCode, lastCode, visit); err != nil {
+				return err
 			}
 
 			return tx.Commit()
 		}
 	}
 
-	var sicCIKs []string
-	if firstCode != "" {
-		sicCIKs, err = queries.ListFilerCIKsBySIC(ctx, dbgen.ListFilerCIKsBySICParams{
-			FirstCode: sql.NullString{String: firstCode, Valid: true},
-			LastCode:  sql.NullString{String: lastCode, Valid: true},
-			AsOf:      securities.AsOf,
-		})
+	candidates := []string{cik}
+	if cik == "" {
+		rows, err := listFilerSummaries(ctx, queries, query, asOf, firstCode, lastCode, 0, -1)
 		if err != nil {
 			return err
 		}
-	}
-	candidates := sicCIKs
-	switch {
-	case cik != "":
-		candidates = []string{cik}
-	case query != "":
-		name := normalizeSearchName(query)
-		if name == "" {
-			return nil
-		}
-		prefix := strings.NewReplacer("[", "[[]", "*", "[*]", "?", "[?]").Replace(name) + "*"
 
-		candidates, err = queries.ListFilerCIKsByName(ctx, dbgen.ListFilerCIKsByNameParams{Prefix: prefix, AsOf: securities.AsOf})
-		if err != nil {
-			return err
+		candidates = make([]string, 0, len(rows))
+		for _, row := range rows {
+			candidates = append(candidates, row.CIK)
 		}
 	}
+
+	links := securities.confirmedFilers()
 
 	for _, candidate := range candidates {
-		if firstCode != "" {
-			if _, ok := slices.BinarySearch(sicCIKs, candidate); !ok {
-				continue
-			}
-		}
 		filer, err := loadFiler(ctx, queries, securities.AsOf, candidate)
 		if err != nil {
 			return err
 		}
 		if filer.CIK == "" {
+			continue
+		}
+
+		if cik != "" && firstCode != "" && (filer.SIC.Code < firstCode || filer.SIC.Code > lastCode) {
 			continue
 		}
 		if link, ok := links[filer.CIK]; ok {
@@ -249,6 +367,32 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 	}
 
 	return tx.Commit()
+}
+
+func visitTickerMatches(ctx context.Context, queries *dbgen.Queries, securities Securities, matches []Reference,
+	firstCode, lastCode string, visit func(SearchResult) error,
+) error {
+	links := securities.confirmedFilers()
+	byCIK := make(map[string]string)
+
+	for _, ref := range matches {
+		codes, err := securitySICCodes(ctx, queries, securities.AsOf, ref, links, byCIK)
+		if err != nil {
+			return err
+		}
+
+		if firstCode != "" && !slices.ContainsFunc(codes, func(code string) bool {
+			return code >= firstCode && code <= lastCode
+		}) {
+			continue
+		}
+
+		if err := visit(SearchResult{Security: &ref, SICCodes: codes}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func securitySICCodes(ctx context.Context, queries *dbgen.Queries, asOf string, ref Reference,

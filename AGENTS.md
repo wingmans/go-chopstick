@@ -9,6 +9,9 @@ request requires. Ask before adding optional features or expanding the scope.
 Avoid premature optimization and abstraction. Add either only when the current
 requirement or measured behavior calls for it.
 
+Keep single-threaded workflows simple. Add application-level locks or lock
+files only when the user explicitly requests them.
+
 Run live imports or rebuilds, and create backups, only when requested. Keep
 verification artifacts in task-owned system temporary directories and remove
 them when verification finishes.

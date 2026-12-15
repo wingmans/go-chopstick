@@ -96,6 +96,8 @@ CREATE TABLE filers (
     phone TEXT,
     website TEXT,
     ir_website TEXT,
+    fiscal_year_end TEXT CONSTRAINT chk_filers_fiscal_year_end
+        CHECK (fiscal_year_end IS NULL OR strftime('%m-%d', '2000-' || fiscal_year_end, '+0 days') IS fiscal_year_end),
     business_street1 TEXT,
     business_street2 TEXT,
     business_city TEXT,
@@ -116,6 +118,17 @@ CREATE TABLE filers (
 CREATE INDEX idx_filers_observed_on ON filers(observed_on);
 CREATE INDEX idx_filers_search_name_observed_on_cik ON filers(search_name, observed_on, cik);
 CREATE INDEX idx_filers_sic_code_observed_on_cik ON filers(sic_code, observed_on, cik);
+
+CREATE TABLE filing_profiles (
+    cik TEXT NOT NULL,
+    filed_on TEXT NOT NULL,
+    accession TEXT NOT NULL,
+    website TEXT,
+    ir_website TEXT,
+    fiscal_year_end TEXT CONSTRAINT chk_filing_profiles_fiscal_year_end
+        CHECK (fiscal_year_end IS NULL OR strftime('%m-%d', '2000-' || fiscal_year_end, '+0 days') IS fiscal_year_end),
+    PRIMARY KEY (cik, filed_on, accession)
+) STRICT;
 
 CREATE TABLE names (
     cik TEXT NOT NULL,

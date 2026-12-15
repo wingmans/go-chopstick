@@ -28,6 +28,7 @@ type submissionFiler struct {
 	Phone          string `json:"phone"`
 	Website        string `json:"website"`
 	IRWebsite      string `json:"investorWebsite"`
+	FiscalYearEnd  string // The SEC's fiscalYearEnd key matches this field case-insensitively.
 	Addresses      struct {
 		Business submissionAddress `json:"business"`
 		Mailing  submissionAddress `json:"mailing"`
@@ -154,6 +155,7 @@ func (f submissionFiler) profile(cik, date string) dbgen.UpsertFilerParams {
 		Phone:              submissionText(f.Phone),
 		Website:            submissionText(f.Website),
 		IRWebsite:          submissionText(f.IRWebsite),
+		FiscalYearEnd:      submissionText(normalizeFiscalYearEnd(f.FiscalYearEnd)),
 		BusinessStreet1:    submissionText(business.Street1),
 		BusinessStreet2:    submissionText(business.Street2),
 		BusinessCity:       submissionText(business.City),

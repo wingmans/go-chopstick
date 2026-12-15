@@ -213,3 +213,38 @@ func (q *Queries) ListSecuritiesAsOf(ctx context.Context, asOf string) ([]ListSe
 	}
 	return items, nil
 }
+
+const listTickerCandidatesAsOf = `-- name: ListTickerCandidatesAsOf :many
+SELECT DISTINCT l.ticker FROM listings l JOIN securities s ON s.id = l.security_id
+WHERE (l.ticker = ?1 COLLATE NOCASE OR l.ticker GLOB '*[^ -~]*')
+  AND s.first_seen_on <= ?2
+  AND l.valid_from <= ?2 AND (l.valid_to = '' OR l.valid_to > ?2)
+`
+
+type ListTickerCandidatesAsOfParams struct {
+	Ticker string
+	AsOf   string
+}
+
+func (q *Queries) ListTickerCandidatesAsOf(ctx context.Context, arg ListTickerCandidatesAsOfParams) ([]string, error) {
+	rows, err := q.query(ctx, q.listTickerCandidatesAsOfStmt, listTickerCandidatesAsOf, arg.Ticker, arg.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var ticker string
+		if err := rows.Scan(&ticker); err != nil {
+			return nil, err
+		}
+		items = append(items, ticker)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

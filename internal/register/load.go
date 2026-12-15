@@ -76,6 +76,18 @@ func (s Securities) searchTicker(ticker string) []Reference {
 		}
 	}
 
+	companyName := func(ref Reference) string {
+		if len(ref.Associations) == 0 {
+			return ""
+		}
+
+		return normalizeSearchName(ref.Associations[0].EntityName)
+	}
+
+	slices.SortStableFunc(matches, func(a, b Reference) int {
+		return strings.Compare(companyName(a), companyName(b))
+	})
+
 	return matches
 }
 
@@ -91,17 +103,38 @@ func loadFiler(ctx context.Context, queries *dbgen.Queries, asOf, cik string) (F
 		filer.addObservation(filerFromRow(row))
 	}
 
+	profiles, err := listFilerProfileFields(ctx, queries, asOf, []string{cik})
+	if err != nil {
+		return Filer{}, err
+	}
+
+	if len(profiles) > 0 {
+		profile := profiles[0]
+		if filer.Website.Value != profile.Website {
+			filer.Website = FilerValue{Value: profile.Website}
+		}
+
+		if filer.IRWebsite.Value != profile.IRWebsite {
+			filer.IRWebsite = FilerValue{Value: profile.IRWebsite}
+		}
+
+		if filer.FiscalYearEnd.Value != profile.FiscalYearEnd {
+			filer.FiscalYearEnd = FilerValue{Value: profile.FiscalYearEnd}
+		}
+	}
+
 	return filer, nil
 }
 
 func filerFromRow(row dbgen.ListFilerObservationsAsOfRow) Filer {
 	filer := Filer{
 		CIK: row.CIK, Name: row.Name, ObservedOn: row.ObservedOn, Source: row.SourceURL,
-		EntityType: FilerValue{Value: row.EntityType.String},
-		Phone:      FilerValue{Value: row.Phone.String},
-		Website:    FilerValue{Value: row.Website.String},
-		IRWebsite:  FilerValue{Value: row.IRWebsite.String},
-		SIC:        Industry{Code: row.SICCode.String, FiledTitle: row.SICLabel.String},
+		EntityType:    FilerValue{Value: row.EntityType.String},
+		Phone:         FilerValue{Value: row.Phone.String},
+		Website:       FilerValue{Value: row.Website.String},
+		IRWebsite:     FilerValue{Value: row.IRWebsite.String},
+		FiscalYearEnd: FilerValue{Value: row.FiscalYearEnd.String},
+		SIC:           Industry{Code: row.SICCode.String, FiledTitle: row.SICLabel.String},
 		Business: FilerAddress{
 			Street1: row.BusinessStreet1.String, Street2: row.BusinessStreet2.String, City: row.BusinessCity.String,
 			RegionCode: row.BusinessRegionCode.String, Region: row.BusinessRegion.String,
@@ -113,7 +146,7 @@ func filerFromRow(row dbgen.ListFilerObservationsAsOfRow) Filer {
 			PostalCode: row.MailingPostalCode.String, Country: row.MailingCountry.String,
 		},
 	}
-	for _, field := range []*FilerValue{&filer.EntityType, &filer.Phone, &filer.Website, &filer.IRWebsite} {
+	for _, field := range []*FilerValue{&filer.EntityType, &filer.Phone, &filer.Website, &filer.IRWebsite, &filer.FiscalYearEnd} {
 		if field.Value != "" {
 			field.ObservedOn = row.ObservedOn
 		}
@@ -151,6 +184,10 @@ func (f *Filer) addObservation(older Filer) {
 
 	if f.IRWebsite.Value == "" {
 		f.IRWebsite = older.IRWebsite
+	}
+
+	if f.FiscalYearEnd.Value == "" {
+		f.FiscalYearEnd = older.FiscalYearEnd
 	}
 
 	if f.Business.ObservedOn == "" {

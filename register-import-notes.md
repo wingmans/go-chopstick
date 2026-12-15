@@ -38,3 +38,13 @@ profile and writes the SQLite rows individually. The command prints a summary
 when the import completes. Proposed feedback is a message when the download
 starts, a message when the ZIP is ready, and a running count every 100,000
 filers.
+
+## One-step replay follow-up for other commands
+
+Use the complete offline replay pattern for Prices and other command groups
+with reprocess subcommands. One default command should restore the group's
+data from all its caches. Keep the existing targeted subcommands and filters
+available for granular replays.
+
+Each follow-up requires explicit permission to start and approval of that
+command's proposed replay behavior.

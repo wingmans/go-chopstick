@@ -11,6 +11,7 @@ import (
 
 type View struct {
 	Query, SIC, ISIN, CIK, AsOf string
+	All                         bool
 	Notice                      string
 	Filer                       *register.Filer
 	References                  []register.Reference
@@ -21,7 +22,7 @@ type View struct {
 
 func (v View) URL(page int, cik, isin string) string {
 	query := url.Values{"as_of": {v.AsOf}}
-	if v.Query != "" {
+	if v.Query != "" || v.All {
 		query.Set("q", v.Query)
 	}
 	if v.SIC != "" {
@@ -43,6 +44,15 @@ func (v View) URL(page int, cik, isin string) string {
 func evidenceURL(source string) string {
 	link, err := url.Parse(source)
 	if err == nil && link.Scheme == "https" && link.Hostname() != "" && link.User == nil {
+		return link.String()
+	}
+
+	return ""
+}
+
+func websiteURL(value string) string {
+	link, err := url.Parse(value)
+	if err == nil && (link.Scheme == "https" || link.Scheme == "http") && link.Hostname() != "" && link.User == nil {
 		return link.String()
 	}
 

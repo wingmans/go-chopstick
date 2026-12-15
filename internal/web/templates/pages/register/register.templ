@@ -57,8 +57,8 @@ templ Page(ctx context.Context, data View) {
 				for _, reference := range data.References {
 					@registerReference(ctx, data, reference, true)
 				}
-				if len(data.Results) > 0 {
-					if data.Results[0].Security != nil {
+				if data.CIK == "" && data.ISIN == "" {
+					if len(data.Results) > 0 && data.Results[0].Security != nil {
 						@registerSecurityResults(ctx, data)
 					} else {
 						@registerFilerResults(ctx, data)
@@ -109,21 +109,38 @@ templ SICOptions(options []register.SICOption, message string) {
 templ registerFilerResults(ctx context.Context, data View) {
 	<section class="panel register-results" aria-label="Company results">
 		<div class="panel-heading">
-			<h2>Companies</h2>
-			<span>{ fmt.Sprintf("%d–%d", data.First, data.First + len(data.Results) - 1) }</span>
+			if data.All {
+				<h2>All companies</h2>
+			} else {
+				<h2>Companies</h2>
+			}
+			if len(data.Results) > 0 {
+				<span>{ fmt.Sprintf("%d–%d", data.First, data.First + len(data.Results) - 1) }</span>
+			}
 		</div>
 		<div class="table-wrap">
-			@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Company", "CIK", "SIC")) {
+			@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Company", "CIK", "SIC", "Fiscal year-end", "Website", "Investor website")) {
 				for _, result := range data.Results {
 					<tr>
 						<td><a href={ templpkg.URL(data.URL(data.Page, result.Filer.CIK, "")) }>{ filerName(*result.Filer) }</a></td>
 						<td>{ result.Filer.CIK }</td>
 						<td>{ partials.DashIfEmpty(result.Filer.SIC.Code) }</td>
+						<td>{ partials.DashIfEmpty(result.Filer.FiscalYearEnd.Value) }</td>
+						<td>@registerWebsite(result.Filer.Website.Value)</td>
+						<td>@registerWebsite(result.Filer.IRWebsite.Value)</td>
 					</tr>
 				}
 			}
 		</div>
 	</section>
+}
+
+templ registerWebsite(value string) {
+	if link := websiteURL(value); link != "" {
+		<a href={ templpkg.URL(link) }>{ value }</a>
+	} else {
+		{ partials.DashIfEmpty(value) }
+	}
 }
 
 templ registerSecurityResults(ctx context.Context, data View) {
@@ -177,8 +194,9 @@ templ registerFiler(ctx context.Context, data View, filer register.Filer) {
 				}
 				@registerField("Entity type", filer.EntityType.Value, olderObservation(filer.EntityType.ObservedOn, filer.ObservedOn))
 				@registerField("Phone", filer.Phone.Value, olderObservation(filer.Phone.ObservedOn, filer.ObservedOn))
-				@registerField("Website", filer.Website.Value, olderObservation(filer.Website.ObservedOn, filer.ObservedOn))
-				@registerField("Investor website", filer.IRWebsite.Value, olderObservation(filer.IRWebsite.ObservedOn, filer.ObservedOn))
+				@registerField("Fiscal year-end", filer.FiscalYearEnd.Value, olderObservation(filer.FiscalYearEnd.ObservedOn, filer.ObservedOn))
+				@registerWebsiteField("Website", filer.Website, filer.ObservedOn)
+				@registerWebsiteField("Investor website", filer.IRWebsite, filer.ObservedOn)
 			</dl>
 			if filer.Business.ObservedOn != "" || filer.Mailing.ObservedOn != "" {
 				<div class="register-addresses">
@@ -227,6 +245,18 @@ templ registerField(label, value, date string) {
 			<dd>
 				{ value }
 				@registerObserved(date)
+			</dd>
+		</div>
+	}
+}
+
+templ registerWebsiteField(label string, field register.FilerValue, profileDate string) {
+	if field.Value != "" {
+		<div>
+			<dt>{ label }</dt>
+			<dd>
+				@registerWebsite(field.Value)
+				@registerObserved(olderObservation(field.ObservedOn, profileDate))
 			</dd>
 		</div>
 	}

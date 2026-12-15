@@ -10,6 +10,7 @@ import (
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/register"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingreport "wingmans/chopstick/internal/edgar/filing/report"
@@ -33,6 +34,7 @@ func Parse(ctx context.Context, cfg ParseConfig) error {
 		Directory:        appdata.Path("parsed"),
 		FilingsDirectory: appdata.Path("cache", "filings"),
 		AnalysisDBPath:   cfg.AnalysisDB,
+		Register:         register.At(appdata.Root()),
 		Reprocess:        cfg.Reprocess,
 		Noop:             cfg.Noop,
 	}
@@ -132,6 +134,7 @@ func ProcessFilings(
 			Directory:        appdata.Path("parsed"),
 			FilingsDirectory: config.Directory,
 			AnalysisDBPath:   analysisDB,
+			Register:         register.At(appdata.Root()),
 			Reprocess:        reprocess,
 			Noop:             config.Noop,
 		},

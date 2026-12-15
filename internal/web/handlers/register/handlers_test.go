@@ -17,11 +17,13 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	store := register.At(root)
 
-	requireResponse(t, requestServer(t, server, "/register"), `name="q"`)
+	initial := requestServer(t, server, "/register")
+	requireResponse(t, initial, `name="q"`, `aria-label="Company results"`,
+		">Fiscal year-end</th>", ">Website</th>", ">Investor website</th>", "<tbody></tbody>")
 
-	missing := requestServer(t, server, "/register?q=alphabet")
+	missing := requestServer(t, server, "/register?q=")
 	if missing.Code != http.StatusServiceUnavailable ||
-		!strings.Contains(missing.Body.String(), "chop setup --register") {
+		!strings.Contains(missing.Body.String(), "chop setup --register") || !strings.Contains(missing.Body.String(), `name="q"`) {
 		t.Fatalf("missing register response: %d %s", missing.Code, missing.Body)
 	}
 
@@ -31,21 +33,40 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	seedRegister(t, store)
 
-	browse := requestServer(t, server, "/register?as_of=2026-12-04")
+	browse := requestServer(t, server, "/register?as_of=2026-12-04&q=")
 	requireResponse(t, browse, `for="register-query"`, `name="q"`, `name="sic"`, `aria-label="Clear filters"`,
-		`for="register-sic">SIC</label>`, `hx-target="#register-sic-options"`, `hx-trigger="focus, input changed delay:200ms"`)
-	if strings.Contains(browse.Body.String(), "Company results") {
-		t.Fatal("opening the form returned unfiltered results")
+		`for="register-sic">SIC</label>`, `hx-target="#register-sic-options"`, `hx-trigger="focus, input changed delay:200ms"`,
+		`href="/register" aria-label="Clear filters"`, "All companies", "1–25", "Alphabet Inc.", "Batch 100", "Batch 123",
+		`as_of=2026-12-04&amp;page=2&amp;q=`, `href="https://earlier.example.com"`)
+
+	for _, absent := range []string{"Batch 124", "Nestlé S.A.", "Earlier Batch 100", "Unfinished Import"} {
+		if strings.Contains(browse.Body.String(), absent) {
+			t.Errorf("first page of all companies unexpectedly contains %q", absent)
+		}
 	}
 
+	browseNext := requestServer(t, server, "/register?as_of=2026-12-04&page=2&q=")
+	requireResponse(t, browseNext, "All companies", "26–28", "Batch 124", "Batch 125", "Nestlé S.A.",
+		`href="/register?as_of=2026-12-04&amp;q=">Previous</a>`)
+
+	browseEarlier := requestServer(t, server, "/register?as_of=2026-12-03&q=")
+	requireResponse(t, browseEarlier, "1–1", "Earlier Batch 100")
+
+	cleared := requestServer(t, server, "/register")
+	requireResponse(t, cleared, `aria-label="Company results"`, "<tbody></tbody>")
+
+	sicPage := requestServer(t, server, "/register?sic=0100&as_of=2026-12-04&page=2")
+	requireResponse(t, sicPage, "26–27", "Batch 125", "Nestlé S.A.")
+
 	byCompany := requestServer(t, server, "/register?q=ALPH&sic=7370&as_of=2026-12-04")
-	requireResponse(t, byCompany, `aria-label="Company results"`, "1–1", "Alphabet Inc.", "cik=0001652044", "<td>7370</td>")
+	requireResponse(t, byCompany, `aria-label="Company results"`, "1–1", "Alphabet Inc.", "cik=0001652044", "<td>7370</td>", "<td>12-31</td>",
+		`href="https://www.abc.xyz"`, `href="http://www.abc.xyz/investor"`)
 
 	if strings.Contains(byCompany.Body.String(), "Nestlé S.A.") {
 		t.Fatal("company search returned an unrelated security")
 	}
 
-	byTicker := requestServer(t, server, "/register?q=GOOGL&as_of=2026-12-04")
+	byTicker := requestServer(t, server, "/register?q=googl&as_of=2026-12-04")
 	requireResponse(t, byTicker, `aria-label="Securities results"`, "GOOGL", "US02079K3059", "cik=0001652044", "<td>7370</td>")
 	if strings.Contains(byTicker.Body.String(), "US02079K1079") {
 		t.Fatal("ticker search returned a different share class")
@@ -65,7 +86,8 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 		"US02079K1079", "5493006MHB84DD0ZWV18", "GOOGL", "XNAS", "OLD", "Prior Name", "Business address",
 		"Mailing address", "<dt>Street</dt><dd>Amphitheatre Parkway", "<dt>Address line 2</dt><dd>Suite 5",
 		"<dt>City</dt><dd>Mountain View", "<dt>City</dt><dd>Palo Alto",
-		"<dt>State or region</dt><dd>California", "<dt>Region code</dt><dd>CA",
+		"<dt>State or region</dt><dd>California", "<dt>Region code</dt><dd>CA", "<dt>Fiscal year-end</dt><dd>12-31",
+		`href="https://www.abc.xyz"`, `href="http://www.abc.xyz/investor"`,
 		"<dt>Postal code</dt><dd>94043", "<dt>Country</dt><dd>US", "<dt>SIC</dt>")
 	for _, absent := range []string{
 		"FUTURE", "https://example.org/submissions.zip", "SIC dictionary", "Security evidence",
@@ -80,7 +102,7 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 	requireResponse(t, withoutSecurities, "Nestlé S.A.", "No linked securities.")
 
 	bySIC := requestServer(t, server, "/register?sic=7370&as_of=2026-12-04")
-	requireResponse(t, bySIC, "Alphabet Inc.")
+	requireResponse(t, bySIC, "Alphabet Inc.", `href="https://www.abc.xyz"`, `href="http://www.abc.xyz/investor"`)
 
 	byGroup := requestServer(t, server, "/register?q=alph&sic=73xx&as_of=2026-12-04")
 	requireResponse(t, byGroup, "Alphabet Inc.", "sic=73xx", "<td>7370</td>")
@@ -184,6 +206,8 @@ VALUES ('a', 'a', 'alphabet', '0001652044', 'issuer', 'confirmed', '2026-12-04',
        ('n', 'n', 'nestle', '', 'issuer', 'candidate', '1994-01-01', '', '1994-01-01', 'source');
 INSERT INTO imports (source, observed_on, source_url, imported_at) VALUES
     ('submissions', '2026-12-04', 'https://example.org/submissions.zip', 'complete'),
+    ('submissions', '2026-12-03', 'https://example.org/submissions.zip', 'complete'),
+    ('submissions', '2026-12-02', 'https://example.org/submissions.zip', NULL),
     ('sic-codes', '2026-12-04', 'https://example.org/sic', 'complete');
 INSERT INTO codes VALUES
     ('7370', 'Programming'), ('0100', 'Crops');
@@ -195,7 +219,14 @@ INSERT INTO filers (cik, observed_on, name, search_name, sic_code, business_stre
 INSERT INTO names VALUES ('0001652044', '2026-12-04', 'Prior Name', '2015-01-01', '2016-01-01');
 WITH RECURSIVE batch(cik) AS (VALUES(100) UNION ALL SELECT cik + 1 FROM batch WHERE cik < 125)
 INSERT INTO filers (cik, observed_on, name, search_name, sic_code)
-SELECT printf('%010d', cik), '2026-12-04', printf('Batch %d', cik), printf('batch %d', cik), '0100' FROM batch;`)
+SELECT printf('%010d', cik), '2026-12-04', printf('Batch %d', 225 - cik), printf('batch %d', 225 - cik),
+    CASE WHEN cik = 125 THEN NULL ELSE '0100' END FROM batch;
+INSERT INTO filers (cik, observed_on, name, search_name, sic_code) VALUES
+    ('0000000125', '2026-12-03', 'Earlier Batch 100', 'earlier batch 100', '0100'),
+    ('0000000001', '2026-12-02', 'Unfinished Import', 'unfinished import', '0100');
+UPDATE filers SET website = 'https://www.abc.xyz', ir_website = 'http://www.abc.xyz/investor',
+    fiscal_year_end = '12-31' WHERE cik = '0001652044';
+UPDATE filers SET website = 'https://earlier.example.com' WHERE cik = '0000000125' AND observed_on = '2026-12-03';`)
 	if err != nil {
 		t.Fatal(err)
 	}

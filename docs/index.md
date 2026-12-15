@@ -171,14 +171,22 @@ outbound gateway running, sync the SEC filer profiles and SIC titles.
 `register sync` imports retained SEC files before checking for today's files
 in `data/cache/register/sec/`. The filenames are `submissions-YYYY-MM-DD.zip`
 and `sic-codes-YYYY-MM-DD.html`, with dates in UTC. `register reprocess` reads
-those files offline. Use `--source` with `status`, `sync`, or `reprocess` to
-select `submissions` or `sic-codes`.
+those files offline and replays the filing profiles in `data/cache/filings/`.
+Use `--source` with `status`, `sync`, or `reprocess` to work with just
+`submissions` or `sic-codes`.
 
 The `codes` table holds the newest SIC list, with a four-digit code and a
 label. Earlier SIC lists remain in the cache.
 
 Open **Register** in `chop-web` to search by company name prefix, ticker, or
 SEC SIC code. `register report` shows distinct-security coverage.
+
+Filing processing adds website links from annual reports and fiscal year-end
+dates from 8-K headers. For a targeted filing replay, use the parse command.
+
+```sh
+./bin/chop parse --set sp500 --from-year 2025 --form-type 10-K --form-type 8-K
+```
 
 To reset the register during development, stop register writers, remove
 `data/register.db` and its SQLite sidecars, and run `chop setup --register`.

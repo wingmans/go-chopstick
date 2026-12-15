@@ -56,97 +56,8 @@ func (q *Queries) GetFilerSICAsOf(ctx context.Context, arg GetFilerSICAsOfParams
 	return sic_code, err
 }
 
-const listFilerCIKsByName = `-- name: ListFilerCIKsByName :many
-SELECT f.cik FROM filers f INDEXED BY idx_filers_search_name_observed_on_cik
-JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
-WHERE f.search_name GLOB ?1
-  AND f.observed_on <= ?2 AND i.imported_at IS NOT NULL
-  AND NOT EXISTS (
-      SELECT 1 FROM filers newer
-      JOIN imports completed ON completed.source = 'submissions'
-        AND completed.observed_on = newer.observed_on
-      WHERE newer.cik = f.cik AND newer.name != ''
-        AND newer.observed_on > f.observed_on AND newer.observed_on <= ?2
-        AND completed.imported_at IS NOT NULL
-  )
-ORDER BY f.cik
-`
-
-type ListFilerCIKsByNameParams struct {
-	Prefix string
-	AsOf   string
-}
-
-func (q *Queries) ListFilerCIKsByName(ctx context.Context, arg ListFilerCIKsByNameParams) ([]string, error) {
-	rows, err := q.query(ctx, q.listFilerCIKsByNameStmt, listFilerCIKsByName, arg.Prefix, arg.AsOf)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var cik string
-		if err := rows.Scan(&cik); err != nil {
-			return nil, err
-		}
-		items = append(items, cik)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listFilerCIKsBySIC = `-- name: ListFilerCIKsBySIC :many
-SELECT f.cik FROM filers f INDEXED BY idx_filers_sic_code_observed_on_cik
-JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
-WHERE f.sic_code >= ?1 AND f.sic_code <= ?2
-  AND f.observed_on <= ?3 AND i.imported_at IS NOT NULL
-  AND NOT EXISTS (
-      SELECT 1 FROM filers newer
-      JOIN imports completed ON completed.source = 'submissions'
-        AND completed.observed_on = newer.observed_on
-      WHERE newer.cik = f.cik AND newer.sic_code IS NOT NULL AND newer.sic_code != ''
-        AND newer.observed_on > f.observed_on AND newer.observed_on <= ?3
-        AND completed.imported_at IS NOT NULL
-  )
-ORDER BY f.cik
-`
-
-type ListFilerCIKsBySICParams struct {
-	FirstCode sql.NullString
-	LastCode  sql.NullString
-	AsOf      string
-}
-
-func (q *Queries) ListFilerCIKsBySIC(ctx context.Context, arg ListFilerCIKsBySICParams) ([]string, error) {
-	rows, err := q.query(ctx, q.listFilerCIKsBySICStmt, listFilerCIKsBySIC, arg.FirstCode, arg.LastCode, arg.AsOf)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var cik string
-		if err := rows.Scan(&cik); err != nil {
-			return nil, err
-		}
-		items = append(items, cik)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listFilerObservationsAsOf = `-- name: ListFilerObservationsAsOf :many
-SELECT f.cik, f.observed_on, f.name, f.search_name, f.entity_type, f.sic_code, f.sic_label, f.phone, f.website, f.ir_website, f.business_street1, f.business_street2, f.business_city, f.business_region_code, f.business_region, f.business_postal_code, f.business_country, f.mailing_street1, f.mailing_street2, f.mailing_city, f.mailing_region_code, f.mailing_region, f.mailing_postal_code, f.mailing_country, i.source_url FROM filers f
+SELECT f.cik, f.observed_on, f.name, f.search_name, f.entity_type, f.sic_code, f.sic_label, f.phone, f.website, f.ir_website, f.fiscal_year_end, f.business_street1, f.business_street2, f.business_city, f.business_region_code, f.business_region, f.business_postal_code, f.business_country, f.mailing_street1, f.mailing_street2, f.mailing_city, f.mailing_region_code, f.mailing_region, f.mailing_postal_code, f.mailing_country, i.source_url FROM filers f
 JOIN imports i ON i.source = 'submissions' AND i.observed_on = f.observed_on
 WHERE f.cik = ?1 AND f.observed_on <= ?2
   AND i.imported_at IS NOT NULL
@@ -169,6 +80,7 @@ type ListFilerObservationsAsOfRow struct {
 	Phone              sql.NullString
 	Website            sql.NullString
 	IRWebsite          sql.NullString
+	FiscalYearEnd      sql.NullString
 	BusinessStreet1    sql.NullString
 	BusinessStreet2    sql.NullString
 	BusinessCity       sql.NullString
@@ -206,6 +118,7 @@ func (q *Queries) ListFilerObservationsAsOf(ctx context.Context, arg ListFilerOb
 			&i.Phone,
 			&i.Website,
 			&i.IRWebsite,
+			&i.FiscalYearEnd,
 			&i.BusinessStreet1,
 			&i.BusinessStreet2,
 			&i.BusinessCity,
@@ -222,6 +135,230 @@ func (q *Queries) ListFilerObservationsAsOf(ctx context.Context, arg ListFilerOb
 			&i.MailingCountry,
 			&i.SourceURL,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFilerProfileFieldsAsOf = `-- name: ListFilerProfileFieldsAsOf :many
+WITH cutoff AS (
+    SELECT CAST(?1 AS TEXT) AS as_of
+), completed AS (
+    SELECT i.observed_on FROM imports i
+    WHERE i.source = 'submissions' AND i.observed_on <= (SELECT c.as_of FROM cutoff c) AND i.imported_at IS NOT NULL
+), page AS (
+    SELECT CAST(j.value AS TEXT) AS cik FROM json_each(CAST(?2 AS TEXT)) j
+)
+SELECT p.cik,
+    CAST(COALESCE((
+        SELECT f.website FROM filers f
+        WHERE f.cik = p.cik AND f.website != '' AND f.observed_on IN (SELECT c.observed_on FROM completed c)
+        ORDER BY f.observed_on DESC LIMIT 1
+    ), (
+        SELECT d.website FROM filing_profiles d
+        WHERE d.cik = p.cik AND d.website IS NOT NULL AND d.filed_on <= (SELECT c.as_of FROM cutoff c)
+        ORDER BY d.filed_on DESC, d.accession DESC LIMIT 1
+    ), '') AS TEXT) AS website,
+    CAST(COALESCE((
+        SELECT f.ir_website FROM filers f
+        WHERE f.cik = p.cik AND f.ir_website != '' AND f.observed_on IN (SELECT c.observed_on FROM completed c)
+        ORDER BY f.observed_on DESC LIMIT 1
+    ), (
+        SELECT d.ir_website FROM filing_profiles d
+        WHERE d.cik = p.cik AND d.ir_website IS NOT NULL AND d.filed_on <= (SELECT c.as_of FROM cutoff c)
+        ORDER BY d.filed_on DESC, d.accession DESC LIMIT 1
+    ), '') AS TEXT) AS ir_website,
+    CAST(COALESCE((
+        SELECT d.fiscal_year_end FROM filing_profiles d
+        WHERE d.cik = p.cik AND d.fiscal_year_end IS NOT NULL AND d.filed_on <= (SELECT c.as_of FROM cutoff c)
+        ORDER BY d.filed_on DESC, d.accession DESC LIMIT 1
+    ), (
+        SELECT f.fiscal_year_end FROM filers f
+        WHERE f.cik = p.cik AND f.fiscal_year_end IS NOT NULL
+          AND f.observed_on IN (SELECT c.observed_on FROM completed c)
+        ORDER BY f.observed_on DESC LIMIT 1
+    ), '') AS TEXT) AS fiscal_year_end
+FROM page p
+`
+
+type ListFilerProfileFieldsAsOfParams struct {
+	AsOf    string
+	CIKJSON string
+}
+
+type ListFilerProfileFieldsAsOfRow struct {
+	CIK           string
+	Website       string
+	IRWebsite     string
+	FiscalYearEnd string
+}
+
+func (q *Queries) ListFilerProfileFieldsAsOf(ctx context.Context, arg ListFilerProfileFieldsAsOfParams) ([]ListFilerProfileFieldsAsOfRow, error) {
+	rows, err := q.query(ctx, q.listFilerProfileFieldsAsOfStmt, listFilerProfileFieldsAsOf, arg.AsOf, arg.CIKJSON)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFilerProfileFieldsAsOfRow{}
+	for rows.Next() {
+		var i ListFilerProfileFieldsAsOfRow
+		if err := rows.Scan(
+			&i.CIK,
+			&i.Website,
+			&i.IRWebsite,
+			&i.FiscalYearEnd,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFilerSummaries = `-- name: ListFilerSummaries :many
+WITH completed AS (
+    SELECT i.observed_on FROM imports i
+    WHERE i.source = 'submissions' AND i.observed_on <= ?5 AND i.imported_at IS NOT NULL
+), current_filers AS (
+    SELECT f.cik, f.name, f.search_name,
+        (SELECT n.sic_code FROM filers n
+         WHERE n.cik = f.cik AND n.sic_code != ''
+           AND n.observed_on IN (SELECT c.observed_on FROM completed c)
+         ORDER BY n.observed_on DESC
+         LIMIT 1) AS sic_code
+    FROM filers f INDEXED BY idx_filers_search_name_observed_on_cik
+    WHERE f.search_name GLOB ?6
+      AND f.observed_on IN (SELECT c.observed_on FROM completed c)
+      AND f.observed_on = (
+          SELECT n.observed_on FROM filers n
+          WHERE n.cik = f.cik AND n.observed_on IN (SELECT c.observed_on FROM completed c)
+          ORDER BY (n.name != '') DESC, n.observed_on DESC
+          LIMIT 1
+      )
+)
+SELECT c.cik, c.name, CAST(COALESCE(c.sic_code, '') AS TEXT) AS sic_code
+FROM current_filers c
+WHERE CAST(?1 AS TEXT) = ''
+   OR (c.sic_code >= ?1 AND c.sic_code <= CAST(?2 AS TEXT))
+ORDER BY c.search_name, c.cik
+LIMIT CASE WHEN EXISTS (SELECT 1 FROM completed) THEN CAST(?4 AS INTEGER) ELSE 0 END
+OFFSET ?3
+`
+
+type ListFilerSummariesParams struct {
+	FirstCode  string
+	LastCode   string
+	PageOffset int64
+	PageSize   int64
+	AsOf       string
+	Prefix     string
+}
+
+type ListFilerSummariesRow struct {
+	CIK     string
+	Name    string
+	SICCode string
+}
+
+func (q *Queries) ListFilerSummaries(ctx context.Context, arg ListFilerSummariesParams) ([]ListFilerSummariesRow, error) {
+	rows, err := q.query(ctx, q.listFilerSummariesStmt, listFilerSummaries,
+		arg.FirstCode,
+		arg.LastCode,
+		arg.PageOffset,
+		arg.PageSize,
+		arg.AsOf,
+		arg.Prefix,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFilerSummariesRow{}
+	for rows.Next() {
+		var i ListFilerSummariesRow
+		if err := rows.Scan(&i.CIK, &i.Name, &i.SICCode); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFilerSummariesBySIC = `-- name: ListFilerSummariesBySIC :many
+WITH completed AS (
+    SELECT i.observed_on FROM imports i
+    WHERE i.source = 'submissions' AND i.observed_on <= ?5 AND i.imported_at IS NOT NULL
+)
+SELECT f.cik, CAST(COALESCE(n.name, '') AS TEXT) AS name, CAST(f.sic_code AS TEXT) AS sic_code
+FROM filers f INDEXED BY idx_filers_sic_code_observed_on_cik
+LEFT JOIN filers n ON n.cik = f.cik AND n.observed_on = (
+    SELECT named.observed_on FROM filers named
+    WHERE named.cik = f.cik AND named.name != '' AND named.observed_on IN (SELECT c.observed_on FROM completed c)
+    ORDER BY named.observed_on DESC
+    LIMIT 1
+)
+WHERE f.sic_code >= ?1 AND f.sic_code <= ?2
+  AND f.observed_on IN (SELECT c.observed_on FROM completed c)
+  AND NOT EXISTS (
+      SELECT 1 FROM filers newer
+      WHERE newer.cik = f.cik AND newer.sic_code IS NOT NULL AND newer.sic_code != ''
+        AND newer.observed_on > f.observed_on
+        AND newer.observed_on IN (SELECT c.observed_on FROM completed c)
+  )
+ORDER BY n.search_name, f.cik
+LIMIT ?4 OFFSET ?3
+`
+
+type ListFilerSummariesBySICParams struct {
+	FirstCode  sql.NullString
+	LastCode   sql.NullString
+	PageOffset int64
+	PageSize   int64
+	AsOf       string
+}
+
+type ListFilerSummariesBySICRow struct {
+	CIK     string
+	Name    string
+	SICCode string
+}
+
+func (q *Queries) ListFilerSummariesBySIC(ctx context.Context, arg ListFilerSummariesBySICParams) ([]ListFilerSummariesBySICRow, error) {
+	rows, err := q.query(ctx, q.listFilerSummariesBySICStmt, listFilerSummariesBySIC,
+		arg.FirstCode,
+		arg.LastCode,
+		arg.PageOffset,
+		arg.PageSize,
+		arg.AsOf,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFilerSummariesBySICRow{}
+	for rows.Next() {
+		var i ListFilerSummariesBySICRow
+		if err := rows.Scan(&i.CIK, &i.Name, &i.SICCode); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -280,7 +417,7 @@ func (q *Queries) ListFormerNamesAsOf(ctx context.Context, arg ListFormerNamesAs
 
 const upsertFiler = `-- name: UpsertFiler :exec
 INSERT INTO filers (
-    cik, observed_on, name, search_name, entity_type, sic_code, sic_label, phone, website, ir_website,
+    cik, observed_on, name, search_name, entity_type, sic_code, sic_label, phone, website, ir_website, fiscal_year_end,
     business_street1, business_street2, business_city, business_region_code,
     business_region, business_postal_code, business_country,
     mailing_street1, mailing_street2, mailing_city, mailing_region_code,
@@ -310,7 +447,8 @@ VALUES (
     ?21,
     ?22,
     ?23,
-    ?24
+    ?24,
+    ?25
 )
 ON CONFLICT(cik, observed_on) DO UPDATE SET
     name = excluded.name,
@@ -319,8 +457,9 @@ ON CONFLICT(cik, observed_on) DO UPDATE SET
     sic_code = excluded.sic_code,
     sic_label = excluded.sic_label,
     phone = excluded.phone,
-    website = excluded.website,
-    ir_website = excluded.ir_website,
+    website = COALESCE(excluded.website, filers.website),
+    ir_website = COALESCE(excluded.ir_website, filers.ir_website),
+    fiscal_year_end = COALESCE(excluded.fiscal_year_end, filers.fiscal_year_end),
     business_street1 = excluded.business_street1,
     business_street2 = excluded.business_street2,
     business_city = excluded.business_city,
@@ -348,6 +487,7 @@ type UpsertFilerParams struct {
 	Phone              sql.NullString
 	Website            sql.NullString
 	IRWebsite          sql.NullString
+	FiscalYearEnd      sql.NullString
 	BusinessStreet1    sql.NullString
 	BusinessStreet2    sql.NullString
 	BusinessCity       sql.NullString
@@ -376,6 +516,7 @@ func (q *Queries) UpsertFiler(ctx context.Context, arg UpsertFilerParams) error 
 		arg.Phone,
 		arg.Website,
 		arg.IRWebsite,
+		arg.FiscalYearEnd,
 		arg.BusinessStreet1,
 		arg.BusinessStreet2,
 		arg.BusinessCity,
@@ -390,6 +531,36 @@ func (q *Queries) UpsertFiler(ctx context.Context, arg UpsertFilerParams) error 
 		arg.MailingRegion,
 		arg.MailingPostalCode,
 		arg.MailingCountry,
+	)
+	return err
+}
+
+const upsertFilingProfile = `-- name: UpsertFilingProfile :exec
+INSERT INTO filing_profiles (cik, filed_on, accession, website, ir_website, fiscal_year_end)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+ON CONFLICT (cik, filed_on, accession) DO UPDATE SET
+    website = excluded.website,
+    ir_website = excluded.ir_website,
+    fiscal_year_end = excluded.fiscal_year_end
+`
+
+type UpsertFilingProfileParams struct {
+	CIK           string
+	FiledOn       string
+	Accession     string
+	Website       sql.NullString
+	IRWebsite     sql.NullString
+	FiscalYearEnd sql.NullString
+}
+
+func (q *Queries) UpsertFilingProfile(ctx context.Context, arg UpsertFilingProfileParams) error {
+	_, err := q.exec(ctx, q.upsertFilingProfileStmt, upsertFilingProfile,
+		arg.CIK,
+		arg.FiledOn,
+		arg.Accession,
+		arg.Website,
+		arg.IRWebsite,
+		arg.FiscalYearEnd,
 	)
 	return err
 }

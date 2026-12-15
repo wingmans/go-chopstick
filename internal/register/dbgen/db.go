@@ -66,14 +66,17 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listEventSourceStatesStmt, err = db.PrepareContext(ctx, listEventSourceStates); err != nil {
 		return nil, fmt.Errorf("error preparing query ListEventSourceStates: %w", err)
 	}
-	if q.listFilerCIKsByNameStmt, err = db.PrepareContext(ctx, listFilerCIKsByName); err != nil {
-		return nil, fmt.Errorf("error preparing query ListFilerCIKsByName: %w", err)
-	}
-	if q.listFilerCIKsBySICStmt, err = db.PrepareContext(ctx, listFilerCIKsBySIC); err != nil {
-		return nil, fmt.Errorf("error preparing query ListFilerCIKsBySIC: %w", err)
-	}
 	if q.listFilerObservationsAsOfStmt, err = db.PrepareContext(ctx, listFilerObservationsAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListFilerObservationsAsOf: %w", err)
+	}
+	if q.listFilerProfileFieldsAsOfStmt, err = db.PrepareContext(ctx, listFilerProfileFieldsAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFilerProfileFieldsAsOf: %w", err)
+	}
+	if q.listFilerSummariesStmt, err = db.PrepareContext(ctx, listFilerSummaries); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFilerSummaries: %w", err)
+	}
+	if q.listFilerSummariesBySICStmt, err = db.PrepareContext(ctx, listFilerSummariesBySIC); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFilerSummariesBySIC: %w", err)
 	}
 	if q.listFormerNamesAsOfStmt, err = db.PrepareContext(ctx, listFormerNamesAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListFormerNamesAsOf: %w", err)
@@ -96,6 +99,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listSecuritiesAsOfStmt, err = db.PrepareContext(ctx, listSecuritiesAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListSecuritiesAsOf: %w", err)
 	}
+	if q.listTickerCandidatesAsOfStmt, err = db.PrepareContext(ctx, listTickerCandidatesAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ListTickerCandidatesAsOf: %w", err)
+	}
 	if q.recordImportStmt, err = db.PrepareContext(ctx, recordImport); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordImport: %w", err)
 	}
@@ -107,6 +113,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.upsertFilerStmt, err = db.PrepareContext(ctx, upsertFiler); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertFiler: %w", err)
+	}
+	if q.upsertFilingProfileStmt, err = db.PrepareContext(ctx, upsertFilingProfile); err != nil {
+		return nil, fmt.Errorf("error preparing query UpsertFilingProfile: %w", err)
 	}
 	return &q, nil
 }
@@ -183,19 +192,24 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listEventSourceStatesStmt: %w", cerr)
 		}
 	}
-	if q.listFilerCIKsByNameStmt != nil {
-		if cerr := q.listFilerCIKsByNameStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listFilerCIKsByNameStmt: %w", cerr)
-		}
-	}
-	if q.listFilerCIKsBySICStmt != nil {
-		if cerr := q.listFilerCIKsBySICStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listFilerCIKsBySICStmt: %w", cerr)
-		}
-	}
 	if q.listFilerObservationsAsOfStmt != nil {
 		if cerr := q.listFilerObservationsAsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listFilerObservationsAsOfStmt: %w", cerr)
+		}
+	}
+	if q.listFilerProfileFieldsAsOfStmt != nil {
+		if cerr := q.listFilerProfileFieldsAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFilerProfileFieldsAsOfStmt: %w", cerr)
+		}
+	}
+	if q.listFilerSummariesStmt != nil {
+		if cerr := q.listFilerSummariesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFilerSummariesStmt: %w", cerr)
+		}
+	}
+	if q.listFilerSummariesBySICStmt != nil {
+		if cerr := q.listFilerSummariesBySICStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFilerSummariesBySICStmt: %w", cerr)
 		}
 	}
 	if q.listFormerNamesAsOfStmt != nil {
@@ -233,6 +247,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listSecuritiesAsOfStmt: %w", cerr)
 		}
 	}
+	if q.listTickerCandidatesAsOfStmt != nil {
+		if cerr := q.listTickerCandidatesAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listTickerCandidatesAsOfStmt: %w", cerr)
+		}
+	}
 	if q.recordImportStmt != nil {
 		if cerr := q.recordImportStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing recordImportStmt: %w", cerr)
@@ -251,6 +270,11 @@ func (q *Queries) Close() error {
 	if q.upsertFilerStmt != nil {
 		if cerr := q.upsertFilerStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing upsertFilerStmt: %w", cerr)
+		}
+	}
+	if q.upsertFilingProfileStmt != nil {
+		if cerr := q.upsertFilingProfileStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing upsertFilingProfileStmt: %w", cerr)
 		}
 	}
 	return err
@@ -306,9 +330,10 @@ type Queries struct {
 	listAssociationsAsOfStmt          *sql.Stmt
 	listEventObservationsStmt         *sql.Stmt
 	listEventSourceStatesStmt         *sql.Stmt
-	listFilerCIKsByNameStmt           *sql.Stmt
-	listFilerCIKsBySICStmt            *sql.Stmt
 	listFilerObservationsAsOfStmt     *sql.Stmt
+	listFilerProfileFieldsAsOfStmt    *sql.Stmt
+	listFilerSummariesStmt            *sql.Stmt
+	listFilerSummariesBySICStmt       *sql.Stmt
 	listFormerNamesAsOfStmt           *sql.Stmt
 	listImportsBySourceStmt           *sql.Stmt
 	listListingHistoryAsOfStmt        *sql.Stmt
@@ -316,10 +341,12 @@ type Queries struct {
 	listMatchingCalendarEventsStmt    *sql.Stmt
 	listSICCodesStmt                  *sql.Stmt
 	listSecuritiesAsOfStmt            *sql.Stmt
+	listTickerCandidatesAsOfStmt      *sql.Stmt
 	recordImportStmt                  *sql.Stmt
 	updateEventExtractionResultStmt   *sql.Stmt
 	upsertEventSourceStmt             *sql.Stmt
 	upsertFilerStmt                   *sql.Stmt
+	upsertFilingProfileStmt           *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -340,9 +367,10 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listAssociationsAsOfStmt:          q.listAssociationsAsOfStmt,
 		listEventObservationsStmt:         q.listEventObservationsStmt,
 		listEventSourceStatesStmt:         q.listEventSourceStatesStmt,
-		listFilerCIKsByNameStmt:           q.listFilerCIKsByNameStmt,
-		listFilerCIKsBySICStmt:            q.listFilerCIKsBySICStmt,
 		listFilerObservationsAsOfStmt:     q.listFilerObservationsAsOfStmt,
+		listFilerProfileFieldsAsOfStmt:    q.listFilerProfileFieldsAsOfStmt,
+		listFilerSummariesStmt:            q.listFilerSummariesStmt,
+		listFilerSummariesBySICStmt:       q.listFilerSummariesBySICStmt,
 		listFormerNamesAsOfStmt:           q.listFormerNamesAsOfStmt,
 		listImportsBySourceStmt:           q.listImportsBySourceStmt,
 		listListingHistoryAsOfStmt:        q.listListingHistoryAsOfStmt,
@@ -350,9 +378,11 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listMatchingCalendarEventsStmt:    q.listMatchingCalendarEventsStmt,
 		listSICCodesStmt:                  q.listSICCodesStmt,
 		listSecuritiesAsOfStmt:            q.listSecuritiesAsOfStmt,
+		listTickerCandidatesAsOfStmt:      q.listTickerCandidatesAsOfStmt,
 		recordImportStmt:                  q.recordImportStmt,
 		updateEventExtractionResultStmt:   q.updateEventExtractionResultStmt,
 		upsertEventSourceStmt:             q.upsertEventSourceStmt,
 		upsertFilerStmt:                   q.upsertFilerStmt,
+		upsertFilingProfileStmt:           q.upsertFilingProfileStmt,
 	}
 }

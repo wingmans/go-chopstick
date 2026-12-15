@@ -8,6 +8,12 @@ SELECT * FROM listings
 WHERE valid_from <= sqlc.arg(as_of) AND (valid_to = '' OR valid_to > sqlc.arg(as_of))
 ORDER BY ticker, mic, id;
 
+-- name: ListTickerCandidatesAsOf :many
+SELECT DISTINCT l.ticker FROM listings l JOIN securities s ON s.id = l.security_id
+WHERE (l.ticker = sqlc.arg(ticker) COLLATE NOCASE OR l.ticker GLOB '*[^ -~]*')
+  AND s.first_seen_on <= sqlc.arg(as_of)
+  AND l.valid_from <= sqlc.arg(as_of) AND (l.valid_to = '' OR l.valid_to > sqlc.arg(as_of));
+
 -- name: ListListingHistoryAsOf :many
 SELECT * FROM listings
 WHERE security_id = sqlc.arg(security_id) AND valid_from <= sqlc.arg(as_of)

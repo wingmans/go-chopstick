@@ -6,6 +6,8 @@ import (
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/filing/workflow"
 	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/register"
 
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 
@@ -40,6 +42,7 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 				FilingsDirectory: cfg.FilingsDirectory,
 				AnalysisDBPath:   cfg.AnalysisDBPath,
 				AnalysisStore:    cfg.AnalysisStore,
+				Register:         register.At(appdata.Root()),
 				FormType:         event.FormType,
 			})
 		if err != nil {

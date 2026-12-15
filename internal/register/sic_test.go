@@ -27,7 +27,7 @@ func TestFailedSubmissionsReplayPreservesSnapshot(t *testing.T) {
 	path := filepath.Join(cache, "submissions-"+date+".zip")
 	writeSubmissionsZIP(t, path, `{"cik":"1","name":"Original Filer"}`)
 
-	if err := store.Reprocess(ctx, cache, submissionsSource, io.Discard); err != nil {
+	if err := store.Reprocess(ctx, cache, "", submissionsSource, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 
@@ -38,7 +38,7 @@ func TestFailedSubmissionsReplayPreservesSnapshot(t *testing.T) {
 
 	writeSubmissionsZIP(t, path, `{"cik":"1","name":"Changed Filer"}`, `{"cik":"2","name":"New Filer"}`, `{`)
 
-	if err := store.Reprocess(ctx, cache, submissionsSource, io.Discard); err == nil ||
+	if err := store.Reprocess(ctx, cache, "", submissionsSource, io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "CIK0000000003.json") {
 		t.Fatalf("failed replay error = %v", err)
 	}
@@ -104,7 +104,7 @@ END;`)
 		t.Fatal(err)
 	}
 
-	if err := store.Reprocess(ctx, cache, sicSource, io.Discard); err == nil ||
+	if err := store.Reprocess(ctx, cache, "", sicSource, io.Discard); err == nil ||
 		!strings.Contains(err.Error(), "completion rejected") {
 		t.Fatalf("failed import error = %v", err)
 	}

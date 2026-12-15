@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/register"
 
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 )
@@ -22,6 +23,7 @@ type ProcessingConfig struct {
 	FilingsDirectory string
 	AnalysisDBPath   string
 	AnalysisStore    *filingstore.Store
+	Register         register.Register
 	FormType         string
 	Reprocess        bool
 	Noop             bool
@@ -72,6 +74,14 @@ func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (
 		}
 
 		if result.Action == ActionReused {
+			if !cfg.Noop {
+				if err := cfg.Register.SaveFilingProfile(ctx, path, metadata, result.Filing); err != nil {
+					result.Action = ""
+
+					return result, fmt.Errorf("save Register filing profile: %w", err)
+				}
+			}
+
 			logProcessing(ctx, path, result, cfg, started)
 
 			if result.Filing != nil {
@@ -105,6 +115,10 @@ func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (
 	result.Path, err = persistSubmission(ctx, path, cfg, result.Filing)
 	if err != nil {
 		return result, err
+	}
+
+	if err := cfg.Register.SaveFilingProfile(ctx, path, result.Filing.Metadata, result.Filing); err != nil {
+		return result, fmt.Errorf("save Register filing profile: %w", err)
 	}
 
 	result.Action = ActionProcessed

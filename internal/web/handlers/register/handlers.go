@@ -17,8 +17,6 @@ import (
 
 const resultsPerPage = 25
 
-var errPageFull = errors.New("register page full")
-
 type registerPage struct {
 	store  register.Register
 	logger *slog.Logger
@@ -56,6 +54,7 @@ func (p registerPage) serve(w http.ResponseWriter, r *http.Request) {
 		CIK:   strings.TrimSpace(query.Get("cik")),
 		AsOf:  query.Get("as_of"),
 	}
+	view.All = query.Has("q") && view.Query == "" && view.SIC == ""
 
 	status := http.StatusOK
 	err := p.load(r, &view)
@@ -113,7 +112,7 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) error {
 		return nil
 	}
 
-	if view.Query == "" && view.SIC == "" {
+	if !view.All && view.Query == "" && view.SIC == "" {
 		return nil
 	}
 
@@ -122,27 +121,21 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) error {
 		page = 1
 	}
 	view.Page = page
-	toskip := (page - 1) * resultsPerPage
-	view.First = toskip + 1
+	offset := (page - 1) * resultsPerPage
+	view.First = offset + 1
+
 	filter := register.SearchFilter{Query: view.Query, SIC: view.SIC, AsOf: asOf}
-	err = p.store.Search(ctx, filter, func(result register.SearchResult) error {
-		if toskip > 0 {
-			toskip--
-			return nil
-		}
-		if len(view.Results) == resultsPerPage {
-			return errPageFull
-		}
-		view.Results = append(view.Results, result)
-		return nil
-	})
-	if err != nil && !errors.Is(err, errPageFull) {
+
+	view.Results, err = p.store.SearchPage(ctx, filter, offset, resultsPerPage+1)
+	if err != nil {
 		return err
 	}
 	if page > 1 {
 		view.Previous = view.URL(page-1, "", "")
 	}
-	if errors.Is(err, errPageFull) {
+
+	if len(view.Results) > resultsPerPage {
+		view.Results = view.Results[:resultsPerPage]
 		view.Next = view.URL(page+1, "", "")
 	}
 	if len(view.Results) == 0 {

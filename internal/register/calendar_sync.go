@@ -15,7 +15,6 @@ import (
 	"time"
 	"wingmans/chopstick/internal/edgar/calendar"
 	"wingmans/chopstick/internal/edgar/sec"
-	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 
@@ -62,12 +61,6 @@ func (r Register) ImportCalendar(ctx context.Context, scope CalendarScope, downl
 	}
 
 	defer func() { _ = db.Close() }()
-
-	lock, err := appdata.AcquireLock(filepath.Join(filepath.Dir(r.Database), "register-calendar.lock"))
-	if err != nil {
-		return fmt.Errorf("lock calendar import: %w", err)
-	}
-	defer func() { _ = lock.Close() }()
 
 	queries, err := dbgen.Prepare(ctx, db)
 	if err != nil {

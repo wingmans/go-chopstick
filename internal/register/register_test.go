@@ -182,14 +182,14 @@ VALUES ('a-issuer', 'a', 'company', '0001652044', 'issuer', 'confirmed', '2026-1
 	err = store.Search(ctx, SearchFilter{SIC: "01xx", AsOf: date}, func(result SearchResult) error {
 		names = append(names, result.Filer.Name)
 		if len(names) == 1 {
-			_, err := db.ExecContext(ctx, `UPDATE filers SET name = 'Changed' WHERE cik = '0001652044'`)
+			_, err := db.ExecContext(ctx, `UPDATE filers SET name = 'Changed' WHERE cik = '0000000100'`)
 
 			return err
 		}
 
 		return nil
 	})
-	if err != nil || !reflect.DeepEqual(names, []string{"Second Company", "Néw Name"}) {
+	if err != nil || !reflect.DeepEqual(names, []string{"Néw Name", "Second Company"}) {
 		t.Fatalf("search across a writer commit = %v, %v", names, err)
 	}
 }

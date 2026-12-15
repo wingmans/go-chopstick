@@ -11,16 +11,19 @@ import (
 type registerCLI struct {
 	Status    registerStatusCLI    `cmd:"" help:"Show stored SEC sources, import progress, and errors."`
 	Sync      registerSyncCLI      `cmd:"" help:"Synchronize enabled SEC sources or a selected source."`
-	Reprocess registerReprocessCLI `cmd:"" help:"Import retained register files offline."`
+	Reprocess registerReprocessCLI `cmd:"" help:"Replay cached SEC snapshots and filing profiles offline."`
 	Report    registerReportCLI    `cmd:"" help:"Show CIK coverage for distinct securities."`
 	Calendar  registerCalendarCLI  `cmd:"" help:"Acquire and replay EDGAR calendar filings."`
 }
 
 type (
-	registerStatusCLI    registerSource
-	registerSyncCLI      registerSource
-	registerReprocessCLI registerSource
+	registerStatusCLI registerSource
+	registerSyncCLI   registerSource
 )
+
+type registerReprocessCLI struct {
+	Source string `help:"Replay only the selected SEC source (sic-codes or submissions)."`
+}
 
 type registerSource struct {
 	Source string `help:"SEC source (sic-codes or submissions). Defaults to both."`
@@ -73,7 +76,7 @@ func (c *registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 }
 
 func (c *registerReprocessCLI) Run(ctx context.Context) error {
-	return localRegister().Reprocess(ctx, appdata.Path("cache", "register", "sec"), c.Source, os.Stdout)
+	return localRegister().Reprocess(ctx, appdata.Path("cache", "register", "sec"), appdata.Path("cache", "filings"), c.Source, os.Stdout)
 }
 
 func (c *registerReportCLI) Run(ctx context.Context) error {
