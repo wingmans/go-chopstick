@@ -10,10 +10,11 @@ import (
 )
 
 type CalendarView struct {
-	Filter register.CalendarFilter
-	Report register.CalendarReport
-	Page   int
-	Notice string
+	Filter  register.CalendarFilter
+	Report  register.CalendarReport
+	Page    int
+	Notice  string
+	Cleared bool
 }
 
 func (v CalendarView) URL(page int, event string) string {

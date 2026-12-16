@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/web/components/chart"
 	"wingmans/chopstick/internal/web/templates/base"
 
@@ -185,6 +186,15 @@ func TestApplicationRoutesModulesOnOneHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	const registrationURL = "https://www.sec.gov/Archives/edgar/data/123/0000000123-26-000001.txt"
+	if _, err := store.SaveDiscoveries(t.Context(), []events.Event{{
+		EventID: "filing.discovered:0000000123-26-000001", AccessionNumber: "0000000123-26-000001",
+		CIK: "123", CompanyName: "Prospective Issuer", FormType: "S-1", FilingDate: "2026-11-01",
+		FilingPath: "edgar/data/123/0000000123-26-000001.txt", FilingURL: registrationURL,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -232,6 +242,10 @@ func TestApplicationRoutesModulesOnOneHandler(t *testing.T) {
 	}
 
 	requireResponse(t, requestServer(t, server, "/status"), "News is available.")
+	requireResponse(t, requestServer(t, server, "/filings?form_type=S-1&q=Prospective&year=2026"),
+		`<option value="S-1" selected`, "SEC filing catalog", "Prospective Issuer", `href="`+registrationURL+`"`)
+	requireResponse(t, requestServer(t, server, "/filings?form_type=S-1&year=2025"),
+		"No registration statements match these filters.")
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/charts/plot?symbol=AAPL", nil)
 	request.Header.Set("Hx-Request", "true")

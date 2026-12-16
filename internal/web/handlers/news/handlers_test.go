@@ -30,7 +30,7 @@ func TestNewsPageAndFeed(t *testing.T) {
 	requireHTML(t, page,
 		`action="/news"`, `href="/ownership"`, `href="/status"`, `/assets/css/chopstick.css`,
 		`id="news-filters"`, `hx-target="#feed"`, `hx-swap="outerHTML"`,
-		`<a class="button" href="/news" aria-label="Clear filters">Clear</a>`,
+		`<a class="button" href="/news?clear=1" aria-label="Clear filters">Clear</a>`,
 		`href="https://www.sec.gov/Archives/0001193125-26-027207.txt"`,
 		`href="/viewer/0000789019/`+testAccession+`/"`,
 		`class="button button-compact"`,
@@ -41,6 +41,15 @@ func TestNewsPageAndFeed(t *testing.T) {
 	}
 
 	uitest.ParsePage(t, page.Code, page.Header(), page.Body.String()).Lint(uitest.DefaultLintConfig())
+
+	cleared := httptest.NewRecorder()
+	mux.ServeHTTP(cleared, httptest.NewRequestWithContext(t.Context(), http.MethodGet, base.NewsPath+"?clear=1&q=Microsoft&form=10-K", nil))
+	requireHTML(t, cleared, `name="q" value=""`, `name="form" value=""`, `aria-live="polite" hidden`)
+	for _, unwanted := range []string{"Microsoft", testAccession, `hx-trigger="every 60s"`} {
+		if strings.Contains(cleared.Body.String(), unwanted) {
+			t.Errorf("cleared news contains %q", unwanted)
+		}
+	}
 
 	for _, target := range []string{"section#feed", "feed"} {
 		t.Run(target, func(t *testing.T) {

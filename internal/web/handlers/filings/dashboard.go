@@ -11,21 +11,26 @@ import (
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	filingpages "wingmans/chopstick/internal/web/templates/pages/filings"
 )
 
 // dashboardData prepares the data needed to render the dashboard page based on the current request.
 func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, error) {
-	cik := strings.TrimSpace(r.URL.Query().Get("cik"))
-	query := strings.TrimSpace(r.URL.Query().Get("q"))
-	formType := strings.TrimSpace(r.URL.Query().Get("form_type"))
-
-	year := strings.TrimSpace(r.URL.Query().Get("year"))
+	filters := r.URL.Query()
+	cleared := filters.Get("clear") == "1"
+	if cleared {
+		filters = nil
+	}
+	cik := strings.TrimSpace(filters.Get("cik"))
+	query := strings.TrimSpace(filters.Get("q"))
+	formType := strings.TrimSpace(filters.Get("form_type"))
+	year := strings.TrimSpace(filters.Get("year"))
 
 	data := filingpages.DashboardView{
 		Query: query, FormType: formType, Year: year,
 		SetName: s.set.Name, SetAsOf: s.set.AsOf, ReturnTo: base.FilingsPath,
-		Filings: []filingpages.FilingSummary{},
+		Cleared: cleared, CatalogAvailable: s.catalog != nil, Filings: []filingpages.FilingSummary{},
 	}
 	if cik == "" && query == "" && formType == "" && year == "" {
 		return data, nil
@@ -33,6 +38,12 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 
 	data.HasFilters = true
 	data.ReturnTo = r.URL.RequestURI()
+
+	switch strings.ToUpper(formType) {
+	case "S-1", "S-1/A":
+		data.FormType = strings.ToUpper(formType)
+		return s.catalogDashboardData(r.Context(), data, cik)
+	}
 
 	queryCIKs := s.matchingCIKs(query)
 	explicitCIK := canonicalCIK(cik)
@@ -81,6 +92,51 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 	}
 
 	data.FilingCount = len(data.Filings)
+
+	return data, nil
+}
+
+func (s handler) catalogDashboardData(ctx context.Context, data filingpages.DashboardView, cik string) (filingpages.DashboardView, error) {
+	data.CatalogResults = true
+	if s.catalog == nil {
+		return data, nil
+	}
+
+	filter := pollingstore.FilingFilter{FormType: data.FormType, CIK: cik, Query: data.Query}
+	if filter.CIK == "" {
+		filter.CIK = canonicalCIK(data.Query)
+		for _, member := range s.set.Members {
+			if strings.EqualFold(member.Ticker, data.Query) && data.Query != "" {
+				filter.CIK = member.CIK
+				break
+			}
+		}
+		if filter.CIK != "" {
+			filter.Query = ""
+		}
+	}
+	if data.Year != "" {
+		if len(data.Year) > 4 || strings.Trim(data.Year, "0123456789") != "" {
+			return data, nil
+		}
+		digits := 4 - len(data.Year)
+		filter.From = data.Year + strings.Repeat("0", digits) + "-01-01"
+		filter.To = data.Year + strings.Repeat("9", digits) + "-12-31"
+	}
+
+	filings, err := s.catalog.ListFilings(ctx, filter)
+	if err != nil {
+		return filingpages.DashboardView{}, err
+	}
+
+	data.CIK, data.FilingCount = canonicalCIK(filter.CIK), len(filings)
+	for _, filing := range filings {
+		data.Filings = append(data.Filings, filingpages.FilingSummary{
+			CIK: filing.CIK, Ticker: s.memberByCIK[filing.CIK].Ticker, Company: filing.CompanyName,
+			Accession: filing.AccessionNumber, FormType: filing.FormType, FilingDate: filing.FilingDate,
+			Status: "Catalog", SourceURL: filing.FilingURL,
+		})
+	}
 
 	return data, nil
 }

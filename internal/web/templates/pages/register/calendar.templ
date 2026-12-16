@@ -3,6 +3,7 @@ package register
 import (
 	templpkg "github.com/a-h/templ"
 	"wingmans/chopstick/internal/edgar/calendar"
+	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/templates/base"
 	"wingmans/chopstick/internal/web/templates/partials"
@@ -45,7 +46,7 @@ templ CalendarPage(data CalendarView) {
 						<input type="hidden" name="known_at" value={ data.Filter.KnownAt }/>
 					}
 					@partials.Submit("Filter")
-					<a class="button" href={ templpkg.URL(base.CalendarPath) } aria-label="Clear filters">Clear</a>
+					<a class="button" href={ templpkg.URL(base.CalendarPath + "?clear=1") } aria-label="Clear filters">Clear</a>
 				</form>
 				@CalendarResults(data)
 			</main>
@@ -54,13 +55,15 @@ templ CalendarPage(data CalendarView) {
 }
 
 templ CalendarResults(data CalendarView) {
-	<section id="calendar-results" class="panel register-results" aria-label="Calendar results" aria-live="polite">
+	<section id="calendar-results" class="panel register-results" aria-label="Calendar results" aria-live="polite" hidden?={ data.Cleared }>
 		if data.Notice != "" {
 			<p class="empty" role="alert">{ data.Notice }</p>
 		} else if len(data.Report.Entries) == 0 {
-			if data.Report.HasData {
+			if data.Filter.Kind == calendar.IPO {
+				<p class="empty">No dated IPO events match these filters. <a href={ templpkg.URL(base.NewsPath + "?topic=" + sec.IPOCandidates) }>Browse IPO candidate filings in News</a>.</p>
+			} else if data.Report.HasData {
 				<p class="empty">No events match these filters.</p>
-			} else {
+			} else if !data.Cleared {
 				<p class="empty">No calendar data imported yet.</p>
 			}
 		} else {

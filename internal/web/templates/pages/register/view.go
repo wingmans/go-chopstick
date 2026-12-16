@@ -11,7 +11,8 @@ import (
 type View struct {
 	Query, Ticker, SIC, ISIN, CIK, AsOf string
 	All                                 bool
-	Notice                              string
+	Cleared                             bool
+	Notice, LogoURL                     string
 	Filer                               *register.Filer
 	References                          []register.Reference
 	Results                             []register.SearchResult

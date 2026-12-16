@@ -3,6 +3,8 @@ package register
 import (
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"wingmans/chopstick/internal/constituents"
@@ -47,13 +49,24 @@ func TestIndexBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	logosDir := filepath.Join(root, "logos")
+	if err := os.Mkdir(logosDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(logosDir, "0001652044.svg"), []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
 	latest := requestServer(t, server, "/register/indexes/nasdaq100?q=alphabet")
 	requireResponse(t, latest, "2026-12-02", "Changes since 2026-11-02", "Added JOIN", "Removed GOOG", "GOOGL",
-		`href="/register?cik=0001652044"`, `href="/filings?cik=0001652044"`)
+		`href="/register?cik=0001652044"`, `href="/filings?cik=0001652044"`,
+		`src="/register/logos/0001652044.svg" width="24" height="24" loading="lazy" alt=""`)
+	requireResponse(t, requestServer(t, server, "/register/indexes/nasdaq100?q=join"),
+		`<span class="register-logo-spacer" aria-hidden="true"></span>`, "New member")
 	historic := requestServer(t, server, "/register/indexes/nasdaq100?date=2026-11-02&q=googl")
 	requireResponse(t, historic, "GOOG, GOOGL", "First retained snapshot.")
 
-	if strings.Count(historic.Body.String(), ">Alphabet Inc.</a>") != 1 {
+	if strings.Count(historic.Body.String(), `src="/register/logos/0001652044.svg"`) != 1 {
 		t.Fatal("expected one Alphabet issuer row")
 	}
 

@@ -18,7 +18,7 @@ type IndexView struct {
 }
 
 type IndexCompany struct {
-	CIK, Name string
+	CIK, Name, LogoURL string
 	Tickers []string
 }
 
@@ -76,7 +76,16 @@ templ IndexConstituents(data IndexView) {
 				@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Company", "Member tickers", "Filings")) {
 					for _, company := range data.Companies {
 						<tr>
-							<td><a href={ templpkg.URL(base.RegisterPath + "?cik=" + company.CIK) }>{ company.Name }</a></td>
+							<td>
+								<a class="register-company-heading" href={ templpkg.URL(base.RegisterPath + "?cik=" + company.CIK) }>
+									if company.LogoURL != "" {
+										<img src={ company.LogoURL } width="24" height="24" loading="lazy" alt=""/>
+									} else {
+										<span class="register-logo-spacer" aria-hidden="true"></span>
+									}
+									{ company.Name }
+								</a>
+							</td>
 							<td>{ strings.Join(company.Tickers, ", ") }</td>
 							<td><a href={ templpkg.URL(base.FilingsPath + "?cik=" + company.CIK) }>Filings</a></td>
 						</tr>

@@ -14,6 +14,7 @@ import (
 	"text/tabwriter"
 	"time"
 	"wingmans/chopstick/internal/edgar/calendar"
+	"wingmans/chopstick/internal/edgar/parser"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
@@ -87,10 +88,25 @@ func runCalendar(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 		return err
 	}
 
-	filings, companies, err := calendarFilings(ctx, scope)
+	filings, err := calendarFilings(ctx, scope)
 	if err != nil {
 		return err
 	}
+
+	return runCalendarFilings(ctx, db, queries, scope.CacheDir, filings, downloader, statusOnly, output)
+}
+
+func runCalendarFilings(ctx context.Context, db *sql.DB, queries *dbgen.Queries, cacheDir string,
+	filings []calendarFiling, downloader *sec.FilingDownloader, statusOnly bool, output io.Writer,
+) error {
+	slices.SortFunc(filings, func(a, b calendarFiling) int {
+		if order := strings.Compare(a.date, b.date); order != 0 {
+			return order
+		}
+
+		return strings.Compare(a.accession, b.accession)
+	})
+	companies := calendarCompanies(filings)
 
 	rows, err := queries.ListEventSourceStates(ctx)
 	if err != nil {
@@ -125,7 +141,7 @@ func runCalendar(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 			continue
 		}
 
-		path, err := sec.LocalFilingPath(scope.CacheDir, filing.path)
+		path, err := sec.LocalFilingPath(cacheDir, filing.path)
 		if err != nil {
 			return err
 		}
@@ -274,13 +290,35 @@ func importCalendarFiling(ctx context.Context, db *sql.DB, queries *dbgen.Querie
 	return outcome, true, err
 }
 
-func calendarFilings(ctx context.Context, scope CalendarScope) ([]calendarFiling, []calendar.Company, error) {
+func cachedCalendarSubmission(meta parser.FilingMetadata, filename string) (calendarFiling, bool) {
+	if !calendarAccession.MatchString(meta.Accession) || filename != meta.Accession+".txt" {
+		return calendarFiling{}, false
+	}
+	cik, err := normalizeCIK(meta.CIK)
+	if err != nil {
+		return calendarFiling{}, false
+	}
+	date, err := time.Parse("20060102", meta.FilingDate)
+	if err != nil {
+		return calendarFiling{}, false
+	}
+	company := calendar.Company{CIK: cik}
+	if len(meta.Filers) != 0 {
+		company.Name = meta.Filers[0].Name
+	}
+	return calendarFiling{
+		accession: meta.Accession, form: meta.FormType, date: date.Format(time.DateOnly),
+		path: "edgar/data/" + strings.TrimLeft(cik, "0") + "/" + filename, company: company,
+	}, true
+}
+
+func calendarFilings(ctx context.Context, scope CalendarScope) ([]calendarFiling, error) {
 	forms := calendar.Forms()
 	filings := make(map[string]calendarFiling)
 
 	err := readCalendarIndex(ctx, scope, forms, filings)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, nil, err
+		return nil, err
 	}
 
 	masterMissing := errors.Is(err, os.ErrNotExist)
@@ -302,10 +340,10 @@ func calendarFilings(ctx context.Context, scope CalendarScope) ([]calendarFiling
 			return nil
 		})
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	case masterMissing, !errors.Is(err, os.ErrNotExist):
-		return nil, nil, err
+		return nil, err
 	}
 
 	result := make([]calendarFiling, 0, len(filings))
@@ -313,16 +351,12 @@ func calendarFilings(ctx context.Context, scope CalendarScope) ([]calendarFiling
 		result = append(result, filing)
 	}
 
-	slices.SortFunc(result, func(a, b calendarFiling) int {
-		if order := strings.Compare(a.date, b.date); order != 0 {
-			return order
-		}
+	return result, nil
+}
 
-		return strings.Compare(a.accession, b.accession)
-	})
-
+func calendarCompanies(filings []calendarFiling) []calendar.Company {
 	names := make(map[string]calendar.Company)
-	for _, record := range result {
+	for _, record := range filings {
 		names[record.company.CIK] = record.company
 	}
 
@@ -333,7 +367,7 @@ func calendarFilings(ctx context.Context, scope CalendarScope) ([]calendarFiling
 
 	slices.SortFunc(companies, func(a, b calendar.Company) int { return strings.Compare(a.CIK, b.CIK) })
 
-	return result, companies, nil
+	return companies
 }
 
 func readCalendarIndex(ctx context.Context, scope CalendarScope, forms []string, filings map[string]calendarFiling) error {

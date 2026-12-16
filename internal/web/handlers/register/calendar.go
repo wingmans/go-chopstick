@@ -33,11 +33,14 @@ func calendarRequest(r *http.Request) pages.CalendarView {
 
 func (p registerPage) calendarReport(w http.ResponseWriter, r *http.Request) {
 	view := calendarRequest(r)
-
-	var err error
-
-	view.Report, err = p.store.CalendarReport(r.Context(), view.Filter, (view.Page-1)*resultsPerPage, resultsPerPage)
-	status := p.calendarError(r, &view, err)
+	status := http.StatusOK
+	if r.URL.Query().Get("clear") == "1" {
+		view = pages.CalendarView{Page: 1, Cleared: true}
+	} else {
+		var err error
+		view.Report, err = p.store.CalendarReport(r.Context(), view.Filter, (view.Page-1)*resultsPerPage, resultsPerPage)
+		status = p.calendarError(r, &view, err)
+	}
 
 	w.Header().Add("Vary", "HX-Request, HX-Target")
 

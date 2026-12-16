@@ -5,9 +5,12 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
+	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/response"
 	"wingmans/chopstick/internal/web/templates/base"
@@ -15,22 +18,59 @@ import (
 	registerpages "wingmans/chopstick/internal/web/templates/pages/register"
 )
 
-const resultsPerPage = 25
+const (
+	resultsPerPage = 25
+	logoURLPrefix  = base.RegisterPath + "/logos/"
+)
 
 type registerPage struct {
-	store  register.Register
-	logger *slog.Logger
+	store    register.Register
+	logger   *slog.Logger
+	logosDir string
 }
 
 // Register mounts the securities register using the supplied data directory.
 func Register(mux *http.ServeMux, dataDir string, logger *slog.Logger) {
-	page := registerPage{store: register.At(dataDir), logger: logger}
+	page := registerPage{store: register.At(dataDir), logger: logger, logosDir: filepath.Join(dataDir, "logos")}
 	mux.HandleFunc("GET "+base.RegisterPath, page.serve)
+	mux.HandleFunc("GET "+logoURLPrefix+"{file}", page.serveLogo)
 	mux.HandleFunc("GET "+base.SICOptionsPath, page.sicOptions)
 	mux.HandleFunc("GET "+base.CalendarPath, page.calendarReport)
 	mux.HandleFunc("GET "+base.CalendarPath+"/{event_id}", page.calendarEvidence)
 	mux.HandleFunc("GET "+base.IndexesPath, page.indexes)
 	mux.HandleFunc("GET "+base.IndexesPath+"/{index}", page.indexes)
+}
+
+func (p registerPage) serveLogo(w http.ResponseWriter, r *http.Request) {
+	cik, svg := strings.CutSuffix(r.PathValue("file"), ".svg")
+	file := p.logoFile(cik)
+	if !svg || file == "" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "sandbox")
+	http.ServeFile(w, r, file)
+}
+
+func (p registerPage) logoFile(cik string) string {
+	normalized, err := constituents.NormalizeCIK(cik)
+	if err != nil || normalized != cik {
+		return ""
+	}
+	file := filepath.Join(p.logosDir, cik+".svg")
+	if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() {
+		return file
+	}
+	return ""
+}
+
+func (p registerPage) logoURL(cik string) string {
+	if p.logoFile(cik) == "" {
+		return ""
+	}
+	return logoURLPrefix + cik + ".svg"
 }
 
 func (p registerPage) sicOptions(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +89,10 @@ func (p registerPage) sicOptions(w http.ResponseWriter, r *http.Request) {
 func (p registerPage) serve(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	query := r.URL.Query()
+	if query.Get("clear") == "1" {
+		response.HTML(w, r, p.logger, http.StatusOK, registerpages.Page(ctx, registerpages.View{Cleared: true}))
+		return
+	}
 	view := registerpages.View{
 		Query:  strings.TrimSpace(query.Get("q")),
 		Ticker: strings.TrimSpace(query.Get("ticker")),
@@ -110,6 +154,8 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) error {
 		}
 		if view.Filer == nil {
 			view.Notice = "No matching company for this date."
+		} else {
+			view.LogoURL = p.logoURL(view.Filer.CIK)
 		}
 
 		return nil

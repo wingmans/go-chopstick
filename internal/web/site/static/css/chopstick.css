@@ -558,6 +558,23 @@ table.data-table {
   background: var(--color-subtle);
 }
 
+.register-company-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.register-company-heading img {
+  flex: none;
+  object-fit: contain;
+}
+
+.register-logo-spacer {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
 .register-profile {
   display: grid;
   gap: var(--space-4);

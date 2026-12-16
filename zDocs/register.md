@@ -520,13 +520,14 @@ database.
 ```sh
 ./bin/chop setup --register
 ./bin/chop register reprocess
-./bin/chop register calendar reprocess --from 2025-01-01 --set us-gaap \
-  --cik 0000217410 --cik 0002071668 --cik 0002058707 --cik 0002132873
 ```
 
-`setup-dev.sh` runs offline calendar replay after its EDGAR backfill and
-before starting the web service. Use `register calendar status` with the
-same scope to see missing submissions and extraction diagnostics. Use
+Full Register reprocess extracts calendar events from retained raw
+submissions across issuers. Use `register calendar reprocess --from DATE`
+with `--set` or repeatable `--cik` for a targeted offline replay.
+`setup-dev.sh` runs a targeted replay after its EDGAR backfill.
+Use `register calendar status` with the same scope to see missing
+submissions and extraction diagnostics. Use
 `register calendar sync` to fetch missing raw filings explicitly. Moving
 `--from` earlier extends the scope. Both import commands skip completed
 accessions before opening a raw file or making an SEC request.

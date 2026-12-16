@@ -37,6 +37,10 @@ templ DashboardPage(renderCtx context.Context, data DashboardView) {
 						<option value="10-K" selected?={ data.FormType == "10-K" }>10-K</option>
 						<option value="10-Q" selected?={ data.FormType == "10-Q" }>10-Q</option>
 						<option value="8-K" selected?={ data.FormType == "8-K" }>8-K</option>
+						if data.CatalogAvailable {
+							<option value="S-1" selected?={ data.FormType == "S-1" }>S-1</option>
+							<option value="S-1/A" selected?={ data.FormType == "S-1/A" }>S-1/A</option>
+						}
 					</select>
 					<input
 						class="filter-year"
@@ -49,7 +53,7 @@ templ DashboardPage(renderCtx context.Context, data DashboardView) {
 						aria-label="Filing year"
 					/>
 					@partials.Submit("Search")
-					<a class="button" href={ templ.URL(base.FilingsPath) } aria-label="Clear filters">Clear</a>
+					<a class="button" href={ templ.URL(base.FilingsPath + "?clear=1") } aria-label="Clear filters">Clear</a>
 				</form>
 			</header>
 			<main class="module-content">

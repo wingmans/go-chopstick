@@ -239,6 +239,31 @@ html.artifact-viewer {
   background: var(--viewer-background);
 }
 
+.artifact-viewer .preview:has(#xml-tree:not([hidden])) .image-controls { display: none; }
+
+.artifact-viewer #xml-tree {
+  overflow: auto;
+  padding: 12px;
+  background: var(--viewer-paper);
+  font: 13px/1.75 ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.artifact-viewer #xml-tree details > :is(details, div) {
+  margin-left: 0.4em;
+  padding-left: 1.1em;
+  border-left: 1px solid var(--viewer-divider);
+}
+
+.artifact-viewer #xml-tree summary {
+  color: var(--viewer-link);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.artifact-viewer #xml-tree span { color: var(--viewer-caption); }
+.artifact-viewer #xml-tree :is(summary, div):hover { background: var(--viewer-panel); }
+
 .artifact-viewer .viewer-frame,
 .artifact-viewer .image-canvas {
   width: 100%;

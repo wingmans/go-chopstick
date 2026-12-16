@@ -1,6 +1,12 @@
 (() => {
+  const xmlForms = new Set([
+    "3", "3/A", "4", "4/A", "5",
+    "SCHEDULE 13D", "SCHEDULE 13D/A", "SCHEDULE 13G", "SCHEDULE 13G/A",
+    "13F-HR", "13F-HR/A", "13F-NT", "D", "EFFECT",
+  ]);
   const documents = [...document.querySelectorAll(".document")];
   const frame = document.querySelector("#viewer-frame");
+  const tree = document.querySelector("#xml-tree");
   const canvas = document.querySelector("#image-canvas");
   const image = document.querySelector("#viewer-image");
   const progress = document.querySelector("#progress");
@@ -53,6 +59,46 @@
     next.disabled = position < 0 || position === visible.length - 1;
   }
 
+  function xmlElement(element) {
+    const branch = element.childElementCount > 0;
+    const row = document.createElement(branch ? "details" : "div");
+    const tag = document.createElement(branch ? "summary" : "span");
+    const attributes = [...element.attributes].map((a) =>
+      ' ' + a.name + '="' + a.value + '"').join("");
+    tag.textContent = "<" + element.tagName + attributes +
+      (element.hasChildNodes() ? ">" : " />");
+    row.append(tag);
+    if (branch) row.open = true;
+    for (const node of element.childNodes) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        row.append(xmlElement(node));
+      } else if (node.nodeType === Node.TEXT_NODE ||
+                 node.nodeType === Node.CDATA_SECTION_NODE) {
+        const value = node.textContent.trim();
+        if (value) row.append(" " + value);
+      }
+    }
+    return row;
+  }
+
+  async function showXML(selected) {
+    tree.textContent = "Loading XML…";
+    try {
+      const response = await fetch(selected.dataset.url);
+      if (!response.ok) throw new Error("Unable to load XML");
+      const xml = new DOMParser().parseFromString(await response.text(), "application/xml");
+      if (tree.hidden || documents[current] !== selected) return;
+      if (xml.querySelector("parsererror")) throw new Error("Invalid XML");
+      tree.replaceChildren(xmlElement(xml.documentElement));
+      tree.scrollTop = 0;
+    } catch {
+      if (tree.hidden || documents[current] !== selected) return;
+      tree.hidden = true;
+      frame.hidden = false;
+      frame.src = selected.dataset.url;
+    }
+  }
+
   function select(index, updateHash = true) {
     if (!documents.length || index < 0 || index >= documents.length) return;
     current = index;
@@ -62,14 +108,19 @@
     });
     selected.scrollIntoView({block: "nearest"});
     const isImage = selected.dataset.image === "true";
+    const showTree = index === 0 && xmlForms.has(selected.dataset.type) &&
+      /\.xml$/i.test(selected.dataset.name);
     canvas.hidden = !isImage;
-    frame.hidden = isImage;
+    tree.hidden = !showTree;
+    frame.hidden = isImage || showTree;
+    if (frame.hidden) frame.removeAttribute("src");
+    if (!isImage) image.removeAttribute("src");
     if (isImage) {
-      frame.removeAttribute("src");
       image.src = selected.dataset.url;
       image.alt = selected.dataset.name;
+    } else if (showTree) {
+      showXML(selected);
     } else {
-      image.removeAttribute("src");
       frame.src = selected.dataset.url;
     }
     name.textContent = selected.dataset.name;
@@ -103,6 +154,7 @@
     if (!visible.length) {
       noMatches = true;
       canvas.hidden = true;
+      tree.hidden = true;
       frame.hidden = true;
       name.textContent = "No matching documents";
       open.removeAttribute("href");

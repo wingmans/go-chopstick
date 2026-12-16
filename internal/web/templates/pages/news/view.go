@@ -13,6 +13,7 @@ type View struct {
 	Items          []Item
 	Filter         pollingstore.FilingFilter
 	Topic          string
+	Cleared        bool
 	SupportedForms []string
 }
 

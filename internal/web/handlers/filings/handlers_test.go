@@ -470,10 +470,10 @@ func TestServerRendersDashboard(t *testing.T) {
 	record := requestServer(t, server, "/filings?q=MSFT")
 	requireResponse(t, record, "id=\"dashboard\"", "value=\"MSFT\"",
 		"0001193125-26-027207",
-		`<a class="button" href="/filings" aria-label="Clear filters">Clear</a>`)
+		`<a class="button" href="/filings?clear=1" aria-label="Clear filters">Clear</a>`)
 
-	cleared := requestServer(t, server, "/filings")
-	requireResponse(t, cleared, "Enter a ticker, company, CIK, form, or year to search.")
+	cleared := requestServer(t, server, "/filings?clear=1&q=MSFT&form_type=10-K&year=2026")
+	requireResponse(t, cleared, `<section class="panel" hidden>`, `name="q" value=""`, `name="year" value=""`)
 
 	if strings.Contains(cleared.Body.String(), "0001193125-26-027207") {
 		t.Fatal("clearing the filters left the filing in the results")

@@ -53,7 +53,7 @@ templ Page(ctx context.Context, data View) {
 						<input id="register-date" name="as_of" type="date" value={ data.AsOf }/>
 					</label>
 					@partials.Submit("Search")
-					<a class="button" href={ templpkg.URL(base.RegisterPath) } aria-label="Clear filters">Clear</a>
+					<a class="button" href={ templpkg.URL(base.RegisterPath + "?clear=1") } aria-label="Clear filters">Clear</a>
 				</form>
 				if data.Notice != "" {
 					<p role="status">{ data.Notice }</p>
@@ -64,7 +64,7 @@ templ Page(ctx context.Context, data View) {
 				for _, reference := range data.References {
 					@registerReference(ctx, data, reference, true)
 				}
-				if data.CIK == "" && data.ISIN == "" {
+				if !data.Cleared && data.CIK == "" && data.ISIN == "" {
 					if len(data.Results) > 0 && data.Results[0].Security != nil {
 						@registerSecurityResults(ctx, data)
 					} else {
@@ -181,7 +181,12 @@ templ registerSecurityResults(ctx context.Context, data View) {
 templ registerFiler(ctx context.Context, data View, filer register.Filer) {
 	<section class="panel" aria-label="Company profile">
 		<div class="panel-heading">
-			<h2>{ filerName(filer) }</h2>
+			<h2 class="register-company-heading">
+				if data.LogoURL != "" {
+					<img src={ data.LogoURL } width="36" height="36" alt=""/>
+				}
+				{ filerName(filer) }
+			</h2>
 			if filer.ObservedOn != "" {
 				<span>Observed <time datetime={ filer.ObservedOn }>{ filer.ObservedOn }</time></span>
 			}

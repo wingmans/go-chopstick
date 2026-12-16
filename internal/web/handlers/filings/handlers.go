@@ -14,19 +14,21 @@ import (
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 	filingpages "wingmans/chopstick/internal/web/templates/pages/filings"
 )
 
 type handler struct {
 	store       *filingstore.Store
+	catalog     *pollingstore.Store
 	set         constituents.Set
 	memberByCIK map[string]constituents.Member
 	logger      *slog.Logger
 }
 
 // Register mounts the filing search, normalized views, and read API.
-func Register(mux *http.ServeMux, store *filingstore.Store, set constituents.Set, logger *slog.Logger) {
-	page := handler{store: store, set: set, logger: logger, memberByCIK: make(map[string]constituents.Member)}
+func Register(mux *http.ServeMux, store *filingstore.Store, catalog *pollingstore.Store, set constituents.Set, logger *slog.Logger) {
+	page := handler{store: store, catalog: catalog, set: set, logger: logger, memberByCIK: make(map[string]constituents.Member)}
 	for _, member := range set.Members {
 		page.memberByCIK[member.CIK] = member
 	}

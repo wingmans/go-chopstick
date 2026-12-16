@@ -10,14 +10,18 @@ import (
 templ DashboardResults(renderCtx context.Context, data DashboardView) {
 	<div id="dashboard">
 		<div class="context" id="dataset-context">
-			<span>Local parsed filings</span>
-			<span id="set-context">
-				if data.SetName != "" {
-					Lookup set: { data.SetName } (as of { data.SetAsOf })
-				} else {
-					Ticker lookup unavailable; search by CIK
-				}
-			</span>
+			if data.CatalogResults {
+				<span>SEC filing catalog</span>
+			} else {
+				<span>Local parsed filings</span>
+				<span id="set-context">
+					if data.SetName != "" {
+						Lookup set: { data.SetName } (as of { data.SetAsOf })
+					} else {
+						Ticker lookup unavailable; search by CIK
+					}
+				</span>
+			}
 		</div>
 		<nav class="trail" id="search-breadcrumb" aria-label="Recent searches" hidden>
 			<strong>Recent searches</strong>
@@ -33,14 +37,24 @@ templ DashboardResults(renderCtx context.Context, data DashboardView) {
 			@partials.SummaryCard("CIK", "selected-cik", valueOrAll(data.CIK))
 			@partials.SummaryCard("Form", "selected-form", valueOrAll(data.FormType))
 			@partials.SummaryCard("Filings", "count", fmt.Sprint(data.FilingCount))
-			@partials.SummaryCard("Source", "", "Local")
+			if data.CatalogResults {
+				@partials.SummaryCard("Source", "", "SEC catalog")
+			} else {
+				@partials.SummaryCard("Source", "", "Local")
+			}
 		</section>
-		<section class="panel">
+		<section class="panel" hidden?={ data.Cleared }>
 			@partials.DataTable(partials.TableOptions{BodyID: "filings"}, partials.TableColumns("Ticker", "Company", "Form", "Accession", "Filed", "Report period", "Status", "Facts")) {
 				if len(data.Filings) == 0 {
 					<tr>
 						<td colspan="8" class="empty">
-							if data.HasFilters {
+							if data.CatalogResults {
+								if data.CatalogAvailable {
+									No registration statements match these filters.
+								} else {
+									The SEC filing catalog is unavailable.
+								}
+							} else if data.HasFilters {
 								No matching parsed filings found.
 							} else {
 								Enter a ticker, company, CIK, form, or year to search.
@@ -52,21 +66,37 @@ templ DashboardResults(renderCtx context.Context, data DashboardView) {
 					<tr>
 						<td>{ partials.DashIfEmpty(filing.Ticker) }</td>
 						<td>
-							<a href={ templpkg.SafeURL("/companies/" + filing.CIK) }>
+							if data.CatalogResults {
 								{ partials.DashIfEmpty(filing.Company) }
-							</a>
+							} else {
+								<a href={ templpkg.SafeURL("/companies/" + filing.CIK) }>
+									{ partials.DashIfEmpty(filing.Company) }
+								</a>
+							}
 						</td>
 						<td>
-							<a
-								data-ticker={ filing.Ticker }
-								href={ filingDetailURL(filing, data.ReturnTo) }
-							>{ filing.FormType }</a>
+							if filing.SourceURL != "" {
+								<a href={ templpkg.URL(filing.SourceURL) }>{ filing.FormType }</a>
+							} else if data.CatalogResults {
+								{ filing.FormType }
+							} else {
+								<a
+									data-ticker={ filing.Ticker }
+									href={ filingDetailURL(filing, data.ReturnTo) }
+								>{ filing.FormType }</a>
+							}
 						</td>
 						<td>{ filing.Accession }</td>
 						<td>{ filing.FilingDate }</td>
-						<td>{ filing.ReportDate }</td>
+						<td>{ partials.DashIfEmpty(filing.ReportDate) }</td>
 						<td class={ statusClass(filing.Status) }>{ filing.Status }</td>
-						<td class="num">{ fmt.Sprint(filing.Facts) }</td>
+						<td class="num">
+							if data.CatalogResults {
+								—
+							} else {
+								{ fmt.Sprint(filing.Facts) }
+							}
+						</td>
 					</tr>
 				}
 			}

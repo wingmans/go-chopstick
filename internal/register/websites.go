@@ -10,8 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
+	"wingmans/chopstick/internal/edgar/calendar"
 	"wingmans/chopstick/internal/edgar/parser"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
@@ -49,7 +51,7 @@ func isProfileFiling(form string) bool {
 	}
 }
 
-func (r Register) reprocessFilingProfiles(ctx context.Context, cache string, output io.Writer) error {
+func (r Register) reprocessFilings(ctx context.Context, cache string, output io.Writer) error {
 	entries, err := os.ReadDir(cache)
 	if errors.Is(err, os.ErrNotExist) {
 		fmt.Fprintln(output, "No retained filing submissions.")
@@ -69,6 +71,8 @@ func (r Register) reprocessFilingProfiles(ctx context.Context, cache string, out
 	defer func() { _ = db.Close() }()
 
 	var replayed, failed int
+	var calendarWork []calendarFiling
+	calendarForms := calendar.Forms()
 
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
@@ -83,6 +87,11 @@ func (r Register) reprocessFilingProfiles(ctx context.Context, cache string, out
 
 		meta, err := parser.ReadSubmissionMetadata(ctx, path)
 		if err == nil {
+			if slices.Contains(calendarForms, meta.FormType) {
+				if filing, ok := cachedCalendarSubmission(meta, entry.Name()); ok {
+					calendarWork = append(calendarWork, filing)
+				}
+			}
 			if !isProfileFiling(meta.FormType) {
 				continue
 			}
@@ -107,7 +116,11 @@ func (r Register) reprocessFilingProfiles(ctx context.Context, cache string, out
 		return fmt.Errorf("register filing profile replay failed for %d filings", failed)
 	}
 
-	return nil
+	if len(calendarWork) == 0 {
+		return nil
+	}
+
+	return runCalendarFilings(ctx, db, dbgen.New(db), cache, calendarWork, nil, false, output)
 }
 
 func saveFilingProfile(ctx context.Context, db *sql.DB, source string, meta parser.FilingMetadata, filing *parser.ParsedFiling) error {

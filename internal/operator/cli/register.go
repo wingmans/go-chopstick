@@ -11,7 +11,7 @@ import (
 type registerCLI struct {
 	Status    registerStatusCLI    `cmd:"" help:"Show stored SEC sources, import progress, and errors."`
 	Sync      registerSyncCLI      `cmd:"" help:"Synchronize enabled SEC sources or a selected source."`
-	Reprocess registerReprocessCLI `cmd:"" help:"Replay cached SEC snapshots, filing profiles, and index constituents offline."`
+	Reprocess registerReprocessCLI `cmd:"" help:"Replay cached SEC snapshots, filing profiles, calendar events, and index constituents offline."`
 	Report    registerReportCLI    `cmd:"" help:"Show CIK coverage for distinct securities."`
 	Calendar  registerCalendarCLI  `cmd:"" help:"Acquire and replay EDGAR calendar filings."`
 }

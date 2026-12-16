@@ -22,6 +22,7 @@ func TestReprocessReplaysCachedFilingProfiles(t *testing.T) {
 	for _, sample := range []struct{ accession, form, body string }{
 		{"0000000001-25-000001", "10-K", "Our Internet address is www.example.com. Our Investor Relations website is ir.example.com."},
 		{"0000000001-25-000002", "8-K/A", "Current report."},
+		{"0000000001-25-000003", "424B4", "After pricing its initial public offering, the company expects its shares to begin trading on May 5, 2025."},
 	} {
 		filing := fmt.Sprintf(`<SEC-DOCUMENT>%s.txt
 <SEC-HEADER>
@@ -59,6 +60,10 @@ FILER:
 	if err != nil || len(rows) != 1 || rows[0].Filer.Website.Value != "" || rows[0].Filer.FiscalYearEnd.Value != "" {
 		t.Fatalf("submissions replay: rows=%+v, err=%v", rows, err)
 	}
+	report, err := store.CalendarReport(ctx, CalendarFilter{Kind: "ipo"}, 0, 10)
+	if err != nil || len(report.Entries) != 0 {
+		t.Fatalf("source-only calendar replay: report=%+v, err=%v", report, err)
+	}
 
 	if err := store.Reprocess(ctx, cache, filings, "", io.Discard); err != nil {
 		t.Fatal(err)
@@ -73,5 +78,10 @@ FILER:
 	if filer.Website.Value != "https://www.example.com" || filer.IRWebsite.Value != "https://ir.example.com" ||
 		filer.FiscalYearEnd.Value != "06-30" {
 		t.Fatalf("full replay did not populate the profile: %+v", filer)
+	}
+	report, err = store.CalendarReport(ctx, CalendarFilter{Kind: "ipo"}, 0, 10)
+	if err != nil || len(report.Entries) != 1 || report.Entries[0].Date != "2025-05-05" ||
+		report.Entries[0].Milestone != "first_trading" || report.Entries[0].SourceURL != "https://www.sec.gov/Archives/edgar/data/1/0000000001-25-000003.txt" {
+		t.Fatalf("full replay did not populate the IPO calendar: report=%+v, err=%v", report, err)
 	}
 }

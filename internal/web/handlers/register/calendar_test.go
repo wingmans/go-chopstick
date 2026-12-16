@@ -73,7 +73,17 @@ FILED AS OF DATE: 20260113
 	page := requestServer(t, mux, path)
 	requireResponse(t, page, `id="workspace"`, `name="company"`,
 		`hx-target="#calendar-results"`, `hx-select="#calendar-results"`,
+		`href="/register/calendar?clear=1" aria-label="Clear filters"`,
 		"Example Issuer", "2026-01-19", "09:00 Eastern Time")
+
+	cleared := requestServer(t, mux, "/register/calendar?clear=1")
+	requireResponse(t, cleared, `name="company" value=""`, `name="from" value=""`, `aria-live="polite" hidden`)
+	for _, unwanted := range []string{"Example Issuer", latestDate, earlierDate, "No calendar data imported yet."} {
+		if strings.Contains(cleared.Body.String(), unwanted) {
+			t.Errorf("cleared calendar contains %q", unwanted)
+		}
+	}
+	requireResponse(t, requestServer(t, mux, "/register/calendar?company=&event=&from="), latestDate, earlierDate)
 
 	if strings.Contains(page.Body.String(), `name="as_of"`) || strings.Contains(page.Body.String(), `name="known_at"`) {
 		t.Fatal("the default report includes a historical cutoff field")
@@ -84,6 +94,8 @@ FILED AS OF DATE: 20260113
 	requireResponse(t, requestServer(t, mux, path+"&known_at=2000-01-01T00:00:00Z"),
 		"No events match these filters.", `type="hidden" name="known_at" value="2000-01-01T00:00:00Z"`)
 	requireResponse(t, requestServer(t, mux, "/register/calendar?company=unrelated"), "No events match these filters.")
+	requireResponse(t, requestServer(t, mux, "/register/calendar?event=ipo"),
+		"No dated IPO events match these filters.", `href="/news?topic=ipo"`)
 
 	for _, target := range []string{"section#calendar-results", "calendar-results"} {
 		t.Run(target, func(t *testing.T) {

@@ -52,6 +52,10 @@ func (s *Handler) Register(mux *http.ServeMux) {
 
 func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
+	cleared := query.Get("clear") == "1"
+	if cleared {
+		query = nil
+	}
 	topic := strings.TrimSpace(query.Get("topic"))
 
 	topicForms := sec.NewsCandidateForms(topic)
@@ -68,16 +72,20 @@ func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 		To:         strings.TrimSpace(query.Get("to")),
 	}
 
-	filings, err := s.store.ListFilings(r.Context(), filter)
-	if err != nil {
-		response.Error(w, r, s.logger, http.StatusInternalServerError, "could not read news", err)
+	var filings []pollingstore.Filing
+	if !cleared {
+		var err error
+		filings, err = s.store.ListFilings(r.Context(), filter)
+		if err != nil {
+			response.Error(w, r, s.logger, http.StatusInternalServerError, "could not read news", err)
 
-		return
+			return
+		}
 	}
 
 	data := newspages.View{
 		Items: make([]newspages.Item, 0, len(filings)), Filter: filter,
-		Topic: topic,
+		Topic: topic, Cleared: cleared,
 		SupportedForms: slices.Concat(filingforms.SupportedFormTypes(),
 			sec.NewsCandidateForms(sec.IPOCandidates), sec.NewsCandidateForms(sec.SpinoffCandidates)),
 	}

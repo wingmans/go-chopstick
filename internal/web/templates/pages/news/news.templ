@@ -61,7 +61,7 @@ templ Page(renderCtx context.Context, data View) {
 						<input type="date" name="to" value={ data.Filter.To }/>
 					</label>
 					@partials.Submit("Filter")
-					<a class="button" href={ templ.URL(base.NewsPath) } aria-label="Clear filters">Clear</a>
+					<a class="button" href={ templ.URL(base.NewsPath + "?clear=1") } aria-label="Clear filters">Clear</a>
 				</form>
 				@Feed(renderCtx, data)
 			</main>

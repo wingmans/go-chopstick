@@ -3,6 +3,8 @@ package register
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"wingmans/chopstick/internal/platform/sqlite"
@@ -31,11 +33,19 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 	}
 
 	seedRegister(t, store)
+	const logo = `<svg xmlns="http://www.w3.org/2000/svg"/>`
+	logosDir := filepath.Join(root, "logos")
+	if err := os.Mkdir(logosDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(logosDir, "0001652044.svg"), []byte(logo), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	browse := requestServer(t, server, "/register?as_of=2026-12-04&q=")
 	requireResponse(t, browse, `for="register-query"`, `name="q"`, `name="sic"`, `aria-label="Clear filters"`,
 		`for="register-sic">SIC</label>`, `hx-target="#register-sic-options"`, `hx-trigger="focus, input changed delay:200ms"`,
-		`href="/register" aria-label="Clear filters"`, "All companies", "1–25", "Alphabet Inc.", "Batch 100", "Batch 123",
+		`href="/register?clear=1" aria-label="Clear filters"`, "All companies", "1–25", "Alphabet Inc.", "Batch 100", "Batch 123",
 		`as_of=2026-12-04&amp;page=2&amp;q=`, `href="https://earlier.example.com"`)
 
 	for _, absent := range []string{"Batch 124", "Nestlé S.A.", "Earlier Batch 100", "Unfinished Import"} {
@@ -51,8 +61,11 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 	browseEarlier := requestServer(t, server, "/register?as_of=2026-12-03&q=")
 	requireResponse(t, browseEarlier, "1–1", "Earlier Batch 100")
 
-	cleared := requestServer(t, server, "/register")
-	requireResponse(t, cleared, `aria-label="Company results"`, "<tbody></tbody>")
+	cleared := requestServer(t, server, "/register?clear=1&q=ALPH&as_of=2026-12-04")
+	requireResponse(t, cleared, `name="q" type="search" value=""`, `name="as_of" type="date" value=""`)
+	if strings.Contains(cleared.Body.String(), `aria-label="Company results"`) {
+		t.Fatal("cleared register still has a results grid")
+	}
 
 	sicPage := requestServer(t, server, "/register?sic=0100&as_of=2026-12-04&page=2")
 	requireResponse(t, sicPage, "26–27", "Batch 125", "Nestlé S.A.")
@@ -82,6 +95,7 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	response := requestServer(t, server, "/register?cik=1652044&as_of=2026-12-04")
 	requireResponse(t, response, `aria-label="Company profile"`, "US02079K3059",
+		`src="/register/logos/0001652044.svg" width="36" height="36" alt=""`,
 		"US02079K1079", "5493006MHB84DD0ZWV18", "GOOGL", "XNAS", "OLD", "Prior Name", "Business address",
 		"Mailing address", "<dt>Street</dt><dd>Amphitheatre Parkway", "<dt>Address line 2</dt><dd>Suite 5",
 		"<dt>City</dt><dd>Mountain View", "<dt>City</dt><dd>Palo Alto",
@@ -100,6 +114,19 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	withoutSecurities := requestServer(t, server, "/register?cik=41&as_of=2026-12-04")
 	requireResponse(t, withoutSecurities, "Nestlé S.A.", "No linked securities.")
+	if strings.Contains(withoutSecurities.Body.String(), "/register/logos/") {
+		t.Fatal("company without a logo has a logo image")
+	}
+
+	logoResponse := requestServer(t, server, "/register/logos/0001652044.svg")
+	requireResponse(t, logoResponse, logo)
+	if got := logoResponse.Header().Get("Content-Type"); got != "image/svg+xml" {
+		t.Fatalf("logo content type = %q", got)
+	}
+	missingLogo := requestServer(t, server, "/register/logos/0000000041.svg")
+	if missingLogo.Code != http.StatusNotFound {
+		t.Fatalf("missing logo status = %d", missingLogo.Code)
+	}
 
 	bySIC := requestServer(t, server, "/register?sic=7370&as_of=2026-12-04")
 	requireResponse(t, bySIC, "Alphabet Inc.", `href="https://www.abc.xyz"`, `href="http://www.abc.xyz/investor"`)

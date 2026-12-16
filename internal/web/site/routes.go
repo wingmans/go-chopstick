@@ -21,7 +21,7 @@ var staticFiles embed.FS
 func (s *Server) routes(cfg Config, set constituents.Set, requester news.DownloadRequester) *http.ServeMux {
 	mux := http.NewServeMux()
 
-	filings.Register(mux, s.analysis, set, s.logger)
+	filings.Register(mux, s.analysis, s.news, set, s.logger)
 
 	filingsDir := filepath.Join(cfg.DataDir, "cache", "filings")
 	filings.RegisterRaw(mux, cfg.ParsedDir, filingsDir, s.ownership, s.logger)

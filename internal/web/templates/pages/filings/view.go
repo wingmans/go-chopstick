@@ -19,20 +19,24 @@ type FilingSummary struct {
 	ReportDate string `json:"report_date"`
 	Status     string `json:"status"`
 	Facts      int    `json:"facts"`
+	SourceURL  string `json:"source_url,omitempty"`
 }
 
 type DashboardView struct {
-	FilingCount int             `json:"filing_count"`
-	Company     string          `json:"company"`
-	CIK         string          `json:"cik"`
-	Query       string          `json:"query"`
-	FormType    string          `json:"-"`
-	Year        string          `json:"-"`
-	SetName     string          `json:"set_name"`
-	SetAsOf     string          `json:"set_as_of"`
-	HasFilters  bool            `json:"-"`
-	ReturnTo    string          `json:"-"`
-	Filings     []FilingSummary `json:"filings"`
+	FilingCount      int             `json:"filing_count"`
+	Company          string          `json:"company"`
+	CIK              string          `json:"cik"`
+	Query            string          `json:"query"`
+	FormType         string          `json:"-"`
+	Year             string          `json:"-"`
+	SetName          string          `json:"set_name"`
+	SetAsOf          string          `json:"set_as_of"`
+	HasFilters       bool            `json:"-"`
+	Cleared          bool            `json:"-"`
+	CatalogAvailable bool            `json:"-"`
+	CatalogResults   bool            `json:"-"`
+	ReturnTo         string          `json:"-"`
+	Filings          []FilingSummary `json:"filings"`
 }
 
 type CompanyView struct {

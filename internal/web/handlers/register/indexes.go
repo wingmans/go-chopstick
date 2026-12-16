@@ -23,6 +23,9 @@ func (p registerPage) indexes(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			view.Companies = indexCompanies(view.History.Snapshot.Members, view.Query)
+			for i, company := range view.Companies {
+				view.Companies[i].LogoURL = p.logoURL(company.CIK)
+			}
 		case errors.Is(err, register.ErrIndexNotFound):
 			status, view.Notice = http.StatusNotFound, err.Error()
 		case errors.Is(err, register.ErrInput):

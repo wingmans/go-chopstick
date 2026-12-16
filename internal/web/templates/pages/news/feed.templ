@@ -19,14 +19,19 @@ templ Feed(renderCtx context.Context, data View) {
 		class="panel"
 		aria-label="News"
 		aria-live="polite"
-		hx-get={ base.NewsPath }
-		hx-trigger="every 60s"
-		hx-include="#news-filters"
-		hx-sync="#news-filters:drop"
-		hx-swap="outerHTML"
+		hidden?={ data.Cleared }
+		if !data.Cleared {
+			hx-get={ base.NewsPath }
+			hx-trigger="every 60s"
+			hx-include="#news-filters"
+			hx-sync="#news-filters:drop"
+			hx-swap="outerHTML"
+		}
 	>
 		if len(data.Items) == 0 {
-			<p class="empty">No filings match these filters.</p>
+			if !data.Cleared {
+				<p class="empty">No filings match these filters.</p>
+			}
 		} else {
 			<ol class="news-feed">
 				for _, item := range data.Items {
