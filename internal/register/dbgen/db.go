@@ -45,11 +45,23 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.createFormerNameStmt, err = db.PrepareContext(ctx, createFormerName); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateFormerName: %w", err)
 	}
+	if q.createIndexStmt, err = db.PrepareContext(ctx, createIndex); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateIndex: %w", err)
+	}
+	if q.createIndexMemberStmt, err = db.PrepareContext(ctx, createIndexMember); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateIndexMember: %w", err)
+	}
+	if q.createIndexSnapshotStmt, err = db.PrepareContext(ctx, createIndexSnapshot); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateIndexSnapshot: %w", err)
+	}
 	if q.getEventIDByReconciliationKeyStmt, err = db.PrepareContext(ctx, getEventIDByReconciliationKey); err != nil {
 		return nil, fmt.Errorf("error preparing query GetEventIDByReconciliationKey: %w", err)
 	}
 	if q.getFilerSICAsOfStmt, err = db.PrepareContext(ctx, getFilerSICAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query GetFilerSICAsOf: %w", err)
+	}
+	if q.getIndexSnapshotStmt, err = db.PrepareContext(ctx, getIndexSnapshot); err != nil {
+		return nil, fmt.Errorf("error preparing query GetIndexSnapshot: %w", err)
 	}
 	if q.getSICLabelStmt, err = db.PrepareContext(ctx, getSICLabel); err != nil {
 		return nil, fmt.Errorf("error preparing query GetSICLabel: %w", err)
@@ -59,6 +71,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.listAssociationsAsOfStmt, err = db.PrepareContext(ctx, listAssociationsAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListAssociationsAsOf: %w", err)
+	}
+	if q.listConfirmedIndexIdentifiersStmt, err = db.PrepareContext(ctx, listConfirmedIndexIdentifiers); err != nil {
+		return nil, fmt.Errorf("error preparing query ListConfirmedIndexIdentifiers: %w", err)
 	}
 	if q.listEventObservationsStmt, err = db.PrepareContext(ctx, listEventObservations); err != nil {
 		return nil, fmt.Errorf("error preparing query ListEventObservations: %w", err)
@@ -83,6 +98,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.listImportsBySourceStmt, err = db.PrepareContext(ctx, listImportsBySource); err != nil {
 		return nil, fmt.Errorf("error preparing query ListImportsBySource: %w", err)
+	}
+	if q.listIndexMembersStmt, err = db.PrepareContext(ctx, listIndexMembers); err != nil {
+		return nil, fmt.Errorf("error preparing query ListIndexMembers: %w", err)
+	}
+	if q.listIndexSnapshotsStmt, err = db.PrepareContext(ctx, listIndexSnapshots); err != nil {
+		return nil, fmt.Errorf("error preparing query ListIndexSnapshots: %w", err)
 	}
 	if q.listListingHistoryAsOfStmt, err = db.PrepareContext(ctx, listListingHistoryAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListListingHistoryAsOf: %w", err)
@@ -157,6 +178,21 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing createFormerNameStmt: %w", cerr)
 		}
 	}
+	if q.createIndexStmt != nil {
+		if cerr := q.createIndexStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createIndexStmt: %w", cerr)
+		}
+	}
+	if q.createIndexMemberStmt != nil {
+		if cerr := q.createIndexMemberStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createIndexMemberStmt: %w", cerr)
+		}
+	}
+	if q.createIndexSnapshotStmt != nil {
+		if cerr := q.createIndexSnapshotStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createIndexSnapshotStmt: %w", cerr)
+		}
+	}
 	if q.getEventIDByReconciliationKeyStmt != nil {
 		if cerr := q.getEventIDByReconciliationKeyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing getEventIDByReconciliationKeyStmt: %w", cerr)
@@ -165,6 +201,11 @@ func (q *Queries) Close() error {
 	if q.getFilerSICAsOfStmt != nil {
 		if cerr := q.getFilerSICAsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing getFilerSICAsOfStmt: %w", cerr)
+		}
+	}
+	if q.getIndexSnapshotStmt != nil {
+		if cerr := q.getIndexSnapshotStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getIndexSnapshotStmt: %w", cerr)
 		}
 	}
 	if q.getSICLabelStmt != nil {
@@ -180,6 +221,11 @@ func (q *Queries) Close() error {
 	if q.listAssociationsAsOfStmt != nil {
 		if cerr := q.listAssociationsAsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listAssociationsAsOfStmt: %w", cerr)
+		}
+	}
+	if q.listConfirmedIndexIdentifiersStmt != nil {
+		if cerr := q.listConfirmedIndexIdentifiersStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listConfirmedIndexIdentifiersStmt: %w", cerr)
 		}
 	}
 	if q.listEventObservationsStmt != nil {
@@ -220,6 +266,16 @@ func (q *Queries) Close() error {
 	if q.listImportsBySourceStmt != nil {
 		if cerr := q.listImportsBySourceStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listImportsBySourceStmt: %w", cerr)
+		}
+	}
+	if q.listIndexMembersStmt != nil {
+		if cerr := q.listIndexMembersStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listIndexMembersStmt: %w", cerr)
+		}
+	}
+	if q.listIndexSnapshotsStmt != nil {
+		if cerr := q.listIndexSnapshotsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listIndexSnapshotsStmt: %w", cerr)
 		}
 	}
 	if q.listListingHistoryAsOfStmt != nil {
@@ -323,11 +379,16 @@ type Queries struct {
 	createEventObservationStmt        *sql.Stmt
 	createEventParticipantStmt        *sql.Stmt
 	createFormerNameStmt              *sql.Stmt
+	createIndexStmt                   *sql.Stmt
+	createIndexMemberStmt             *sql.Stmt
+	createIndexSnapshotStmt           *sql.Stmt
 	getEventIDByReconciliationKeyStmt *sql.Stmt
 	getFilerSICAsOfStmt               *sql.Stmt
+	getIndexSnapshotStmt              *sql.Stmt
 	getSICLabelStmt                   *sql.Stmt
 	hasCalendarDataStmt               *sql.Stmt
 	listAssociationsAsOfStmt          *sql.Stmt
+	listConfirmedIndexIdentifiersStmt *sql.Stmt
 	listEventObservationsStmt         *sql.Stmt
 	listEventSourceStatesStmt         *sql.Stmt
 	listFilerObservationsAsOfStmt     *sql.Stmt
@@ -336,6 +397,8 @@ type Queries struct {
 	listFilerSummariesBySICStmt       *sql.Stmt
 	listFormerNamesAsOfStmt           *sql.Stmt
 	listImportsBySourceStmt           *sql.Stmt
+	listIndexMembersStmt              *sql.Stmt
+	listIndexSnapshotsStmt            *sql.Stmt
 	listListingHistoryAsOfStmt        *sql.Stmt
 	listListingsAsOfStmt              *sql.Stmt
 	listMatchingCalendarEventsStmt    *sql.Stmt
@@ -360,11 +423,16 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		createEventObservationStmt:        q.createEventObservationStmt,
 		createEventParticipantStmt:        q.createEventParticipantStmt,
 		createFormerNameStmt:              q.createFormerNameStmt,
+		createIndexStmt:                   q.createIndexStmt,
+		createIndexMemberStmt:             q.createIndexMemberStmt,
+		createIndexSnapshotStmt:           q.createIndexSnapshotStmt,
 		getEventIDByReconciliationKeyStmt: q.getEventIDByReconciliationKeyStmt,
 		getFilerSICAsOfStmt:               q.getFilerSICAsOfStmt,
+		getIndexSnapshotStmt:              q.getIndexSnapshotStmt,
 		getSICLabelStmt:                   q.getSICLabelStmt,
 		hasCalendarDataStmt:               q.hasCalendarDataStmt,
 		listAssociationsAsOfStmt:          q.listAssociationsAsOfStmt,
+		listConfirmedIndexIdentifiersStmt: q.listConfirmedIndexIdentifiersStmt,
 		listEventObservationsStmt:         q.listEventObservationsStmt,
 		listEventSourceStatesStmt:         q.listEventSourceStatesStmt,
 		listFilerObservationsAsOfStmt:     q.listFilerObservationsAsOfStmt,
@@ -373,6 +441,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listFilerSummariesBySICStmt:       q.listFilerSummariesBySICStmt,
 		listFormerNamesAsOfStmt:           q.listFormerNamesAsOfStmt,
 		listImportsBySourceStmt:           q.listImportsBySourceStmt,
+		listIndexMembersStmt:              q.listIndexMembersStmt,
+		listIndexSnapshotsStmt:            q.listIndexSnapshotsStmt,
 		listListingHistoryAsOfStmt:        q.listListingHistoryAsOfStmt,
 		listListingsAsOfStmt:              q.listListingsAsOfStmt,
 		listMatchingCalendarEventsStmt:    q.listMatchingCalendarEventsStmt,

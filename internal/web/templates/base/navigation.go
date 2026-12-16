@@ -11,6 +11,7 @@ const (
 
 	SICOptionsPath = RegisterPath + "/sic-options"
 	CalendarPath   = RegisterPath + "/calendar"
+	IndexesPath    = RegisterPath + "/indexes"
 )
 
 type moduleLink struct {

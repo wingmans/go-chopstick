@@ -156,7 +156,7 @@ func (q *Queries) ListListingsAsOf(ctx context.Context, asOf string) ([]Listing,
 }
 
 const listSecuritiesAsOf = `-- name: ListSecuritiesAsOf :many
-SELECT s.id, s.isin, s.cusip, s.figi, s.kind, s.share_class, s.first_seen_on, s.source, s.underlying_security_id, s.underlying_units, s.depositary_units, s.underlying_source, CAST(COALESCE(u.isin, '') AS TEXT) AS underlying_isin
+SELECT s.id, s.isin, s.cusip, s.figi, s.kind, s.share_class, s.summary, s.first_seen_on, s.source, s.underlying_security_id, s.underlying_units, s.depositary_units, s.underlying_source, CAST(COALESCE(u.isin, '') AS TEXT) AS underlying_isin
 FROM securities s LEFT JOIN securities u ON u.id = s.underlying_security_id
 WHERE s.first_seen_on <= ?1 ORDER BY s.isin
 `
@@ -168,6 +168,7 @@ type ListSecuritiesAsOfRow struct {
 	FIGI                 string
 	Kind                 string
 	ShareClass           string
+	Summary              sql.NullString
 	FirstSeenOn          string
 	Source               string
 	UnderlyingSecurityID sql.NullString
@@ -193,6 +194,7 @@ func (q *Queries) ListSecuritiesAsOf(ctx context.Context, asOf string) ([]ListSe
 			&i.FIGI,
 			&i.Kind,
 			&i.ShareClass,
+			&i.Summary,
 			&i.FirstSeenOn,
 			&i.Source,
 			&i.UnderlyingSecurityID,

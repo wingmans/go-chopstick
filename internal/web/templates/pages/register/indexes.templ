@@ -1,0 +1,118 @@
+package register
+
+import (
+	"strconv"
+	"strings"
+
+	templpkg "github.com/a-h/templ"
+	"wingmans/chopstick/internal/register"
+	"wingmans/chopstick/internal/web/templates/base"
+	"wingmans/chopstick/internal/web/templates/partials"
+)
+
+type IndexView struct {
+	Indexes []register.Index
+	History register.IndexHistory
+	Companies []IndexCompany
+	Query, Notice string
+}
+
+type IndexCompany struct {
+	CIK, Name string
+	Tickers []string
+}
+
+templ IndexPage(data IndexView) {
+	@base.Shell(base.Page{Title: "Stock indexes", ActivePath: base.RegisterPath}) {
+		<section id="workspace" class="workspace register-workspace">
+			<header class="module-header">
+				<h1>Stock indexes</h1>
+				<a class="button" href={ templpkg.URL(base.RegisterPath) }>Register</a>
+			</header>
+			<main class="module-content">
+				<nav class="panel-heading" aria-label="Stock indexes">
+					for _, index := range data.Indexes {
+						<a class="button" href={ templpkg.URL(base.IndexesPath + "/" + index.ID) } aria-current={ strconv.FormatBool(index.ID == data.History.Index.ID) }>{ index.Name }</a>
+					}
+				</nav>
+				if data.Notice != "" {
+					<p role="status">{ data.Notice }</p>
+				} else if data.History.Index.ID != "" {
+					@IndexConstituents(data)
+				}
+			</main>
+		</section>
+	}
+}
+
+templ IndexConstituents(data IndexView) {
+	<section class="panel" aria-label="Index constituents">
+		<div class="panel-heading">
+			<h2>{ data.History.Index.Name }</h2>
+			if source := websiteURL(data.History.Snapshot.Source); source != "" {
+				<a href={ templpkg.URL(source) }>Snapshot source</a>
+			}
+		</div>
+		if len(data.History.Dates) == 0 {
+			<p class="panel-body">No snapshots imported for this index.</p>
+		} else {
+			<form method="get" action={ templpkg.URL(base.IndexesPath + "/" + data.History.Index.ID) } class="filter-form filter-panel">
+				<label class="filter-field">
+					Snapshot
+					<select name="date">
+						for _, date := range data.History.Dates {
+							<option value={ date } selected?={ date == data.History.Snapshot.AsOf }>{ date }</option>
+						}
+					</select>
+				</label>
+				<label class="filter-field">
+					Company or ticker
+					<input type="search" name="q" value={ data.Query }/>
+				</label>
+				@partials.Submit("Apply")
+			</form>
+			@IndexChanges(data.History)
+			<div class="table-wrap">
+				@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Company", "Member tickers", "Filings")) {
+					for _, company := range data.Companies {
+						<tr>
+							<td><a href={ templpkg.URL(base.RegisterPath + "?cik=" + company.CIK) }>{ company.Name }</a></td>
+							<td>{ strings.Join(company.Tickers, ", ") }</td>
+							<td><a href={ templpkg.URL(base.FilingsPath + "?cik=" + company.CIK) }>Filings</a></td>
+						</tr>
+					}
+				}
+			</div>
+			if len(data.Companies) == 0 {
+				<p class="panel-body" role="status">No matching constituents.</p>
+			}
+		}
+	</section>
+}
+
+templ IndexChanges(history register.IndexHistory) {
+	<div class="panel-body">
+		if history.PreviousDate == "" {
+			<p>First retained snapshot.</p>
+		} else {
+			<details>
+				<summary>Changes since { history.PreviousDate }</summary>
+				if len(history.Changes.Added) + len(history.Changes.Removed) + len(history.Changes.Renamed) == 0 {
+					<p>No membership changes.</p>
+				} else {
+					<ul>
+						for _, member := range history.Changes.Added {
+							<li>Added { member.Ticker } · { member.Name }</li>
+						}
+						for _, member := range history.Changes.Removed {
+							<li>Removed { member.Ticker } · { member.Name }</li>
+						}
+						for _, change := range history.Changes.Renamed {
+							<li>Renamed { change.From.Ticker } to { change.To.Ticker } · { change.To.Name }</li>
+						}
+					</ul>
+				}
+			</details>
+		}
+	</div>
+}

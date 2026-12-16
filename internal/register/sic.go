@@ -85,7 +85,7 @@ func (r Register) Sync(ctx context.Context, client *http.Client, cache, userAgen
 	return r.processSources(ctx, client, cache, userAgent, source, output)
 }
 
-// Reprocess imports retained snapshots and, for a full replay, filing profiles.
+// Reprocess imports retained snapshots and, for a full replay, profiles and indexes.
 func (r Register) Reprocess(ctx context.Context, cache, filings, source string, output io.Writer) error {
 	if err := r.processSources(ctx, nil, cache, "", source, output); err != nil {
 		return err
@@ -95,7 +95,10 @@ func (r Register) Reprocess(ctx context.Context, cache, filings, source string, 
 		return nil
 	}
 
-	return r.reprocessFilingProfiles(ctx, filings, output)
+	if err := r.reprocessFilingProfiles(ctx, filings, output); err != nil {
+		return err
+	}
+	return r.ReprocessIndexes(ctx, "", output)
 }
 
 func (r Register) processSources(ctx context.Context, client *http.Client, cache, userAgent, source string, output io.Writer) error {

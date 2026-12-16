@@ -23,6 +23,22 @@ type Import struct {
 	RowCount   int64
 }
 
+type IndexMember struct {
+	SnapshotID int64
+	Ticker     string
+	CIK        string
+	Name       string
+	MIC        sql.NullString
+	ISIN       sql.NullString
+}
+
+type IndexSnapshot struct {
+	ID         int64
+	IndexID    string
+	ObservedOn string
+	SourceURL  string
+}
+
 type Listing struct {
 	ID         string
 	SecurityID string

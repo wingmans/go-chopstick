@@ -1,4 +1,4 @@
-// Package main builds current constituent-set of sp500 companies defined in wikipedia page
+// Package main acquires and replays dated index constituent snapshots.
 package main
 
 import (
@@ -7,9 +7,11 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/membership"
 	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/register"
 )
 
 const (
@@ -30,6 +32,37 @@ func main() {
 }
 
 func run(args []string) error {
+	ctx := context.Background()
+	store := register.At(appdata.Root())
+	if len(args) > 0 {
+		switch args[0] {
+		case "sync":
+			args = args[1:]
+		case "import":
+			if len(args) != 2 {
+				return errors.New("usage: constituents import <snapshot.json>")
+			}
+			set, err := constituents.LoadJSON(args[1])
+			if err != nil {
+				return err
+			}
+			return store.ImportIndex(ctx, *set, "", os.Stdout)
+		case "reprocess":
+			flags := flag.NewFlagSet("constituents reprocess", flag.ContinueOnError)
+			index := flags.String("index", "", "index to replay (sp500 or nasdaq100)")
+			if err := flags.Parse(args[1:]); err != nil {
+				return err
+			}
+			if flags.NArg() != 0 {
+				return errors.New("usage: constituents reprocess [--index sp500|nasdaq100]")
+			}
+			return store.ReprocessIndexes(ctx, *index, os.Stdout)
+		}
+	}
+	return syncSP500(ctx, store, args)
+}
+
+func syncSP500(ctx context.Context, store register.Register, args []string) error {
 	var output, wikipediaURL, tickerURL string
 
 	defaultOutput := defaultConstituentOutput()
@@ -37,9 +70,11 @@ func run(args []string) error {
 	flags := flag.NewFlagSet("constituents", flag.ContinueOnError)
 	flags.SetOutput(os.Stdout)
 	flags.Usage = func() {
-		fmt.Fprintln(os.Stdout, "Usage: constituents [options]")
+		fmt.Fprintln(os.Stdout, "Usage: constituents [sync] [options]")
+		fmt.Fprintln(os.Stdout, "       constituents import <snapshot.json>")
+		fmt.Fprintln(os.Stdout, "       constituents reprocess [--index sp500|nasdaq100]")
 		fmt.Fprintln(os.Stdout)
-		fmt.Fprintln(os.Stdout, "Build a current constituent-set JSON snapshot.")
+		fmt.Fprintln(os.Stdout, "Fetch S&P 500, or import and replay dated snapshots into Register.")
 		fmt.Fprintln(os.Stdout)
 		fmt.Fprintln(os.Stdout, "Options:")
 		fmt.Fprintln(os.Stdout, "  -o, --output <path>       Output JSON path.")
@@ -57,15 +92,19 @@ func run(args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
+	if flags.NArg() != 0 {
+		return fmt.Errorf("unexpected argument %q; see constituents --help", flags.Arg(0))
+	}
 
-	count, err := membership.WriteSP500(context.Background(), output, wikipediaURL, tickerURL, userAgent)
+	set, err := membership.FetchSP500(ctx, wikipediaURL, tickerURL, userAgent)
 	if err != nil {
 		return err
 	}
+	if err := store.FillIndexIdentifiers(ctx, &set); err != nil {
+		return fmt.Errorf("resolve Register identifiers: %w", err)
+	}
 
-	fmt.Printf("wrote %d current constituents to %s\n", count, output)
-
-	return nil
+	return store.ImportIndex(ctx, set, output, os.Stdout)
 }
 
 func defaultConstituentOutput() string {

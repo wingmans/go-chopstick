@@ -192,6 +192,38 @@ To reset the register during development, stop register writers, remove
 `data/register.db` and its SQLite sidecars, and run `chop setup --register`.
 Retain the SEC cache to restore it with `chop register reprocess`.
 
+### Browse stock indexes
+
+Open **Register → Indexes** to browse dated S&P 500 and Nasdaq-100
+constituents. Each company row shows its member tickers and links to its
+company profile and local filings. The changes panel compares the selected
+snapshot with the previous retained observation.
+
+With a current Register database, seed the S&P 500 from an existing set file
+and import the dated Nasdaq-100 baseline:
+
+```sh
+./bin/constituents import data/sets/sp500.json
+./bin/constituents import golden/nasdaq100-2026-11-02.json
+```
+
+The baseline uses the symbols published by Nasdaq as of November 2, 2026,
+with CIKs and company names matched through the SEC ticker directory.
+[Nasdaq constituent snapshot][ndx-constituents] · [SEC tickers][sec-tickers]
+
+Schedule `./bin/constituents sync` externally for S&P 500 updates. The command
+fetches one snapshot and reports additions, removals, and ticker renames.
+Import later Nasdaq-100 snapshots as reviewed JSON in the same format.
+
+Keep `data/cache/constituents/` when recreating `register.db`. Full
+`./bin/chop register reprocess` restores the index history and each latest
+set file. Run `./bin/constituents reprocess` to replay only constituents, or
+add `--index sp500` or `--index nasdaq100` for one index. If no archive exists
+yet, seed it with the import commands above.
+
+[ndx-constituents]: https://www.nasdaq.com/docs/global-indexes/NDX
+[sec-tickers]: https://www.sec.gov/files/company_tickers.json
+
 ## Charts
 
 In `chop-web`, select **Charts** in the sidebar. Choose a stock or currency

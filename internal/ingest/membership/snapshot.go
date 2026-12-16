@@ -4,8 +4,6 @@ package membership
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"time"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/sec"
@@ -16,22 +14,22 @@ import (
 // DefaultWikipediaURL is the current S&P 500 constituent source.
 const DefaultWikipediaURL = wikipedia.DefaultURL
 
-// WriteSP500 writes a validated current S&P 500 snapshot and returns its size.
-func WriteSP500(ctx context.Context, output, wikipediaURL, tickerURL, userAgent string) (int, error) {
+// FetchSP500 builds a current S&P 500 snapshot using SEC ticker identities.
+func FetchSP500(ctx context.Context, wikipediaURL, tickerURL, userAgent string) (constituents.Set, error) {
 	client := outbound.NewClient(30 * time.Second)
 
 	companies, err := sec.FetchCompaniesByCIK(
 		ctx, client, tickerURL, userAgent,
 	)
 	if err != nil {
-		return 0, err
+		return constituents.Set{}, err
 	}
 
 	members, err := wikipedia.FetchMembership(
 		ctx, client, wikipediaURL, userAgent,
 	)
 	if err != nil {
-		return 0, err
+		return constituents.Set{}, err
 	}
 
 	set := constituents.Set{
@@ -52,7 +50,7 @@ func WriteSP500(ctx context.Context, output, wikipediaURL, tickerURL, userAgent 
 		}
 
 		if company.CIK == "" {
-			return 0, fmt.Errorf(
+			return constituents.Set{}, fmt.Errorf(
 				"wikipedia identity %s %s was not found in SEC company data",
 				member.Ticker, member.CIK,
 			)
@@ -64,20 +62,5 @@ func WriteSP500(ctx context.Context, output, wikipediaURL, tickerURL, userAgent 
 		})
 	}
 
-	if err := os.MkdirAll(filepath.Dir(output), 0o750); err != nil {
-		return 0, fmt.Errorf("create output directory: %w", err)
-	}
-
-	file, err := os.Create(output)
-	if err != nil {
-		return 0, fmt.Errorf("create output: %w", err)
-	}
-
-	defer func() { _ = file.Close() }()
-
-	if err := set.WriteJSON(file); err != nil {
-		return 0, err
-	}
-
-	return len(set.Members), nil
+	return set, nil
 }

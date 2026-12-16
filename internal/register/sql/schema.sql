@@ -12,6 +12,7 @@ CREATE TABLE securities (
     figi TEXT NOT NULL,
     kind TEXT NOT NULL,
     share_class TEXT NOT NULL,
+    summary TEXT,
     first_seen_on TEXT NOT NULL,
     source TEXT NOT NULL,
     underlying_security_id TEXT REFERENCES securities(id) DEFERRABLE INITIALLY DEFERRED,
@@ -150,6 +151,33 @@ CREATE TABLE imports (
     row_count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (source, observed_on),
     CONSTRAINT chk_imports_row_count CHECK (row_count >= 0)
+) STRICT;
+
+CREATE TABLE indexes (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    provider TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE index_snapshots (
+    id INTEGER PRIMARY KEY,
+    index_id TEXT NOT NULL REFERENCES indexes(id),
+    observed_on TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    CONSTRAINT uq_index_snapshots_index_id_observed_on UNIQUE (index_id, observed_on),
+    CONSTRAINT chk_index_snapshots_observed_on CHECK (
+        observed_on >= '0001-01-01' AND date(observed_on, '+0 days') IS observed_on
+    )
+) STRICT;
+
+CREATE TABLE index_members (
+    snapshot_id INTEGER NOT NULL REFERENCES index_snapshots(id),
+    ticker TEXT NOT NULL,
+    cik TEXT NOT NULL,
+    name TEXT NOT NULL,
+    mic TEXT,
+    isin TEXT,
+    PRIMARY KEY (snapshot_id, ticker)
 ) STRICT;
 
 CREATE TABLE event_sources (

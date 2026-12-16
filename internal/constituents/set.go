@@ -29,6 +29,8 @@ type Member struct {
 	CIK    string `json:"cik"`
 	Ticker string `json:"ticker"`
 	Name   string `json:"name"`
+	MIC    string `json:"mic,omitempty"`
+	ISIN   string `json:"isin,omitempty"`
 }
 
 // Set is a snapshot of a named constituent set.
