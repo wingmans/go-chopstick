@@ -15,8 +15,10 @@ import (
 func (p registerPage) indexes(w http.ResponseWriter, r *http.Request) {
 	view := pages.IndexView{Indexes: register.Indexes(), Query: strings.TrimSpace(r.URL.Query().Get("q"))}
 	status := http.StatusOK
+
 	if id := r.PathValue("index"); id != "" {
 		var err error
+
 		view.History, err = p.store.IndexHistory(r.Context(), id, r.URL.Query().Get("date"))
 		switch {
 		case err == nil:
@@ -32,11 +34,13 @@ func (p registerPage) indexes(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+
 	response.HTML(w, r, p.logger, status, pages.IndexPage(view))
 }
 
 func indexCompanies(members []constituents.Member, query string) []pages.IndexCompany {
 	var companies []pages.IndexCompany
+
 	byCIK := make(map[string]int)
 	for _, member := range members {
 		i, found := byCIK[member.CIK]
@@ -45,8 +49,10 @@ func indexCompanies(members []constituents.Member, query string) []pages.IndexCo
 			byCIK[member.CIK] = i
 			companies = append(companies, pages.IndexCompany{CIK: member.CIK, Name: member.Name})
 		}
+
 		companies[i].Tickers = append(companies[i].Tickers, member.Ticker)
 	}
+
 	nameQuery := strings.ToLower(query)
 	tickerQuery := constituents.NormalizeTicker(query)
 	companies = slices.DeleteFunc(companies, func(company pages.IndexCompany) bool {
@@ -56,5 +62,6 @@ func indexCompanies(members []constituents.Member, query string) []pages.IndexCo
 	slices.SortStableFunc(companies, func(a, b pages.IndexCompany) int {
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
+
 	return companies
 }

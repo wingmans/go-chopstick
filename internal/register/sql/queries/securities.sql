@@ -10,9 +10,29 @@ ORDER BY ticker, mic, id;
 
 -- name: ListTickerCandidatesAsOf :many
 SELECT DISTINCT l.ticker FROM listings l JOIN securities s ON s.id = l.security_id
-WHERE (l.ticker = sqlc.arg(ticker) COLLATE NOCASE OR l.ticker GLOB '*[^ -~]*')
+WHERE (l.ticker = sqlc.arg(ticker) COLLATE NOCASE
+       OR upper(replace(l.ticker, '.', '-')) GLOB sqlc.arg(prefix)
+       OR l.ticker GLOB '*[^ -~]*')
   AND s.first_seen_on <= sqlc.arg(as_of)
   AND l.valid_from <= sqlc.arg(as_of) AND (l.valid_to = '' OR l.valid_to > sqlc.arg(as_of));
+
+-- name: ListTickerCIKsAsOf :many
+SELECT a.cik FROM listings l
+JOIN securities s ON s.id = l.security_id
+JOIN associations a ON a.security_id = l.security_id
+WHERE upper(replace(l.ticker, '.', '-')) GLOB sqlc.arg(prefix)
+  AND s.first_seen_on <= sqlc.arg(as_of)
+  AND l.valid_from <= sqlc.arg(as_of) AND (l.valid_to = '' OR l.valid_to > sqlc.arg(as_of))
+  AND a.status = 'confirmed' AND a.cik <> ''
+  AND a.valid_from <= sqlc.arg(as_of) AND (a.valid_to = '' OR a.valid_to > sqlc.arg(as_of))
+UNION
+SELECT m.cik FROM indexes i
+JOIN index_members m ON m.snapshot_id = (
+    SELECT x.id FROM index_snapshots x
+    WHERE x.index_id = i.id AND x.observed_on <= sqlc.arg(as_of)
+    ORDER BY x.observed_on DESC LIMIT 1
+)
+WHERE m.ticker GLOB sqlc.arg(prefix);
 
 -- name: ListListingHistoryAsOf :many
 SELECT * FROM listings

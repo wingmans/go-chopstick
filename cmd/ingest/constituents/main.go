@@ -34,6 +34,7 @@ func main() {
 func run(args []string) error {
 	ctx := context.Background()
 	store := register.At(appdata.Root())
+
 	if len(args) > 0 {
 		switch args[0] {
 		case "sync":
@@ -42,23 +43,29 @@ func run(args []string) error {
 			if len(args) != 2 {
 				return errors.New("usage: constituents import <snapshot.json>")
 			}
+
 			set, err := constituents.LoadJSON(args[1])
 			if err != nil {
 				return err
 			}
+
 			return store.ImportIndex(ctx, *set, "", os.Stdout)
 		case "reprocess":
 			flags := flag.NewFlagSet("constituents reprocess", flag.ContinueOnError)
+
 			index := flags.String("index", "", "index to replay (sp500 or nasdaq100)")
 			if err := flags.Parse(args[1:]); err != nil {
 				return err
 			}
+
 			if flags.NArg() != 0 {
 				return errors.New("usage: constituents reprocess [--index sp500|nasdaq100]")
 			}
+
 			return store.ReprocessIndexes(ctx, *index, os.Stdout)
 		}
 	}
+
 	return syncSP500(ctx, store, args)
 }
 
@@ -92,6 +99,7 @@ func syncSP500(ctx context.Context, store register.Register, args []string) erro
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
+
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected argument %q; see constituents --help", flags.Arg(0))
 	}
@@ -100,6 +108,7 @@ func syncSP500(ctx context.Context, store register.Register, args []string) erro
 	if err != nil {
 		return err
 	}
+
 	if err := store.FillIndexIdentifiers(ctx, &set); err != nil {
 		return fmt.Errorf("resolve Register identifiers: %w", err)
 	}

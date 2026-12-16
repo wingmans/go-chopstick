@@ -4,26 +4,29 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/templates/base"
 )
 
 type View struct {
-	Query, SIC, ISIN, CIK, AsOf string
-	All                         bool
-	Notice                      string
-	Filer                       *register.Filer
-	References                  []register.Reference
-	Results                     []register.SearchResult
-	Page, First                 int
-	Previous, Next              string
+	Query, Ticker, SIC, ISIN, CIK, AsOf string
+	All                                 bool
+	Notice                              string
+	Filer                               *register.Filer
+	References                          []register.Reference
+	Results                             []register.SearchResult
+	Page, First                         int
+	Previous, Next                      string
 }
 
 func (v View) URL(page int, cik, isin string) string {
 	query := url.Values{"as_of": {v.AsOf}}
 	if v.Query != "" || v.All {
 		query.Set("q", v.Query)
+	}
+
+	if v.Ticker != "" {
+		query.Set("ticker", v.Ticker)
 	}
 	if v.SIC != "" {
 		query.Set("sic", v.SIC)

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"wingmans/chopstick/internal/constituents"
@@ -15,6 +16,7 @@ import (
 func TestIndexImportAndReplay(t *testing.T) {
 	ctx := t.Context()
 	root := t.TempDir()
+
 	store := At(root)
 	if err := store.Setup(ctx); err != nil {
 		t.Fatal(err)
@@ -29,19 +31,22 @@ func TestIndexImportAndReplay(t *testing.T) {
 	}}
 	for i := len(baseline.Members); i < 500; i++ {
 		baseline.Members = append(baseline.Members, constituents.Member{
-			Ticker: fmt.Sprintf("T%03d", i), CIK: fmt.Sprint(i + 1), Name: fmt.Sprintf("Member %d", i),
+			Ticker: fmt.Sprintf("T%03d", i), CIK: strconv.Itoa(i + 1), Name: fmt.Sprintf("Member %d", i),
 		})
 	}
+
 	var output bytes.Buffer
 	if err := store.ImportIndex(ctx, baseline, "", &output); err != nil {
 		t.Fatal(err)
 	}
+
 	if !strings.Contains(output.String(), "500 securities (baseline)") {
 		t.Fatal(output.String())
 	}
 
 	next := baseline
 	next.AsOf = "2026-12-02"
+
 	next.Members = slices.Clone(baseline.Members)
 	for i, member := range next.Members {
 		switch member.Ticker {
@@ -55,35 +60,46 @@ func TestIndexImportAndReplay(t *testing.T) {
 			next.Members[i].ISIN, next.Members[i].MIC = "US0231351067", "XNAS"
 		}
 	}
+
 	output.Reset()
+
 	if err := store.ImportIndex(ctx, next, "", &output); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, marker := range []string{"2 added, 2 removed, 1 renamed", "Added JOIN", "Removed GOOG ", "Renamed OLD to NEW"} {
 		if !strings.Contains(output.String(), marker) {
 			t.Fatalf("missing %q in %s", marker, output.String())
 		}
 	}
+
 	if err := store.ImportIndex(ctx, next, "", io.Discard); err != nil {
 		t.Fatalf("repeat identical import: %v", err)
 	}
+
 	conflict := next
+
 	conflict.Source = "https://example.com/conflict"
 	if err := store.ImportIndex(ctx, conflict, "", io.Discard); err == nil || !strings.Contains(err.Error(), "conflicting") {
 		t.Fatalf("conflicting date: %v", err)
 	}
+
 	short := next
+
 	short.AsOf, short.Members = "2026-12-03", next.Members[:10]
 	if err := store.ImportIndex(ctx, short, "", io.Discard); err == nil {
 		t.Fatal("accepted an incomplete snapshot")
 	}
+
 	if _, err := os.Stat(filepath.Join(indexArchive(root, "sp500"), short.AsOf+".json")); !os.IsNotExist(err) {
 		t.Fatalf("incomplete snapshot was retained: %v", err)
 	}
+
 	ndx, err := constituents.LoadJSON("../../golden/nasdaq100-2026-11-02.json")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := store.ImportIndex(ctx, *ndx, "", io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -93,35 +109,43 @@ func TestIndexImportAndReplay(t *testing.T) {
 	if err := rebuilt.Setup(ctx); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := rebuilt.ReprocessIndexes(ctx, "sp500", io.Discard); err != nil {
 		t.Fatal(err)
 	}
+
 	if history, err := rebuilt.IndexHistory(ctx, "nasdaq100", ""); err != nil || len(history.Dates) != 0 {
 		t.Fatalf("targeted replay wrote Nasdaq-100: dates=%v err=%v", history.Dates, err)
 	}
+
 	for _, name := range []string{"sp500", "nasdaq100"} {
 		if err := os.Remove(filepath.Join(root, "sets", name+".json")); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	if err := rebuilt.Reprocess(ctx, filepath.Join(root, "sec"), filepath.Join(root, "filings"), "", io.Discard); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, want := range []struct{ id, date string }{{"sp500", next.AsOf}, {"nasdaq100", ndx.AsOf}} {
 		current, err := constituents.LoadJSON(filepath.Join(root, "sets", want.id+".json"))
 		if err != nil || current.AsOf != want.date {
 			t.Fatalf("restore current %s: %v, %v", want.id, current, err)
 		}
+
 		history, err := rebuilt.IndexHistory(ctx, want.id, "")
 		if err != nil || compareIndexSnapshots(history.Snapshot, *current) != nil {
 			t.Fatalf("replayed %s database differs from exported set: %v", want.id, err)
 		}
 	}
+
 	history, err := rebuilt.IndexHistory(ctx, "sp500", "")
 	if err != nil || !slices.Equal(history.Dates, []string{next.AsOf, baseline.AsOf}) ||
 		len(history.Changes.Added) != 2 || len(history.Changes.Removed) != 2 || len(history.Changes.Renamed) != 1 {
 		t.Fatalf("replayed history: dates=%v changes=%+v err=%v", history.Dates, history.Changes, err)
 	}
+
 	member := history.Snapshot.Members[0]
 	if member.Ticker != "AMZN" || member.MIC != "XNAS" || member.ISIN != "US0231351067" {
 		t.Fatalf("replayed identifiers: %+v", member)

@@ -5,7 +5,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register"
 )
@@ -19,7 +18,7 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	initial := requestServer(t, server, "/register")
 	requireResponse(t, initial, `name="q"`, `aria-label="Company results"`,
-		">Fiscal year-end</th>", ">Website</th>", ">Investor website</th>", "<tbody></tbody>")
+		`name="ticker"`, ">Fiscal year-end</th>", ">Website</th>", ">Investor website</th>", "<tbody></tbody>")
 
 	missing := requestServer(t, server, "/register?q=")
 	if missing.Code != http.StatusServiceUnavailable ||
@@ -87,7 +86,8 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 		"Mailing address", "<dt>Street</dt><dd>Amphitheatre Parkway", "<dt>Address line 2</dt><dd>Suite 5",
 		"<dt>City</dt><dd>Mountain View", "<dt>City</dt><dd>Palo Alto",
 		"<dt>State or region</dt><dd>California", "<dt>Region code</dt><dd>CA", "<dt>Fiscal year-end</dt><dd>12-31",
-		`href="https://www.abc.xyz"`, `href="http://www.abc.xyz/investor"`,
+		`href="https://www.abc.xyz">https://www.abc.xyz</a></dd><dd class="register-investor-website">`,
+		`<dt>Investor website</dt><dd><a href="http://www.abc.xyz/investor"`,
 		"<dt>Postal code</dt><dd>94043", "<dt>Country</dt><dd>US", "<dt>SIC</dt>")
 	for _, absent := range []string{
 		"FUTURE", "https://example.org/submissions.zip", "SIC dictionary", "Security evidence",
@@ -172,6 +172,67 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 	failed := requestServer(t, server, "/register?q=Alph&as_of=2026-12-04")
 	if failed.Code != http.StatusServiceUnavailable || !strings.Contains(failed.Body.String(), "no such index: "+indexName) {
 		t.Fatalf("register database error: %d %s", failed.Code, failed.Body)
+	}
+}
+
+func TestRegisterTickerSearch(t *testing.T) {
+	root := t.TempDir()
+	server := http.NewServeMux()
+	Register(server, root, nil)
+
+	store := register.At(root)
+	if err := store.Setup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	seedRegister(t, store)
+
+	db, err := sqlite.OpenExisting(t.Context(), store.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = db.Close() })
+
+	_, err = db.ExecContext(t.Context(), `
+INSERT INTO listings (id, security_id, ticker, mic, figi, valid_from, valid_to, source) VALUES
+    ('n', 'n', 'NESN', 'XSWX', '', '2026-12-04', '', 'source');
+INSERT INTO filers (cik, observed_on, name, search_name, sic_code) VALUES
+    ('0001067983', '2026-12-04', 'Berkshire Hathaway Inc.', 'berkshire hathaway inc.', '6331'),
+    ('0000019617', '2026-12-04', 'JPMorgan Chase & Co.', 'jpmorgan chase & co.', '6021'),
+    ('0000000200', '2026-12-04', 'Example JP Company', 'example jp company', '6021');
+INSERT INTO indexes (id, name, provider) VALUES ('sp500', 'S&P 500', 'S&P Dow Jones Indices');
+INSERT INTO index_snapshots (id, index_id, observed_on, source_url) VALUES
+    (1, 'sp500', '2026-12-04', 'https://example.com/sp500'),
+    (2, 'sp500', '2026-12-05', 'https://example.com/sp500');
+INSERT INTO index_members (snapshot_id, ticker, cik, name) VALUES
+    (1, 'BRK-B', '0001067983', 'Berkshire Hathaway Inc.'), (2, 'GOOG', '0001652044', 'Alphabet Inc.'),
+    (1, 'JPM', '0000019617', 'JPMorgan Chase & Co.'), (1, 'JPX', '0000000200', 'Example JP Company');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	byListing := requestServer(t, server, "/register?ticker=goo&as_of=2026-12-04")
+	requireResponse(t, byListing, `aria-label="Company results"`, "Alphabet Inc.", `value="goo"`, "1–1")
+
+	unlinked := requestServer(t, server, "/register?ticker=nes&as_of=2026-12-04")
+	requireResponse(t, unlinked, `aria-label="Securities results"`, "NESN", "CH0038863350")
+
+	byPrefix := requestServer(t, server, "/register?ticker=jp&as_of=2026-12-04")
+	requireResponse(t, byPrefix, "JPMorgan Chase &amp; Co.", "Example JP Company", "1–2")
+
+	byIndex := requestServer(t, server, "/register?q=Berk&sic=63xx&ticker=brk.b&as_of=2026-12-04")
+	requireResponse(t, byIndex, "Berkshire Hathaway Inc.", `cik=0001067983`, `ticker=brk.b`)
+
+	for _, path := range []string{
+		"/register?ticker=brk.b&as_of=2026-12-05",
+		"/register?q=Alphabet&ticker=brk.b&as_of=2026-12-04",
+		"/register?sic=7370&ticker=brk.b&as_of=2026-12-04",
+		"/register?ticker=Alphabet&as_of=2026-12-04",
+		"/register?ticker=PM&as_of=2026-12-04",
+		"/register?ticker=JP*&as_of=2026-12-04",
+	} {
+		requireResponse(t, requestServer(t, server, path), "No matching companies or stocks.")
 	}
 }
 

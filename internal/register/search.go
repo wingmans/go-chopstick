@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-
+	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 
@@ -67,10 +67,11 @@ func normalizeSearchName(name string) string {
 }
 
 type SearchFilter struct {
-	Query string
-	CIK   string
-	SIC   string
-	AsOf  string
+	Query  string
+	Ticker string
+	CIK    string
+	SIC    string
+	AsOf   string
 }
 
 type SearchResult struct {
@@ -130,7 +131,7 @@ type FilerName struct {
 }
 
 // SearchPage loads company summaries for the Register grid.
-// An exact ticker match takes precedence over the company name search.
+// The ticker prefix uses known listings and the latest eligible index snapshots.
 func (r Register) SearchPage(ctx context.Context, filter SearchFilter, offset, limit int) ([]SearchResult, error) {
 	offset, limit = max(0, offset), max(0, limit)
 
@@ -159,17 +160,50 @@ func (r Register) SearchPage(ctx context.Context, filter SearchFilter, offset, l
 	queries := dbgen.New(tx)
 	query := strings.TrimSpace(filter.Query)
 
+	var prefix string
+
+	ticker := constituents.NormalizeTicker(filter.Ticker)
+	if ticker != "" {
+		prefix = globPrefix(ticker)
+
+		ciks, err := queries.ListTickerCIKsAsOf(ctx, dbgen.ListTickerCIKsAsOfParams{Prefix: prefix, AsOf: asOf})
+		if err != nil {
+			return nil, err
+		}
+
+		if len(ciks) > 0 || query != "" {
+			results, err := tickerFilers(ctx, queries, asOf, ciks, query, firstCode, lastCode)
+			if err != nil {
+				return nil, err
+			}
+
+			start := min(offset, len(results))
+			end := start + min(limit, len(results)-start)
+
+			return results[start:end], tx.Commit()
+		}
+
+		query = ticker
+	}
+
 	if query != "" {
+		matchesTicker := func(candidate string) bool {
+			if ticker != "" {
+				return strings.HasPrefix(constituents.NormalizeTicker(candidate), ticker)
+			}
+
+			return strings.EqualFold(query, candidate)
+		}
 		// SQLite's NOCASE handles ASCII. Apply the same Unicode folding as
-		// searchTicker to the returned candidates.
+		// the listing search to the returned candidates.
 		candidates, err := queries.ListTickerCandidatesAsOf(ctx, dbgen.ListTickerCandidatesAsOfParams{
-			Ticker: strings.ToUpper(strings.ToLower(query)), AsOf: asOf,
+			Ticker: strings.ToUpper(strings.ToLower(query)), Prefix: prefix, AsOf: asOf,
 		})
 		if err != nil {
 			return nil, err
 		}
 
-		if slices.ContainsFunc(candidates, func(ticker string) bool { return strings.EqualFold(query, ticker) }) {
+		if slices.ContainsFunc(candidates, matchesTicker) {
 			securities, err := loadReferences(ctx, queries, asOf)
 			if err != nil {
 				return nil, err
@@ -177,7 +211,8 @@ func (r Register) SearchPage(ctx context.Context, filter SearchFilter, offset, l
 
 			var results []SearchResult
 
-			if err := visitTickerMatches(ctx, queries, securities, securities.searchTicker(query), firstCode, lastCode, func(result SearchResult) error {
+			matches := securities.searchListings(matchesTicker)
+			if err := visitTickerMatches(ctx, queries, securities, matches, firstCode, lastCode, func(result SearchResult) error {
 				results = append(results, result)
 
 				return nil
@@ -190,6 +225,10 @@ func (r Register) SearchPage(ctx context.Context, filter SearchFilter, offset, l
 
 			return results[start:end], tx.Commit()
 		}
+	}
+
+	if ticker != "" {
+		return nil, tx.Commit()
 	}
 
 	rows, err := listFilerSummaries(ctx, queries, query, asOf, firstCode, lastCode, offset, limit)
@@ -229,6 +268,37 @@ func (r Register) SearchPage(ctx context.Context, filter SearchFilter, offset, l
 	return results, tx.Commit()
 }
 
+func tickerFilers(ctx context.Context, queries *dbgen.Queries, asOf string, ciks []string,
+	query, firstCode, lastCode string,
+) ([]SearchResult, error) {
+	name := normalizeSearchName(query)
+	if query != "" && name == "" {
+		return nil, nil
+	}
+
+	var results []SearchResult
+
+	for _, cik := range ciks {
+		filer, err := loadFiler(ctx, queries, asOf, cik)
+		if err != nil {
+			return nil, err
+		}
+
+		if filer.CIK == "" || !strings.HasPrefix(normalizeSearchName(filer.Name), name) ||
+			(firstCode != "" && (filer.SIC.Code < firstCode || filer.SIC.Code > lastCode)) {
+			continue
+		}
+
+		results = append(results, SearchResult{Filer: &filer})
+	}
+
+	slices.SortStableFunc(results, func(a, b SearchResult) int {
+		return strings.Compare(normalizeSearchName(a.Filer.Name), normalizeSearchName(b.Filer.Name))
+	})
+
+	return results, nil
+}
+
 func listFilerProfileFields(ctx context.Context, queries *dbgen.Queries, asOf string, ciks []string) ([]dbgen.ListFilerProfileFieldsAsOfRow, error) {
 	cikJSON, err := json.Marshal(ciks)
 	if err != nil {
@@ -264,12 +334,14 @@ func listFilerSummaries(ctx context.Context, queries *dbgen.Queries, query, asOf
 		return nil, nil
 	}
 
-	prefix := strings.NewReplacer("[", "[[]", "*", "[*]", "?", "[?]").Replace(name) + "*"
-
 	return queries.ListFilerSummaries(ctx, dbgen.ListFilerSummariesParams{
-		Prefix: prefix, AsOf: asOf, FirstCode: firstCode, LastCode: lastCode,
+		Prefix: globPrefix(name), AsOf: asOf, FirstCode: firstCode, LastCode: lastCode,
 		PageOffset: int64(offset), PageSize: int64(limit),
 	})
+}
+
+func globPrefix(value string) string {
+	return strings.NewReplacer("[", "[[]", "*", "[*]", "?", "[?]").Replace(value) + "*"
 }
 
 // Search finds companies by name prefix or SIC and securities by ticker.

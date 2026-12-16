@@ -35,6 +35,13 @@ UPDATE associations SET status = 'confirmed';`)
 		t.Fatalf("store valid Register rows: %v", err)
 	}
 
+	var summaryType string
+
+	err = db.QueryRowContext(ctx, "SELECT typeof(summary) FROM securities WHERE id = 'security'").Scan(&summaryType)
+	if err != nil || summaryType != "null" {
+		t.Fatalf("new security summary should be NULL: type=%q err=%v", summaryType, err)
+	}
+
 	for _, change := range []struct {
 		statement  string
 		constraint string

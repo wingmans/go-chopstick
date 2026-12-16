@@ -120,6 +120,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listSecuritiesAsOfStmt, err = db.PrepareContext(ctx, listSecuritiesAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListSecuritiesAsOf: %w", err)
 	}
+	if q.listTickerCIKsAsOfStmt, err = db.PrepareContext(ctx, listTickerCIKsAsOf); err != nil {
+		return nil, fmt.Errorf("error preparing query ListTickerCIKsAsOf: %w", err)
+	}
 	if q.listTickerCandidatesAsOfStmt, err = db.PrepareContext(ctx, listTickerCandidatesAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListTickerCandidatesAsOf: %w", err)
 	}
@@ -303,6 +306,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listSecuritiesAsOfStmt: %w", cerr)
 		}
 	}
+	if q.listTickerCIKsAsOfStmt != nil {
+		if cerr := q.listTickerCIKsAsOfStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listTickerCIKsAsOfStmt: %w", cerr)
+		}
+	}
 	if q.listTickerCandidatesAsOfStmt != nil {
 		if cerr := q.listTickerCandidatesAsOfStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listTickerCandidatesAsOfStmt: %w", cerr)
@@ -404,6 +412,7 @@ type Queries struct {
 	listMatchingCalendarEventsStmt    *sql.Stmt
 	listSICCodesStmt                  *sql.Stmt
 	listSecuritiesAsOfStmt            *sql.Stmt
+	listTickerCIKsAsOfStmt            *sql.Stmt
 	listTickerCandidatesAsOfStmt      *sql.Stmt
 	recordImportStmt                  *sql.Stmt
 	updateEventExtractionResultStmt   *sql.Stmt
@@ -448,6 +457,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listMatchingCalendarEventsStmt:    q.listMatchingCalendarEventsStmt,
 		listSICCodesStmt:                  q.listSICCodesStmt,
 		listSecuritiesAsOfStmt:            q.listSecuritiesAsOfStmt,
+		listTickerCIKsAsOfStmt:            q.listTickerCIKsAsOfStmt,
 		listTickerCandidatesAsOfStmt:      q.listTickerCandidatesAsOfStmt,
 		recordImportStmt:                  q.recordImportStmt,
 		updateEventExtractionResultStmt:   q.updateEventExtractionResultStmt,

@@ -17,17 +17,21 @@ func (r Register) ImportIndex(ctx context.Context, set constituents.Set, exportP
 	if err := validateIndexSet(&set); err != nil {
 		return err
 	}
+
 	root := filepath.Dir(r.Database)
 	archive := indexArchive(root, set.Name)
+
 	path := filepath.Join(archive, set.AsOf+".json")
 	if err := writeIndexFile(path, &set, false); errors.Is(err, os.ErrExist) {
 		retained, err := constituents.LoadJSON(path)
 		if err != nil {
 			return err
 		}
+
 		if err := validateIndexSet(retained); err != nil {
 			return err
 		}
+
 		if err := compareIndexSnapshots(*retained, set); err != nil {
 			return err
 		}
@@ -39,11 +43,14 @@ func (r Register) ImportIndex(ctx context.Context, set constituents.Set, exportP
 	if err != nil {
 		return err
 	}
+
 	db, err := sqlite.OpenExisting(ctx, r.Database)
 	if err != nil {
 		return setupError(err)
 	}
+
 	defer func() { _ = db.Close() }()
+
 	if err := saveIndexSet(ctx, db, index, set); err != nil {
 		return fmt.Errorf("store %s: %w", path, err)
 	}
@@ -52,11 +59,14 @@ func (r Register) ImportIndex(ctx context.Context, set constituents.Set, exportP
 	if _, err := publishCurrentSet(ctx, q, root, index, exportPath); err != nil {
 		return err
 	}
+
 	history, err := loadIndexHistory(ctx, q, index, set.AsOf)
 	if err != nil {
 		return err
 	}
+
 	printIndexChanges(output, history)
+
 	return nil
 }
 
@@ -67,39 +77,49 @@ func (r Register) ReprocessIndexes(ctx context.Context, id string, output io.Wri
 		if err != nil {
 			return err
 		}
+
 		return r.replayIndex(ctx, index, output)
 	}
+
 	for _, index := range Indexes() {
 		if err := r.replayIndex(ctx, index, output); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
 func (r Register) replayIndex(ctx context.Context, index Index, output io.Writer) error {
 	root := filepath.Dir(r.Database)
 	archive := indexArchive(root, index.ID)
+
 	entries, err := os.ReadDir(archive)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
+
 	if err != nil {
 		return err
 	}
+
 	var files []string
+
 	for _, entry := range entries {
 		if entry.Type().IsRegular() && filepath.Ext(entry.Name()) == ".json" {
 			files = append(files, filepath.Join(archive, entry.Name()))
 		}
 	}
+
 	if len(files) == 0 {
 		return nil
 	}
+
 	db, err := sqlite.OpenExisting(ctx, r.Database)
 	if err != nil {
 		return setupError(err)
 	}
+
 	defer func() { _ = db.Close() }()
 
 	for _, path := range files {
@@ -107,12 +127,15 @@ func (r Register) replayIndex(ctx context.Context, index Index, output io.Writer
 		if err != nil {
 			return err
 		}
+
 		if set.Name != index.ID || filepath.Base(path) != set.AsOf+".json" {
 			return fmt.Errorf("snapshot identity does not match %s", path)
 		}
+
 		if err := validateIndexSet(set); err != nil {
 			return fmt.Errorf("validate %s: %w", path, err)
 		}
+
 		if err := saveIndexSet(ctx, db, index, *set); err != nil {
 			return fmt.Errorf("store %s: %w", path, err)
 		}
@@ -122,8 +145,10 @@ func (r Register) replayIndex(ctx context.Context, index Index, output io.Writer
 	if err != nil {
 		return err
 	}
+
 	fmt.Fprintf(output, "%s: replayed %d snapshots; latest %s (%d securities)\n",
 		index.Name, len(files), latest.AsOf, len(latest.Members))
+
 	return nil
 }
 
@@ -132,22 +157,27 @@ func publishCurrentSet(ctx context.Context, q *dbgen.Queries, root string, index
 	if err != nil {
 		return constituents.Set{}, err
 	}
+
 	if len(rows) == 0 {
 		return constituents.Set{}, fmt.Errorf("no stored snapshots for %s", index.Name)
 	}
+
 	latest, err := loadIndexSet(ctx, q, rows[0])
 	if err != nil {
 		return constituents.Set{}, err
 	}
+
 	currentPath := filepath.Join(root, "sets", index.ID+".json")
 	if err := writeIndexFile(currentPath, &latest, true); err != nil {
 		return constituents.Set{}, err
 	}
+
 	if exportPath != "" && filepath.Clean(exportPath) != filepath.Clean(currentPath) {
 		if err := writeIndexFile(exportPath, &latest, true); err != nil {
 			return constituents.Set{}, err
 		}
 	}
+
 	return latest, nil
 }
 
@@ -160,15 +190,19 @@ func writeIndexFile(path string, set *constituents.Set, replace bool) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
+
 	file, err := os.CreateTemp(dir, ".snapshot-*")
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = os.Remove(file.Name()) }()
+
 	writeErr := set.WriteJSON(file)
 	if err := errors.Join(writeErr, file.Close()); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
+
 	if replace {
 		return os.Rename(file.Name(), path)
 	}
@@ -179,18 +213,24 @@ func writeIndexFile(path string, set *constituents.Set, replace bool) error {
 func printIndexChanges(output io.Writer, history IndexHistory) {
 	set, changes := history.Snapshot, history.Changes
 	fmt.Fprintf(output, "%s %s: %d securities", history.Index.Name, set.AsOf, len(set.Members))
+
 	if history.PreviousDate == "" {
 		fmt.Fprintln(output, " (baseline)")
+
 		return
 	}
+
 	fmt.Fprintf(output, "; %d added, %d removed, %d renamed since %s\n",
 		len(changes.Added), len(changes.Removed), len(changes.Renamed), history.PreviousDate)
+
 	for _, member := range changes.Added {
 		fmt.Fprintf(output, "  Added %s (%s)\n", member.Ticker, member.Name)
 	}
+
 	for _, member := range changes.Removed {
 		fmt.Fprintf(output, "  Removed %s (%s)\n", member.Ticker, member.Name)
 	}
+
 	for _, change := range changes.Renamed {
 		fmt.Fprintf(output, "  Renamed %s to %s (%s)\n", change.From.Ticker, change.To.Ticker, change.To.Name)
 	}

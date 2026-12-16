@@ -67,28 +67,7 @@ func (s Securities) confirmedFilers() map[string]filerLink {
 }
 
 func (s Securities) searchTicker(ticker string) []Reference {
-	var matches []Reference
-	for _, ref := range s.references {
-		if slices.ContainsFunc(ref.Listings, func(listing Listing) bool {
-			return strings.EqualFold(ticker, listing.Ticker)
-		}) {
-			matches = append(matches, ref)
-		}
-	}
-
-	companyName := func(ref Reference) string {
-		if len(ref.Associations) == 0 {
-			return ""
-		}
-
-		return normalizeSearchName(ref.Associations[0].EntityName)
-	}
-
-	slices.SortStableFunc(matches, func(a, b Reference) int {
-		return strings.Compare(companyName(a), companyName(b))
-	})
-
-	return matches
+	return s.searchListings(func(candidate string) bool { return strings.EqualFold(ticker, candidate) })
 }
 
 func loadFiler(ctx context.Context, queries *dbgen.Queries, asOf, cik string) (Filer, error) {
@@ -267,6 +246,32 @@ func (s Securities) Coverage() Coverage {
 	}
 
 	return coverage
+}
+
+func (s Securities) searchListings(matchesTicker func(string) bool) []Reference {
+	var matches []Reference
+
+	for _, ref := range s.references {
+		if slices.ContainsFunc(ref.Listings, func(listing Listing) bool {
+			return matchesTicker(listing.Ticker)
+		}) {
+			matches = append(matches, ref)
+		}
+	}
+
+	companyName := func(ref Reference) string {
+		if len(ref.Associations) == 0 {
+			return ""
+		}
+
+		return normalizeSearchName(ref.Associations[0].EntityName)
+	}
+
+	slices.SortStableFunc(matches, func(a, b Reference) int {
+		return strings.Compare(companyName(a), companyName(b))
+	})
+
+	return matches
 }
 
 // LoadSecurities returns securities and their relationships as of the given date.

@@ -510,6 +510,7 @@ table.data-table {
 }
 
 .register-pagination { justify-content: flex-end; }
+.register-index-nav { justify-content: flex-start; }
 
 .register-search .register-sic-field {
   position: relative;
@@ -579,6 +580,8 @@ table.data-table {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.register-fields .register-investor-website { margin-block-start: var(--space-2); }
 
 .register-address {
   padding: var(--space-3);

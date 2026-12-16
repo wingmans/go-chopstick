@@ -98,6 +98,7 @@ func (r Register) Reprocess(ctx context.Context, cache, filings, source string, 
 	if err := r.reprocessFilingProfiles(ctx, filings, output); err != nil {
 		return err
 	}
+
 	return r.ReprocessIndexes(ctx, "", output)
 }
 

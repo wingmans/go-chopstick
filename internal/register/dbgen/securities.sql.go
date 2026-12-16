@@ -216,20 +216,70 @@ func (q *Queries) ListSecuritiesAsOf(ctx context.Context, asOf string) ([]ListSe
 	return items, nil
 }
 
-const listTickerCandidatesAsOf = `-- name: ListTickerCandidatesAsOf :many
-SELECT DISTINCT l.ticker FROM listings l JOIN securities s ON s.id = l.security_id
-WHERE (l.ticker = ?1 COLLATE NOCASE OR l.ticker GLOB '*[^ -~]*')
+const listTickerCIKsAsOf = `-- name: ListTickerCIKsAsOf :many
+SELECT a.cik FROM listings l
+JOIN securities s ON s.id = l.security_id
+JOIN associations a ON a.security_id = l.security_id
+WHERE upper(replace(l.ticker, '.', '-')) GLOB ?1
   AND s.first_seen_on <= ?2
   AND l.valid_from <= ?2 AND (l.valid_to = '' OR l.valid_to > ?2)
+  AND a.status = 'confirmed' AND a.cik <> ''
+  AND a.valid_from <= ?2 AND (a.valid_to = '' OR a.valid_to > ?2)
+UNION
+SELECT m.cik FROM indexes i
+JOIN index_members m ON m.snapshot_id = (
+    SELECT x.id FROM index_snapshots x
+    WHERE x.index_id = i.id AND x.observed_on <= ?2
+    ORDER BY x.observed_on DESC LIMIT 1
+)
+WHERE m.ticker GLOB ?1
+`
+
+type ListTickerCIKsAsOfParams struct {
+	Prefix string
+	AsOf   string
+}
+
+func (q *Queries) ListTickerCIKsAsOf(ctx context.Context, arg ListTickerCIKsAsOfParams) ([]string, error) {
+	rows, err := q.query(ctx, q.listTickerCIKsAsOfStmt, listTickerCIKsAsOf, arg.Prefix, arg.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var cik string
+		if err := rows.Scan(&cik); err != nil {
+			return nil, err
+		}
+		items = append(items, cik)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTickerCandidatesAsOf = `-- name: ListTickerCandidatesAsOf :many
+SELECT DISTINCT l.ticker FROM listings l JOIN securities s ON s.id = l.security_id
+WHERE (l.ticker = ?1 COLLATE NOCASE
+       OR upper(replace(l.ticker, '.', '-')) GLOB ?2
+       OR l.ticker GLOB '*[^ -~]*')
+  AND s.first_seen_on <= ?3
+  AND l.valid_from <= ?3 AND (l.valid_to = '' OR l.valid_to > ?3)
 `
 
 type ListTickerCandidatesAsOfParams struct {
 	Ticker string
+	Prefix string
 	AsOf   string
 }
 
 func (q *Queries) ListTickerCandidatesAsOf(ctx context.Context, arg ListTickerCandidatesAsOfParams) ([]string, error) {
-	rows, err := q.query(ctx, q.listTickerCandidatesAsOfStmt, listTickerCandidatesAsOf, arg.Ticker, arg.AsOf)
+	rows, err := q.query(ctx, q.listTickerCandidatesAsOfStmt, listTickerCandidatesAsOf, arg.Ticker, arg.Prefix, arg.AsOf)
 	if err != nil {
 		return nil, err
 	}

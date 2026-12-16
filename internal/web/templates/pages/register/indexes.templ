@@ -30,7 +30,7 @@ templ IndexPage(data IndexView) {
 				<a class="button" href={ templpkg.URL(base.RegisterPath) }>Register</a>
 			</header>
 			<main class="module-content">
-				<nav class="panel-heading" aria-label="Stock indexes">
+				<nav class="panel-heading register-index-nav" aria-label="Stock indexes">
 					for _, index := range data.Indexes {
 						<a class="button" href={ templpkg.URL(base.IndexesPath + "/" + index.ID) } aria-current={ strconv.FormatBool(index.ID == data.History.Index.ID) }>{ index.Name }</a>
 					}

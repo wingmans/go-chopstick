@@ -24,8 +24,12 @@ templ Page(ctx context.Context, data View) {
 			<main class="module-content">
 				<form method="get" action={ base.RegisterPath } role="search" class="filter-form filter-panel register-search">
 					<label class="filter-field filter-query" for="register-query">
-						Company or stock
-						<input id="register-query" name="q" type="search" value={ data.Query } placeholder="Company name or ticker"/>
+						Company name
+						<input id="register-query" name="q" type="search" value={ data.Query }/>
+					</label>
+					<label class="filter-field filter-ticker" for="register-ticker">
+						Ticker
+						<input id="register-ticker" name="ticker" type="search" value={ data.Ticker }/>
 					</label>
 					<div class="filter-field register-sic-field">
 						<label for="register-sic">SIC</label>
@@ -198,8 +202,7 @@ templ registerFiler(ctx context.Context, data View, filer register.Filer) {
 				@registerField("Entity type", filer.EntityType.Value, olderObservation(filer.EntityType.ObservedOn, filer.ObservedOn))
 				@registerField("Phone", filer.Phone.Value, olderObservation(filer.Phone.ObservedOn, filer.ObservedOn))
 				@registerField("Fiscal year-end", filer.FiscalYearEnd.Value, olderObservation(filer.FiscalYearEnd.ObservedOn, filer.ObservedOn))
-				@registerWebsiteField("Website", filer.Website, filer.ObservedOn)
-				@registerWebsiteField("Investor website", filer.IRWebsite, filer.ObservedOn)
+				@registerWebsites(filer)
 			</dl>
 			if filer.Business.ObservedOn != "" || filer.Mailing.ObservedOn != "" {
 				<div class="register-addresses">
@@ -250,6 +253,27 @@ templ registerField(label, value, date string) {
 				@registerObserved(date)
 			</dd>
 		</div>
+	}
+}
+
+templ registerWebsites(filer register.Filer) {
+	if filer.Website.Value != "" {
+		<div>
+			<dt>Website</dt>
+			<dd>
+				@registerWebsite(filer.Website.Value)
+				@registerObserved(olderObservation(filer.Website.ObservedOn, filer.ObservedOn))
+			</dd>
+			if filer.IRWebsite.Value != "" {
+				<dd class="register-investor-website">
+					<dl class="register-fields">
+						@registerWebsiteField("Investor website", filer.IRWebsite, filer.ObservedOn)
+					</dl>
+				</dd>
+			}
+		</div>
+	} else {
+		@registerWebsiteField("Investor website", filer.IRWebsite, filer.ObservedOn)
 	}
 }
 

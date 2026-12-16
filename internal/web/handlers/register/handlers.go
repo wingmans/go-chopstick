@@ -50,13 +50,14 @@ func (p registerPage) serve(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	query := r.URL.Query()
 	view := registerpages.View{
-		Query: strings.TrimSpace(query.Get("q")),
-		SIC:   strings.TrimSpace(query.Get("sic")),
-		ISIN:  strings.TrimSpace(query.Get("isin")),
-		CIK:   strings.TrimSpace(query.Get("cik")),
-		AsOf:  query.Get("as_of"),
+		Query:  strings.TrimSpace(query.Get("q")),
+		Ticker: strings.TrimSpace(query.Get("ticker")),
+		SIC:    strings.TrimSpace(query.Get("sic")),
+		ISIN:   strings.TrimSpace(query.Get("isin")),
+		CIK:    strings.TrimSpace(query.Get("cik")),
+		AsOf:   query.Get("as_of"),
 	}
-	view.All = query.Has("q") && view.Query == "" && view.SIC == ""
+	view.All = query.Has("q") && view.Query == "" && view.Ticker == "" && view.SIC == ""
 
 	status := http.StatusOK
 	err := p.load(r, &view)
@@ -114,7 +115,7 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) error {
 		return nil
 	}
 
-	if !view.All && view.Query == "" && view.SIC == "" {
+	if !view.All && view.Query == "" && view.Ticker == "" && view.SIC == "" {
 		return nil
 	}
 
@@ -126,7 +127,7 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) error {
 	offset := (page - 1) * resultsPerPage
 	view.First = offset + 1
 
-	filter := register.SearchFilter{Query: view.Query, SIC: view.SIC, AsOf: asOf}
+	filter := register.SearchFilter{Query: view.Query, Ticker: view.Ticker, SIC: view.SIC, AsOf: asOf}
 
 	view.Results, err = p.store.SearchPage(ctx, filter, offset, resultsPerPage+1)
 	if err != nil {

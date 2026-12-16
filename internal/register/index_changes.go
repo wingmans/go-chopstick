@@ -13,14 +13,17 @@ type IndexTickerChange struct {
 
 func compareIndexMembers(previous, current []constituents.Member) IndexChanges {
 	var changes IndexChanges
+
 	matchedBefore := make([]bool, len(previous))
 	matchedNow := make([]bool, len(current))
+
 	beforeISIN, nowISIN := uniqueISINs(previous), uniqueISINs(current)
 	for i, member := range current {
 		j, found := beforeISIN[member.ISIN]
 		if !found || j < 0 || nowISIN[member.ISIN] < 0 {
 			continue
 		}
+
 		matchedBefore[j], matchedNow[i] = true, true
 		if previous[j].Ticker != member.Ticker {
 			changes.Renamed = append(changes.Renamed, IndexTickerChange{From: previous[j], To: member})
@@ -28,16 +31,20 @@ func compareIndexMembers(previous, current []constituents.Member) IndexChanges {
 	}
 
 	type identity struct{ cik, ticker string }
+
 	remaining := make(map[identity]int)
+
 	for i, member := range previous {
 		if !matchedBefore[i] {
 			remaining[identity{member.CIK, member.Ticker}] = i
 		}
 	}
+
 	for i, member := range current {
 		if matchedNow[i] {
 			continue
 		}
+
 		j, found := remaining[identity{member.CIK, member.Ticker}]
 		if found && (previous[j].ISIN == "" || member.ISIN == "" || previous[j].ISIN == member.ISIN) {
 			matchedBefore[j] = true
@@ -45,25 +52,30 @@ func compareIndexMembers(previous, current []constituents.Member) IndexChanges {
 			changes.Added = append(changes.Added, member)
 		}
 	}
+
 	for i, member := range previous {
 		if !matchedBefore[i] {
 			changes.Removed = append(changes.Removed, member)
 		}
 	}
+
 	return changes
 }
 
 func uniqueISINs(members []constituents.Member) map[string]int {
 	positions := make(map[string]int)
+
 	for i, member := range members {
 		if member.ISIN == "" {
 			continue
 		}
+
 		if _, found := positions[member.ISIN]; found {
 			positions[member.ISIN] = -1
 		} else {
 			positions[member.ISIN] = i
 		}
 	}
+
 	return positions
 }
