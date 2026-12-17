@@ -4,7 +4,7 @@ The repository builds three independently started EDGAR services and an
 operator CLI:
 
 - `chop-ingest` discovers, selects, and downloads filings.
-- `chop-process` consumes filing and selection events and builds SQLite views.
+- `chop-process` builds financial and ownership views from downloaded filings.
 - `chop-web` serves those views and local filing artifacts.
 - `chop` runs operator commands and one-shot data workflows.
 
@@ -24,9 +24,20 @@ NATS disconnects and reconnects are logged. Outbox publication uses a bounded
 acknowledgement wait; a timeout fails the current stage and leaves unpublished
 rows pending for the next run.
 
+## Guides
+
+- [Development, reset and replay](development.md) and
+  [Templ diagnostics](templ-vscode.md)
+- [EDGAR ingestion, parsing and validation](edgar/index.md)
+- [Ownership](ownership-scope.md) and [News](news.md)
+- [Register and stock indexes](register.md) and [Calendar](calendar.md)
+- [Market data](market-inspection.md) and [exchange rates](ecb-ingest.md)
+- [Remaining work](../TODO.md)
+
 ## Development
 
-Provision the local dependencies:
+Follow the [checkout instructions](../README.md#development) to install
+tools and the pilot set before provisioning local dependencies.
 
 ```bash
 make setup
@@ -82,8 +93,9 @@ consumer progress.
 The default automatic financial scope is `10-K`, `10-K/A`, `10-Q`,
 `10-Q/A`, `8-K`, and `8-K/A` for the configured constituent set. Startup
 index reconciliation includes Form 4/4A and structured `SCHEDULE 13D/G`
-for that set. Live ownership acquisition retains its existing recognized
-form rules. `S-1` and `S-1/A` are available through on-demand download.
+for that set. Live selection accepts recognized ownership forms. News also
+discovers IPO and spin-off candidates across issuers for on-demand download.
+See [ownership scope](ownership-scope.md) and [News](news.md).
 
 Use another terminal for application commands:
 
@@ -159,70 +171,11 @@ Use `Ctrl-C` to stop each foreground service.
 
 ## Securities register
 
-`chop setup --register` provisions the register database. With the
-outbound gateway running, sync the SEC filer profiles and SIC titles.
-
-```sh
-./bin/chop setup --register
-./bin/chop register status
-./bin/chop register sync
-```
-
-`register sync` imports retained SEC files before checking for today's files
-in `data/cache/register/sec/`. The filenames are `submissions-YYYY-MM-DD.zip`
-and `sic-codes-YYYY-MM-DD.html`, with dates in UTC. `register reprocess` reads
-those files offline and replays the filing profiles in `data/cache/filings/`.
-Use `--source` with `status`, `sync`, or `reprocess` to work with just
-`submissions` or `sic-codes`.
-
-The `codes` table holds the newest SIC list, with a four-digit code and a
-label. Earlier SIC lists remain in the cache.
-
-Open **Register** in `chop-web` to search by company name prefix, ticker, or
-SEC SIC code. `register report` shows distinct-security coverage.
-
-Filing processing adds website links from annual reports and fiscal year-end
-dates from 8-K headers. For a targeted filing replay, use the parse command.
-
-```sh
-./bin/chop parse --set sp500 --from-year 2025 --form-type 10-K --form-type 8-K
-```
-
-To reset the register during development, stop register writers, remove
-`data/register.db` and its SQLite sidecars, and run `chop setup --register`.
-Retain the SEC cache to restore it with `chop register reprocess`.
-
-### Browse stock indexes
-
-Open **Register → Indexes** to browse dated S&P 500 and Nasdaq-100
-constituents. Each company row shows its member tickers and links to its
-company profile and local filings. The changes panel compares the selected
-snapshot with the previous retained observation.
-
-With a current Register database, seed the S&P 500 from an existing set file
-and import the dated Nasdaq-100 baseline:
-
-```sh
-./bin/constituents import data/sets/sp500.json
-./bin/constituents import golden/nasdaq100-2026-11-02.json
-```
-
-The baseline uses the symbols published by Nasdaq as of November 2, 2026,
-with CIKs and company names matched through the SEC ticker directory.
-[Nasdaq constituent snapshot][ndx-constituents] · [SEC tickers][sec-tickers]
-
-Schedule `./bin/constituents sync` externally for S&P 500 updates. The command
-fetches one snapshot and reports additions, removals, and ticker renames.
-Import later Nasdaq-100 snapshots as reviewed JSON in the same format.
-
-Keep `data/cache/constituents/` when recreating `register.db`. Full
-`./bin/chop register reprocess` restores the index history and each latest
-set file. Run `./bin/constituents reprocess` to replay only constituents, or
-add `--index sp500` or `--index nasdaq100` for one index. If no archive exists
-yet, seed it with the import commands above.
-
-[ndx-constituents]: https://www.nasdaq.com/docs/global-indexes/NDX
-[sec-tickers]: https://www.sec.gov/files/company_tickers.json
+Use [Register](register.md) to sync filer profiles and SIC codes, replay
+retained inputs, and browse dated S&P 500 and Nasdaq-100 membership.
+[Calendar](calendar.md) covers filing acquisition, event evidence, and
+historical cutoffs. [News](news.md) explains how to review a filing
+candidate before treating it as a dated event.
 
 ## Charts
 
@@ -302,10 +255,10 @@ JetStream directly. Index import uses the local command transport and
 ingest-owned storage paths. Index status uses the same transport and does
 not inspect daemon storage from the CLI process.
 
-JetStream retains selection decisions and acquisition outcomes for
-processing. Processing reads raw filings from disk and builds the SQLite
-views served by web. The news download action uses the local ingest command
-endpoint.
+JetStream carries selected filings to the downloader and acquisition
+outcomes to processing. Processing reads raw filings from disk and builds
+the SQLite views served by web. News requests downloads through the
+local ingest command endpoint.
 
 Make targets cover source-code lifecycle operations and the local NATS and
 outbound-gateway infrastructure. Application administration and data

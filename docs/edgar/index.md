@@ -1,0 +1,136 @@
+# EDGAR ingestion and filing analysis
+
+See the [operator guide](../index.md) for service startup, backfill, and
+rebuild. [Architecture](../architecture.md) describes event delivery.
+[News](../news.md), [Calendar](../calendar.md), and
+[ownership](../ownership-scope.md) have distinct selection rules.
+
+## Source files and local commands
+
+Paths are relative to `CHOPSTICK_DATA_DIR`, which defaults to `data/`.
+Set `EDGAR_USER_AGENT` to include contact information. Network requests
+use the [outbound gateway](../outbound-gateway.md).
+
+| Input or output | Location |
+| --- | --- |
+| Quarterly SEC ZIPs | `cache/index-zips/` |
+| Extracted TSVs | `cache/indexes/quarterly/` |
+| Combined local index | `cache/indexes/master.tsv` |
+| Complete submissions | `cache/filings/<accession>.txt` |
+| Parsing artifacts | `parsed/<10-digit-cik>/<accession>/` |
+| Web projections | `analysis.db` |
+
+```sh
+./bin/chop index refresh --from-year 2022 --noop
+./bin/chop index refresh --from-year 2022
+./bin/chop filings --cik 789019 --form-type 10-Q --year 2025 --noop
+./bin/chop parse --file golden/formtypes/sample_10-Q.txt --noop
+```
+
+Index refresh starts no earlier than 2016. It stitches retained quarterly
+TSVs into the local master. A complete local master can cover a subset of
+SEC history. `index refresh --latest` requests a fresh latest quarter.
+`index import --latest` submits the newest **local** quarter
+to running ingest over TCP. `index status` reports import coverage.
+Index checksum sidecars use the `-CHK.txt` suffix and record the SHA-256,
+size, source, and check time.
+
+## Index records
+
+The master index is read as a stream. `IndexReader.Next` parses and returns one
+`EdgarIndex` at a time, so a multi-gigabyte `master.tsv` does not need to fit in
+memory. `IndexFilter` can restrict records by CIK and by one or more exact form
+types.
+
+The SEC fields are represented as follows:
+
+| Field | Meaning |
+| --- | --- |
+| `CIK` | Central Index Key identifying the filer |
+| `CompanyName` | Filer name associated with the filing |
+| `FormType` | Submitted SEC form, such as `10-K` or `10-Q` |
+| `DateFiled` | Filing date, parsed as `time.Time` |
+| `FilingPath` | SEC-relative path to the raw submission text file |
+| `IndexPath` | Optional legacy value retained when reading old local TSVs |
+
+New extraction writes the five authoritative SEC master-index fields. It does
+not synthesize an HTML index path. `IndexReader` still accepts old six-column
+local TSVs so existing cache files can be read during migration.
+
+## Unique form types
+
+`UniqueFormTypes` scans the master index through `IndexReader`, collects form
+types in a set, and returns sorted unique values. The set is small even when
+the source file is very large.
+
+## Filing downloads
+
+`filings` selects from the master, downloads missing submissions, and
+processes them. `parse` uses local submissions only. Both accept `--noop`
+for a preview and `--reprocess` to bypass parsed-result reuse. See the
+[parser guide](parser-xbrl-reader.md) for selection and failure behavior.
+
+The serial downloader uses the SEC-relative filing path for the request
+and stores the final filename locally. It ignores the optional HTML index
+path. A temporary file is renamed into place after a successful response.
+Older gzip-wrapped submissions can be expanded locally. Preserve source
+encoding and raw content for deterministic replay.
+
+The ingest process shares a 125 ms request gate across SEC readers. Local
+file checks consume no request budget. The gateway also enforces a common
+limit across processes.
+
+## Document inspection
+
+For a locally parsed filing, substitute its CIK and accession in these
+examples. The standalone viewer defaults to the same port as the outbound
+gateway. Choose another loopback port when both are running.
+
+```sh
+go run ./cmd/chop artifacts list \
+  --cik 0001898496 \
+  --accession 0001213900-26-111193
+
+go run ./cmd/chop artifacts extract \
+  --cik 0001898496 \
+  --accession 0001213900-26-111193 \
+  --type EX-99.1 --type GRAPHIC
+
+go run ./cmd/chop artifacts serve --address 127.0.0.1:8091 \
+  --cik 0001898496 \
+  --accession 0001213900-26-111193
+
+go run ./cmd/chop artifacts clean \
+  --cik 0001898496 \
+  --accession 0001213900-26-111193
+```
+
+Extraction preserves filenames for HTML references, decodes graphics,
+and limits a bundle to 300 MiB. The viewer filters documents by name,
+type, and graphics. Arrow keys navigate visible results. Cleanup requires
+a matching generated manifest and leaves raw and parsed files in place.
+
+## Polling diagnostics
+
+Use `chop status` and `chop failures list` for live operation. For a local
+check with the default data root, inspect the catalog and rejected entries.
+
+```sh
+sqlite3 -readonly data/polling.db \
+  'SELECT COUNT(*), MAX(processed_at) FROM processed_accessions;'
+sqlite3 -readonly data/polling.db \
+  'SELECT received_at, title, reason FROM dead_letters ORDER BY id DESC LIMIT 20;'
+```
+
+See [Atom encoding and accession normalization](sec-xml-encoding.md)
+and [SEC references](sec.md).
+
+## Reading and validating results
+
+- [10-K](10-K.md), [10-Q](10-Q.md), and [8-K](8-K.md) fixture walkthroughs
+- [Parsing and XBRL](parser-xbrl-reader.md) and
+  [legacy extraction diagnostics](xbrl-parsing-error-fix.md)
+- [Compact views](filing-view.md), [dividends](dividends.md), and
+  [JSON benchmark](json-benchmark.md)
+- [Taxonomy](taxonomy.md), [data quality](data-quality.md),
+  [lint and coverage](taxonomy-linter.md), and [validation](validation.md)

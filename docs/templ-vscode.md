@@ -18,8 +18,9 @@ that function was not available in the repository's older runtime. Running
 runtime versions.
 
 We fixed the error by configuring the VS Code Templ extension to use the
-repository-pinned executable. Add this setting to `.vscode/settings.json`,
-using the absolute path to the current checkout:
+repository-pinned executable. The checkout already configures
+[the workspace setting](../.vscode/settings.json). If the extension cannot
+resolve the relative path, use the absolute path to the current checkout.
 
 ```json
 {

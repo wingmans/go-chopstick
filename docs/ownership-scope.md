@@ -1,21 +1,46 @@
-# Ownership Pipeline Scope
+# Ownership pipeline scope
 
-## Purpose
+## Reading disclosures
 
-Keep automatic ownership processing small enough to validate and operate while
-preserving the option to add more ownership families later.
+Report holdings as disclosed, with their event or report date and filing
+date. A missing filing or earlier position leaves uncertainty. An opening
+balance cannot be inferred from a transaction delta alone.
 
-The configured constituent set supplies issuer CIKs. Automatic discovery
-currently selects these forms only when a master-index row for the accession
-has a CIK in that set:
+- Forms 3, 4 and 5 describe insider holdings and transactions. A reported
+  post-transaction balance can establish a new baseline. The latest view
+  keeps derivative and non-derivative positions, direct and indirect
+  ownership, and distinct ownership descriptions separate.
+- Structured Schedule 13D/G reports record beneficial ownership. The latest
+  view ranks each issuer, owner and security by event date, filing date,
+  then accession. Adding successive disclosures would double count.
+- 13F-HR describes a manager's quarterly positions. Changes between reports
+  do not identify trade dates. A 13F-NT notice indicates reporting elsewhere
+  and cannot establish a zero position. For each manager and period, the
+  effective view takes the latest non-additive position report and includes
+  subsequent NEW HOLDINGS amendments. A restatement replaces the baseline.
 
-- Form 4 and 4/A;
-- structured `SCHEDULE 13D` and `SCHEDULE 13D/A`; and
-- structured `SCHEDULE 13G` and `SCHEDULE 13G/A`.
+These families can overlap. Keep their totals separate. A manager's CIK
+does not identify every issuer held, and a holding in an ETF does not
+describe that ETF's constituent portfolio.
 
-Forms 3/5 and 13F are deferred. Legacy `SC 13D/G` submissions are recognized
-but remain unsupported because their primary documents are HTML rather than
-the structured Schedule 13 XML handled by the parser.
+## Acquisition and parser support
+
+The [structured parsers](../internal/edgar/ownership/forms.go) support
+these families and amendments. Legacy `SC 13D/G` entries are recognized
+and recorded as unsupported. Live selection accepts recognized ownership
+forms before applying the financial filters. Explicit historical imports
+use the local master index and default to 2022 onward. Preview a selection
+before downloading missing filings.
+
+```sh
+./bin/chop ownership backfill --form-type 13F-HR --from-year 2025 --noop
+./bin/chop ownership status
+```
+
+The [automatic master-index scope](../internal/ingest/edgar/ownership_scope.go)
+is narrower. A matching constituent CIK selects Form 4 or structured
+Schedule 13D/G, including amendments. Forms 3, 5 and 13F are outside this
+automatic index policy.
 
 ## Why the Master Index Can Select Issuers
 
@@ -42,8 +67,7 @@ oracle, and candidate selection used only master-index rows.
 
 The partial database contained no parsed Schedule 13G issuer relationships and
 no Schedule 13D issuer relationships for `us-gaap`. Those cells could not be
-validated. The clean rebuild must verify them after the current structured
-Schedule 13G XML layout is processed successfully.
+validated. These cells still need an issuer-level recall check.
 
 Candidate precision in the parsed sample was 92.2% for `us-gaap` Form 4 and
 98.7% for `sp500` Form 4. Lower precision creates extra downloads but does not
@@ -51,8 +75,8 @@ lose issuer data.
 
 ## Clean-Rebuild Candidate Counts
 
-The current structured-form policy produces these unique accession counts from
-the retained master index:
+The retained master index used for this assessment yielded these unique
+accession counts under the automatic index policy:
 
 | Set | Form 4/4A | Schedule 13D | Schedule 13G | Total |
 |---|---:|---:|---:|---:|
@@ -62,11 +86,4 @@ the retained master index:
 These are safe candidate counts. Parsing determines the actual issuer and can
 identify false positives.
 
-## Deferred Work
-
-- Validate Schedule 13D/G recall after the clean rebuild.
-- Add Forms 3/5 only when their UI and operator value are clear.
-- Treat 13F separately because the master-index CIK identifies the investment
-  manager, not every issuer held in its portfolio.
-- Reconsider the archive service independently after ownership behavior is
-  correct and observable.
+See [remaining ownership work](../TODO.md#register-and-ownership).

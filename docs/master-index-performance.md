@@ -5,7 +5,7 @@
 This is a future review note. It does not authorize a new service, scheduler,
 database, or pipeline framework.
 
-The current development `master.tsv` is approximately 500 MB and contains
+The November 2026 development `master.tsv` was about 500 MB and contained
 about 5.8 million rows. A complete scan is therefore visible during startup or
 backfill even when most source filings are already cached.
 
@@ -35,7 +35,8 @@ Discovery currently performs these operations sequentially:
 1. Scan `master.tsv` one line at a time with `bufio.Scanner`.
 2. Split and normalize every row.
 3. Parse the filing date for every valid row.
-4. Apply the financial and issuer-scoped ownership policies.
+4. Apply financial and issuer-scoped ownership policies. Startup also
+   includes [recent News candidates](news.md).
 5. Collect matching records in batches of 1,000.
 6. Insert accessions and outbox messages into `polling.db` in one transaction.
 7. Publish pending outbox messages to NATS, waiting for each acknowledgement.
@@ -201,6 +202,6 @@ Any optimization must produce the same durable discovery set:
 - unchanged outbox acknowledgement and retry behavior;
 - deterministic recovery after interruption.
 
-The optimization must remain inside the monolith. Horizontal scaling,
+Keep optimization within the existing discovery path. Horizontal scaling,
 distributed index scans, generic orchestration, and scheduling remain out of
 scope.

@@ -69,3 +69,33 @@ Ownership batches 13F positions in bounded inserts inside the filing
 transaction to reduce statement executions. Its import deduplication uses
 SQL on the reserved connection that owns the temporary table and ignores
 conflicts on `accession`.
+
+## Provisioning and transaction boundaries
+
+Keep persistent DDL in each store's current schema. Setup enables and
+verifies WAL and stamps new databases with `PRAGMA user_version = 1`.
+Apply schema changes by recreating the affected database and replaying
+retained inputs. Normal opens require an existing, nonempty database.
+A store operation can reveal a wrong file.
+
+[SQLite handles](../internal/platform/sqlite/existing.go) use a busy
+timeout and default to one connection. Writers enable foreign keys.
+Ownership allows two connections during its import session. Store UTC
+instants as sortable text with optional fractional seconds, for example
+`2026-01-01 12:00:01.1`. Civil dates use `YYYY-MM-DD`.
+
+- Register commits each SEC snapshot with its success marker. Failure
+  rolls back the data and records the error separately. The prior success
+  and row count remain available.
+- Financial processing writes compatibility JSON before committing the
+  filing and dividend views together. Failed writes can be retried before
+  the SQLite projection becomes reusable.
+- Polling commits discoveries and outbox messages together. Publication
+  and failure updates only affect pending messages. Acknowledged rows
+  retain their publication metadata. Manual retry resets the attempt count
+  before publishing so an immediate worker sees a fresh budget. The last
+  error remains available if publication fails.
+- Register search and ownership company reports use read transactions.
+  Separate market chart queries can see different commits during sync.
+  The calendar inventory can miss concurrent catalog inserts until the
+  next scan. See [deferred read consistency](../TODO.md#database-and-market).

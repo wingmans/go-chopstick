@@ -1,0 +1,82 @@
+# Remaining work
+
+## Ingestion and calendar
+
+- **missing** — Prioritize queued interactive downloads while preserving
+  serial acquisition and SEC pacing. Finish the active download, serve GUI
+  requests in arrival order, then resume automatic downloads. Verify that
+  a request during a batch runs next and cached filings open immediately.
+  Source [`zDocs/priority-queue.md`][s1]
+- **postponed** — Add supplemental issuer and official event sources with
+  retained evidence. Compare upcoming earnings for the 19 pilot issuers
+  against their published schedules.
+  Source [`zDocs/corp-cal.md`][s2]
+- **postponed** — Integrate calendar discovery and acquisition into the
+  continuous pipeline.
+  Source [`zDocs/corp-cal.md`][s2]
+- **partial** — Provide a controlled way to correct previously completed
+  extractions without recreating Register.
+  Source [`zDocs/corp-cal.md`][s2]
+
+## Register and ownership
+
+- **postponed** — Record official index membership effective dates
+  separately from observation dates.
+  Source [`zDocs/plan-register-indexes.md`][s3]
+- **partial** — Complete unvalidated Schedule 13D/G issuer-selection recall
+  checks.
+  Source [`docs/ownership-scope.md`][s4]
+- **postponed** — Reassess legacy unstructured Schedule 13D/G parsing.
+  Source [`zDocs/ownership-plan.md`][s5]
+- **postponed** — Reassess automatic Forms 3/5 and separate 13F acquisition
+  policy.
+  Source [`docs/ownership-scope.md`][s4]
+
+## Database and market
+
+- **postponed** — Revisit consistent market chart reads during concurrent
+  synchronization.
+  Source [`zDocs/audit/zzz-database-follow-ups.md`][s6]
+- **postponed** — Revisit snapshot consistency across polling catalog
+  pagination.
+  Source [`zDocs/audit/zzz-database-follow-ups.md`][s6]
+- **missing** — Validate missing sessions against trusted exchange
+  calendars. Keep a dated calendar and source for each venue. Queue
+  repairs and record verified no-trade exceptions after a second fetch.
+  Source [`docs/market-inspection.md`][s7]
+
+## Testing and taxonomy
+
+- **partial** — Replace the `golden/10q-2026` corpus with focused
+  fixtures. Move broad regression tests to an opt-in cache with pinned
+  accessions and checksum verification.
+  Source [`.docs/01-overview/todo.md`][s8]
+- **postponed** — Coordinate removal of the large historical fixture corpus
+  from Git history after replacement. Document the fresh clone or rebase
+  procedure before rewriting shared branches.
+  Source [`.docs/01-overview/todo.md`][s8]
+- **partial** — Strengthen E2E expected-set validation and update obsolete
+  index invocation flags. Check expected accessions instead of accepting
+  any nonempty set of filing views.
+  Source [`.docs/01-overview/todo.md`][s8]
+  and [`scripts/edgar-e2e.sh`][s9]
+- **partial** — Align the validation script with the current index CLI.
+  Use `index refresh` with automatic stitching, `--latest` when requested,
+  and a default start year no earlier than 2016.
+  Source [`scripts/taxonomy-validation.sh`][s10]
+- **missing** — Build the external evidence-based tuner and human-reviewed
+  patch workflow. Use filing HTML for supporting evidence and generate
+  deterministic suggestions without changing the registry.
+  Source [`.docs/05-taxonomy/taxonomy-tuner.md`][s11]
+
+[s1]: zDocs/archive/priority-queue.md
+[s2]: zDocs/archive/corp-cal.md
+[s3]: zDocs/archive/plan-register-indexes.md
+[s4]: docs/ownership-scope.md
+[s5]: zDocs/archive/ownership-plan.md
+[s6]: zDocs/archive/audit/zzz-database-follow-ups.md
+[s7]: docs/market-inspection.md
+[s8]: https://github.com/wingmans/go-chopstick/blob/3040cdd3064ddfa9ee85b77a4a9be141154572f3/.docs/01-overview/todo.md
+[s9]: scripts/edgar-e2e.sh
+[s10]: scripts/taxonomy-validation.sh
+[s11]: zDocs/unverified/taxonomy-tuner.md

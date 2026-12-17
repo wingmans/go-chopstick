@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 ## Script to generate PDF documentation for the EDGAR Project Guide using Pandoc and XeLaTeX
 # Usage: ./scripts/docs-pdf.sh
-# This will generate the PDF documentation and save it to the default location or the path specified by the OUTPUT environment variable.  
+# This will generate the PDF documentation and save it to the default location or the path specified by the OUTPUT environment variable.
 # Dependencies: pandoc, xelatex (BasicTeX)
 
 
@@ -72,12 +72,35 @@ mkdir -p "$(dirname "$OUTPUT")"
 
 "$PANDOC_BIN" \
   docs/index.md \
-  docs/01-overview/*.md \
-  docs/02-edgar/*.md \
-  docs/03-forms/*.md \
-  docs/04-parser/*.md \
-  docs/05-taxonomy/*.md \
-  docs/90-reference/*.md \
+  docs/architecture.md \
+  docs/development.md \
+  docs/database-conventions.md \
+  docs/outbound-gateway.md \
+  docs/edgar/index.md \
+  docs/edgar/sec-xml-encoding.md \
+  docs/edgar/10-K.md \
+  docs/edgar/10-Q.md \
+  docs/edgar/8-K.md \
+  docs/edgar/parser-xbrl-reader.md \
+  docs/edgar/xbrl-parsing-error-fix.md \
+  docs/edgar/filing-view.md \
+  docs/edgar/dividends.md \
+  docs/edgar/taxonomy.md \
+  docs/edgar/data-quality.md \
+  docs/edgar/taxonomy-linter.md \
+  docs/edgar/validation.md \
+  docs/ownership-scope.md \
+  docs/news.md \
+  docs/register.md \
+  docs/calendar.md \
+  docs/market-inspection.md \
+  docs/ecb-ingest.md \
+  docs/templ-vscode.md \
+  docs/master-index-performance.md \
+  docs/edgar/json-benchmark.md \
+  docs/register-import-notes.md \
+  docs/ipo-spinoff-sizing.md \
+  docs/edgar/sec.md \
   --from=gfm \
   --toc \
   --toc-depth=2 \

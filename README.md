@@ -13,8 +13,9 @@ The repository builds three independent services and an operator CLI:
 - `chop` is the operator and local-data command-line interface.
 
 `chop forex` handles ECB exchange rates, and `chop prices` handles Yahoo
-prices and corporate actions. The `constituents` command builds the current
-constituent-set snapshot.
+prices and corporate actions. The `constituents` command syncs, imports, and
+replays index membership snapshots. `chop register` manages SEC profiles
+and the corporate calendar.
 
 ## Development
 
@@ -22,6 +23,15 @@ Install the pinned development tools and create the local environment file:
 
 ```bash
 make deps
+```
+
+Set a contact address in `EDGAR_USER_AGENT` in `.env`. The example uses
+`EDGAR_SET=us-gaap`. For a fresh checkout with the default data root,
+install the pilot set before startup. Preserve any existing set file.
+
+```bash
+mkdir -p data/sets
+cp -n golden/us-gaap.json data/sets/us-gaap.json
 ```
 
 Provision the local dependencies:
@@ -71,18 +81,21 @@ The main ownership rules are:
   under `internal`, with implementation packages nested under its own
   `internal` directory where Go should restrict imports to that application.
 - `internal/ingest` owns source adapters, discovery, and acquisition.
-- `internal/process` owns the financial, ownership, and news workers.
+- `internal/process` owns the financial and ownership workers.
 - `internal/edgar` owns shared filing models, parsing, and JetStream events.
 - `internal/edgar/filing/workflow` runs filing processing and persistence.
 - `internal/ingest/forex` owns exchange-rate sync, replay, and storage.
 - `internal/ingest/prices` owns prices and corporate actions.
 - `internal/ingest/membership` builds index membership snapshots.
 - `internal/constituents` owns the shared constituent model.
+- `internal/register` stores profiles, securities, index membership,
+  and calendar evidence.
 - `internal/operator` owns the operator CLI and maintenance workflows.
 - `internal/web` owns HTTP configuration, handlers, templates, and assets.
 - `internal/platform` owns technical support; its `outbound` package is the
   only production external HTTP-client factory.
 
-See the [architecture guide](docs/architecture.md),
+Start with the [operator guide](docs/index.md) or
+[remaining work](TODO.md). See the [architecture guide](docs/architecture.md),
 [outbound gateway guide](docs/outbound-gateway.md), and
 [ECB ingest guide](docs/ecb-ingest.md) for details.

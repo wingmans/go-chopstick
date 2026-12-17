@@ -6,7 +6,7 @@ JSON, or CSV.
 
 ## Requirements
 
-- Go 1.24 or newer
+- Go 1.27.5 or newer
 - A running outbound gateway for synchronization and exports
 
 ## Synchronization and freshness
@@ -15,7 +15,7 @@ JSON, or CSV.
 ./bin/chop setup --forex
 make gateway-start
 ./bin/chop forex status
-./bin/chop forex sync
+./bin/chop forex sync --currency USD
 ./bin/chop forex status --currency USD --verbose
 ```
 
@@ -24,9 +24,8 @@ with `--currency USD --currency-denom EUR`. To start a new pair, pass its
 currency. EUR is the fallback denomination for a new pair.
 
 `sync` restores rates from retained ECB XML, then requests only spans still
-missing from SQLite. It
-keeps the original XML under `data/cache/forex/ecb`, by pair and request
-range, before committing the observations to SQLite. Requests span at most
+missing from SQLite. It saves the original XML by pair and request range
+under `data/cache/forex/ecb` before committing rates. Requests span at most
 one year. Each successful request is saved, so rerunning a backfill
 resumes from the remaining gaps. Use `--cache-dir` to select a different
 cache.
@@ -48,10 +47,9 @@ the list. `status`, `sync`, and `reprocess` require an initialized database.
 Use `chop setup --forex --database PATH` to initialize a custom path. Setup
 does not contact ECB or use the XML cache.
 
-Unversioned forex databases with the original rate table can be opened by
-both the CLI and web viewer. To rebuild an incompatible database, move the
-old file aside after stopping forex commands, run setup, and run
-`forex reprocess` with the retained XML.
+For a schema change, recreate `forex.db` at v1 after stopping users
+of that file, then run `chop setup --forex` and `chop forex reprocess`
+with retained XML. See [database conventions](database-conventions.md).
 
 By default, `sync` checks from the latest stored rate for the pair through the
 latest expected publication day after 16:00 Frankfurt time. It fetches only
@@ -70,7 +68,7 @@ default data root.
 
 ## Export
 
-Run with the default daily USD-to-EUR series:
+Run with the default daily series in USD per EUR:
 
 ```bash
 go run ./cmd/chop forex export
@@ -104,37 +102,6 @@ Use `-h` or `--help` to print the command syntax and available options.
 The exchange-rate series key is built from the two currency inputs as
 `D.<currency>.<currency-denom>.SP00.A`. The default is daily (`D`) USD/EUR
 data.
-
-The SEC EDGAR downloader is available as a separate command with independent
-subcommands. For the EDGAR architecture, parser behavior, XBRL model,
-taxonomy workflow, and data layout, start with the
-[EDGAR project guide](index.md).
-
-```bash
-go run ./cmd/chop index --from-year 2025
-```
-
-`index` writes one `YYYY-QTRn.tsv` file per quarter to
-`./data/cache/indexes/quarterly` and stores ZIP files under
-`./data/cache/index-zips`. It stitches them into
-`./data/cache/indexes/master.tsv` by default. Use `--refresh-latest` to
-download the newest quarter again while reusing older files. Stitching is
-enabled by default and can be disabled with `--stitch=false`.
-
-After an index has been downloaded, filing files can be downloaded
-separately:
-
-```bash
-go run ./cmd/chop filings --form-type 10-K
-```
-
-This reads `./data/cache/indexes/master.tsv` and stores SEC-relative filing
-and HTML index paths under `./data/cache/filings`. Existing files are skipped.
-Use `--form-type` more than once to select multiple form types, or use `--cik`
-to restrict the
-download to one filer. The default SEC user-agent is `wingman paul@wingmen.io`;
-set `EDGAR_USER_AGENT` to override it. Set `EDGAR_BASE_URL` to override the SEC
-Archives base URL.
 
 Common currency codes:
 
@@ -260,34 +227,4 @@ more series and date-range queries.
 Invalid inputs and failed ECB requests are reported on standard error and
 return a non-zero exit status. Requests can be canceled with `Ctrl-C`.
 
-## Development
-
-```bash
-make build    # Build command binaries
-make test     # Run all tests
-make lint     # Run golangci-lint
-make clean    # Remove build artifacts
-```
-
-The build, test, lint, and run targets generate compiled Templ Go files before
-loading Go packages. These `*_templ.go` files are build artifacts and are not
-kept in source control.
-
-Run the Chop application in the foreground during development:
-
-```bash
-make setup
-./bin/chop-ingest
-./bin/chop-process
-./bin/chop-web
-```
-
-The control CLI sends live commands to ingest over local TCP:
-
-```bash
-go run ./cmd/chop status
-go run ./cmd/chop failures list
-```
-
-See the [EDGAR project guide](index.md) for the executable and operational
-boundaries.
+See the [operator guide](index.md) for development and service startup.

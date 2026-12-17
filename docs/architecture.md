@@ -2,7 +2,7 @@
 
 Chopstick runs EDGAR acquisition, processing, and HTTP presentation as
 independent foreground services. Raw filings are the data handoff. JetStream
-delivers durable acquisition outcomes and selection decisions, and SQLite
+delivers selected filings and acquisition outcomes, and SQLite
 stores the views served by web.
 
 ## Source tree
@@ -41,12 +41,12 @@ The web directories are siblings under `internal/web`.
 
 ```text
 internal/web/
-├── webserver.go   HTTP lifecycle and startup checks
-├── site/          Router, read-only stores, shared assets
-├── handlers/      HTTP handlers grouped by feature
-├── templates/     Shared shell, feature pages, and partials
-├── components/    Chart and artifact viewers with their own assets
-└── response/      HTML, JSON, and HTMX response helpers
+    webserver.go   HTTP lifecycle and startup checks
+    site/          Router, read-only stores, shared assets
+    handlers/      HTTP handlers grouped by feature
+    templates/     Shared shell, feature pages, and partials
+    components/    Chart and artifact viewers with their own assets
+    response/      HTML, JSON, and HTMX response helpers
 ```
 
 The filing inspector and `chop artifacts serve` both open bundles through the
@@ -88,7 +88,13 @@ databases only.
 
 - `chop-ingest` requires polling and ownership.
 - `chop-process` requires polling, analysis, and ownership.
-- `chop-web` requires polling, analysis, ownership, market, forex, and Register.
+- `chop-web` requires polling, analysis, and ownership at startup. It opens
+  market, forex, and Register on demand.
+
+News reads the polling catalog directly. The [Register](register.md)
+stores SEC profiles, securities, dated index membership, and calendar
+observations. Its calendar extraction runs through the CLI. Index
+snapshots come from `cmd/ingest/constituents`.
 
 The ingest and process daemons each hold a lock for their own role.
 `chop-web` can read committed data while backfill writes to the databases.
@@ -116,5 +122,11 @@ ingest, which queues the request for the shared downloader.
 SEC submissions and index ZIPs are retained. Atom XML is transient. Yahoo
 retains normalized CSV batches, ECB retains SDMX XML, and constituent
 ingest retains validated snapshots.
+
+The `EDGAR_EVENTS` stream carries `sec.filing.>` subjects. Discovery
+feeds selection. Selected messages drive the shared downloader. Financial
+and ownership completion events refer to retained submissions. An
+on-demand download of a form outside both parsers ends at the cache.
+See the [event definitions](../internal/edgar/events/nats.go).
 
 See the [operator guide](index.md) for setup and startup commands.

@@ -83,7 +83,8 @@ Yahoo series are identified by provider and symbol. CIK and company name are
 current manifest metadata, so an issuer transition updates them without
 creating a second price series.
 
-`fetch` attempts at most 25 symbols by default. Use repeated `--ticker` flags
+`fetch` and `sync` each default to a 25-symbol limit. Use
+`--max-symbols 0` to disable it. Use repeated `--ticker` flags
 to limit any command to specific manifest members:
 
 ```bash
@@ -159,15 +160,8 @@ WHERE provider = 'yahoo'
   AND (observed_from IS NULL OR observed_from > '2020-01-01');
 ```
 
-## Future pricing pipeline work
+## Coverage limits
 
-Add trusted exchange calendars so the pricing pipeline can validate individual
-expected trading sessions, not only suspicious multi-day gaps. Associate each
-security with its listing exchange and retain a versioned local calendar with
-its source and retrieval date.
-
-After each synchronization, compare observations with the expected sessions.
-Queue missing sessions for repair. If a second fetch still has no observation,
-record a visible exception for legitimate trading halts, suspensions, or other
-security-specific no-trade events instead of silently treating the date as
-covered.
+Gap checks cannot yet distinguish every missing session from an exchange
+holiday, trading halt, or security-specific suspension. See the
+[exchange calendar task](../TODO.md#database-and-market).
