@@ -30,8 +30,20 @@ func (c *ingestStatusCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 	return c.printStatus(ctx, os.Stdout, time.Now(), runtime.Verbose)
 }
 
+func (c *ingestStatusCLI) manifestPath() (string, error) {
+	if c.Manifest != nil {
+		return *c.Manifest, nil
+	}
+
+	if c.Set == nil {
+		return prices.DefaultManifest, nil
+	}
+
+	return prices.SetManifestPath(*c.Set)
+}
+
 func (c *ingestStatusCLI) printStatus(ctx context.Context, out io.Writer, now time.Time, verbose bool) error {
-	manifest, err := (priceStorageOptions{Set: c.Set, Manifest: c.Manifest}).manifestPath()
+	manifest, err := c.manifestPath()
 	if err != nil {
 		return err
 	}

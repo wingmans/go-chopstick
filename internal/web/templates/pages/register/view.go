@@ -14,6 +14,8 @@ type View struct {
 	Cleared                             bool
 	Notice, LogoURL                     string
 	Filer                               *register.Filer
+	ProfileTickers                      []string
+	FromIndex                           bool
 	References                          []register.Reference
 	Results                             []register.SearchResult
 	Page, First                         int

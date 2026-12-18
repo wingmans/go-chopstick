@@ -280,10 +280,12 @@ func TestValidateFetchedPrices1933BankHoliday(t *testing.T) {
 			From: mustDate(t, "1900-01-01"), Through: mustDate(t, test.next),
 		}
 		prices := []pricestore.Price{testPrice(mustDate(t, test.last)), testPrice(item.Through)}
+
 		err := validateFetchedPrices(item, prices)
 		if test.valid && err != nil {
 			t.Fatal(err)
 		}
+
 		if !test.valid && (err == nil || !strings.Contains(err.Error(), "suspicious gap")) {
 			t.Errorf("%s %s to %s: expected suspicious gap, got %v", test.symbol, test.last, test.next, err)
 		}

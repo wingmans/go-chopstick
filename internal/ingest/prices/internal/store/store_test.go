@@ -79,6 +79,7 @@ func TestClaimExpiresLegacyAndCurrentLeases(t *testing.T) {
 	store := testStore(t)
 	ctx := t.Context()
 	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
+
 	item := WorkItem{
 		Provider: "yahoo",
 		Security: Security{CIK: "0000034088", Symbol: "XOM", Name: "Exxon Mobil"},
@@ -108,6 +109,7 @@ func TestClaimExpiresLegacyAndCurrentLeases(t *testing.T) {
 		{elapsed: 3 * time.Nanosecond, claimed: true},
 	} {
 		current := now.Add(check.elapsed)
+
 		claimed, err := store.Claim(ctx, item, current, current.Add(2*time.Nanosecond))
 		if err != nil || claimed != check.claimed {
 			t.Fatalf("claim at +%s = %t, %v, want %t", check.elapsed, claimed, err, check.claimed)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -308,7 +309,37 @@ func TestKongParsesPriceCommands(t *testing.T) {
 	}
 }
 
-func TestPriceSetManifest(t *testing.T) {
+func TestPriceSetSelection(t *testing.T) {
+	t.Parallel()
+
+	for _, command := range []string{"fetch", "sync", "status", "repair", "reprocess"} {
+		var model cli
+
+		parser, err := newParser(&model, testDefaults())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		args := []string{
+			"prices", command, "--set", "russell1000", "--set", "russell2500", "-t", "iwb",
+			"--from", "2026-12-01", "--to", "2026-12-16",
+		}
+		if _, err := parser.Parse(args); err != nil {
+			t.Fatal(err)
+		}
+
+		sets := map[string][]string{
+			"fetch": model.Prices.Fetch.Sets, "sync": model.Prices.Sync.Sets,
+			"status": model.Prices.Status.Sets, "repair": model.Prices.Repair.Sets,
+			"reprocess": model.Prices.Reprocess.Sets,
+		}
+		if !slices.Equal(sets[command], []string{"russell1000", "russell2500"}) {
+			t.Fatalf("prices %s sets = %v", command, sets[command])
+		}
+	}
+}
+
+func TestIngestSetManifest(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("CHOPSTICK_DATA_DIR", root)
 	manifest := filepath.Join(root, "sets", "sp500.json")
@@ -340,8 +371,8 @@ func TestPriceSetManifest(t *testing.T) {
 		}
 
 		var got string
-		if _, err = parser.Parse(append([]string{"prices", "status"}, test.flags...)); err == nil {
-			got, err = model.Prices.Status.manifestPath()
+		if _, err = parser.Parse(append([]string{"ingest", "status"}, test.flags...)); err == nil {
+			got, err = model.Ingest.Status.manifestPath()
 		}
 
 		if got != test.want || (err != nil) != (test.want == "") {
@@ -359,6 +390,7 @@ func TestKongRejectsInvalidArguments(t *testing.T) {
 		{"failures", "retry", "--stage", "unknown"},
 		{"taxonomy", "lint", "--format", "yaml"},
 		{"prices", "repair", "--ticker", "MSFT"},
+		{"prices", "sync", "--set", "sp500", "--set", "russell1000", "--manifest", "custom.json"},
 		{"setup", "--polling", "--analysis"},
 		{"setup", "--ownership", "--market"},
 	} {

@@ -93,8 +93,9 @@ databases only.
 
 News reads the polling catalog directly. The [Register](register.md)
 stores SEC profiles, securities, dated index membership, and calendar
-observations. Its calendar extraction runs through the CLI. Index
-snapshots come from `cmd/ingest/constituents`.
+observations. Its calendar extraction runs through the CLI.
+`chop constituents` coordinates index acquisition, import and replay.
+The standalone `constituents` executable calls the same CLI in process.
 
 The ingest and process daemons each hold a lock for their own role.
 `chop-web` can read committed data while backfill writes to the databases.

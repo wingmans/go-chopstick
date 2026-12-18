@@ -19,8 +19,10 @@ var (
 	tickerPattern = regexp.MustCompile(`^[A-Z][A-Z0-9.-]*$`)
 )
 
-type member = constituents.Member
-type constituentManifest = constituents.Set
+type (
+	member              = constituents.Member
+	constituentManifest = constituents.Set
+)
 
 // readManifest validates company constituents before adding price-only indexes.
 func readManifest(path string) (constituentManifest, error) {
@@ -47,6 +49,7 @@ func readManifest(path string) (constituentManifest, error) {
 	}
 
 	sp500 := member{Ticker: "^GSPC", Name: "S&P 500"}
+
 	nasdaq100 := member{Ticker: "^NDX", Name: "Nasdaq-100"}
 	switch manifest.Benchmark {
 	case sp500.Ticker:

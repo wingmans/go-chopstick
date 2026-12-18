@@ -6,29 +6,44 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
 	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/ingest/membership"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 )
 
 type Index struct {
 	ID, Name, Provider, YahooTicker string
+	ETF                             bool
 }
 
 var ErrIndexNotFound = errors.New("index or snapshot not found")
 
-// Indexes returns the indexes supported by the constituent workflow.
+// Indexes lists the sources available in the browser and constituents CLI.
 func Indexes() []Index {
+	indexes := reviewedIndexes()
+	for _, fund := range membership.RussellFunds() {
+		indexes = append(indexes, Index{
+			ID: fund.Index, Name: fund.IndexName, Provider: "iShares", YahooTicker: fund.Symbol, ETF: true,
+		})
+	}
+
+	return indexes
+}
+
+// Only reviewed sets can be imported, replayed or published for EDGAR.
+func reviewedIndexes() []Index {
 	return []Index{
-		{"sp500", "S&P 500", "S&P Dow Jones Indices", "^GSPC"},
-		{"nasdaq100", "Nasdaq-100", "Nasdaq", "^NDX"},
+		{ID: "sp500", Name: "S&P 500", Provider: "S&P Dow Jones Indices", YahooTicker: "^GSPC"},
+		{ID: "nasdaq100", Name: "Nasdaq-100", Provider: "Nasdaq", YahooTicker: "^NDX"},
 	}
 }
 
-func indexDefinition(id string) (Index, error) {
-	for _, index := range Indexes() {
+func indexDefinition(indexes []Index, id string) (Index, error) {
+	for _, index := range indexes {
 		if index.ID == id {
 			return index, nil
 		}
@@ -81,13 +96,29 @@ func (r Register) FillIndexIdentifiers(ctx context.Context, set *constituents.Se
 
 // IndexHistory loads an exact observation, or the latest one when date is empty.
 func (r Register) IndexHistory(ctx context.Context, id, date string) (IndexHistory, error) {
-	index, err := indexDefinition(id)
+	index, err := indexDefinition(Indexes(), id)
 	if err != nil {
 		return IndexHistory{}, err
 	}
 
 	if date != "" && !validDate(date) {
 		return IndexHistory{}, fmt.Errorf("%w: expected a snapshot date in YYYY-MM-DD format", ErrInput)
+	}
+
+	if index.ETF {
+		files, err := membership.RussellSnapshots(filepath.Dir(r.Database), id)
+		if err != nil {
+			return IndexHistory{}, err
+		}
+
+		history := IndexHistory{Index: index}
+		for _, file := range files {
+			history.Dates = append(history.Dates, file.Date)
+		}
+
+		return history.selectDate(date, func(i int) (constituents.Set, error) {
+			return files[i].Holdings()
+		})
 	}
 
 	db, err := sqlite.OpenReadOnly(ctx, r.Database)
@@ -112,7 +143,13 @@ func loadIndexHistory(ctx context.Context, q *dbgen.Queries, index Index, date s
 		history.Dates = append(history.Dates, row.ObservedOn)
 	}
 
-	if len(rows) == 0 && date == "" {
+	return history.selectDate(date, func(i int) (constituents.Set, error) {
+		return loadIndexSet(ctx, q, rows[i])
+	})
+}
+
+func (history IndexHistory) selectDate(date string, load func(int) (constituents.Set, error)) (IndexHistory, error) {
+	if len(history.Dates) == 0 && date == "" {
 		return history, nil
 	}
 
@@ -120,16 +157,18 @@ func loadIndexHistory(ctx context.Context, q *dbgen.Queries, index Index, date s
 	if date != "" {
 		position = slices.Index(history.Dates, date)
 		if position < 0 {
-			return history, fmt.Errorf("%w: no %s snapshot for %s", ErrIndexNotFound, index.Name, date)
+			return history, fmt.Errorf("%w: no %s snapshot for %s", ErrIndexNotFound, history.Index.Name, date)
 		}
 	}
 
-	history.Snapshot, err = loadIndexSet(ctx, q, rows[position])
-	if err != nil || position+1 == len(rows) {
+	var err error
+
+	history.Snapshot, err = load(position)
+	if err != nil || position+1 == len(history.Dates) {
 		return history, err
 	}
 
-	previous, err := loadIndexSet(ctx, q, rows[position+1])
+	previous, err := load(position + 1)
 	if err != nil {
 		return history, err
 	}
@@ -153,8 +192,74 @@ func loadIndexSet(ctx context.Context, q *dbgen.Queries, snapshot dbgen.IndexSna
 	return set, err
 }
 
+// IndexTickers returns evidence from the last snapshot of each index on or
+// before asOf. A missing member must not carry forward from an earlier date.
+func (r Register) IndexTickers(ctx context.Context, cik, asOf string) ([]string, error) {
+	db, err := sqlite.OpenReadOnly(ctx, r.Database)
+	if err != nil {
+		return nil, setupError(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	q := dbgen.New(db)
+
+	var (
+		tickers  []string
+		failures []error
+	)
+
+	for _, index := range Indexes() {
+		set, err := r.indexAsOf(ctx, q, index, asOf)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", index.ID, err))
+
+			continue
+		}
+
+		for _, member := range set.Members {
+			if member.CIK == cik && cik != "" {
+				tickers = append(tickers, member.Ticker)
+			}
+		}
+	}
+
+	slices.Sort(tickers)
+
+	return slices.Compact(tickers), errors.Join(failures...)
+}
+
+func (r Register) indexAsOf(ctx context.Context, q *dbgen.Queries, index Index, asOf string) (constituents.Set, error) {
+	if index.ETF {
+		files, err := membership.RussellSnapshots(filepath.Dir(r.Database), index.ID)
+		if err != nil {
+			return constituents.Set{}, err
+		}
+
+		for _, file := range files {
+			if file.Date <= asOf {
+				return file.ListedMembers()
+			}
+		}
+
+		return constituents.Set{}, nil
+	}
+
+	rows, err := q.ListIndexSnapshots(ctx, index.ID)
+	if err != nil {
+		return constituents.Set{}, err
+	}
+
+	for _, row := range rows {
+		if row.ObservedOn <= asOf {
+			return loadIndexSet(ctx, q, row)
+		}
+	}
+
+	return constituents.Set{}, nil
+}
+
 func validateIndexSet(set *constituents.Set) error {
-	if _, err := indexDefinition(set.Name); err != nil {
+	if _, err := indexDefinition(reviewedIndexes(), set.Name); err != nil {
 		return err
 	}
 

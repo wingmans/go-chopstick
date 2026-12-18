@@ -198,6 +198,7 @@ func TestPriceSetsIncludeBenchmarks(t *testing.T) {
 
 	const manifest = `{"name":"test","as_of":"2026-10-22","source":"test","benchmark":%q,"members":[
 		{"cik":"0000789019","ticker":"MSFT","name":"Microsoft","mic":"XNAS","isin":"US5949181045"}]}`
+
 	stock := pricestore.Security{CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft"}
 	sp500 := pricestore.Security{Symbol: "^GSPC", Name: "S&P 500"}
 	ndx := pricestore.Security{Symbol: "^NDX", Name: "Nasdaq-100"}
@@ -216,17 +217,18 @@ func TestPriceSetsIncludeBenchmarks(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(test.path), 0o750); err != nil {
 			t.Fatal(err)
 		}
+
 		if err := os.WriteFile(test.path, fmt.Appendf(nil, manifest, test.benchmark), 0o600); err != nil {
 			t.Fatal(err)
 		}
 
-		got, err := loadSecurities(config{manifestPath: test.path})
+		got, err := loadSecurities(Config{ManifestPath: test.path}, io.Discard)
 		if err != nil || !slices.Equal(got, test.want) {
 			t.Fatalf("%s securities = %+v, %v", test.path, got, err)
 		}
 	}
 
-	got, err := loadSecurities(config{manifestPath: DefaultManifest, tickers: []string{"^GSPC", "^NDX"}})
+	got, err := loadSecurities(Config{ManifestPath: DefaultManifest, Tickers: []string{"^GSPC", "^NDX"}}, io.Discard)
 	if err != nil || !slices.Equal(got, []pricestore.Security{sp500, ndx}) {
 		t.Fatalf("benchmark selection = %+v, %v", got, err)
 	}
@@ -234,6 +236,8 @@ func TestPriceSetsIncludeBenchmarks(t *testing.T) {
 
 func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 	for _, security := range []pricestore.Security{
+		{Symbol: "IWB", Name: "iShares Russell 1000 ETF"},
+		{Symbol: "SMMD", Name: "iShares Russell 2500 ETF"},
 		{CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft Corporation"},
 		{Symbol: "^GSPC", Name: "S&P 500"},
 		{Symbol: "^NDX", Name: "Nasdaq-100"},

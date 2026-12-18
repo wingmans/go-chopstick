@@ -18,14 +18,14 @@ confidentiality boundary.
 
 ## Policy
 
-Chopstick owns [the gateway policy](../infra/outbound.rules). Its initial
-limits are:
+Chopstick owns [the gateway policy](../infra/outbound.rules).
 
-- `sec.gov` and its subdomains share one eight-request-per-second budget;
-- Yahoo Finance receives five requests per second;
-- the ECB Data API receives one request per second;
-- English Wikipedia receives five requests per second;
-- every other destination is rejected.
+- `sec.gov` and its subdomains share one eight-request-per-second budget.
+- Yahoo Finance receives five requests per second.
+- The ECB Data API receives one request per second.
+- English Wikipedia receives five requests per second.
+- `www.ishares.com` has a separate limit of one request per second.
+- Every other destination is rejected.
 
 Add a destination to the policy before adding application code that contacts
 it. Restart the gateway with `make gateway-start` to apply a policy change.

@@ -16,7 +16,12 @@ func TestIndexBrowser(t *testing.T) {
 	server := http.NewServeMux()
 	Register(server, root, nil)
 	requireResponse(t, requestServer(t, server, "/register"), `href="/register/indexes">Indexes</a>`)
-	requireResponse(t, requestServer(t, server, "/register/indexes"), "S&amp;P 500", "Nasdaq-100")
+	requireResponse(t, requestServer(t, server, "/register/indexes"), "S&amp;P 500", "Nasdaq-100",
+		`href="/register/indexes/russell1000"`, "Russell 1000", `href="/register/indexes/russell2500"`, "Russell 2500")
+	requireResponse(t, requestServer(t, server, "/register/indexes/russell1000"),
+		"iShares IWB ETF holdings", "chop constituents sync --index russell1000")
+	requireResponse(t, requestServer(t, server, "/register/indexes/russell2500"),
+		"iShares SMMD ETF holdings", "chop constituents sync --index russell2500")
 
 	if response := requestServer(t, server, "/register/indexes/sp500"); response.Code != http.StatusServiceUnavailable {
 		t.Fatalf("missing Register database status %d", response.Code)
@@ -72,5 +77,16 @@ func TestIndexBrowser(t *testing.T) {
 
 	if response := requestServer(t, server, "/register/indexes/nasdaq100?date=2026-01-01"); response.Code != http.StatusNotFound {
 		t.Fatalf("unknown snapshot status %d", response.Code)
+	}
+}
+
+func TestUnresolvedIndexRows(t *testing.T) {
+	members := []constituents.Member{
+		{Ticker: "ADRO", Name: "Chinook"},
+		{Ticker: "ADRO", Name: "Chinook CVR"},
+		{Ticker: "-", Name: "Other right"},
+	}
+	if rows := indexCompanies(members, "adro"); len(rows) != 2 || rows[0].Name != "Chinook" || rows[1].Name != "Chinook CVR" {
+		t.Fatalf("expected two distinct holdings, got %+v", rows)
 	}
 }

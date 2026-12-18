@@ -15,25 +15,6 @@ import (
 	"wingmans/chopstick/internal/register"
 )
 
-func TestDefaultConstituentOutputIsInDataSets(t *testing.T) {
-	t.Setenv("CHOPSTICK_DATA_DIR", "")
-
-	want := filepath.Join("data", "sets", "sp500.json")
-	if got := defaultConstituentOutput(); got != want {
-		t.Fatalf("default constituent output = %q, want %q", got, want)
-	}
-}
-
-func TestDefaultConstituentOutputUsesConfiguredDataDirectory(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("CHOPSTICK_DATA_DIR", root)
-
-	want := filepath.Join(root, "sets", "sp500.json")
-	if got := defaultConstituentOutput(); got != want {
-		t.Fatalf("configured constituent output = %q, want %q", got, want)
-	}
-}
-
 func TestConstituentsSyncPublishesRegisterSnapshot(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("CHOPSTICK_DATA_DIR", root)
@@ -75,12 +56,20 @@ func TestConstituentsSyncPublishesRegisterSnapshot(t *testing.T) {
 	t.Setenv(outbound.GatewayPassEnv, "test")
 
 	args := []string{"sync", "--ticker-url", "https://sec.example/tickers", "--wikipedia-url", "https://wiki.example/index"}
-	if err := run(args); err != nil {
-		t.Fatal(err)
+	if code := run(args); code != 0 {
+		t.Fatalf("sync exit code %d", code)
 	}
 
-	if err := run(args[1:]); err != nil {
-		t.Fatalf("repeat with bare flags: %v", err)
+	if code := run(args[1:]); code != 0 {
+		t.Fatalf("repeat with bare flags: exit code %d", code)
+	}
+
+	export := filepath.Join(root, "export.json")
+	if code := run([]string{
+		"sync", "--index", "sp500", "-o", export,
+		"-t", "https://sec.example/tickers", "-w", "https://wiki.example/index",
+	}); code != 0 {
+		t.Fatalf("explicit S&P 500 selection: exit code %d", code)
 	}
 
 	history, err := store.IndexHistory(t.Context(), "sp500", "")
@@ -89,7 +78,9 @@ func TestConstituentsSyncPublishesRegisterSnapshot(t *testing.T) {
 	}
 
 	for _, path := range []string{
-		defaultConstituentOutput(), filepath.Join(root, "cache", "constituents", "sp500", history.Snapshot.AsOf+".json"),
+		export,
+		filepath.Join(root, "sets", "sp500.json"),
+		filepath.Join(root, "cache", "constituents", "sp500", history.Snapshot.AsOf+".json"),
 	} {
 		set, err := constituents.LoadJSON(path)
 		if err != nil || set.AsOf != history.Snapshot.AsOf || len(set.Members) != 500 {

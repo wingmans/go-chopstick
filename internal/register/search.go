@@ -104,6 +104,23 @@ type FilerValue struct {
 	ObservedOn string
 }
 
+// ListingTickers excludes expired listings from the profile's listing history.
+func (f *Filer) ListingTickers(asOf string) []string {
+	var tickers []string
+
+	for _, security := range f.Securities {
+		for _, listing := range security.Listings {
+			if listing.From <= asOf && (listing.To == "" || listing.To > asOf) {
+				tickers = append(tickers, listing.Ticker)
+			}
+		}
+	}
+
+	slices.Sort(tickers)
+
+	return slices.Compact(tickers)
+}
+
 type Industry struct {
 	Code             string
 	Title            string

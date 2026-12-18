@@ -14,19 +14,21 @@ Use the same `--database` and `--batch-dir` flags for setup and sync when you
 keep a separate database or batch directory. Market setup requires no NATS
 connection.
 
-Use `--set` to select one named set for any `prices` command:
+Repeat `--set` to combine named sets for `prices status`, `fetch`, `sync`,
+`repair` or `reprocess`.
 
 ```bash
 ./bin/chop prices status --set sp500
-./bin/chop prices sync --set sp500
+./bin/chop prices sync --set sp500 --set nasdaq100
 ```
 
 `--set sp500` reads `sets/sp500.json` under the data root (`data` by default).
-Use `--manifest PATH` for a custom file. Choose one of these flags per run.
-The default remains `golden/us-gaap.json`. Each command prints its selected
-manifest and ticker count.
+Use `--manifest PATH` alone for a custom file. The default remains
+`golden/us-gaap.json`. Named sets share one selection per normalized ticker.
+Different share classes remain separate. Conflicting CIKs for a ticker stop
+the run before downloads. Repeat `--ticker` to filter the combined selection.
 
-Each price run reads the set's optional `benchmark` field alongside its
+The manifest reader includes the optional `benchmark` field alongside the
 company members. Register writes `"benchmark": "^GSPC"` for the S&P 500
 and `"benchmark": "^NDX"` for the Nasdaq-100 when publishing the current
 sets. These indexes have no CIK and leave EDGAR selection unchanged.
@@ -40,6 +42,33 @@ To sync just the two indexes, run
 
 After sync, search for either symbol in Charts or enter it in the comparison
 field. These price indexes exclude reinvested dividends.
+
+## Russell holdings
+
+First save the [iShares holdings](register.md#russell-holdings) for each
+fund you need. Run the first command again to refresh the snapshots.
+
+```bash
+./bin/chop constituents sync --index russell1000 --index russell2500
+./bin/chop prices status --set russell1000 --set russell2500
+./bin/chop prices sync --set russell1000 --set russell2500
+```
+
+Each Russell set reads its latest local snapshot independently. The price
+command reports each date and excludes unlisted holdings, unresolved CIKs
+and invalid entries. A missing, corrupt or empty selection stops the run.
+You can combine either Russell set with `--set sp500` or `--set nasdaq100`.
+
+Yahoo supplies prices for the selected stocks and the corresponding ETF.
+IWB tracks the Russell 1000 and SMMD tracks the Russell 2500. Their returns
+can differ from the official indexes. To sync only the ETFs, run
+
+```bash
+./bin/chop prices sync --set russell1000 --set russell2500 \
+  --ticker IWB --ticker SMMD
+```
+
+## Synchronization and coverage
 
 `sync` works through eligible symbols and normally resumes from each ticker's
 last observed close. It checks for retained batches before requesting missing

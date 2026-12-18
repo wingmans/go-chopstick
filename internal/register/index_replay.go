@@ -39,7 +39,7 @@ func (r Register) ImportIndex(ctx context.Context, set constituents.Set, exportP
 		return err
 	}
 
-	index, err := indexDefinition(set.Name)
+	index, err := indexDefinition(reviewedIndexes(), set.Name)
 	if err != nil {
 		return err
 	}
@@ -73,7 +73,7 @@ func (r Register) ImportIndex(ctx context.Context, set constituents.Set, exportP
 // ReprocessIndexes replays retained snapshots and restores the current JSON sets offline.
 func (r Register) ReprocessIndexes(ctx context.Context, id string, output io.Writer) error {
 	if id != "" {
-		index, err := indexDefinition(id)
+		index, err := indexDefinition(reviewedIndexes(), id)
 		if err != nil {
 			return err
 		}
@@ -81,7 +81,7 @@ func (r Register) ReprocessIndexes(ctx context.Context, id string, output io.Wri
 		return r.replayIndex(ctx, index, output)
 	}
 
-	for _, index := range Indexes() {
+	for _, index := range reviewedIndexes() {
 		if err := r.replayIndex(ctx, index, output); err != nil {
 			return err
 		}

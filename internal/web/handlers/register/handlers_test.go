@@ -95,6 +95,7 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	response := requestServer(t, server, "/register?cik=1652044&as_of=2026-12-04")
 	requireResponse(t, response, `aria-label="Company profile"`, "US02079K3059",
+		"<dt>Tickers</dt><dd>GOOG, GOOGL ",
 		`src="/register/logos/0001652044.svg" width="36" height="36" alt=""`,
 		"US02079K1079", "5493006MHB84DD0ZWV18", "GOOGL", "XNAS", "OLD", "Prior Name", "Business address",
 		"Mailing address", "<dt>Street</dt><dd>Amphitheatre Parkway", "<dt>Address line 2</dt><dd>Suite 5",
@@ -250,6 +251,16 @@ INSERT INTO index_members (snapshot_id, ticker, cik, name) VALUES
 
 	byIndex := requestServer(t, server, "/register?q=Berk&sic=63xx&ticker=brk.b&as_of=2026-12-04")
 	requireResponse(t, byIndex, "Berkshire Hathaway Inc.", `cik=0001067983`, `ticker=brk.b`)
+
+	profile := requestServer(t, server, "/register?cik=0001067983&as_of=2026-12-04")
+	requireResponse(t, profile, "<dt>Ticker</dt><dd>BRK-B", "From index snapshots")
+
+	removed := requestServer(t, server, "/register?cik=0001067983&as_of=2026-12-05")
+	requireResponse(t, removed, "Berkshire Hathaway Inc.")
+
+	if strings.Contains(removed.Body.String(), "BRK-B") {
+		t.Fatal("profile used a superseded snapshot")
+	}
 
 	for _, path := range []string{
 		"/register?ticker=brk.b&as_of=2026-12-05",

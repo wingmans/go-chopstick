@@ -8,17 +8,19 @@ type cli struct {
 	Version kong.VersionFlag `group:"diag" help:"Print version."                        short:"v"`
 	Verbose bool             `group:"diag" help:"Print more detail in command reports."`
 
-	Backfill  backfillCLI  `cmd:"" group:"data"   help:"Run a finite historical pipeline."`
-	Filings   filingsCLI   `cmd:"" group:"data"   help:"Download and process filings."`
-	Parse     parseCLI     `cmd:"" group:"data"   help:"Parse local submissions."`
-	Coverage  coverageCLI  `cmd:"" group:"data"   help:"Report local filing coverage."`
-	Index     indexCLI     `cmd:"" group:"data"   help:"Manage SEC indexes."`
-	Ownership ownershipCLI `cmd:"" group:"data"   help:"Import and inspect ownership filings."`
-	Artifacts artifactsCLI `cmd:"" group:"data"   help:"Inspect filing artifacts."`
-	Taxonomy  taxonomyCLI  `cmd:"" group:"data"   help:"Inspect taxonomy coverage."`
-	Prices    pricesCLI    `cmd:"" group:"market" help:"Manage Yahoo market prices."`
-	Register  registerCLI  `cmd:"" group:"market" help:"Manage the securities register."`
-	Forex     forexCLI     `cmd:"" group:"market" help:"Manage ECB exchange rates."`
+	Backfill  backfillCLI  `cmd:"" group:"data" help:"Run a finite historical pipeline."`
+	Filings   filingsCLI   `cmd:"" group:"data" help:"Download and process filings."`
+	Parse     parseCLI     `cmd:"" group:"data" help:"Parse local submissions."`
+	Coverage  coverageCLI  `cmd:"" group:"data" help:"Report local filing coverage."`
+	Index     indexCLI     `cmd:"" group:"data" help:"Manage SEC indexes."`
+	Ownership ownershipCLI `cmd:"" group:"data" help:"Import and inspect ownership filings."`
+	Artifacts artifactsCLI `cmd:"" group:"data" help:"Inspect filing artifacts."`
+	Taxonomy  taxonomyCLI  `cmd:"" group:"data" help:"Inspect taxonomy coverage."`
+
+	Prices       pricesCLI       `cmd:"" group:"market" help:"Manage Yahoo market prices."`
+	Constituents constituentsCLI `cmd:"" group:"market" help:"List sources and manage index constituents."`
+	Register     registerCLI     `cmd:"" group:"market" help:"Manage the securities register."`
+	Forex        forexCLI        `cmd:"" group:"market" help:"Manage ECB exchange rates."`
 
 	Doctor   doctorCLI   `cmd:"" group:"operations" help:"Validate local dependencies."`
 	Ingest   ingestCLI   `cmd:"" group:"operations" help:"Inspect local ingest coverage."`

@@ -3,3 +3,4 @@ sec         8r/s  sec.gov *.sec.gov
 yahoo       5r/s  query1.finance.yahoo.com
 ecb         1r/s  data-api.ecb.europa.eu
 wikipedia   5r/s  en.wikipedia.org
+ishares     1r/s  www.ishares.com

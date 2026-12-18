@@ -39,6 +39,7 @@ var ErrSyncIncomplete = errors.New("yahoo synchronization is incomplete")
 type Config struct {
 	Command      string
 	ManifestPath string
+	Sets         []string
 	DatabasePath string
 	BatchDir     string
 	From         time.Time
@@ -52,12 +53,10 @@ type Config struct {
 
 type config struct {
 	command      string
-	manifestPath string
 	databasePath string
 	batchDir     string
 	from         time.Time
 	to           time.Time
-	tickers      []string
 	maxSymbols   int
 	maxDuration  time.Duration
 	syncTimeout  time.Duration
@@ -72,10 +71,9 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 	}
 
 	internal := config{
-		command: cfg.Command, manifestPath: cfg.ManifestPath,
+		command:      cfg.Command,
 		databasePath: cfg.DatabasePath, batchDir: cfg.BatchDir,
 		from: cfg.From, to: cfg.Through,
-		tickers:    append([]string(nil), cfg.Tickers...),
 		maxSymbols: cfg.MaxSymbols, maxDuration: cfg.MaxDuration,
 		syncTimeout: cfg.SyncTimeout, verbose: cfg.Verbose,
 	}
@@ -107,13 +105,10 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 		}
 	}
 
-	securities, err := loadSecurities(internal)
+	securities, err := loadSecurities(cfg, output)
 	if err != nil {
 		return err
 	}
-
-	fmt.Fprintf(output, "Yahoo prices %s selected %d symbols from %s\n",
-		internal.command, len(securities), internal.manifestPath)
 
 	currentTime := now().UTC()
 	if internal.command == "status" {
@@ -342,20 +337,6 @@ func syncConfigFor(
 	}
 }
 
-func loadSecurities(cfg config) ([]pricestore.Security, error) {
-	manifest, err := readManifest(cfg.manifestPath)
-	if err != nil {
-		return nil, err
-	}
-
-	members, err := selectMembers(manifest.Members, cfg.tickers)
-	if err != nil {
-		return nil, err
-	}
-
-	return marketSecurities(members), nil
-}
-
 func writeSyncSummary(
 	output io.Writer,
 	summary syncSummary,
@@ -404,7 +385,11 @@ func validateConfig(cfg Config) error {
 		return fmt.Errorf("unsupported Yahoo command %q", cfg.Command)
 	}
 
-	if strings.TrimSpace(cfg.ManifestPath) == "" {
+	if len(cfg.Sets) > 0 && cfg.ManifestPath != "" {
+		return errors.New("choose named price sets or a custom manifest")
+	}
+
+	if len(cfg.Sets) == 0 && strings.TrimSpace(cfg.ManifestPath) == "" {
 		return errors.New("yahoo constituent manifest path is required")
 	}
 

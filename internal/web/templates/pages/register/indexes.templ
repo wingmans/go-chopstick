@@ -11,15 +11,15 @@ import (
 )
 
 type IndexView struct {
-	Indexes []register.Index
-	History register.IndexHistory
-	Companies []IndexCompany
+	Indexes       []register.Index
+	History       register.IndexHistory
+	Companies     []IndexCompany
 	Query, Notice string
 }
 
 type IndexCompany struct {
 	CIK, Name, LogoURL string
-	Tickers []string
+	Tickers            []string
 }
 
 templ IndexPage(data IndexView) {
@@ -49,12 +49,18 @@ templ IndexConstituents(data IndexView) {
 	<section class="panel" aria-label="Index constituents">
 		<div class="panel-heading">
 			<h2>{ data.History.Index.Name }</h2>
-			if source := websiteURL(data.History.Snapshot.Source); source != "" {
+			if index := data.History.Index; index.ETF {
+				<span>{ index.Provider } { index.YahooTicker } ETF holdings · Index proxy</span>
+			} else if source := websiteURL(data.History.Snapshot.Source); source != "" {
 				<a href={ templpkg.URL(source) }>Snapshot source</a>
 			}
 		</div>
 		if len(data.History.Dates) == 0 {
-			<p class="panel-body">No snapshots imported for this index.</p>
+			if data.History.Index.ETF {
+				<p class="panel-body">No holdings saved. Run <code>chop constituents sync --index { data.History.Index.ID }</code></p>
+			} else {
+				<p class="panel-body">No snapshots imported for this index.</p>
+			}
 		} else {
 			<form method="get" action={ templpkg.URL(base.IndexesPath + "/" + data.History.Index.ID) } class="filter-form filter-panel">
 				<label class="filter-field">
@@ -76,18 +82,24 @@ templ IndexConstituents(data IndexView) {
 				@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Company", "Member tickers", "Filings")) {
 					for _, company := range data.Companies {
 						<tr>
-							<td>
-								<a class="register-company-heading" href={ templpkg.URL(base.RegisterPath + "?cik=" + company.CIK) }>
-									if company.LogoURL != "" {
-										<img src={ company.LogoURL } width="24" height="24" loading="lazy" alt=""/>
-									} else {
-										<span class="register-logo-spacer" aria-hidden="true"></span>
-									}
-									{ company.Name }
-								</a>
-							</td>
-							<td>{ strings.Join(company.Tickers, ", ") }</td>
-							<td><a href={ templpkg.URL(base.FilingsPath + "?cik=" + company.CIK) }>Filings</a></td>
+							if company.CIK == "" {
+								<td><span class="register-company-heading"><span class="register-logo-spacer" aria-hidden="true"></span>{ company.Name }</span></td>
+								<td>{ strings.Join(company.Tickers, ", ") }</td>
+								<td>Unresolved CIK</td>
+							} else {
+								<td>
+									<a class="register-company-heading" href={ templpkg.URL(base.RegisterPath + "?cik=" + company.CIK) }>
+										if company.LogoURL != "" {
+											<img src={ company.LogoURL } width="24" height="24" loading="lazy" alt=""/>
+										} else {
+											<span class="register-logo-spacer" aria-hidden="true"></span>
+										}
+										{ company.Name }
+									</a>
+								</td>
+								<td>{ strings.Join(company.Tickers, ", ") }</td>
+								<td><a href={ templpkg.URL(base.FilingsPath + "?cik=" + company.CIK) }>Filings</a></td>
+							}
 						</tr>
 					}
 				}

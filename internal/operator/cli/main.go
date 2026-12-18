@@ -9,7 +9,6 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-
 	"wingmans/chopstick/internal/operator/internal/maintenance"
 	"wingmans/chopstick/internal/platform/buildinfo"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -114,8 +113,8 @@ func argsWithDefaultHelp(args []string) []string {
 		return []string{"--help"}
 	}
 
-	if args[0] == "forex" && (len(args) == 1 || len(args) == 2 && args[1] == "-?") {
-		return []string{"forex", "--help"}
+	if (args[0] == "forex" || args[0] == "constituents") && (len(args) == 1 || len(args) == 2 && args[1] == "-?") {
+		return []string{args[0], "--help"}
 	}
 
 	return args

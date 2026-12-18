@@ -24,6 +24,11 @@ label. Earlier SIC lists remain in the cache.
 Open **Register** in `chop-web` to search by company name prefix, ticker, or
 SEC SIC code. `register report` shows distinct-security coverage.
 
+Company profiles show the active tickers of confirmed securities for the
+selected date. If none are available, the profile labels ticker matches
+from the latest snapshot of each index on or before that date. These
+matches do not create security links.
+
 Filing processing adds website links from annual reports and fiscal year-end
 dates from 8-K headers. For a targeted filing replay, use the parse command.
 
@@ -75,35 +80,46 @@ Use `chop register report --as-of 2026-12-04` to count distinct securities
 by mapping status. Dates default to today in UTC. Candidate-only mappings
 can conflict. A snapshot member, a filer and a confirmed security mapping
 are different counts. The Register CLI has no curated security batch
-import. The `constituents import` command below loads index membership.
+import. The `chop constituents import` command below loads index membership.
 
 ## Browse stock indexes
 
-Open **Register → Indexes** to browse dated S&P 500 and Nasdaq-100
-constituents. Each company row shows its member tickers and links to its
-company profile and local filings. The changes panel compares the selected
-snapshot with the previous retained observation.
+Run `./bin/chop constituents list` to see the supported indexes, data
+sources, operations and destinations. The list works offline without
+a Register database. The standalone `./bin/constituents` command remains
+available for existing scripts.
+
+Open **Register → Indexes** to browse the S&P 500, Nasdaq-100,
+Russell 1000 and Russell 2500. Search by company or ticker and select a
+snapshot date to compare it with the previous retained date. Companies
+with a CIK link to their profiles and local filings.
+
+The Russell pages use [saved ETF holdings](#russell-holdings). They show
+the latest verified revision for each date, including unlisted holdings
+and separate rows for unresolved CIKs. The changes panel compares ETF
+holdings. It cannot establish official index membership changes.
 
 With a current Register database, seed the S&P 500 from an existing set file
 and import the dated Nasdaq-100 baseline:
 
 ```sh
-./bin/constituents import data/sets/sp500.json
-./bin/constituents import golden/nasdaq100-2026-11-02.json
+./bin/chop constituents import data/sets/sp500.json
+./bin/chop constituents import golden/nasdaq100-2026-11-02.json
 ```
 
 The baseline uses the symbols published by Nasdaq as of November 2, 2026,
 with CIKs and company names matched through the SEC ticker directory.
 [Nasdaq constituent snapshot][ndx-constituents] · [SEC tickers][sec-tickers]
 
-Schedule `./bin/constituents sync` externally for S&P 500 updates. The command
-fetches one snapshot and reports additions, removals, and ticker renames.
+Schedule `./bin/chop constituents sync` externally for S&P 500 updates.
+The command fetches one snapshot and reports additions, removals and
+ticker renames. An explicit `--index sp500` selects the same workflow.
 Import later Nasdaq-100 snapshots as reviewed JSON in the same format.
 
 Keep `data/cache/constituents/` when recreating `register.db`. Full
 `./bin/chop register reprocess` restores the index history and each latest
-set file. Run `./bin/constituents reprocess` to replay only constituents, or
-add `--index sp500` or `--index nasdaq100` for one index. If no archive exists
+set file. Run `./bin/chop constituents reprocess` to replay only constituents.
+Add `--index sp500` or `--index nasdaq100` for one index. If no archive exists
 yet, seed it with the import commands above.
 
 [ndx-constituents]: https://www.nasdaq.com/docs/global-indexes/NDX
@@ -112,8 +128,8 @@ yet, seed it with the import commands above.
 
 ## Comparing snapshots
 
-Each index has one snapshot per observation date and one member per
-normalized ticker in the snapshot. The archive uses
+Each reviewed S&P 500 or Nasdaq-100 set has one snapshot per observation
+date and one member per normalized ticker. The archive uses
 `data/cache/constituents/<index>/<date>.json`. Snapshots must
 include a date, source URL, and 500–550 members for `sp500` or 100–110
 for `nasdaq100`. Identical snapshots can be replayed. Conflicting
@@ -132,3 +148,48 @@ first observed change. Official effective dates require separate evidence.
 
 See the [Register import measurements](register-import-notes.md) for a
 dated example of snapshot size and the trade-offs of filtering filers.
+
+## Russell holdings
+
+Use the iShares IWB and SMMD equity holdings as proxies for the Russell
+1000 and Russell 2500. These funds cannot establish official membership
+or effective dates. For SMMD, sync reads the expanded holdings to include
+the securities underlying its IWM position without counting them twice.
+
+Run `make gateway-start` to apply the
+[iShares gateway rule](outbound-gateway.md#policy). Select either fund or
+request both with a single SEC directory fetch.
+
+```sh
+./bin/chop constituents sync --index russell1000
+./bin/chop constituents sync --index russell2500
+./bin/chop constituents sync --index russell1000 --index russell2500
+```
+
+Each fund reports `written`, `unchanged` or `failed`. A failed SEC lookup
+stops both downloads. A failed fund leaves its own history intact and the
+command exits with an error after processing the other fund.
+
+The CLI keeps all equities. A reported zero becomes `"weight_pct": "0"`.
+When iShares supplies `-`, the snapshot omits `weight_pct`. Unlisted
+positions with distinct names can share a ticker, including a security
+and its contingent value right. The CLI assigns a CIK only when the
+normalized ticker matches one issuer. Unmatched and ambiguous tickers
+count separately.
+
+Snapshots live under `CHOPSTICK_DATA_DIR`, which defaults to `data/`.
+
+```text
+raw/constituents/<index>/<as-of>_<fetched-utc>_<sha256>.json
+```
+
+Sync verifies the latest file and skips a write when the enriched holdings
+have the same SHA-256, even on a new date. The summary shows the observed
+date and retained path. Changes to weights, market values or CIKs can
+create a new version without a membership change. Same-day corrections
+keep earlier files. Older source dates are rejected.
+
+Russell sync writes only raw JSON. It leaves the Register database, archive
+and published sets untouched.
+[Price commands](market-inspection.md#russell-holdings) read the latest
+verified snapshot for each requested fund directly.

@@ -3,12 +3,9 @@ package cli
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/ingest/prices"
-	"wingmans/chopstick/internal/platform/appdata"
-	"wingmans/chopstick/internal/platform/xerr"
 )
 
 type pricesCLI struct {
@@ -30,8 +27,8 @@ type pricesOptions struct {
 }
 
 type priceStorageOptions struct {
-	Set      *string `help:"Use a named constituent set."       placeholder:"name" xor:"price-source"`
-	Manifest *string `help:"Use a custom constituent manifest." placeholder:"path" xor:"price-source"`
+	Sets     []string `help:"Combine sets by repeating --set (e.g. russell1000)." name:"set"         placeholder:"name" sep:"none" xor:"price-source"`
+	Manifest *string  `help:"Use a custom constituent manifest."                  placeholder:"path" xor:"price-source"`
 
 	Database string `default:"${market_db}" help:"Market SQLite database." placeholder:"path"`
 
@@ -79,9 +76,11 @@ type pricesRepairCLI struct {
 }
 
 func priceConfig(command string, options pricesOptions) (prices.Config, error) {
-	manifest, err := options.manifestPath()
-	if err != nil {
-		return prices.Config{}, err
+	var manifest string
+	if options.Manifest != nil {
+		manifest = *options.Manifest
+	} else if len(options.Sets) == 0 {
+		manifest = prices.DefaultManifest
 	}
 
 	from, err := parseCalendarDate("from", options.From)
@@ -98,32 +97,10 @@ func priceConfig(command string, options pricesOptions) (prices.Config, error) {
 	}
 
 	return prices.Config{
-		Command: command, ManifestPath: manifest,
+		Command: command, ManifestPath: manifest, Sets: options.Sets,
 		DatabasePath: options.Database, BatchDir: options.BatchDir,
 		From: from, Through: through, Tickers: normalizePriceTickers(options.Tickers),
 	}, nil
-}
-
-func (options priceStorageOptions) manifestPath() (string, error) {
-	if options.Manifest != nil {
-		return *options.Manifest, nil
-	}
-
-	if options.Set == nil {
-		return prices.DefaultManifest, nil
-	}
-
-	name := strings.TrimSpace(*options.Set)
-	if !filepath.IsLocal(name) || filepath.Base(name) != name || filepath.Ext(name) != "" {
-		return "", xerr.New(xerr.InvalidInput, "INVALID_PRICE_SET", "--set requires a constituent set name such as sp500")
-	}
-
-	path := appdata.Path("sets", name+".json")
-	if _, err := os.Stat(path); err != nil {
-		return "", &xerr.PreflightError{Title: "Price set is unavailable", Problems: []string{err.Error()}}
-	}
-
-	return path, nil
 }
 
 func normalizePriceTickers(values []string) []string {
@@ -187,24 +164,12 @@ func (c *pricesReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) e
 }
 
 func (c *pricesRepairCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	manifest, err := c.manifestPath()
-	if err != nil {
-		return err
-	}
-
-	from, err := parseCalendarDate("from", c.From)
-	if err != nil {
-		return err
-	}
-
-	through, err := parseCalendarDate("to", c.To)
-	if err != nil {
-		return err
-	}
-
-	return runPrices(ctx, runtime, prices.Config{
-		Command: "repair", ManifestPath: manifest,
-		DatabasePath: c.Database, BatchDir: c.BatchDir,
-		From: from, Through: through, Tickers: normalizePriceTickers(c.Tickers),
+	cfg, err := priceConfig("repair", pricesOptions{
+		priceStorageOptions: c.priceStorageOptions, From: c.From, To: c.To, Tickers: c.Tickers,
 	})
+	if err != nil {
+		return err
+	}
+
+	return runPrices(ctx, runtime, cfg)
 }

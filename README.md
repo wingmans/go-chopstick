@@ -13,9 +13,11 @@ The repository builds three independent services and an operator CLI:
 - `chop` is the operator and local-data command-line interface.
 
 `chop forex` handles ECB exchange rates, and `chop prices` handles Yahoo
-prices and corporate actions. The `constituents` command syncs, imports, and
-replays index membership snapshots. `chop register` manages SEC profiles
-and the corporate calendar.
+prices and corporate actions. Run [`chop constituents list`][constituents]
+to see supported indexes and operations. `chop register` manages SEC
+profiles and the corporate calendar.
+
+[constituents]: docs/register.md#browse-stock-indexes
 
 ## Development
 

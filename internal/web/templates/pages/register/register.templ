@@ -194,6 +194,21 @@ templ registerFiler(ctx context.Context, data View, filer register.Filer) {
 		<div class="panel-body register-profile">
 			<dl class="register-fields register-profile-fields">
 				@registerField("CIK", filer.CIK, "")
+				if len(data.ProfileTickers) > 0 {
+					<div>
+						if len(data.ProfileTickers) == 1 {
+							<dt>Ticker</dt>
+						} else {
+							<dt>Tickers</dt>
+						}
+						<dd>
+							{ strings.Join(data.ProfileTickers, ", ") }
+							if data.FromIndex {
+								<small class="register-observed">From index snapshots</small>
+							}
+						</dd>
+					</div>
+				}
 				@registerField("LEI", filer.LEI, "")
 				if filer.SIC.Title != "" || filer.SIC.Code != "" {
 					<div>

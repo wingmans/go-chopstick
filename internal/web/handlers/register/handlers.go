@@ -154,8 +154,20 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) error {
 		}
 		if view.Filer == nil {
 			view.Notice = "No matching company for this date."
-		} else {
-			view.LogoURL = p.logoURL(view.Filer.CIK)
+
+			return nil
+		}
+
+		view.LogoURL = p.logoURL(view.Filer.CIK)
+
+		view.ProfileTickers = view.Filer.ListingTickers(asOf)
+		if len(view.ProfileTickers) == 0 {
+			view.ProfileTickers, err = p.store.IndexTickers(ctx, view.Filer.CIK, asOf)
+			if err != nil && p.logger != nil {
+				p.logger.WarnContext(ctx, "load index tickers", "cik", view.Filer.CIK, "error", err)
+			}
+
+			view.FromIndex = len(view.ProfileTickers) > 0
 		}
 
 		return nil

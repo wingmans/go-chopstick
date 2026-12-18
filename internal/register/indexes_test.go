@@ -13,6 +13,21 @@ import (
 	"wingmans/chopstick/internal/constituents"
 )
 
+func TestUnresolvedHoldingsWithSharedTickers(t *testing.T) {
+	previous := []constituents.Member{
+		{Ticker: "ADRO", Name: "Chinook"},
+		{Ticker: "ADRO", Name: "Chinook CVR"},
+		{Ticker: "-", Name: "Other right"},
+		{Ticker: "-", Name: "Unlisted"},
+	}
+	current := []constituents.Member{previous[1], previous[0], previous[3]}
+
+	changes := compareIndexMembers(previous, current)
+	if len(changes.Added) != 0 || len(changes.Removed) != 1 || changes.Removed[0] != previous[2] {
+		t.Fatalf("unexpected changes %+v", changes)
+	}
+}
+
 func TestIndexImportAndReplay(t *testing.T) {
 	ctx := t.Context()
 	root := t.TempDir()

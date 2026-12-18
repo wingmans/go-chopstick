@@ -30,13 +30,23 @@ func compareIndexMembers(previous, current []constituents.Member) IndexChanges {
 		}
 	}
 
-	type identity struct{ cik, ticker string }
+	type identity struct{ cik, ticker, name string }
+
+	key := func(member constituents.Member) identity {
+		id := identity{cik: member.CIK, ticker: member.Ticker}
+		// Unresolved holdings can share a ticker or have only a dash.
+		if member.CIK == "" {
+			id.name = member.Name
+		}
+
+		return id
+	}
 
 	remaining := make(map[identity]int)
 
 	for i, member := range previous {
 		if !matchedBefore[i] {
-			remaining[identity{member.CIK, member.Ticker}] = i
+			remaining[key(member)] = i
 		}
 	}
 
@@ -45,7 +55,7 @@ func compareIndexMembers(previous, current []constituents.Member) IndexChanges {
 			continue
 		}
 
-		j, found := remaining[identity{member.CIK, member.Ticker}]
+		j, found := remaining[key(member)]
 		if found && (previous[j].ISIN == "" || member.ISIN == "" || previous[j].ISIN == member.ISIN) {
 			matchedBefore[j] = true
 		} else {
