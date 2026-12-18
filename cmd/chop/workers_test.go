@@ -13,10 +13,10 @@ import (
 func TestProcessingSkipsIngestSettings(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(appdata.EnvName, root)
-	t.Setenv("EDGAR_FROM_YEAR", "bad")
-	t.Setenv("EDGAR_FORM_TYPES", "bad")
-	t.Setenv("EDGAR_SET", "missing")
-	t.Setenv("EDGAR_NATS_URL", "nats://test:4222")
+	t.Setenv("CHOP_EDGAR_FROM_YEAR", "bad")
+	t.Setenv("CHOP_EDGAR_FORM_TYPES", "bad")
+	t.Setenv("CHOP_EDGAR_SET", "missing")
+	t.Setenv("CHOP_NATS_URL", "nats://test:4222")
 	t.Setenv(outbound.GatewayURLEnv, "invalid")
 	t.Setenv(outbound.GatewayUserEnv, "")
 	t.Setenv(outbound.GatewayPassEnv, "")
@@ -46,19 +46,19 @@ func TestProcessingSkipsIngestSettings(t *testing.T) {
 		t.Fatalf("expected missing local polling database, got %v", err)
 	}
 
-	if _, err := environmentDefaults().configForSet(nil); err == nil || !strings.Contains(err.Error(), "EDGAR_FROM_YEAR") {
+	if _, err := environmentDefaults().configForSet(nil); err == nil || !strings.Contains(err.Error(), "CHOP_EDGAR_FROM_YEAR") {
 		t.Fatalf("missing ingest validation: %v", err)
 	}
 }
 
 func TestIngestRunFlags(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv("EDGAR_FROM_YEAR", "2023")
-	t.Setenv("EDGAR_SET", "")
-	t.Setenv("EDGAR_FORM_TYPES", "8-K")
-	t.Setenv("CHOP_COMMAND_ADDRESS", "127.0.0.1:1234")
-	t.Setenv("EDGAR_USER_AGENT", "environment")
-	t.Setenv("EDGAR_NATS_URL", "nats://unused:4222")
+	t.Setenv("CHOP_EDGAR_FROM_YEAR", "2023")
+	t.Setenv("CHOP_EDGAR_SET", "")
+	t.Setenv("CHOP_EDGAR_FORM_TYPES", "8-K")
+	t.Setenv("CHOP_INGEST_COMMAND_ADDRESS", "127.0.0.1:1234")
+	t.Setenv("CHOP_SEC_USER_AGENT", "environment")
+	t.Setenv("CHOP_NATS_URL", "nats://unused:4222")
 
 	var model cli
 
@@ -96,7 +96,7 @@ func TestIngestRunFlags(t *testing.T) {
 
 func TestWorkerHelpVersionAndInvalidFlags(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv("EDGAR_FROM_YEAR", "invalid")
+	t.Setenv("CHOP_EDGAR_FROM_YEAR", "invalid")
 
 	for _, role := range []string{"ingest", "process"} {
 		for _, flag := range []string{"--help", "--version", "-v"} {

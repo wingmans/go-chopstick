@@ -10,12 +10,10 @@ import (
 func TestWebSettings(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(appdata.EnvName, root)
-	t.Setenv("EDGAR_HTTP_ADDRESS", "")
-	t.Setenv("EDGAR_FILINGS_ADDRESS", "127.0.0.1:9001")
-	t.Setenv("EDGAR_NEWS_ADDRESS", "127.0.0.1:9002")
-	t.Setenv("CHOP_COMMAND_ADDRESS", "127.0.0.1:9003")
-	t.Setenv("EDGAR_FROM_YEAR", "invalid")
-	t.Setenv("EDGAR_SET", "local")
+	t.Setenv("CHOP_WEB_ADDRESS", "127.0.0.1:9001")
+	t.Setenv("CHOP_INGEST_COMMAND_ADDRESS", "127.0.0.1:9003")
+	t.Setenv("CHOP_EDGAR_FROM_YEAR", "invalid")
+	t.Setenv("CHOP_EDGAR_SET", "local")
 
 	for _, address := range []string{"", "127.0.0.1:9004"} {
 		var model cli

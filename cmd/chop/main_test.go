@@ -340,7 +340,7 @@ func TestPriceSetSelection(t *testing.T) {
 
 func TestIngestSetManifest(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("CHOPSTICK_DATA_DIR", root)
+	t.Setenv("CHOP_DATA_DIR", root)
 	manifest := filepath.Join(root, "sets", "sp500.json")
 
 	if err := os.Mkdir(filepath.Dir(manifest), 0o750); err != nil {
@@ -464,9 +464,9 @@ func TestForexSelectsHelpWithoutSubcommand(t *testing.T) {
 }
 
 func TestEnvironmentDefaultsReachKong(t *testing.T) {
-	t.Setenv("EDGAR_FROM_YEAR", "2024")
-	t.Setenv("EDGAR_SET", "golden")
-	t.Setenv("EDGAR_NATS_URL", "nats://example.test:4222")
+	t.Setenv("CHOP_EDGAR_FROM_YEAR", "2024")
+	t.Setenv("CHOP_EDGAR_SET", "golden")
+	t.Setenv("CHOP_NATS_URL", "nats://example.test:4222")
 
 	defaults := environmentDefaults()
 

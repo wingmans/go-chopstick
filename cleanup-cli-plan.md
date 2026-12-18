@@ -29,7 +29,7 @@ owns its signal context and runs one command in the foreground.
 | 3. Configuration and outbound HTTP | Complete | Keep legacy names during rollout. |
 | 4. Daemon migration | Complete | Keep worker processes independent. |
 | 5. Operator migration | Complete | Keep all command parsing under `cmd/`. |
-| 6. Compatibility rollout | Partial | Migrate external scripts and deployments before retiring aliases. |
+| 6. Compatibility rollout | Partial | Local launch checks passed. Verify deployed binaries and migrate remaining settings before retiring aliases. |
 | 7. Boundary checks | Partial | The startup and HTTP guards are in place. Repository-wide lint still has unrelated findings. |
 
 The [startup settings](cmd/internal/startup/environment.go) resolve names and
@@ -49,6 +49,21 @@ paths with temporary databases, a local broker and a fixture gateway.
 Artifact, ownership and taxonomy reports take an explicit writer. A taxonomy
 output path still selects a file. Exit code changes remain
 [postponed](TODO.md#in-the-future).
+
+### Compatibility rollout
+
+Local checks with temporary binaries covered both sets of environment
+names, ingest status, processing after ingest stopped and the viewer with
+the broker stopped. The
+[startup tests](cmd/internal/startup/environment_test.go) cover alias
+priority and deprecation warnings.
+
+Before removing aliases, verify that each installed `chop` accepts both
+`ingest run --help` and `process run --help`. Follow the
+[configuration guide](docs/index.md#configuration) to migrate settings.
+Check the data root for all three services, the broker for both workers
+and the listener addresses for ingest and web. Verify that startup logs
+contain no deprecated keys.
 
 ## Original inventory
 

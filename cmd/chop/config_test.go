@@ -15,10 +15,10 @@ import (
 func TestConfigFromEnvironment(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(appdata.EnvName, root)
-	t.Setenv("EDGAR_SET", "")
-	t.Setenv("EDGAR_FORM_TYPES", "10-K,10-Q")
-	t.Setenv("EDGAR_FROM_YEAR", "2022")
-	t.Setenv("EDGAR_HTTP_ADDRESS", "127.0.0.1:9090")
+	t.Setenv("CHOP_EDGAR_SET", "")
+	t.Setenv("CHOP_EDGAR_FORM_TYPES", "10-K,10-Q")
+	t.Setenv("CHOP_EDGAR_FROM_YEAR", "2022")
+	t.Setenv("CHOP_WEB_ADDRESS", "127.0.0.1:9090")
 
 	config, err := environmentDefaults().configForSet(nil)
 	if err != nil {
@@ -44,8 +44,8 @@ func TestConfigFromEnvironment(t *testing.T) {
 
 func TestConfigDefaultFinancialFormsIncludeAmendments(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv("EDGAR_SET", "")
-	t.Setenv("EDGAR_FORM_TYPES", "")
+	t.Setenv("CHOP_EDGAR_SET", "")
+	unsetSettings(t, "CHOP_EDGAR_FORM_TYPES", "EDGAR_FORM_TYPES")
 
 	config, err := environmentDefaults().configForSet(nil)
 	if err != nil {
@@ -60,7 +60,7 @@ func TestConfigDefaultFinancialFormsIncludeAmendments(t *testing.T) {
 
 func TestConfigurationReportsMissingSet(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv("EDGAR_SET", "missing")
+	t.Setenv("CHOP_EDGAR_SET", "missing")
 
 	if _, err := environmentDefaults().configForSet(nil); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("resolve configuration: got %v, want missing set error", err)
@@ -70,9 +70,9 @@ func TestConfigurationReportsMissingSet(t *testing.T) {
 func TestHistoricalFlagsOverrideInvalidEnvironment(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(appdata.EnvName, root)
-	t.Setenv("EDGAR_FROM_YEAR", "invalid")
-	t.Setenv("EDGAR_SET", "missing")
-	t.Setenv("EDGAR_FORM_TYPES", "10-K")
+	t.Setenv("CHOP_EDGAR_FROM_YEAR", "invalid")
+	t.Setenv("CHOP_EDGAR_SET", "missing")
+	t.Setenv("CHOP_EDGAR_FORM_TYPES", "10-K")
 	writeIngestFixture(t, filepath.Join(root, "sets", "valid.json"), `{
   "name":"valid","as_of":"2026-10-01","source":"fixture",
   "members":[{"cik":"0000000001","ticker":"AAA","name":"Example"}]
@@ -103,4 +103,16 @@ func TestHistoricalFlagsOverrideInvalidEnvironment(t *testing.T) {
 
 func environmentDefaults() commandDefaults {
 	return commandDefaultsFromEnvironment(startup.Environment{})
+}
+
+func unsetSettings(t *testing.T, keys ...string) {
+	t.Helper()
+
+	for _, key := range keys {
+		t.Setenv(key, "")
+
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

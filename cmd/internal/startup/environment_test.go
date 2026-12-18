@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,47 @@ func unset(t *testing.T, keys ...string) {
 		if err := os.Unsetenv(key); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestLegacySettingsDuringRollout(t *testing.T) {
+	for key, legacy := range map[string][]string{
+		"CHOP_DATA_DIR":               {"CHOPSTICK_DATA_DIR"},
+		"CHOP_LOG_LEVEL":              {"LOG_LEVEL", "LOGLEVEL"},
+		"CHOP_NATS_URL":               {"EDGAR_NATS_URL"},
+		"CHOP_INGEST_COMMAND_ADDRESS": {"CHOP_COMMAND_ADDRESS"},
+		"CHOP_WEB_ADDRESS":            {"EDGAR_HTTP_ADDRESS", "EDGAR_FILINGS_ADDRESS", "EDGAR_NEWS_ADDRESS"},
+		"CHOP_EDGAR_SET":              {"EDGAR_SET"},
+		"CHOP_EDGAR_FROM_YEAR":        {"EDGAR_FROM_YEAR"},
+		"CHOP_EDGAR_FORM_TYPES":       {"EDGAR_FORM_TYPES"},
+		"CHOP_SEC_USER_AGENT":         {"EDGAR_USER_AGENT"},
+		"CHOP_SEC_BASE_URL":           {"EDGAR_BASE_URL"},
+		"CHOP_FOREX_CURRENCY":         {"ECB_CURRENCY"},
+		"CHOP_FOREX_CURRENCY_DENOM":   {"ECB_CURRENCY_DENOM"},
+		"CHOP_FOREX_START_PERIOD":     {"ECB_START_PERIOD"},
+		"CHOP_FOREX_END_PERIOD":       {"ECB_END_PERIOD"},
+		"CHOP_FOREX_OUTPUT":           {"ECB_OUTPUT"},
+	} {
+		t.Run(key, func(t *testing.T) {
+			unset(t, key)
+			unset(t, legacy...)
+
+			var env Environment
+
+			for _, name := range slices.Backward(legacy) {
+				t.Setenv(name, name)
+
+				if env.Value(key, "") != name {
+					t.Errorf("expected %s to supply %s", name, key)
+				}
+			}
+
+			t.Setenv(key, "canonical")
+
+			if env.Value(key, "") != "canonical" {
+				t.Errorf("%s did not override its aliases", key)
+			}
+		})
 	}
 }
 

@@ -17,7 +17,7 @@ import (
 
 func TestConstituentsSyncPublishesRegisterSnapshot(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("CHOPSTICK_DATA_DIR", root)
+	t.Setenv("CHOP_DATA_DIR", root)
 
 	store := register.At(root)
 	if err := store.Setup(t.Context()); err != nil {

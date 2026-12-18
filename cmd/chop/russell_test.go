@@ -66,7 +66,7 @@ func fundCSV(smmd bool) string {
 }
 
 func TestRussellSync(t *testing.T) {
-	t.Setenv("EDGAR_USER_AGENT", userAgent)
+	t.Setenv("CHOP_SEC_USER_AGENT", userAgent)
 
 	var secCalls, iwbCalls, smmdCalls atomic.Int32
 

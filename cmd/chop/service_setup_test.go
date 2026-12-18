@@ -201,7 +201,7 @@ func verifyServicesRejectMissingDatabases(t *testing.T, cfg appconfig.Config, lo
 
 func TestViewerWithoutWorkersBrokerOrGateway(t *testing.T) {
 	dir := appdata.Dir(t.TempDir())
-	t.Setenv("EDGAR_NATS_URL", "invalid")
+	t.Setenv("CHOP_NATS_URL", "invalid")
 	t.Setenv(outbound.GatewayURLEnv, "invalid")
 	t.Setenv(outbound.GatewayUserEnv, "")
 	t.Setenv(outbound.GatewayPassEnv, "")

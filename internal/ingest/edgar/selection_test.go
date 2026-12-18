@@ -21,13 +21,13 @@ func TestSelectionDecision(t *testing.T) {
 			name: "selected", event: events.Event{
 				CIK: "320193", FormType: "8-K",
 			}, selected: true,
-			reason: "supported form and member of EDGAR_SET=us-gaap",
+			reason: "supported form and member of CHOP_EDGAR_SET=us-gaap",
 		},
 		{
 			name: "outside set", event: events.Event{
 				CIK: "1", FormType: "10-K",
 			}, selected: false,
-			reason: "company is outside EDGAR_SET=us-gaap",
+			reason: "company is outside CHOP_EDGAR_SET=us-gaap",
 		},
 		{
 			name: "ownership", event: events.Event{
@@ -45,7 +45,7 @@ func TestSelectionDecision(t *testing.T) {
 			name: "not enabled", event: events.Event{
 				CIK: "320193", FormType: "10-Q",
 			}, selected: false,
-			reason: "form type \"10-Q\" is not enabled by EDGAR_FORM_TYPES",
+			reason: "form type \"10-Q\" is not enabled by CHOP_EDGAR_FORM_TYPES",
 		},
 	}
 

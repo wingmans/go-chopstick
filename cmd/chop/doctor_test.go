@@ -69,7 +69,7 @@ func TestDoctorStorageShowsConfiguredPathsAndAlignedSizes(t *testing.T) {
 
 func TestDoctorRepairDryRunReportsSettingsSeparately(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv("EDGAR_SET", "other-set")
+	t.Setenv("CHOP_EDGAR_SET", "other-set")
 
 	config, settingsErr := environmentDefaults().configForSet(new("missing"))
 	config.NATSURL = "nats://127.0.0.1:0"

@@ -102,11 +102,11 @@ func selectionDecision(event events.Event, setName string,
 
 	if _, enabled := forms[form]; !enabled {
 		return false, fmt.Sprintf(
-			"form type %q is not enabled by EDGAR_FORM_TYPES", form)
+			"form type %q is not enabled by CHOP_EDGAR_FORM_TYPES", form)
 	}
 
 	if strings.TrimSpace(setName) == "" {
-		return false, "EDGAR_SET is not configured"
+		return false, "CHOP_EDGAR_SET is not configured"
 	}
 
 	cik, err := constituents.NormalizeCIK(event.CIK)
@@ -115,8 +115,8 @@ func selectionDecision(event events.Event, setName string,
 	}
 
 	if _, included := ciks[cik]; !included {
-		return false, "company is outside EDGAR_SET=" + setName
+		return false, "company is outside CHOP_EDGAR_SET=" + setName
 	}
 
-	return true, "supported form and member of EDGAR_SET=" + setName
+	return true, "supported form and member of CHOP_EDGAR_SET=" + setName
 }

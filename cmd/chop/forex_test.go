@@ -12,12 +12,12 @@ import (
 	"wingmans/chopstick/internal/ingest/forex"
 )
 
-func TestForexExportKeepsLegacyOptionsAndDefaults(t *testing.T) {
-	t.Setenv("ECB_CURRENCY", "cad")
-	t.Setenv("ECB_CURRENCY_DENOM", "eur")
-	t.Setenv("ECB_START_PERIOD", "2025-01-01")
-	t.Setenv("ECB_END_PERIOD", "")
-	t.Setenv("ECB_OUTPUT", "text")
+func TestForexExportFlagsOverrideEnvironment(t *testing.T) {
+	t.Setenv("CHOP_FOREX_CURRENCY", "cad")
+	t.Setenv("CHOP_FOREX_CURRENCY_DENOM", "jpy")
+	t.Setenv("CHOP_FOREX_START_PERIOD", "2025-01-01")
+	unsetSettings(t, "CHOP_FOREX_END_PERIOD", "ECB_END_PERIOD")
+	t.Setenv("CHOP_FOREX_OUTPUT", "text")
 
 	var model cli
 
@@ -34,7 +34,7 @@ func TestForexExportKeepsLegacyOptionsAndDefaults(t *testing.T) {
 	now := time.Date(2026, time.March, 12, 15, 30, 0, 0, time.FixedZone("CET", 3600))
 
 	config := model.Forex.Export.config(environmentDefaults().Env, now)
-	if parsed.Command() != "forex export" || config.Currency != "GBP" || config.CurrencyDenom != "EUR" ||
+	if parsed.Command() != "forex export" || config.Currency != "GBP" || config.CurrencyDenom != "JPY" ||
 		config.StartPeriod != "" || config.EndPeriod != "2026-03-12" || config.Output != "json" {
 		t.Fatalf("command = %q, config = %+v", parsed.Command(), config)
 	}

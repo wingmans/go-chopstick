@@ -16,10 +16,10 @@ import (
 func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(appdata.EnvName, root)
-	t.Setenv("EDGAR_SET", "test")
-	t.Setenv("EDGAR_FORM_TYPES", "10-K")
-	t.Setenv("CHOP_COMMAND_ADDRESS", "127.0.0.1:0")
-	t.Setenv("EDGAR_NATS_URL", "nats://127.0.0.1:0")
+	t.Setenv("CHOP_EDGAR_SET", "test")
+	t.Setenv("CHOP_EDGAR_FORM_TYPES", "10-K")
+	t.Setenv("CHOP_INGEST_COMMAND_ADDRESS", "127.0.0.1:0")
+	t.Setenv("CHOP_NATS_URL", "nats://127.0.0.1:0")
 	t.Setenv("CHOP_OUTBOUND_GATEWAY_URL", "http://127.0.0.1:0")
 
 	manifest := filepath.Join(root, "sets", "test.json")
@@ -103,7 +103,7 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 	}
 
 	t.Run("named set", func(t *testing.T) {
-		t.Setenv("EDGAR_SET", "other")
+		t.Setenv("CHOP_EDGAR_SET", "other")
 
 		var model cli
 

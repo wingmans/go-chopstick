@@ -46,6 +46,12 @@ a `CHOP_` name wins over its
 A warning identifies a deprecated key without printing its value.
 Restart a running worker or viewer to pick up changes.
 
+When upgrading, build both executables before renaming settings. Update
+the names in your shell, service definitions and local `.env` while keeping
+the same values. An old name exported by the shell still takes precedence
+over a new name in `.env`. For example, replace `EDGAR_NATS_URL` with
+`CHOP_NATS_URL` wherever the broker address is set.
+
 For a custom root, export `CHOP_DATA_DIR` before using Make or development
 scripts. Those scripts read the shell environment. Keep the same root
 for provisioning, the workers and the viewer.

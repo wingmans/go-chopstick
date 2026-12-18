@@ -3,6 +3,7 @@ package startup
 import "testing"
 
 func TestLogLevel(t *testing.T) {
+	unset(t, "CHOP_LOG_LEVEL")
 	t.Setenv("LOGLEVEL", "warn")
 	t.Setenv("LOG_LEVEL", "info")
 
