@@ -15,7 +15,7 @@ import (
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/membership/internal/ishares"
-	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 // RussellFunds lists the iShares holdings sources available for sync.
@@ -24,7 +24,7 @@ func RussellFunds() []ishares.Fund {
 }
 
 // SyncRussell archives enriched ETF holdings separately from Register membership.
-func SyncRussell(ctx context.Context, indexes []string, tickerURL, userAgent string, out io.Writer) error {
+func SyncRussell(ctx context.Context, client *http.Client, dir appdata.Dir, indexes []string, tickerURL, userAgent string, out io.Writer) error {
 	funds := make([]ishares.Fund, 0, len(indexes))
 	for i, index := range indexes {
 		fund, err := ishares.Lookup(index)
@@ -38,8 +38,6 @@ func SyncRussell(ctx context.Context, indexes []string, tickerURL, userAgent str
 
 		funds = append(funds, fund)
 	}
-
-	client := outbound.NewClient(30 * time.Second)
 
 	issuers, err := russellIssuers(ctx, client, tickerURL, userAgent)
 	if err != nil {
@@ -60,7 +58,7 @@ func SyncRussell(ctx context.Context, indexes []string, tickerURL, userAgent str
 			written bool
 		)
 		if err == nil {
-			path, written, err = snapshot.publish()
+			path, written, err = snapshot.publish(dir)
 		}
 
 		outcome := "unchanged"

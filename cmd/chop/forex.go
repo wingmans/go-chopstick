@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 	"time"
+	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/platform/ctxlog"
-	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/platform/xerr"
 )
 
@@ -26,8 +26,8 @@ type forexOptions struct {
 	Currency      string `help:"Currency code, such as USD."     placeholder:"code"`
 	CurrencyDenom string `help:"Denomination code, such as EUR." placeholder:"code"`
 
-	From string `help:"First date to check or sync." placeholder:"YYYY-MM-DD"`
-	To   string `help:"Last date to check or sync."  placeholder:"YYYY-MM-DD"`
+	From *string `help:"First date to check or sync." placeholder:"YYYY-MM-DD"`
+	To   *string `help:"Last date to check or sync."  placeholder:"YYYY-MM-DD"`
 }
 
 type forexStatusCLI struct {
@@ -94,10 +94,13 @@ func (c *forexStatusCLI) printStatus(ctx context.Context, out io.Writer, now tim
 
 func (c *forexSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	filter := c.filter()
-	filter.StartPeriod = firstForexValue(c.From, "ECB_START_PERIOD", "")
-	filter.EndPeriod = firstForexValue(c.To, "ECB_END_PERIOD", "")
+	filter.StartPeriod = flagEnvOrDefault(runtime.Env, c.From, "CHOP_FOREX_START_PERIOD", "")
+	filter.EndPeriod = flagEnvOrDefault(runtime.Env, c.To, "CHOP_FOREX_END_PERIOD", "")
 
-	client := outbound.NewClient(forex.RequestTimeout)
+	client, err := runtime.client(forex.RequestTimeout)
+	if err != nil {
+		return err
+	}
 	defer client.CloseIdleConnections()
 
 	selected, err := forex.SyncPairs(ctx, client, c.Database, c.CacheDir, filter, time.Now(),
@@ -131,13 +134,16 @@ func (c *forexReprocessCLI) Run(ctx context.Context) error {
 	return err
 }
 
-func (c *forexExportCLI) Run(ctx context.Context) error {
-	config := c.config(time.Now())
+func (c *forexExportCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	config := c.config(runtime.Env, time.Now())
 	if err := config.Validate(); err != nil {
 		return xerr.Wrap(xerr.InvalidInput, "INVALID_FOREX_EXPORT", err.Error(), err)
 	}
 
-	client := outbound.NewClient(forex.RequestTimeout)
+	client, err := runtime.client(forex.RequestTimeout)
+	if err != nil {
+		return err
+	}
 	defer client.CloseIdleConnections()
 
 	ctxlog.FromContext(ctx).DebugContext(ctx, "exporting ECB rates", "currency", config.Currency,
@@ -146,39 +152,39 @@ func (c *forexExportCLI) Run(ctx context.Context) error {
 	return forex.Export(ctx, client, config, os.Stdout)
 }
 
-func (c *forexExportCLI) config(now time.Time) forex.Config {
+func (c *forexExportCLI) config(env startup.Environment, now time.Time) forex.Config {
 	defaults := forex.ExportDefaults(now)
 
 	return forex.Config{
-		Currency:      strings.ToUpper(flagEnvOrDefault(c.Currency, "ECB_CURRENCY", defaults.Currency)),
-		CurrencyDenom: strings.ToUpper(flagEnvOrDefault(c.CurrencyDenom, "ECB_CURRENCY_DENOM", defaults.CurrencyDenom)),
-		StartPeriod:   flagEnvOrDefault(c.From, "ECB_START_PERIOD", defaults.StartPeriod),
-		EndPeriod:     flagEnvOrDefault(c.To, "ECB_END_PERIOD", defaults.EndPeriod),
-		Output:        strings.ToLower(flagEnvOrDefault(c.Output, "ECB_OUTPUT", defaults.Output)),
+		Currency:      strings.ToUpper(flagEnvOrDefault(env, c.Currency, "CHOP_FOREX_CURRENCY", defaults.Currency)),
+		CurrencyDenom: strings.ToUpper(flagEnvOrDefault(env, c.CurrencyDenom, "CHOP_FOREX_CURRENCY_DENOM", defaults.CurrencyDenom)),
+		StartPeriod:   flagEnvOrDefault(env, c.From, "CHOP_FOREX_START_PERIOD", defaults.StartPeriod),
+		EndPeriod:     flagEnvOrDefault(env, c.To, "CHOP_FOREX_END_PERIOD", defaults.EndPeriod),
+		Output:        strings.ToLower(flagEnvOrDefault(env, c.Output, "CHOP_FOREX_OUTPUT", defaults.Output)),
 	}
 }
 
-func flagEnvOrDefault(flag *string, env, fallback string) string {
+func flagEnvOrDefault(settings startup.Environment, flag *string, env, fallback string) string {
 	if flag != nil {
 		return strings.TrimSpace(*flag)
 	}
 
-	return environmentValue(env, fallback)
+	return settings.Value(env, fallback)
+}
+
+func valueOrEmpty(value *string) string {
+	if value == nil {
+		return ""
+	}
+
+	return *value
 }
 
 func (o forexOptions) filter() forex.Config {
 	return forex.Config{
 		Currency: o.Currency, CurrencyDenom: o.CurrencyDenom,
-		StartPeriod: o.From, EndPeriod: o.To, Output: "text",
+		StartPeriod: valueOrEmpty(o.From), EndPeriod: valueOrEmpty(o.To), Output: "text",
 	}
-}
-
-func firstForexValue(flag, env, fallback string) string {
-	if strings.TrimSpace(flag) != "" {
-		return flag
-	}
-
-	return environmentValue(env, fallback)
 }
 
 func printForexCoverage(out io.Writer, config forex.Config, coverage forex.Coverage, verbose bool) {

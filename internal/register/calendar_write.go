@@ -170,6 +170,7 @@ func resolveCalendarEvent(ctx context.Context, q *dbgen.Queries, filing calendar
 	// only when the disclosure says it revises an existing event.
 	isRevision := false
 	day, _ := time.Parse(time.DateOnly, filing.date)
+
 	for _, obs := range group {
 		if !obs.Revision {
 			continue

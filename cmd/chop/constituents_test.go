@@ -52,7 +52,7 @@ func TestConstituentsRegisterCommands(t *testing.T) {
 	t.Setenv(appdata.EnvName, root)
 	t.Setenv(outbound.GatewayURLEnv, "invalid")
 
-	if err := localRegister().Setup(t.Context()); err != nil {
+	if err := environmentDefaults().localRegister().Setup(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 

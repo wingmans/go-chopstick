@@ -64,8 +64,8 @@ func printConstituentSources(out io.Writer) error {
 	return w.Flush()
 }
 
-func (c *constituentsSyncCLI) Run(ctx context.Context) error {
-	userAgent := environmentValue("EDGAR_USER_AGENT", defaultUserAgent)
+func (c *constituentsSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	userAgent := runtime.UserAgent
 
 	tickerURL := c.TickerURL
 	if tickerURL == "" {
@@ -76,12 +76,18 @@ func (c *constituentsSyncCLI) Run(ctx context.Context) error {
 		return errors.New("use chop constituents import <snapshot> for nasdaq100")
 	}
 
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+
 	if len(c.Indexes) > 0 && !slices.Contains(c.Indexes, "sp500") {
 		if c.Output != nil || c.WikipediaURL != nil {
 			return errors.New("--output and --wikipedia-url apply only to S&P 500 sync")
 		}
 
-		return membership.SyncRussell(ctx, c.Indexes, tickerURL, userAgent, os.Stdout)
+		return membership.SyncRussell(ctx, client, runtime.DataDir, c.Indexes, tickerURL, userAgent, os.Stdout)
 	}
 
 	if len(c.Indexes) > 1 {
@@ -93,12 +99,12 @@ func (c *constituentsSyncCLI) Run(ctx context.Context) error {
 		wikipediaURL = *c.WikipediaURL
 	}
 
-	set, err := membership.FetchSP500(ctx, wikipediaURL, tickerURL, userAgent)
+	set, err := membership.FetchSP500(ctx, client, wikipediaURL, tickerURL, userAgent)
 	if err != nil {
 		return err
 	}
 
-	store := localRegister()
+	store := runtime.localRegister()
 	if err := store.FillIndexIdentifiers(ctx, &set); err != nil {
 		return fmt.Errorf("resolve Register identifiers: %w", err)
 	}
@@ -111,15 +117,15 @@ func (c *constituentsSyncCLI) Run(ctx context.Context) error {
 	return store.ImportIndex(ctx, set, output, os.Stdout)
 }
 
-func (c *constituentsImportCLI) Run(ctx context.Context) error {
+func (c *constituentsImportCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	set, err := constituents.LoadJSON(c.Snapshot)
 	if err != nil {
 		return err
 	}
 
-	return localRegister().ImportIndex(ctx, *set, "", os.Stdout)
+	return runtime.localRegister().ImportIndex(ctx, *set, "", os.Stdout)
 }
 
-func (c *constituentsReprocessCLI) Run(ctx context.Context) error {
-	return localRegister().ReprocessIndexes(ctx, c.Index, os.Stdout)
+func (c *constituentsReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	return runtime.localRegister().ReprocessIndexes(ctx, c.Index, os.Stdout)
 }

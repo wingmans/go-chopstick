@@ -8,10 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
+	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/operator/maintenance"
-	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/platform/xerr"
 
@@ -20,7 +21,7 @@ import (
 )
 
 func (c *doctorCheckCLI) Run(ctx context.Context, runtime *commandRuntime, doctor *doctorCLI) error {
-	config, err := configForSet(doctor.Set)
+	config, err := runtime.configForSet(doctor.Set)
 	if err != nil {
 		return maintenance.ConfigurationError(err)
 	}
@@ -32,7 +33,7 @@ func (c *doctorCheckCLI) Run(ctx context.Context, runtime *commandRuntime, docto
 		return maintenance.ConfigurationError(err)
 	}
 
-	return runDoctor(ctx, config, runtime.Verbose, runtime.LogLevel, c.Upstream)
+	return runDoctor(ctx, config, runtime.Env, runtime.Verbose, runtime.LogLevel, c.Upstream)
 }
 
 type doctorReport struct {
@@ -52,7 +53,7 @@ func (r *doctorReport) check(level, component, message string) {
 	}
 }
 
-func runDoctor(ctx context.Context, cfg appconfig.Config, verbose bool, level string, upstreams []string) error {
+func runDoctor(ctx context.Context, cfg appconfig.Config, env startup.Environment, verbose bool, level string, upstreams []string) error {
 	fmt.Println("Chop doctor")
 	fmt.Println()
 
@@ -86,20 +87,29 @@ func runDoctor(ctx context.Context, cfg appconfig.Config, verbose bool, level st
 		report.check("WARN", "master index", err.Error())
 	}
 
-	if err := outbound.CheckGateway(ctx); err != nil {
-		report.check("WARN", "gateway", err.Error())
+	gateway, gatewayErr := env.Gateway(cfg.DataDir)
+	if gatewayErr == nil {
+		gatewayErr = outbound.CheckGateway(ctx, gateway)
+	}
+
+	if gatewayErr != nil {
+		report.check("WARN", "gateway", gatewayErr.Error())
 	} else {
 		report.check("OK", "gateway", "health and credentials verified")
 	}
 
-	maintenance.ProbeUpstreams(ctx, upstreams, cfg.UserAgent, func(probe maintenance.UpstreamProbe) {
-		level := "OK"
-		if !probe.OK {
-			level = "FAIL"
-		}
+	if len(upstreams) > 0 && gatewayErr != nil {
+		report.check("FAIL", "upstream", "gateway unavailable")
+	} else if len(upstreams) > 0 {
+		maintenance.ProbeUpstreams(ctx, outbound.NewClient(gateway, 5*time.Second), upstreams, cfg.UserAgent, func(probe maintenance.UpstreamProbe) {
+			level := "OK"
+			if !probe.OK {
+				level = "FAIL"
+			}
 
-		report.check(level, "upstream", probe.Detail)
-	})
+			report.check(level, "upstream", probe.Detail)
+		})
+	}
 
 	if verbose {
 		printInfrastructureSettings(cfg, level)
@@ -130,7 +140,7 @@ func runDoctor(ctx context.Context, cfg appconfig.Config, verbose bool, level st
 
 func checkConstituentSet(report *doctorReport, name string) {
 	if name == "" {
-		report.check("WARN", "constituent set", "not configured; historical backfill requires EDGAR_SET")
+		report.check("WARN", "constituent set", "not configured; historical backfill requires CHOP_EDGAR_SET")
 
 		return
 	}
@@ -162,23 +172,23 @@ func printStorageUsage(output io.Writer, cfg appconfig.Config) {
 	type storagePath struct{ label, path string }
 
 	entries := []storagePath{
-		{"data directory", appdata.Root()},
+		{"data directory", cfg.DataDir.Root()},
 		{"filings cache", cfg.FilingsDirectory},
-		{"index cache", appdata.Path("cache", "indexes")},
+		{"index cache", cfg.DataDir.Path("cache", "indexes")},
 		{"master index", cfg.MasterPath},
 		{"parsed filings", cfg.ParsedDirectory},
-		{"temp artifacts", appdata.Path("tmp", "artifacts")},
-		{"constituent sets", appdata.Path("sets")},
+		{"temp artifacts", cfg.DataDir.Path("tmp", "artifacts")},
+		{"constituent sets", cfg.DataDir.Path("sets")},
 		{"polling DB", cfg.PollingDB},
 		{"analysis DB", cfg.AnalysisDB},
 		{"ownership DB", cfg.OwnershipDB},
-		{"NATS storage", appdata.Path("nats")},
-		{"logs", appdata.Path("logs")},
-		{"event log", appdata.Path("logs", "sec.log")},
+		{"NATS storage", cfg.DataDir.Path("nats")},
+		{"logs", cfg.DataDir.Path("logs")},
+		{"event log", cfg.DataDir.Path("logs", "sec.log")},
 	}
 
 	if cfg.SetName != "" {
-		entries = append(entries, storagePath{"selected manifest", appdata.Path("sets", cfg.SetName+".json")})
+		entries = append(entries, storagePath{"selected manifest", cfg.DataDir.Path("sets", cfg.SetName+".json")})
 	}
 
 	pathWidth := len("Path")

@@ -10,11 +10,21 @@ The default gateway address is `http://127.0.0.1:8090`. Override it with
 different address. There is no configuration that falls back to a direct
 external connection.
 
-The development lifecycle generates disposable Basic Auth credentials in
-`data/run/outbound-gateway.env`. The proxy receives the username and password
-hash, while Chopstick loads the username and plaintext password automatically.
-The ignored runtime file is a development coordination mechanism, not a local
-confidentiality boundary.
+Development setup generates Basic Auth credentials in
+`run/outbound-gateway.env` below `CHOP_DATA_DIR`. The proxy receives the
+username and a password hash. Protect the generated file because the
+client password is stored there in plaintext.
+
+For the gateway URL, username and password, the CLI checks the process
+environment first, then `.env`, then the generated gateway file. Only
+`CHOP_OUTBOUND_GATEWAY_URL`, `CHOP_OUTBOUND_GATEWAY_USER` and
+`CHOP_OUTBOUND_GATEWAY_PASS` are taken from that file. Supply both
+credentials together. Keep them out of flags, logs and shared examples.
+
+The client and health check use the same resolved settings. Offline
+commands and the viewer do not read the generated file. Yahoo sync reads
+it only when the first network request is needed. Restart ingest to pick
+up new credentials. Changing client settings requires no proxy rebuild.
 
 ## Policy
 
@@ -85,8 +95,9 @@ backoff and jitter. It respects `Retry-After` up to the configured maximum
 delay. If retries are exhausted, the final `429` response is returned to the
 calling workflow.
 
-Application unit tests may continue to inject local HTTP clients. Production
-entry points and nil-client fallbacks use the gateway-backed client.
+Production callers supply gateway-backed clients to provider packages.
+Tests can supply a local fixture client. SEC download code no longer
+creates a client when the caller omits one.
 
 ## Verification
 

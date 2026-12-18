@@ -2,14 +2,12 @@
 package startup
 
 import (
-	"cmp"
-	"os"
 	"slices"
 	"strings"
 )
 
 // LogLevel keeps worker verbosity separate from detailed operator reports.
-func LogLevel(level *string, debug bool) string {
+func (env Environment) LogLevel(level *string, debug bool) string {
 	if debug {
 		return "debug"
 	}
@@ -18,7 +16,7 @@ func LogLevel(level *string, debug bool) string {
 		return *level
 	}
 
-	return cmp.Or(os.Getenv("LOG_LEVEL"), os.Getenv("LOGLEVEL"), "info")
+	return env.Value("CHOP_LOG_LEVEL", "info")
 }
 
 // ServiceArgs preserves the single-dash long flags accepted by Go's flag package.

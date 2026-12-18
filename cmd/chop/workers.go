@@ -4,9 +4,8 @@ import (
 	"context"
 	"time"
 	"wingmans/chopstick/internal/ingest"
+	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/process"
-
-	appconfig "wingmans/chopstick/internal/config"
 )
 
 type workerCLI struct {
@@ -27,19 +26,26 @@ type ingestRunCLI struct {
 }
 
 func (c *ingestRunCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	cfg, err := c.config()
+	cfg, err := c.config(runtime.commandDefaults)
 	if err != nil {
 		return err
 	}
 
-	return ingest.Run(ctx, cfg, runtime.Logger)
+	gateway, err := runtime.Env.Gateway(runtime.DataDir)
+	if err != nil {
+		return err
+	}
+
+	return runIngest(ctx, cfg, gateway, runtime.Logger)
 }
 
-func (c *ingestRunCLI) config() (appconfig.Config, error) {
-	cfg, err := configForSet(nil)
+func (c *ingestRunCLI) config(defaults commandDefaults) (ingest.Config, error) {
+	settings, err := defaults.configForSet(nil)
 	if err != nil {
-		return cfg, err
+		return ingest.Config{}, err
 	}
+
+	cfg := settings.Ingest()
 
 	cfg.NATSURL = c.NATSURL
 	cfg.CommandAddress = c.CommandAddress
@@ -51,7 +57,7 @@ func (c *ingestRunCLI) config() (appconfig.Config, error) {
 	cfg.Interval = c.Interval
 	cfg.MaxAttempts = c.MaxAttempts
 
-	return cfg, cfg.ValidateIngest()
+	return cfg, cfg.Validate()
 }
 
 type processCLI struct {
@@ -66,11 +72,12 @@ type processRunCLI struct {
 }
 
 func (c *processRunCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	return process.Run(ctx, c.config(), runtime.Logger)
+	return runProcess(ctx, c.config(runtime.DataDir), runtime.Logger)
 }
 
-func (c *processRunCLI) config() process.Config {
+func (c *processRunCLI) config(dir appdata.Dir) process.Config {
 	return process.Config{
+		DataDir: dir,
 		NATSURL: c.NATSURL, PollingDB: c.PollingDB, OwnershipDB: c.OwnershipDB,
 		AnalysisDB: c.AnalysisDB, FilingsDirectory: c.FilingsDir,
 		ParsedDirectory: c.ParsedDir, MaxAttempts: c.MaxAttempts,

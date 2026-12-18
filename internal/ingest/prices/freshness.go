@@ -24,8 +24,8 @@ type Freshness struct {
 
 // InspectFreshness reads the market database without registering securities or
 // changing sync state. Possible gaps count symbol-days, not exchange sessions.
-func InspectFreshness(ctx context.Context, manifestPath, databasePath string, now time.Time) (Freshness, error) {
-	manifest, err := readManifest(manifestPath)
+func InspectFreshness(ctx context.Context, root appdata.Dir, manifestPath, databasePath string, now time.Time) (Freshness, error) {
+	manifest, err := readManifest(root, manifestPath)
 	if err != nil {
 		return Freshness{}, err
 	}
@@ -45,7 +45,7 @@ func InspectFreshness(ctx context.Context, manifestPath, databasePath string, no
 
 	dates, err := pricestore.InspectPriceDates(ctx, databasePath, providerYahoo, result.GapStart, result.Target)
 	if err != nil {
-		return Freshness{}, sqlite.SetupError(err, "Market", databasePath, setupCommand(databasePath, appdata.Path("market", "yahoo", "batches")))
+		return Freshness{}, sqlite.SetupError(err, "Market", databasePath, setupCommand(databasePath, root.Path("market", "yahoo", "batches")))
 	}
 
 	for _, member := range manifest.Members {

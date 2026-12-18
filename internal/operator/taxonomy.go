@@ -56,21 +56,19 @@ type taxonomyFilingReport struct {
 	Error      string                        `json:"error,omitempty"`
 }
 
-func runTaxonomyCommand(ctx context.Context, operation, path, taxonomyPath,
-	parsedDir string, filter sec.IndexFilter, setName string, fromYear,
-	toYear int, format, out string,
-) error {
-	taxonomy, err := filingview.LoadTaxonomy(taxonomyPath)
+// Taxonomy writes a filing taxonomy lint or coverage report to output or the requested file.
+func Taxonomy(ctx context.Context, output io.Writer, cfg TaxonomyConfig) error {
+	taxonomy, err := filingview.LoadTaxonomy(cfg.TaxonomyPath)
 	if err != nil {
 		return err
 	}
 
-	paths := []string{path}
-	if path == "" {
-		if operation == "coverage" {
-			paths, err = parsedFilingPaths(ctx, parsedDir, filter, fromYear, toYear)
+	paths := []string{cfg.File}
+	if cfg.File == "" {
+		if cfg.Operation == "coverage" {
+			paths, err = parsedFilingPaths(ctx, cfg.ParsedDir, cfg.Filter, cfg.FromYear, cfg.ToYear)
 		} else {
-			paths, err = filingViewPaths(ctx, parsedDir, filter, fromYear, toYear)
+			paths, err = filingViewPaths(ctx, cfg.ParsedDir, cfg.Filter, cfg.FromYear, cfg.ToYear)
 		}
 
 		if err != nil {
@@ -83,13 +81,13 @@ func runTaxonomyCommand(ctx context.Context, operation, path, taxonomyPath,
 	qualityIssues := 0
 	batch := taxonomyBatchReport{
 		SchemaVersion:   1,
-		Operation:       operation,
+		Operation:       cfg.Operation,
 		TaxonomyVersion: taxonomy.TaxonomyVersion,
 		GeneratedAt:     time.Now().UTC().Format(time.RFC3339),
 		Selection: taxonomySelection{
-			File: path, Set: setName, CIK: filter.CIK, CIKs: filter.CIKs,
-			FormTypes: filter.FormTypes, Year: filter.Year,
-			FromYear: fromYear, ToYear: toYear,
+			File: cfg.File, Set: cfg.SetName, CIK: cfg.Filter.CIK, CIKs: cfg.Filter.CIKs,
+			FormTypes: cfg.Filter.FormTypes, Year: cfg.Filter.Year,
+			FromYear: cfg.FromYear, ToYear: cfg.ToYear,
 		},
 		Summary: taxonomyBatchSummary{
 			Selected: 0, Failed: 0, Findings: 0, QualityIssues: 0,
@@ -109,7 +107,7 @@ func runTaxonomyCommand(ctx context.Context, operation, path, taxonomyPath,
 			FilingDate: "", Lint: nil, Coverage: nil, Error: "",
 		}
 
-		if operation == "coverage" {
+		if cfg.Operation == "coverage" {
 			filing, loadErr := parser.LoadParsedFiling(filingPath)
 			if loadErr != nil {
 				fmt.Fprintf(&text, "%s error=%v\n", filingPath, loadErr)
@@ -170,13 +168,13 @@ func runTaxonomyCommand(ctx context.Context, operation, path, taxonomyPath,
 	}
 
 	fmt.Fprintf(&text, "taxonomy %s summary selected=%d findings=%d failed=%d\n",
-		operation, len(paths), findings, failed)
+		cfg.Operation, len(paths), findings, failed)
 
-	if format == "json" {
-		if err := writeTaxonomyJSON(out, batch); err != nil {
+	if cfg.Format == "json" {
+		if err := writeTaxonomyJSON(output, cfg.OutputPath, batch); err != nil {
 			return err
 		}
-	} else if err := writeTaxonomyText(out, text.String()); err != nil {
+	} else if err := writeTaxonomyText(output, cfg.OutputPath, text.String()); err != nil {
 		return err
 	}
 
@@ -285,28 +283,19 @@ func parsedFilingPaths(ctx context.Context, directory string, filter sec.IndexFi
 	return paths, nil
 }
 
-func writeTaxonomyJSON(path string, report taxonomyBatchReport) error {
-	var (
-		writer io.Writer = os.Stdout
-		file   *os.File
-	)
-
+func writeTaxonomyJSON(writer io.Writer, path string, report taxonomyBatchReport) error {
 	if path != "" {
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			return fmt.Errorf("create taxonomy report directory: %w", err)
 		}
 
-		created, err := os.Create(path)
+		file, err := os.Create(path)
 		if err != nil {
 			return fmt.Errorf("create taxonomy report: %w", err)
 		}
-
-		file = created
-		writer = file
-	}
-
-	if file != nil {
 		defer func() { _ = file.Close() }()
+
+		writer = file
 	}
 
 	encoder := json.NewEncoder(writer)
@@ -319,11 +308,11 @@ func writeTaxonomyJSON(path string, report taxonomyBatchReport) error {
 	return nil
 }
 
-func writeTaxonomyText(path, text string) error {
+func writeTaxonomyText(output io.Writer, path, text string) error {
 	if path == "" {
-		fmt.Fprint(os.Stdout, text)
+		_, err := io.WriteString(output, text)
 
-		return nil
+		return err
 	}
 
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {

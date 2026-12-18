@@ -9,23 +9,24 @@ import (
 	"strings"
 )
 
-// Load adds values from path to the environment without overriding values
-// already supplied by the shell or process supervisor. A missing file is not
-// an error.
-func Load(path string) error {
+// Read parses a local environment file without modifying the process.
+// A missing file contributes no values.
+func Read(path string) (map[string]string, error) {
+	values := make(map[string]string)
+
 	file, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil
+		return values, nil
 	}
 
 	if err != nil {
-		return fmt.Errorf("open environment file: %w", err)
+		return nil, fmt.Errorf("open environment file: %w", err)
 	}
 
 	defer func() { _ = file.Close() }()
 
 	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
+	for lineNumber := 1; scanner.Scan(); lineNumber++ {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
@@ -34,11 +35,11 @@ func Load(path string) error {
 		name, value, found := strings.Cut(line, "=")
 
 		name = strings.TrimSpace(strings.TrimPrefix(name, "export "))
-		if !found || name == "" {
-			return fmt.Errorf("invalid environment line %q", line)
+		if !found || name == "" || strings.ContainsAny(name, " \t\x00") {
+			return nil, fmt.Errorf("invalid environment entry in %s at line %d", path, lineNumber)
 		}
 
-		if _, exists := os.LookupEnv(name); exists {
+		if _, exists := values[name]; exists {
 			continue
 		}
 
@@ -48,14 +49,12 @@ func Load(path string) error {
 			value = value[1 : len(value)-1]
 		}
 
-		if err := os.Setenv(name, value); err != nil {
-			return fmt.Errorf("set %s from environment file: %w", name, err)
-		}
+		values[name] = value
 	}
 
 	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("read environment file: %w", err)
+		return nil, fmt.Errorf("read environment file: %w", err)
 	}
 
-	return nil
+	return values, nil
 }

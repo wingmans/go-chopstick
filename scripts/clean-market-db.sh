@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-data_dir="${CHOPSTICK_DATA_DIR:-data}"
+data_dir="${CHOP_DATA_DIR:-${CHOPSTICK_DATA_DIR:-data}}"
 [[ "${data_dir}" = /* ]] || data_dir="${root_dir}/${data_dir#./}"
 
 [[ "${data_dir}" != / && "${data_dir}" != "${root_dir}" ]] || {

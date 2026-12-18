@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -12,7 +13,6 @@ import (
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/platform/appdata"
-	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/process"
 
 	appconfig "wingmans/chopstick/internal/config"
@@ -20,15 +20,15 @@ import (
 
 // Backfill downloads the historical index, publishes discoveries, and drains
 // the finite selection, download, and processing workload.
-func Backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger) error {
+func Backfill(ctx context.Context, config appconfig.Config, client *http.Client, logger *slog.Logger) error {
 	if err := CheckInfrastructure(ctx, config); err != nil {
 		return err
 	}
 
-	return backfill(ctx, config, logger, false)
+	return backfill(ctx, config, client, logger, false)
 }
 
-func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger, rebuild bool) error {
+func backfill(ctx context.Context, config appconfig.Config, client *http.Client, logger *slog.Logger, rebuild bool) error {
 	if err := config.Validate(); err != nil {
 		return err
 	}
@@ -42,7 +42,6 @@ func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger,
 	logger.Info("starting backfill", "set", config.SetName,
 		"from_year", config.FromYear, "through", "current available data")
 
-	client := outbound.NewClient(30 * time.Second)
 	requestGate := sec.NewRequestGate()
 
 	if err := runBackfillStage(logger, "index", func() error {
@@ -67,7 +66,7 @@ func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger,
 	}
 	defer func() { _ = bus.Close() }()
 
-	acquisition, err := ingest.OpenBackfill(ctx, bus, config, requestGate)
+	acquisition, err := ingest.OpenBackfill(ctx, bus, config.Ingest(), requestGate)
 	if err != nil {
 		return err
 	}
@@ -92,19 +91,19 @@ func backfill(ctx context.Context, config appconfig.Config, logger *slog.Logger,
 	}
 
 	if err := runBackfillStage(logger, "download", func() error {
-		return acquisition.Download(ctx, logger.With("role", "download"))
+		return acquisition.Download(ctx, client, logger.With("role", "download"))
 	}); err != nil {
 		return fmt.Errorf("download stage: %w", err)
 	}
 
 	if err := runBackfillStage(logger, "processing", func() error {
-		return process.DrainExtraction(ctx, bus, processingConfig(config), failures, logger.With("role", "process"))
+		return process.DrainExtraction(ctx, bus, config.Processing(), failures, logger.With("role", "process"))
 	}); err != nil {
 		return fmt.Errorf("process stage: %w", err)
 	}
 
 	if err := runBackfillStage(logger, "ownership", func() error {
-		return process.DrainOwnership(ctx, bus, processingConfig(config), failures, logger.With("role", "ownership"))
+		return process.DrainOwnership(ctx, bus, config.Processing(), failures, logger.With("role", "ownership"))
 	}); err != nil {
 		return fmt.Errorf("ownership stage: %w", err)
 	}
@@ -143,7 +142,7 @@ func runBackfillStage(logger *slog.Logger, stage string, run func() error) error
 
 // Rebuild removes rebuildable EDGAR state, resets retained pipeline events,
 // and restores the requested historical scope from retained inputs and SEC.
-func Rebuild(ctx context.Context, config appconfig.Config, logger *slog.Logger) error {
+func Rebuild(ctx context.Context, config appconfig.Config, client *http.Client, logger *slog.Logger) error {
 	if err := config.Validate(); err != nil {
 		return err
 	}
@@ -152,7 +151,7 @@ func Rebuild(ctx context.Context, config appconfig.Config, logger *slog.Logger) 
 		return errors.New("a constituent set is required")
 	}
 
-	if err := resetDerivedState(); err != nil {
+	if err := resetDerivedState(config.DataDir); err != nil {
 		return err
 	}
 
@@ -164,11 +163,11 @@ func Rebuild(ctx context.Context, config appconfig.Config, logger *slog.Logger) 
 		return err
 	}
 
-	return backfill(ctx, config, logger, true)
+	return backfill(ctx, config, client, logger, true)
 }
 
-func resetDerivedState() error {
-	root, err := filepath.Abs(appdata.Root())
+func resetDerivedState(dir appdata.Dir) error {
+	root, err := filepath.Abs(dir.Root())
 	if err != nil {
 		return fmt.Errorf("resolve data root: %w", err)
 	}
@@ -209,12 +208,4 @@ func resetDerivedState() error {
 	}
 
 	return nil
-}
-
-func processingConfig(cfg appconfig.Config) process.Config {
-	return process.Config{
-		NATSURL: cfg.NATSURL, PollingDB: cfg.PollingDB, OwnershipDB: cfg.OwnershipDB,
-		AnalysisDB: cfg.AnalysisDB, FilingsDirectory: cfg.FilingsDirectory,
-		ParsedDirectory: cfg.ParsedDirectory, MaxAttempts: cfg.MaxAttempts,
-	}
 }

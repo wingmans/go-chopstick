@@ -3,7 +3,6 @@ package ingest
 import (
 	"context"
 	"time"
-	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/ingest/edgar"
 )
 
@@ -14,8 +13,8 @@ type IndexedFiling = edgar.IndexedFiling
 type IndexCoverage = edgar.IndexCoverage
 
 // InspectIndexCoverage reports coverage from the local SEC indexes and files.
-func InspectIndexCoverage(ctx context.Context, cfg config.Config, now time.Time,
+func InspectIndexCoverage(ctx context.Context, cfg Config, now time.Time,
 	includeFilings bool,
 ) (IndexCoverage, error) {
-	return edgar.InspectIndexCoverage(ctx, cfg, now, includeFilings)
+	return edgar.InspectIndexCoverage(ctx, cfg.DiscoveryConfig, now, includeFilings)
 }

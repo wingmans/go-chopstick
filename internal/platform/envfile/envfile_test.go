@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestLoadPreservesExistingEnvironment(t *testing.T) {
+func TestReadPreservesExistingEnvironment(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(path, []byte("EXISTING=file\nNEW_VALUE='from file'\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -20,7 +20,8 @@ func TestLoadPreservesExistingEnvironment(t *testing.T) {
 
 	t.Cleanup(func() { _ = os.Unsetenv("NEW_VALUE") })
 
-	if err := Load(path); err != nil {
+	values, err := Read(path)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -28,13 +29,13 @@ func TestLoadPreservesExistingEnvironment(t *testing.T) {
 		t.Fatalf("EXISTING = %q", value)
 	}
 
-	if value := os.Getenv("NEW_VALUE"); value != "from file" {
+	if value := values["NEW_VALUE"]; value != "from file" || values["EXISTING"] != "file" || os.Getenv("NEW_VALUE") != "" {
 		t.Fatalf("NEW_VALUE = %q", value)
 	}
 }
 
-func TestLoadAllowsMissingFile(t *testing.T) {
-	if err := Load(filepath.Join(t.TempDir(), "missing")); err != nil {
+func TestReadAllowsMissingFile(t *testing.T) {
+	if _, err := Read(filepath.Join(t.TempDir(), "missing")); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"time"
-	"wingmans/chopstick/internal/platform/outbound"
 )
 
 // UpstreamProbe reports whether one configured URL was reachable.
@@ -17,12 +15,10 @@ type UpstreamProbe struct {
 }
 
 // ProbeUpstreams checks each configured URL and reports its result.
-func ProbeUpstreams(ctx context.Context, addresses []string, userAgent string, report func(UpstreamProbe)) {
+func ProbeUpstreams(ctx context.Context, client *http.Client, addresses []string, userAgent string, report func(UpstreamProbe)) {
 	if len(addresses) == 0 {
 		return
 	}
-
-	client := outbound.NewClient(5 * time.Second)
 
 	client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
 		return http.ErrUseLastResponse

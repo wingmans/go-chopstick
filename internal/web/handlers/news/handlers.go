@@ -52,10 +52,12 @@ func (s *Handler) Register(mux *http.ServeMux) {
 
 func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
+
 	cleared := query.Get("clear") == "1"
 	if cleared {
 		query = nil
 	}
+
 	topic := strings.TrimSpace(query.Get("topic"))
 
 	topicForms := sec.NewsCandidateForms(topic)
@@ -73,8 +75,10 @@ func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var filings []pollingstore.Filing
+
 	if !cleared {
 		var err error
+
 		filings, err = s.store.ListFilings(r.Context(), filter)
 		if err != nil {
 			response.Error(w, r, s.logger, http.StatusInternalServerError, "could not read news", err)

@@ -4,20 +4,18 @@ package membership
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"time"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/membership/internal/wikipedia"
-	"wingmans/chopstick/internal/platform/outbound"
 )
 
 // DefaultWikipediaURL is the current S&P 500 constituent source.
 const DefaultWikipediaURL = wikipedia.DefaultURL
 
 // FetchSP500 builds a current S&P 500 snapshot using SEC ticker identities.
-func FetchSP500(ctx context.Context, wikipediaURL, tickerURL, userAgent string) (constituents.Set, error) {
-	client := outbound.NewClient(30 * time.Second)
-
+func FetchSP500(ctx context.Context, client *http.Client, wikipediaURL, tickerURL, userAgent string) (constituents.Set, error) {
 	companies, err := sec.FetchCompaniesByCIK(
 		ctx, client, tickerURL, userAgent,
 	)

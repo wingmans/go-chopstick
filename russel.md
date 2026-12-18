@@ -129,7 +129,7 @@ For Register workflows, use the following commands.
 
 ## Raw JSON and versioning
 
-Resolve paths through `appdata.Path` so `CHOPSTICK_DATA_DIR` works. With
+Resolve paths through `appdata.Dir.Path` so `CHOP_DATA_DIR` works. With
 the default data root, use the following layout.
 
 ```text

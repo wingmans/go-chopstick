@@ -30,13 +30,13 @@ type calendarScopeCLI struct {
 	CIKs []string `help:"Include another issuer CIK. Repeatable."            name:"cik"`
 }
 
-func (c calendarScopeCLI) scope() (register.CalendarScope, error) {
+func (c calendarScopeCLI) scope(dir appdata.Dir) (register.CalendarScope, error) {
 	name := strings.TrimSpace(c.Set)
 	if filepath.Base(name) != name || filepath.Ext(name) != "" {
 		return register.CalendarScope{}, errors.New("--set must be a set name")
 	}
 
-	set, err := constituents.LoadJSON(appdata.Path("sets", name+".json"))
+	set, err := constituents.LoadJSON(dir.Path("sets", name+".json"))
 	if err != nil {
 		return register.CalendarScope{}, err
 	}
@@ -52,44 +52,50 @@ func (c calendarScopeCLI) scope() (register.CalendarScope, error) {
 	}
 
 	return register.CalendarScope{
-		From: c.From, CIKs: ciks, CacheDir: appdata.Path("cache", "filings"),
-		MasterPath: appdata.Path("cache", "indexes", "master.tsv"),
-		PollingDB:  appdata.Path("polling.db"),
+		From: c.From, CIKs: ciks, CacheDir: dir.Path("cache", "filings"),
+		MasterPath: dir.Path("cache", "indexes", "master.tsv"),
+		PollingDB:  dir.Path("polling.db"),
 	}, nil
 }
 
-func (c *calendarSyncCLI) Run(ctx context.Context) error {
-	scope, err := calendarScopeCLI(*c).scope()
+func (c *calendarSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	scope, err := calendarScopeCLI(*c).scope(runtime.DataDir)
 	if err != nil {
 		return err
 	}
 
-	downloader, err := sec.NewFilingDownloader(secClient(), sec.FilingDownloadConfig{
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+
+	downloader, err := sec.NewFilingDownloader(client, sec.FilingDownloadConfig{
 		Directory: scope.CacheDir,
-		UserAgent: environmentValue("EDGAR_USER_AGENT", defaultUserAgent),
-		BaseURL:   environmentValue("EDGAR_BASE_URL", ""),
+		UserAgent: runtime.UserAgent,
+		BaseURL:   runtime.BaseURL,
 	})
 	if err != nil {
 		return err
 	}
 
-	return localRegister().ImportCalendar(ctx, scope, downloader, os.Stdout)
+	return runtime.localRegister().ImportCalendar(ctx, scope, downloader, os.Stdout)
 }
 
-func (c *calendarReprocessCLI) Run(ctx context.Context) error {
-	scope, err := calendarScopeCLI(*c).scope()
+func (c *calendarReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	scope, err := calendarScopeCLI(*c).scope(runtime.DataDir)
 	if err != nil {
 		return err
 	}
 
-	return localRegister().ImportCalendar(ctx, scope, nil, os.Stdout)
+	return runtime.localRegister().ImportCalendar(ctx, scope, nil, os.Stdout)
 }
 
-func (c *calendarStatusCLI) Run(ctx context.Context) error {
-	scope, err := calendarScopeCLI(*c).scope()
+func (c *calendarStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	scope, err := calendarScopeCLI(*c).scope(runtime.DataDir)
 	if err != nil {
 		return err
 	}
 
-	return localRegister().CalendarStatus(ctx, scope, os.Stdout)
+	return runtime.localRegister().CalendarStatus(ctx, scope, os.Stdout)
 }

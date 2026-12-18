@@ -78,11 +78,13 @@ FILED AS OF DATE: 20260113
 
 	cleared := requestServer(t, mux, "/register/calendar?clear=1")
 	requireResponse(t, cleared, `name="company" value=""`, `name="from" value=""`, `aria-live="polite" hidden`)
+
 	for _, unwanted := range []string{"Example Issuer", latestDate, earlierDate, "No calendar data imported yet."} {
 		if strings.Contains(cleared.Body.String(), unwanted) {
 			t.Errorf("cleared calendar contains %q", unwanted)
 		}
 	}
+
 	requireResponse(t, requestServer(t, mux, "/register/calendar?company=&event=&from="), latestDate, earlierDate)
 
 	if strings.Contains(page.Body.String(), `name="as_of"`) || strings.Contains(page.Body.String(), `name="known_at"`) {
@@ -102,6 +104,7 @@ FILED AS OF DATE: 20260113
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 			request.Header.Set("Hx-Request", "true")
 			request.Header.Set("Hx-Target", target)
+
 			fragment := httptest.NewRecorder()
 			mux.ServeHTTP(fragment, request)
 

@@ -160,6 +160,7 @@ func writeBrowserFixture(t *testing.T) string {
 	}
 
 	page.WriteString(`</div><div id="comparison-candles" style="width:480px">`)
+
 	for i, point := range comparison {
 		comparison[i].Volume = nil
 		comparison[i].Candle = &Candle{
@@ -167,6 +168,7 @@ func writeBrowserFixture(t *testing.T) string {
 			Low: new(point.Primary - 1), Close: point.Primary, Volume: new(int64(1000 + i)),
 		}
 	}
+
 	if err := renderer.Compare(&page, comparison, "AAPL", "MSFT", comparisonOptions); err != nil {
 		t.Fatal(err)
 	}

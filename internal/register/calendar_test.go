@@ -20,8 +20,8 @@ func TestCalendarCompanyFilterMatchesDisplayedCompany(t *testing.T) {
 		Company: "BERKSHIRE HATHAWAY INC",
 		CIK:     "0001067983",
 		Participants: []calendar.Participant{{
-			Company: calendar.Company{Name: "LINDE PLC", CIK: "0001707925"},
-			Role:    "party",
+			Name: "LINDE PLC", CIK: "0001707925",
+			Role: "party",
 		}},
 	}
 	for _, test := range []struct {

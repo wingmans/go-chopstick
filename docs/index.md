@@ -33,6 +33,23 @@ rows pending for the next run.
 - [Market data](market-inspection.md) and [exchange rates](ecb-ingest.md)
 - [Remaining work](../TODO.md)
 
+## Configuration
+
+Both executables read an optional `.env` in the working directory.
+An explicit flag wins over the process environment, then `.env`, then
+the compiled default. Gateway credentials have an additional fallback
+under the selected data directory. See [gateway setup](outbound-gateway.md).
+
+Use the names in [`.env.example`](../.env.example). Within each source,
+a `CHOP_` name wins over its
+[legacy aliases](../cleanup-cli-plan.md#environment-names).
+A warning identifies a deprecated key without printing its value.
+Restart a running worker or viewer to pick up changes.
+
+For a custom root, export `CHOP_DATA_DIR` before using Make or development
+scripts. Those scripts read the shell environment. Keep the same root
+for provisioning, the workers and the viewer.
+
 ## Development
 
 Follow the [checkout instructions](../README.md#development) to install
@@ -171,9 +188,9 @@ go run ./cmd/chop index refresh --from-year 2023
 go run ./cmd/chop index import --from-year 2023 --to-year 2026
 ```
 
-Year selectors bound source history. `EDGAR_SET` and `EDGAR_FORM_TYPES` remain
-downstream selection policy, so changing a constituent set does not require
-downloading the source indexes again.
+Year selectors bound source history. `CHOP_EDGAR_SET` and
+`CHOP_EDGAR_FORM_TYPES` control downstream selection. Changing the set
+does not require downloading the source indexes again.
 
 Use `Ctrl-C` to stop each foreground service.
 
@@ -256,7 +273,7 @@ The control CLI does not mutate a running application's SQLite files. Live
 status and failure operations use the command contract in
 `internal/ingest/daemon` over local TCP. The ingest worker listens at
 `127.0.0.1:8084` by default. Override the address with
-`CHOP_COMMAND_ADDRESS` or `--command-address`.
+`CHOP_INGEST_COMMAND_ADDRESS` or `--command-address`.
 
 NATS remains separate and carries pipeline events. It is not the CLI command
 transport.

@@ -13,14 +13,13 @@ import (
 	"wingmans/chopstick/internal/ingest/edgar"
 	"wingmans/chopstick/internal/ingest/edgar/polling"
 
-	appconfig "wingmans/chopstick/internal/config"
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 
 	"github.com/nats-io/nats.go"
 )
 
 type adminHandler struct {
-	config    appconfig.Config
+	config    Config
 	startedAt time.Time
 	logger    *slog.Logger
 	mu        sync.Mutex

@@ -45,6 +45,7 @@ func indexCompanies(members []constituents.Member, query string) []pages.IndexCo
 	var companies []pages.IndexCompany
 
 	byCIK := make(map[string]int)
+
 	for _, member := range members {
 		if member.CIK == "" {
 			companies = append(companies, pages.IndexCompany{Name: member.Name, Tickers: []string{member.Ticker}})

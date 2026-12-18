@@ -1,9 +1,11 @@
 package operator
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -14,36 +16,23 @@ import (
 	"wingmans/chopstick/internal/web/components/artifactviewer"
 )
 
-type artifactCommandConfig struct {
-	operation    string
-	cik          string
-	accession    string
-	parsedDir    string
-	filingsDir   string
-	artifactsDir string
-	address      string
-	types        []string
-	filenames    []string
-	all          bool
-}
-
-func runArtifacts(ctx context.Context, cfg artifactCommandConfig) error {
-	destination := filepath.Join(cfg.artifactsDir, cfg.cik, cfg.accession)
-	if cfg.operation == "serve" {
-		return serveArtifacts(ctx, cfg, destination)
+func runArtifacts(ctx context.Context, output io.Writer, cfg ArtifactsConfig) error {
+	destination := filepath.Join(cfg.ArtifactsDir, cfg.CIK, cfg.Accession)
+	if cfg.Operation == "serve" {
+		return serveArtifacts(ctx, output, cfg, destination)
 	}
 
-	if cfg.operation == "clean" {
-		if err := artifacts.RemoveBundle(destination, cfg.cik, cfg.accession); err != nil {
+	if cfg.Operation == "clean" {
+		if err := artifacts.RemoveBundle(destination, cfg.CIK, cfg.Accession); err != nil {
 			return err
 		}
 
-		fmt.Printf("removed %s\n", destination)
+		_, err := fmt.Fprintf(output, "removed %s\n", destination)
 
-		return nil
+		return err
 	}
 
-	parsedPath := filepath.Join(cfg.parsedDir, cfg.cik, cfg.accession,
+	parsedPath := filepath.Join(cfg.ParsedDir, cfg.CIK, cfg.Accession,
 		"filing.json")
 
 	filing, err := parser.LoadParsedFiling(parsedPath)
@@ -51,19 +40,20 @@ func runArtifacts(ctx context.Context, cfg artifactCommandConfig) error {
 		return err
 	}
 
-	if cfg.operation == "list" {
-		fmt.Println("SEQ\tTYPE\tBYTES\tFILENAME\tDESCRIPTION")
+	if cfg.Operation == "list" {
+		writer := bufio.NewWriter(output)
+		fmt.Fprintln(writer, "SEQ\tTYPE\tBYTES\tFILENAME\tDESCRIPTION")
 
 		for _, document := range filing.Documents {
-			fmt.Printf("%s\t%s\t%d\t%s\t%s\n", document.Sequence,
+			fmt.Fprintf(writer, "%s\t%s\t%d\t%s\t%s\n", document.Sequence,
 				document.Type, document.ContentLength, document.Filename,
 				document.Description)
 		}
 
-		return nil
+		return writer.Flush()
 	}
 
-	source, err := artifactSourcePath(cfg.filingsDir, filing)
+	source, err := artifactSourcePath(cfg.FilingsDir, filing)
 	if err != nil {
 		return err
 	}
@@ -79,16 +69,16 @@ func runArtifacts(ctx context.Context, cfg artifactCommandConfig) error {
 
 	manifest, err := artifacts.Extract(ctx, filing, source, destination,
 		artifacts.Selection{
-			All: cfg.all, Types: cfg.types, Filenames: cfg.filenames,
+			All: cfg.All, Types: cfg.Types, Filenames: cfg.Filenames,
 		})
 	if err != nil {
 		return err
 	}
 
-	fmt.Printf("extracted %d documents (%d bytes) to %s\n",
+	_, err = fmt.Fprintf(output, "extracted %d documents (%d bytes) to %s\n",
 		len(manifest.Documents), manifest.TotalBytes, destination)
 
-	return nil
+	return err
 }
 
 func validateViewerAddress(address string) error {
@@ -107,19 +97,26 @@ func validateViewerAddress(address string) error {
 	return nil
 }
 
-func serveArtifacts(ctx context.Context, cfg artifactCommandConfig,
+func serveArtifacts(ctx context.Context, output io.Writer, cfg ArtifactsConfig,
 	destination string,
 ) error {
-	handler, err := artifactviewer.Open(ctx, destination, cfg.cik, cfg.accession, nil, "")
+	handler, err := artifactviewer.Open(ctx, destination, cfg.CIK, cfg.Accession, nil, "")
 	if err != nil {
 		return err
 	}
 
 	listenConfig := net.ListenConfig{}
 
-	listener, err := listenConfig.Listen(ctx, "tcp", cfg.address)
+	listener, err := listenConfig.Listen(ctx, "tcp", cfg.Address)
 	if err != nil {
 		return fmt.Errorf("listen for artifact viewer: %w", err)
+	}
+
+	if _, err := fmt.Fprintf(output, "viewing %s at http://%s (press Ctrl-C to stop)\n",
+		destination, listener.Addr()); err != nil {
+		_ = listener.Close()
+
+		return err
 	}
 
 	server := &http.Server{
@@ -142,9 +139,6 @@ func serveArtifacts(ctx context.Context, cfg artifactCommandConfig,
 	}()
 
 	defer close(done)
-
-	fmt.Printf("viewing %s at http://%s (press Ctrl-C to stop)\n",
-		destination, listener.Addr())
 
 	if err := server.Serve(listener); err != nil &&
 		!errors.Is(err, http.ErrServerClosed) {

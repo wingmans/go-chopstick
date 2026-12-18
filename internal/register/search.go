@@ -368,11 +368,14 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 	if err != nil {
 		return err
 	}
+
 	query := strings.TrimSpace(filter.Query)
+
 	firstCode, lastCode, err := sicRange(filter.SIC)
 	if err != nil {
 		return err
 	}
+
 	if cik == "" && query == "" && firstCode == "" {
 		return nil
 	}
@@ -400,6 +403,7 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 	if err != nil {
 		return err
 	}
+
 	if cik == "" && query != "" {
 		if matches := securities.searchTicker(query); len(matches) != 0 {
 			if err := visitTickerMatches(ctx, queries, securities, matches, firstCode, lastCode, visit); err != nil {
@@ -430,6 +434,7 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 		if err != nil {
 			return err
 		}
+
 		if filer.CIK == "" {
 			continue
 		}
@@ -437,9 +442,11 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 		if cik != "" && firstCode != "" && (filer.SIC.Code < firstCode || filer.SIC.Code > lastCode) {
 			continue
 		}
+
 		if link, ok := links[filer.CIK]; ok {
 			filer.ID, filer.LEI, filer.Securities = link.id, link.lei, link.securities
 		}
+
 		if cik != "" {
 			if err := loadFilerDetails(ctx, queries, securities.AsOf, &filer); err != nil {
 				return err
@@ -450,6 +457,7 @@ func (r Register) Search(ctx context.Context, filter SearchFilter, visit func(Se
 				return err
 			}
 		}
+
 		if err := visit(SearchResult{Filer: &filer}); err != nil {
 			return err
 		}
@@ -488,25 +496,30 @@ func securitySICCodes(ctx context.Context, queries *dbgen.Queries, asOf string, 
 	links map[string]filerLink, byCIK map[string]string,
 ) ([]string, error) {
 	var codes []string
+
 	for _, match := range ref.Associations {
 		if link, ok := links[match.CIK]; !ok || match.Status != Confirmed || link.id != match.EntityID {
 			continue
 		}
+
 		code, ok := byCIK[match.CIK]
 		if !ok {
 			value, err := queries.GetFilerSICAsOf(ctx, dbgen.GetFilerSICAsOfParams{CIK: match.CIK, AsOf: asOf})
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return nil, err
 			}
+
 			code = value.String
 			byCIK[match.CIK] = code
 		}
+
 		if code != "" {
 			codes = append(codes, code)
 		}
 	}
 
 	slices.Sort(codes)
+
 	return slices.Compact(codes), nil
 }
 
@@ -515,13 +528,16 @@ func sicRange(input string) (first, last string, err error) {
 	if input == "" {
 		return "", "", nil
 	}
+
 	if code := normalizeSIC(input); code != "" {
 		return code, code, nil
 	}
+
 	prefix := strings.TrimRight(input, "x")
 	if len(input) == 4 && (len(prefix) == 2 || len(prefix) == 3) && strings.Trim(prefix, "0123456789") == "" {
 		return prefix + strings.Repeat("0", 4-len(prefix)), prefix + strings.Repeat("9", 4-len(prefix)), nil
 	}
+
 	return "", "", fmt.Errorf("%w: enter a SIC code or a group such as 58xx or 581x", ErrInput)
 }
 
@@ -530,16 +546,19 @@ func loadFilerDetails(ctx context.Context, queries *dbgen.Queries, asOf string, 
 	if err != nil {
 		return err
 	}
+
 	for _, row := range rows {
 		name := FilerName{Name: row.Name, ObservedOn: row.ObservedOn, From: row.ValidFrom, To: row.ValidTo}
 		filer.Names = appendFilerName(filer.Names, name)
 	}
 
 	industry := &filer.SIC
+
 	industry.Title = industry.FiledTitle
 	if industry.Title == "" {
 		industry.Title = industry.Code
 	}
+
 	if industry.Code == "" {
 		return nil
 	}
@@ -548,10 +567,13 @@ func loadFilerDetails(ctx context.Context, queries *dbgen.Queries, asOf string, 
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
+
 	if err != nil {
 		return err
 	}
+
 	industry.Title, industry.DictionarySource = label, sicURL
+
 	return nil
 }
 

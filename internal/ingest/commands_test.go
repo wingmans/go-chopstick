@@ -8,11 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/edgar"
-
-	appconfig "wingmans/chopstick/internal/config"
 )
 
 func TestAdminHandlerRejectsUnknownCommand(t *testing.T) {
@@ -41,7 +38,7 @@ func TestAdminHandlerAcceptsOneBackgroundIndexImport(t *testing.T) {
 	finished := make(chan struct{})
 
 	handler := &adminHandler{
-		config: validConfig(t),
+		config: indexCommandConfig(t),
 		logger: slog.New(slog.DiscardHandler),
 		importer: func(_ context.Context, config edgar.Config,
 			_ *slog.Logger,
@@ -106,7 +103,7 @@ func TestAdminHandlerCancelsIndexImportWithDaemon(t *testing.T) {
 	canceled := make(chan struct{})
 
 	handler := &adminHandler{
-		config: validConfig(t),
+		config: indexCommandConfig(t),
 		logger: slog.New(slog.DiscardHandler),
 		importer: func(ctx context.Context, _ edgar.Config,
 			_ *slog.Logger,
@@ -143,7 +140,7 @@ func TestAdminHandlerCancelsIndexImportWithDaemon(t *testing.T) {
 }
 
 func TestAdminHandlerReportsIndexStatus(t *testing.T) {
-	config := validConfig(t)
+	config := indexCommandConfig(t)
 	if err := os.MkdirAll(config.IndexDirectory, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -177,28 +174,16 @@ func TestAdminHandlerReportsIndexStatus(t *testing.T) {
 	}
 }
 
-func validConfig(t *testing.T) appconfig.Config {
+func indexCommandConfig(t *testing.T) Config {
 	t.Helper()
 
 	root := t.TempDir()
 
-	return appconfig.Config{
-		NATSURL:           "nats://127.0.0.1:4222",
-		CommandAddress:    daemon.DefaultAddress,
-		PollingDB:         filepath.Join(root, "polling.db"),
-		FilingsDirectory:  filepath.Join(root, "filings"),
-		ParsedDirectory:   filepath.Join(root, "parsed"),
-		AnalysisDB:        filepath.Join(root, "analysis.db"),
-		OwnershipDB:       filepath.Join(root, "ownership.db"),
-		MasterPath:        filepath.Join(root, "master.tsv"),
-		IndexDirectory:    filepath.Join(root, "indexes"),
-		IndexZipDirectory: filepath.Join(root, "index-zips"),
-		UserAgent:         "test test@example.com",
-		HTTPAddress:       "127.0.0.1:8083",
-		Interval:          1,
-		FormTypes:         []string{"10-K"},
-		FromYear:          sec.EarliestPipelineYear,
-		MaxAttempts:       5,
+	return Config{
+		NATSURL:        "nats://127.0.0.1:4222",
+		PollingDB:      filepath.Join(root, "polling.db"),
+		MasterPath:     filepath.Join(root, "master.tsv"),
+		IndexDirectory: filepath.Join(root, "indexes"),
 	}
 }
 

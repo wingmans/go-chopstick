@@ -42,7 +42,7 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 				FilingsDirectory: cfg.FilingsDirectory,
 				AnalysisDBPath:   cfg.AnalysisDBPath,
 				AnalysisStore:    cfg.AnalysisStore,
-				Register:         register.At(appdata.Root()),
+				Register:         register.At(cfg.DataDir.Root()),
 				FormType:         event.FormType,
 			})
 		if err != nil {
@@ -66,6 +66,7 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 
 // ExtractionConfig configures the serial filing-extraction worker.
 type ExtractionConfig struct {
+	DataDir          appdata.Dir
 	FilingsDirectory string
 	ParsedDirectory  string
 	AnalysisDBPath   string

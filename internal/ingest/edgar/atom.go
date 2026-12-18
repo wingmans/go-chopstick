@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
@@ -23,7 +24,7 @@ type AtomConfig struct {
 }
 
 // RunAtom discovers recent filings until the context is cancelled.
-func RunAtom(ctx context.Context, cfg AtomConfig) error {
+func RunAtom(ctx context.Context, client *http.Client, cfg AtomConfig) error {
 	if cfg.Interval <= 0 {
 		return errors.New("poll interval must be positive")
 	}
@@ -33,7 +34,7 @@ func RunAtom(ctx context.Context, cfg AtomConfig) error {
 
 	go emitLogs(ctx, logger, out)
 
-	worker := NewWorker(NewSECFetcherWithGate(cfg.UserAgent, cfg.RequestGate),
+	worker := NewWorker(newSECFetcherWithClient(client, cfg.UserAgent, "", cfg.RequestGate),
 		cfg.Store, out)
 	if err := runCycle(ctx, worker, cfg.Store, cfg.Publisher); err != nil {
 		logger.Warn("polling cycle failed", "error", err)

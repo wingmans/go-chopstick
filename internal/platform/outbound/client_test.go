@@ -24,7 +24,7 @@ func TestClientRewritesRequestToGateway(t *testing.T) {
 	}))
 	defer gateway.Close()
 
-	client := newClient(time.Second, gateway.URL)
+	client := NewClient(Config{GatewayURL: gateway.URL}, time.Second)
 
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
 		"https://api.example.com/path?value=1", nil)
@@ -62,9 +62,6 @@ func TestClientRewritesRequestToGateway(t *testing.T) {
 }
 
 func TestClientAuthenticatesToGateway(t *testing.T) {
-	t.Setenv(GatewayUserEnv, "generated-user")
-	t.Setenv(GatewayPassEnv, "generated-password")
-
 	var received *http.Request
 
 	gateway := httptest.NewServer(http.HandlerFunc(func(
@@ -76,7 +73,7 @@ func TestClientAuthenticatesToGateway(t *testing.T) {
 	}))
 	defer gateway.Close()
 
-	client := newClient(time.Second, gateway.URL)
+	client := NewClient(Config{GatewayURL: gateway.URL, Username: "generated-user", Password: "generated-password"}, time.Second)
 
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
 		"https://api.example.com/value", nil)
@@ -101,10 +98,7 @@ func TestClientAuthenticatesToGateway(t *testing.T) {
 }
 
 func TestClientRejectsPartialGatewayCredentials(t *testing.T) {
-	t.Setenv(GatewayUserEnv, "generated-user")
-	t.Setenv(GatewayPassEnv, "")
-
-	client := newClient(time.Second, DefaultGatewayURL)
+	client := NewClient(Config{Username: "generated-user"}, time.Second)
 
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
 		"https://api.example.com/value", nil)
@@ -228,7 +222,7 @@ func TestClientReturnsFinalTooManyRequests(t *testing.T) {
 }
 
 func TestClientNeverFallsBackToDestination(t *testing.T) {
-	client := newClient(time.Second, "http://127.0.0.1:1")
+	client := NewClient(Config{GatewayURL: "http://127.0.0.1:1"}, time.Second)
 
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
 		"https://example.com/should-not-be-contacted", nil)
@@ -255,7 +249,7 @@ func TestClientNeverFallsBackToDestination(t *testing.T) {
 }
 
 func TestClientRejectsDirectHTTPDestination(t *testing.T) {
-	client := newClient(time.Second, DefaultGatewayURL)
+	client := NewClient(Config{}, time.Second)
 
 	request, err := http.NewRequestWithContext(context.Background(),
 		http.MethodGet, "http://example.com", nil)

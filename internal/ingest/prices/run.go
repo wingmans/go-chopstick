@@ -8,11 +8,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"strings"
 	"time"
+	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
-	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/platform/sqlite"
 
 	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
@@ -37,6 +38,7 @@ var ErrSyncIncomplete = errors.New("yahoo synchronization is incomplete")
 
 // Config describes one finite Yahoo market-data operation.
 type Config struct {
+	DataDir      appdata.Dir
 	Command      string
 	ManifestPath string
 	Sets         []string
@@ -65,7 +67,9 @@ type config struct {
 }
 
 // Run executes one Yahoo market-data operation.
-func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger, now func() time.Time) error {
+func Run(ctx context.Context, cfg Config, openClient func(context.Context) (*http.Client, error),
+	output io.Writer, logger *slog.Logger, now func() time.Time,
+) error {
 	if err := validateConfig(cfg); err != nil {
 		return err
 	}
@@ -125,35 +129,47 @@ func Run(ctx context.Context, cfg Config, output io.Writer, logger *slog.Logger,
 		return reprocessPrices(ctx, output, store, batches, securities, internal, now)
 	}
 
-	client := sourceyahoo.NewClient(
-		outbound.NewClient(30*time.Second), sourceyahoo.DefaultChartURL, logger,
-	)
+	if internal.command == "repair" {
+		return queueRepairs(ctx, output, store, securities, internal, currentTime)
+	}
 
-	gatewayChecked := false
+	fetcher := &yahooFetcher{}
+
+	var httpClient *http.Client
+	defer func() {
+		if httpClient != nil {
+			httpClient.CloseIdleConnections()
+		}
+	}()
+
 	internal.checkGateway = func(ctx context.Context) error {
-		if gatewayChecked {
+		if fetcher.client != nil {
 			return nil
 		}
 
-		if err := outbound.CheckGateway(ctx); err != nil {
-			return gatewayError(err)
+		if openClient == nil {
+			return errors.New("a Yahoo HTTP client is required")
 		}
 
-		gatewayChecked = true
+		client, err := openClient(ctx)
+		if err != nil {
+			return err
+		}
+
+		httpClient = client
+		fetcher.client = sourceyahoo.NewClient(client, sourceyahoo.DefaultChartURL, logger)
 
 		return nil
 	}
 
 	switch internal.command {
-	case "repair":
-		return queueRepairs(ctx, output, store, securities, internal, currentTime)
 	case "fetch":
 		return executeFetch(
-			ctx, output, logger, store, batches, client, securities, internal,
+			ctx, output, logger, store, batches, fetcher, securities, internal,
 		)
 	case "sync":
 		return executeSync(
-			ctx, output, logger, store, batches, client, securities, internal,
+			ctx, output, logger, store, batches, fetcher, securities, internal,
 		)
 	default:
 		return fmt.Errorf("unsupported Yahoo command %q", internal.command)
@@ -166,14 +182,14 @@ func executeFetch(
 	logger *slog.Logger,
 	store *pricestore.Store,
 	batches batchStore,
-	client *sourceyahoo.Client,
+	fetcher *yahooFetcher,
 	securities []pricestore.Security,
 	cfg config,
 ) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
 	runner := syncRunner{
 		Store:       store,
-		Fetcher:     yahooFetcher{client: client},
+		Fetcher:     fetcher,
 		Batches:     batches,
 		Now:         time.Now,
 		BeforeFetch: cfg.checkGateway,
@@ -214,7 +230,7 @@ func executeSync(
 	logger *slog.Logger,
 	store *pricestore.Store,
 	batches batchStore,
-	client *sourceyahoo.Client,
+	fetcher *yahooFetcher,
 	securities []pricestore.Security,
 	cfg config,
 ) error {
@@ -229,7 +245,7 @@ func executeSync(
 
 	runner := syncRunner{
 		Store:       store,
-		Fetcher:     yahooFetcher{client: client},
+		Fetcher:     fetcher,
 		Batches:     batches,
 		Now:         time.Now,
 		BeforeFetch: cfg.checkGateway,

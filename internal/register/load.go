@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"slices"
 	"strings"
-
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 )
@@ -77,6 +76,7 @@ func loadFiler(ctx context.Context, queries *dbgen.Queries, asOf, cik string) (F
 	}
 
 	filer := filerFromRow(rows[0])
+
 	filer.ID = "edgar-" + filer.CIK
 	for _, row := range rows[1:] {
 		filer.addObservation(filerFromRow(row))
@@ -130,11 +130,13 @@ func filerFromRow(row dbgen.ListFilerObservationsAsOfRow) Filer {
 			field.ObservedOn = row.ObservedOn
 		}
 	}
+
 	for _, address := range []*FilerAddress{&filer.Business, &filer.Mailing} {
 		if *address != (FilerAddress{}) {
 			address.ObservedOn = row.ObservedOn
 		}
 	}
+
 	if filer.SIC.Code != "" || filer.SIC.FiledTitle != "" {
 		filer.SIC.ObservedOn = row.ObservedOn
 	}
@@ -307,6 +309,7 @@ func (r Register) LoadSecurities(ctx context.Context, asOfDate string) (Securiti
 
 func loadReferences(ctx context.Context, queries *dbgen.Queries, asOf string) (Securities, error) {
 	result := Securities{AsOf: asOf}
+
 	references, err := loadSecurities(ctx, queries, asOf)
 	if err != nil {
 		return result, err
@@ -388,6 +391,7 @@ func loadListingHistory(ctx context.Context, queries *dbgen.Queries, asOf string
 		if err != nil {
 			return nil, err
 		}
+
 		history[i].Listings = make([]Listing, 0, len(rows))
 		for _, row := range rows {
 			history[i].Listings = append(history[i].Listings, listingFromRow(row))

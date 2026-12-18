@@ -29,23 +29,23 @@ done
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$root_dir"
-data_dir="${CHOPSTICK_DATA_DIR:-data}"
+data_dir="${CHOP_DATA_DIR:-${CHOPSTICK_DATA_DIR:-data}}"
 [[ "$data_dir" = /* ]] || data_dir="$root_dir/${data_dir#./}"
 [[ ! -e "$data_dir" && ! -L "$data_dir" || -d "$data_dir" ]] ||
   fail "Data directory is unavailable: $data_dir"
 "$noop" || mkdir -p "$data_dir"
 [[ ! -d "$data_dir" ]] || data_dir="$(cd "$data_dir" && pwd -P)"
 
-export CHOPSTICK_DATA_DIR="$data_dir"
-export EDGAR_NATS_URL=nats://127.0.0.1:4222
-export EDGAR_SET=us-gaap
+export CHOP_DATA_DIR="$data_dir"
+export CHOP_NATS_URL=nats://127.0.0.1:4222
+export CHOP_EDGAR_SET=us-gaap
 edgar_year="$(date -u +%Y)"
-export EDGAR_FROM_YEAR="$edgar_year"
+export CHOP_EDGAR_FROM_YEAR="$edgar_year"
 
 log_dir="$data_dir/logs/setup-dev-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 web_pid_file="$log_dir/chop-web.pid"
 edgar_limit=600
-backfill=(env TZ=UTC ./bin/chop --verbose --log=debug backfill "--set=$EDGAR_SET" "--from-year=$EDGAR_FROM_YEAR")
+backfill=(env TZ=UTC ./bin/chop --verbose --log=debug backfill "--set=$CHOP_EDGAR_SET" "--from-year=$CHOP_EDGAR_FROM_YEAR")
 
 print_command() {
   printf '  +'
@@ -163,9 +163,9 @@ restore_cached_master() {
 
 build_web_command() {
   local setting value
-  printf -v web_command 'set -e\ncd %q\nexport CHOPSTICK_DATA_DIR=%q\nexport EDGAR_SET=%q\n' \
-    "$root_dir" "$data_dir" "$EDGAR_SET"
-  for setting in CHOP_COMMAND_ADDRESS EDGAR_HTTP_ADDRESS EDGAR_FILINGS_ADDRESS EDGAR_NEWS_ADDRESS; do
+  printf -v web_command 'set -e\ncd %q\nexport CHOP_DATA_DIR=%q\nexport CHOP_EDGAR_SET=%q\n' \
+    "$root_dir" "$data_dir" "$CHOP_EDGAR_SET"
+  for setting in CHOP_INGEST_COMMAND_ADDRESS CHOP_WEB_ADDRESS CHOP_COMMAND_ADDRESS EDGAR_HTTP_ADDRESS EDGAR_FILINGS_ADDRESS EDGAR_NEWS_ADDRESS; do
     value="$(printenv "$setting")" && {
       printf -v web_command '%s\nexport %s=%q' "$web_command" "$setting" "$value"
       continue
@@ -233,14 +233,14 @@ start_services() {
 setup_data() {
   printf 'Data directory: %s\n' "$data_dir"
   printf 'Logs: %s/{setup,chop-process,chop-ingest,chop-web}.log\n' "$log_dir"
-  printf 'EDGAR: %s, filing year %s onward. Yahoo prices: sp500.\n' "$EDGAR_SET" "$EDGAR_FROM_YEAR"
+  printf 'EDGAR: %s, filing year %s onward. Yahoo prices: sp500.\n' "$CHOP_EDGAR_SET" "$CHOP_EDGAR_FROM_YEAR"
   "$noop" || check_open_files
 
   run make build
   run make nats-start
   "$noop" || check_local_nats
   run ./bin/chop --verbose setup
-  run ./bin/chop --verbose doctor "--set=$EDGAR_SET"
+  run ./bin/chop --verbose doctor "--set=$CHOP_EDGAR_SET"
   run ./bin/chop --verbose register reprocess
   run ./bin/chop --verbose prices reprocess --set=sp500
   run ./bin/chop --verbose forex reprocess
@@ -250,7 +250,7 @@ setup_data() {
     printf 'EDGAR replay: %s\n' "$replay_result"
   }
   run ./bin/chop --verbose register calendar reprocess \
-    "--from=$EDGAR_FROM_YEAR-01-01" "--set=$EDGAR_SET" \
+    "--from=$CHOP_EDGAR_FROM_YEAR-01-01" "--set=$CHOP_EDGAR_SET" \
     --cik=0000217410 --cik=0002071668 --cik=0002058707 --cik=0002132873
   start_services
 }

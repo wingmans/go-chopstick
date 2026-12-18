@@ -3,7 +3,7 @@ package ingest
 import (
 	"context"
 	"log/slog"
-	"wingmans/chopstick/internal/config"
+	"net/http"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar"
@@ -14,14 +14,14 @@ import (
 
 // Backfill provides the ingest stages of an offline EDGAR backfill.
 type Backfill struct {
-	cfg   config.Config
+	cfg   Config
 	bus   *events.NATS
 	store *pollingstore.Store
 	gate  *sec.RequestGate
 }
 
 // OpenBackfill opens the ingest state shared by the backfill stages.
-func OpenBackfill(ctx context.Context, bus *events.NATS, cfg config.Config,
+func OpenBackfill(ctx context.Context, bus *events.NATS, cfg Config,
 	gate *sec.RequestGate,
 ) (*Backfill, error) {
 	store, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
@@ -34,7 +34,7 @@ func OpenBackfill(ctx context.Context, bus *events.NATS, cfg config.Config,
 
 // Discover publishes new entries from the retained master index.
 func (b *Backfill) Discover(ctx context.Context, logger *slog.Logger) error {
-	return edgar.Discover(ctx, b.bus, b.store, b.cfg, logger)
+	return edgar.Discover(ctx, b.bus, b.store, b.cfg.DiscoveryConfig, logger)
 }
 
 // Replay replaces the queued discovery work with the retained rebuild scope.
@@ -43,7 +43,7 @@ func (b *Backfill) Replay(ctx context.Context, logger *slog.Logger) error {
 		return err
 	}
 
-	return edgar.ReplayDiscoveries(ctx, b.bus, b.store, b.cfg, logger)
+	return edgar.ReplayDiscoveries(ctx, b.bus, b.store, b.cfg.DiscoveryConfig, logger)
 }
 
 // Select drains the filing selection backlog.
@@ -55,14 +55,14 @@ func (b *Backfill) Select(ctx context.Context, logger *slog.Logger) error {
 }
 
 // Download drains the shared filing download backlog.
-func (b *Backfill) Download(ctx context.Context, logger *slog.Logger) error {
+func (b *Backfill) Download(ctx context.Context, client *http.Client, logger *slog.Logger) error {
 	ownership, err := ownershipstore.OpenReadOnly(ctx, b.cfg.OwnershipDB)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = ownership.Close() }()
 
-	return edgar.RunSubmission(ctx, b.bus, edgar.SubmissionConfig{
+	return edgar.RunSubmission(ctx, b.bus, client, edgar.SubmissionConfig{
 		Directory: b.cfg.FilingsDirectory, UserAgent: b.cfg.UserAgent,
 		BaseURL: b.cfg.BaseURL, Drain: true, MaxAttempts: b.cfg.MaxAttempts,
 		Store: b.store, Ownership: ownership, RequestGate: b.gate,

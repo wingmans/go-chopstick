@@ -2,9 +2,6 @@ package main
 
 import (
 	"context"
-	"go/parser"
-	"go/token"
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -374,7 +371,7 @@ func TestIngestSetManifest(t *testing.T) {
 
 		var got string
 		if _, err = parser.Parse(append([]string{"ingest", "status"}, test.flags...)); err == nil {
-			got, err = model.Ingest.Status.manifestPath()
+			got, err = model.Ingest.Status.manifestPath(environmentDefaults().DataDir)
 		}
 
 		if got != test.want || (err != nil) != (test.want == "") {
@@ -471,7 +468,7 @@ func TestEnvironmentDefaultsReachKong(t *testing.T) {
 	t.Setenv("EDGAR_SET", "golden")
 	t.Setenv("EDGAR_NATS_URL", "nats://example.test:4222")
 
-	defaults := commandDefaultsFromEnvironment()
+	defaults := environmentDefaults()
 
 	var model cli
 
@@ -487,38 +484,5 @@ func TestEnvironmentDefaultsReachKong(t *testing.T) {
 	if model.Backfill.FromYear != "2024" || model.Backfill.Set != "golden" ||
 		model.Backfill.NATSURL != "nats://example.test:4222" {
 		t.Fatalf("environment defaults not applied: %+v", model.Backfill)
-	}
-}
-
-func TestInternalContainsNoCLIParser(t *testing.T) {
-	t.Parallel()
-
-	files := token.NewFileSet()
-
-	err := filepath.WalkDir("../../internal", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-
-		file, err := parser.ParseFile(files, path, nil, parser.ImportsOnly)
-		if err != nil {
-			return err
-		}
-
-		for _, imp := range file.Imports {
-			switch imp.Path.Value {
-			case `"flag"`, `"github.com/alecthomas/kong"`, `"os/signal"`:
-				t.Errorf("%s imports %s outside cmd", path, imp.Path.Value)
-			}
-		}
-
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }

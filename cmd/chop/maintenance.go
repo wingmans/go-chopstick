@@ -12,12 +12,18 @@ import (
 )
 
 func (c *backfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	config, err := historicalConfig(c.Set, c.FromYear, c.NATSURL)
+	config, err := runtime.historicalConfig(c.Set, c.FromYear, c.NATSURL)
 	if err != nil {
 		return err
 	}
 
-	return maintenance.Backfill(ctx, config, runtime.Logger)
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+
+	return maintenance.Backfill(ctx, config, client, runtime.Logger)
 }
 
 func (c *rebuildEdgarCLI) Run(ctx context.Context, runtime *commandRuntime) error {
@@ -25,20 +31,25 @@ func (c *rebuildEdgarCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 		return errors.New("--confirm is required")
 	}
 
-	config, err := historicalConfig(c.Set, c.FromYear, c.NATSURL)
+	config, err := runtime.historicalConfig(c.Set, c.FromYear, c.NATSURL)
 	if err != nil {
 		return err
 	}
 
-	return maintenance.Rebuild(ctx, config, runtime.Logger)
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+
+	return maintenance.Rebuild(ctx, config, client, runtime.Logger)
 }
 
-func historicalConfig(setName, fromYear, natsURL string) (appconfig.Config, error) {
+func (defaults commandDefaults) historicalConfig(setName, fromYear, natsURL string) (appconfig.Config, error) {
 	if strings.TrimSpace(setName) == "" {
 		return appconfig.Config{}, errors.New("--set is required")
 	}
 
-	defaults := commandDefaultsFromEnvironment()
 	defaults.Set = strings.TrimSpace(setName)
 	defaults.FromYear = fromYear
 	defaults.NATSURL = natsURL
@@ -51,7 +62,7 @@ func historicalConfig(setName, fromYear, natsURL string) (appconfig.Config, erro
 	return cfg, cfg.Validate()
 }
 
-func (c *setupCLI) Run(ctx context.Context) error {
+func (c *setupCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	var target, database string
 
 	switch {
@@ -78,7 +89,7 @@ func (c *setupCLI) Run(ctx context.Context) error {
 	}
 
 	if target != "" {
-		if err := operator.SetupLocal(ctx, target, database, c.BatchDir); err != nil {
+		if err := operator.SetupLocal(ctx, runtime.DataDir, target, database, c.BatchDir); err != nil {
 			return err
 		}
 
@@ -87,7 +98,7 @@ func (c *setupCLI) Run(ctx context.Context) error {
 		return nil
 	}
 
-	config, err := c.config()
+	config, err := c.config(runtime.commandDefaults)
 	if err != nil {
 		return err
 	}
@@ -101,8 +112,8 @@ func (c *setupCLI) Run(ctx context.Context) error {
 	return nil
 }
 
-func (options infrastructureOptions) config() (appconfig.Config, error) {
-	config, err := configForSet(nil)
+func (options infrastructureOptions) config(defaults commandDefaults) (appconfig.Config, error) {
+	config, err := defaults.configForSet(nil)
 	if err != nil {
 		return appconfig.Config{}, maintenance.ConfigurationError(err)
 	}

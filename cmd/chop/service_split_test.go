@@ -1,4 +1,4 @@
-package maintenance
+package main
 
 import (
 	"context"
@@ -14,13 +14,13 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"wingmans/chopstick/cmd/internal/viewer"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
-	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/ingest/edgar/polling"
+	"wingmans/chopstick/internal/operator/maintenance"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
-	"wingmans/chopstick/internal/process"
 	"wingmans/chopstick/internal/web"
 
 	appconfig "wingmans/chopstick/internal/config"
@@ -31,9 +31,9 @@ import (
 )
 
 func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
+	dir := appdata.Dir(t.TempDir())
 
-	cfg := appconfig.Defaults()
+	cfg := appconfig.Defaults(dir)
 	cfg.NATSURL = startTestJetStream(t)
 
 	cfg.CommandAddress, cfg.HTTPAddress = availableAddress(t), availableAddress(t)
@@ -62,14 +62,15 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 			candidate, candidate, now.Format("20060102"))
 	}))
 	t.Cleanup(upstream.Close)
-	t.Setenv(outbound.GatewayURLEnv, upstream.URL)
-	t.Setenv(outbound.GatewayUserEnv, "fixture")
-	t.Setenv(outbound.GatewayPassEnv, "fixture")
+	proxy := outbound.Config{GatewayURL: upstream.URL, Username: "fixture", Password: "fixture"}
+	startIngest := func(ctx context.Context, cfg appconfig.Config, logger *slog.Logger) error {
+		return runIngest(ctx, cfg.Ingest(), proxy, logger)
+	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 
-	if err := Setup(ctx, cfg); err != nil {
+	if err := maintenance.Setup(ctx, cfg); err != nil {
 		t.Fatal(err)
 	}
 
@@ -86,7 +87,7 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 	for range 2 {
-		if err := ingestedgar.ReconcileMasterIndex(ctx, cfg, logger); err != nil {
+		if err := ingestedgar.ReconcileMasterIndex(ctx, cfg.Ingest().DiscoveryConfig, logger); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -108,7 +109,7 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 	}
 
 	cfg.SetName, cfg.CIKs = "fixture", []string{"0000789019"}
-	runTestService(t, ctx, cfg, ingest.Run)
+	runTestService(t, ctx, cfg, startIngest)
 
 	bus, err := events.Connect(ctx, cfg.NATSURL)
 	if err != nil {
@@ -127,11 +128,11 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 		t.Fatalf("candidate was scheduled for automatic download: %+v, requests = %d, error = %v", info, downloads.Load(), err)
 	}
 
-	setupViewerDatabases(t)
+	setupViewerDatabases(t, dir)
 
-	webConfig := web.Defaults()
+	webConfig := web.Defaults(dir)
 	webConfig.HTTPAddress, webConfig.CommandAddress = cfg.HTTPAddress, cfg.CommandAddress
-	runTestService(t, ctx, webConfig, web.Run)
+	runTestService(t, ctx, webConfig, viewer.Serve)
 
 	url := "http://" + webConfig.HTTPAddress
 
@@ -151,9 +152,9 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 }
 
 func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
+	dir := appdata.Dir(t.TempDir())
 
-	cfg := appconfig.Defaults()
+	cfg := appconfig.Defaults(dir)
 	cfg.NATSURL = startTestJetStream(t)
 
 	cfg.SetName, cfg.CIKs = "fixture", []string{"0000789019"}
@@ -167,7 +168,7 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 		failedOwner = "0000000001-26-000002"
 	)
 
-	sample, err := os.ReadFile("../../../golden/formtypes/sample_8-K.txt")
+	sample, err := os.ReadFile("../../golden/formtypes/sample_8-K.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,14 +184,15 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 		}
 	}))
 	t.Cleanup(gateway.Close)
-	t.Setenv(outbound.GatewayURLEnv, gateway.URL)
-	t.Setenv(outbound.GatewayUserEnv, "user")
-	t.Setenv(outbound.GatewayPassEnv, "pass")
+	proxy := outbound.Config{GatewayURL: gateway.URL, Username: "user", Password: "pass"}
+	startIngest := func(ctx context.Context, cfg appconfig.Config, logger *slog.Logger) error {
+		return runIngest(ctx, cfg.Ingest(), proxy, logger)
+	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 
-	if err := Setup(ctx, cfg); err != nil {
+	if err := maintenance.Setup(ctx, cfg); err != nil {
 		t.Fatal(err)
 	}
 
@@ -214,7 +216,7 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	}
 	defer func() { _ = catalog.Close() }()
 
-	stopIngest := runTestService(t, ctx, cfg, ingest.Run)
+	stopIngest := runTestService(t, ctx, cfg, startIngest)
 
 	fixtures := []events.Event{
 		{AccessionNumber: financial, CIK: "0000789019", FormType: "8-K", FilingDate: "2026-04-29"},
@@ -271,13 +273,13 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 		t.Fatalf("failed download left a final file: %v", err)
 	}
 
-	setupViewerDatabases(t)
+	setupViewerDatabases(t, dir)
 
-	webConfig := web.Defaults()
+	webConfig := web.Defaults(dir)
 	webConfig.HTTPAddress = cfg.HTTPAddress
 	webConfig.CommandAddress = cfg.CommandAddress
 
-	stopWeb := runTestService(t, ctx, webConfig, web.Run)
+	stopWeb := runTestService(t, ctx, webConfig, viewer.Serve)
 
 	url := "http://" + webConfig.HTTPAddress
 
@@ -291,7 +293,7 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 
 	stopWeb()
 
-	stopProcess := runTestService(t, ctx, processingConfig(cfg), process.Run)
+	stopProcess := runTestService(t, ctx, cfg.Processing(), runProcess)
 
 	analysis, err := filingstore.OpenReadOnly(ctx, cfg.AnalysisDB)
 	if err != nil {
@@ -317,7 +319,7 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	})
 	stopProcess()
 
-	runTestService(t, ctx, webConfig, web.Run)
+	runTestService(t, ctx, webConfig, viewer.Serve)
 	waitForService(t, ctx, "web after processing", func() bool {
 		return requestStatus(ctx, http.MethodGet, url+"/news") == http.StatusOK
 	})
@@ -327,7 +329,7 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 		t.Fatalf("request download with ingest stopped: status=%d", status)
 	}
 
-	restartIngest := runTestService(t, ctx, cfg, ingest.Run)
+	restartIngest := runTestService(t, ctx, cfg, startIngest)
 	defer restartIngest()
 
 	waitForService(t, ctx, "on-demand download through ingest", func() bool {

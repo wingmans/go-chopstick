@@ -102,8 +102,8 @@ The XBRL reader configures `CharsetReader` to pass through ASCII and UTF-8
 content. Other unknown charsets still produce an extraction diagnostic instead
 of being silently mis-decoded.
 
-`LOGLEVEL` is also accepted as an alias for `LOG_LEVEL`, matching the spelling
-used by existing command invocations.
+Use `CHOP_LOG_LEVEL` for logging. The older `LOG_LEVEL` and `LOGLEVEL` names
+remain available during migration.
 
 ### Verification
 

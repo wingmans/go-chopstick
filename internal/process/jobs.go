@@ -37,6 +37,7 @@ func DrainOwnership(ctx context.Context, bus *events.NATS, cfg Config,
 
 func extractionConfig(cfg Config, failures events.FailureStore) edgar.ExtractionConfig {
 	return edgar.ExtractionConfig{
+		DataDir:          cfg.DataDir,
 		FilingsDirectory: cfg.FilingsDirectory, ParsedDirectory: cfg.ParsedDirectory,
 		AnalysisDBPath: cfg.AnalysisDB, MaxAttempts: cfg.MaxAttempts, Failures: failures,
 	}

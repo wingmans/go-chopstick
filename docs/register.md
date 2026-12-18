@@ -177,7 +177,7 @@ and its contingent value right. The CLI assigns a CIK only when the
 normalized ticker matches one issuer. Unmatched and ambiguous tickers
 count separately.
 
-Snapshots live under `CHOPSTICK_DATA_DIR`, which defaults to `data/`.
+Snapshots live under `CHOP_DATA_DIR`, which defaults to `data/`.
 
 ```text
 raw/constituents/<index>/<as-of>_<fetched-utc>_<sha256>.json

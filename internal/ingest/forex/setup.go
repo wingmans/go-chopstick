@@ -19,7 +19,7 @@ func Setup(ctx context.Context, path string) error {
 
 func databaseError(path string, err error) error {
 	command := "./bin/chop setup --forex"
-	if path != appdata.Path("forex.db") {
+	if path != appdata.Dir("").Path("forex.db") {
 		command += " --database " + xerr.ShellArg(path)
 	}
 

@@ -10,7 +10,6 @@ import (
 	"time"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/ctxlog"
-	"wingmans/chopstick/internal/platform/outbound"
 )
 
 // ProcessFilings streams the filtered index, ensures local source files, then
@@ -39,10 +38,6 @@ func ProcessFilings(ctx context.Context, client *http.Client, master string, dow
 	}
 
 	defer func() { _ = file.Close() }()
-
-	if client == nil {
-		client = outbound.NewClient(30 * time.Second)
-	}
 
 	downloader, err := sec.NewFilingDownloader(client, download)
 	if err != nil {

@@ -25,7 +25,7 @@ type (
 )
 
 // readManifest validates company constituents before adding price-only indexes.
-func readManifest(path string) (constituentManifest, error) {
+func readManifest(root appdata.Dir, path string) (constituentManifest, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return constituentManifest{}, fmt.Errorf("open manifest %s: %w", path, err)
@@ -58,7 +58,7 @@ func readManifest(path string) (constituentManifest, error) {
 		manifest.Members = append(manifest.Members, nasdaq100)
 	case "":
 		switch filepath.Clean(path) {
-		case DefaultManifest, appdata.Path("sets", "us-gaap.json"):
+		case DefaultManifest, root.Path("sets", "us-gaap.json"):
 			manifest.Members = append(manifest.Members, sp500, nasdaq100)
 		}
 	default:

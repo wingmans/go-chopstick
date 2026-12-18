@@ -1,4 +1,4 @@
-package maintenance
+package main
 
 import (
 	"context"
@@ -15,13 +15,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"wingmans/chopstick/cmd/internal/viewer"
 	"wingmans/chopstick/internal/edgar/events"
-	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/operator/maintenance"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
-	"wingmans/chopstick/internal/process"
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web"
 
@@ -31,32 +31,28 @@ import (
 )
 
 func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
+	dir := appdata.Dir(t.TempDir())
 
 	gateway := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 		response.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer gateway.Close()
 
-	t.Setenv(outbound.GatewayURLEnv, gateway.URL)
-	t.Setenv(outbound.GatewayUserEnv, "user")
-	t.Setenv(outbound.GatewayPassEnv, "pass")
-
-	config := appconfig.Defaults()
+	config := appconfig.Defaults(dir)
 	config.NATSURL = startTestJetStream(t)
 
 	ctx := t.Context()
 	logger := slog.New(slog.DiscardHandler)
 
 	// Exercise setup and web startup while the former global lock is held.
-	legacyLock, err := appdata.AcquireLock(appdata.Path("chopd.lock"))
+	legacyLock, err := appdata.AcquireLock(dir.Path("chopd.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	t.Cleanup(func() { _ = legacyLock.Close() })
 
-	err = ingest.Run(ctx, config, logger)
+	err = runIngest(ctx, config.Ingest(), outbound.Config{GatewayURL: gateway.URL}, logger)
 	if err == nil || strings.Contains(err.Error(), "doctor repair") ||
 		!strings.Contains(err.Error(), config.PollingDB) ||
 		!strings.Contains(err.Error(), "./bin/chop setup") {
@@ -77,7 +73,7 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatalf("startup created JetStream stream: %v", err)
 	}
 
-	plan := PlanInfrastructureRepair(ctx, config)
+	plan := maintenance.PlanInfrastructureRepair(ctx, config)
 	if len(plan.Manual) != 0 || len(plan.Create) != 6 {
 		t.Fatalf("unexpected fresh repair plan: %+v", plan)
 	}
@@ -96,11 +92,11 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Setup(ctx, config); err == nil || !strings.Contains(err.Error(), "captures [edgar.filing.>]") {
+	if err := maintenance.Setup(ctx, config); err == nil || !strings.Contains(err.Error(), "captures [edgar.filing.>]") {
 		t.Fatalf("expected setup to report incompatible stream: %v", err)
 	}
 
-	if plan := PlanInfrastructureRepair(ctx, config); len(plan.Manual) != 1 {
+	if plan := maintenance.PlanInfrastructureRepair(ctx, config); len(plan.Manual) != 1 {
 		t.Fatalf("preview did not flag the incompatible stream: %+v", plan)
 	}
 
@@ -112,7 +108,7 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := RepairInfrastructure(ctx, config); err != nil {
+	if err := maintenance.RepairInfrastructure(ctx, config); err != nil {
 		t.Fatalf("repair: %v", err)
 	}
 
@@ -121,7 +117,7 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Setup(ctx, config); err != nil {
+	if err := maintenance.Setup(ctx, config); err != nil {
 		t.Fatalf("repeat setup: %v", err)
 	}
 
@@ -130,26 +126,26 @@ func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 		t.Fatalf("repeat setup replaced download consumer: before=%v after=%v error=%v", before, after, err)
 	}
 
-	if err := CheckInfrastructure(ctx, config); err != nil {
+	if err := maintenance.CheckInfrastructure(ctx, config); err != nil {
 		t.Fatalf("check infrastructure: %v", err)
 	}
 
 	verifyServicesRejectMissingDatabases(t, config, logger)
-	verifyViewerStarts(t, web.Defaults(), logger)
+	verifyViewerStarts(t, web.Defaults(dir), logger)
 }
 
-func setupViewerDatabases(t *testing.T) {
+func setupViewerDatabases(t *testing.T, dir appdata.Dir) {
 	t.Helper()
 
-	if err := prices.Setup(t.Context(), appdata.Path("market.db"), appdata.Path("market", "yahoo", "batches")); err != nil {
+	if err := prices.Setup(t.Context(), dir.Path("market.db"), dir.Path("market", "yahoo", "batches")); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := forex.Setup(t.Context(), appdata.Path("forex.db")); err != nil {
+	if err := forex.Setup(t.Context(), dir.Path("forex.db")); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := register.At(appdata.Root()).Setup(t.Context()); err != nil {
+	if err := register.At(dir.Root()).Setup(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -157,11 +153,11 @@ func setupViewerDatabases(t *testing.T) {
 func verifyServicesRejectMissingDatabases(t *testing.T, cfg appconfig.Config, logger *slog.Logger) {
 	t.Helper()
 
-	webCfg := web.Defaults()
+	webCfg := web.Defaults(cfg.DataDir)
 	webCfg.HTTPAddress, cfg.CommandAddress = "127.0.0.1:0", "127.0.0.1:0"
-	startWeb := func(ctx context.Context) error { return web.Run(ctx, webCfg, logger) }
-	startIngest := func(ctx context.Context) error { return ingest.Run(ctx, cfg, logger) }
-	startProcess := func(ctx context.Context) error { return process.Run(ctx, processingConfig(cfg), logger) }
+	startWeb := func(ctx context.Context) error { return viewer.Serve(ctx, webCfg, logger) }
+	startIngest := func(ctx context.Context) error { return runIngest(ctx, cfg.Ingest(), outbound.Config{}, logger) }
+	startProcess := func(ctx context.Context) error { return runProcess(ctx, cfg.Processing(), logger) }
 
 	for _, test := range []struct {
 		name, path, command string
@@ -171,7 +167,9 @@ func verifyServicesRejectMissingDatabases(t *testing.T, cfg appconfig.Config, lo
 		{"web analysis", webCfg.AnalysisDB, "./bin/chop setup --analysis", startWeb},
 		{"web ownership", webCfg.OwnershipDB, "./bin/chop setup --ownership", startWeb},
 		{"ingest catalog", cfg.PollingDB, "./bin/chop setup --polling --polling-db", startIngest},
+		{"ingest ownership", cfg.OwnershipDB, "./bin/chop setup --ownership --ownership-db", startIngest},
 		{"processing analysis", cfg.AnalysisDB, "./bin/chop setup --analysis --analysis-db", startProcess},
+		{"processing ownership", cfg.OwnershipDB, "./bin/chop setup --ownership --ownership-db", startProcess},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			retained := test.path + ".test-retained"
@@ -202,17 +200,17 @@ func verifyServicesRejectMissingDatabases(t *testing.T, cfg appconfig.Config, lo
 }
 
 func TestViewerWithoutWorkersBrokerOrGateway(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
+	dir := appdata.Dir(t.TempDir())
 	t.Setenv("EDGAR_NATS_URL", "invalid")
 	t.Setenv(outbound.GatewayURLEnv, "invalid")
 	t.Setenv(outbound.GatewayUserEnv, "")
 	t.Setenv(outbound.GatewayPassEnv, "")
 
-	cfg := web.Defaults()
+	cfg := web.Defaults(dir)
 	for name, path := range map[string]string{
 		"polling": cfg.PollingDB, "analysis": cfg.AnalysisDB, "ownership": cfg.OwnershipDB,
 	} {
-		if err := SetupDatabase(t.Context(), name, path); err != nil {
+		if err := maintenance.SetupDatabase(t.Context(), name, path); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -239,7 +237,7 @@ func verifyViewerStarts(t *testing.T, config web.Config, logger *slog.Logger) {
 	defer cancel()
 
 	finished := make(chan error, 1)
-	go func() { finished <- web.Run(ctx, config, logger) }()
+	go func() { finished <- viewer.Serve(ctx, config, logger) }()
 
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
@@ -281,7 +279,7 @@ func verifyViewerStarts(t *testing.T, config web.Config, logger *slog.Logger) {
 func startTestJetStream(t *testing.T) string {
 	t.Helper()
 
-	const binary = "../../../.tools/bin/nats-server"
+	const binary = "../../.tools/bin/nats-server"
 
 	if _, err := os.Stat(binary); errors.Is(err, os.ErrNotExist) {
 		t.Skip("local nats-server is unavailable; install it with make deps")

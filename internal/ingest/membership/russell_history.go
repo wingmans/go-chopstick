@@ -16,13 +16,13 @@ import (
 
 // RussellMembers reads the latest verified holdings without refreshing them.
 // Return the original row count so callers can report all exclusions once.
-func RussellMembers(index string) (constituents.Set, int, error) {
+func RussellMembers(root appdata.Dir, index string) (constituents.Set, int, error) {
 	fund, err := ishares.Lookup(index)
 	if err != nil {
 		return constituents.Set{}, 0, err
 	}
 
-	s, err := latestRussell(appdata.Path("raw", "constituents", index))
+	s, err := latestRussell(root.Path("raw", "constituents", index))
 	if err != nil {
 		return constituents.Set{}, 0, err
 	}
@@ -129,8 +129,8 @@ func (s russellSnapshot) filename() string {
 	return s.AsOf + "_" + s.FetchedAt.UTC().Format("20060102T150405.000000000Z") + "_" + s.SHA256 + ".json"
 }
 
-func (s russellSnapshot) publish() (string, bool, error) {
-	dir := appdata.Path("raw", "constituents", s.Index)
+func (s russellSnapshot) publish(root appdata.Dir) (string, bool, error) {
+	dir := root.Path("raw", "constituents", s.Index)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", false, err
 	}

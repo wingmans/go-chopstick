@@ -122,6 +122,7 @@ func TestChartsReadStoredDailyPrices(t *testing.T) {
 
 func TestComparisonVolumeFollowsFirstStock(t *testing.T) {
 	server := chartRoutes(chartMarketFixture(t))
+
 	for _, basis := range []string{"close", "adjusted"} {
 		for _, test := range []struct {
 			symbol, compare, label string
@@ -133,6 +134,7 @@ func TestComparisonVolumeFollowsFirstStock(t *testing.T) {
 			path := "/charts/plot?range=5D&price=" + basis + "&symbol=" + test.symbol + "&compare=" + test.compare
 			response := requestServer(t, server, path)
 			requireResponse(t, response, test.symbol+` Volume</dt><dd data-readout="volume">`+test.label)
+
 			points := readChartPoints[chart.ComparisonPoint](t, response.Body.String())
 			if len(points) != 3 || points[0].Volume != nil || points[1].Volume != nil ||
 				points[2].Volume == nil || *points[2].Volume != test.volume {

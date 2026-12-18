@@ -45,6 +45,7 @@ func TestNewsPageAndFeed(t *testing.T) {
 	cleared := httptest.NewRecorder()
 	mux.ServeHTTP(cleared, httptest.NewRequestWithContext(t.Context(), http.MethodGet, base.NewsPath+"?clear=1&q=Microsoft&form=10-K", nil))
 	requireHTML(t, cleared, `name="q" value=""`, `name="form" value=""`, `aria-live="polite" hidden`)
+
 	for _, unwanted := range []string{"Microsoft", testAccession, `hx-trigger="every 60s"`} {
 		if strings.Contains(cleared.Body.String(), unwanted) {
 			t.Errorf("cleared news contains %q", unwanted)

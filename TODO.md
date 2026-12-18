@@ -91,6 +91,11 @@
 
 ## IN THE FUTURE
 
+- **postponed** — Review script compatibility before changing exit codes.
+  The proposal uses `2` for invalid arguments or configuration, `130` for
+  CLI interruption by SIGINT and `143` for SIGTERM. Keep graceful daemon
+  shutdown at `0`.
+  Source [CLI exit code proposal][s14]
 - **postponed** — Design how price sync should handle stale constituent
   lists, delistings, and missing or invalid prices.
   Source [Market data guide][s7]
@@ -108,3 +113,4 @@
 [s11]: zDocs/unverified/taxonomy-tuner.md
 [s12]: russel.md
 [s13]: zz-Russel.md
+[s14]: cleanup-cli-plan.md#proposed-exit-codes

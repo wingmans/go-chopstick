@@ -11,7 +11,7 @@ import (
 )
 
 func TestRussellMembersUsesLatestVerifiedRevision(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
+	root := appdata.Dir(t.TempDir())
 
 	const index = "russell1000"
 
@@ -43,7 +43,7 @@ func TestRussellMembersUsesLatestVerifiedRevision(t *testing.T) {
 
 		s.SHA256 = digest
 
-		path, written, err := s.publish()
+		path, written, err := s.publish(root)
 		if err != nil || !written {
 			t.Fatalf("publish %s: %v", name, err)
 		}
@@ -51,13 +51,13 @@ func TestRussellMembersUsesLatestVerifiedRevision(t *testing.T) {
 		latest = path
 	}
 
-	set, count, err := RussellMembers(index)
+	set, count, err := RussellMembers(root, index)
 	if err != nil || count != 3 || set.AsOf != s.AsOf || set.Benchmark != "IWB" ||
 		len(set.Members) != 1 || set.Members[0].Name != "Correction" {
 		t.Fatalf("set=%+v count=%d error=%v", set, count, err)
 	}
 
-	files, err := RussellSnapshots(appdata.Root(), index)
+	files, err := RussellSnapshots(root.Root(), index)
 	if err != nil || len(files) != 2 || files[0].Date != "2026-12-16" || files[1].Date != "2026-12-15" {
 		t.Fatalf("snapshot dates=%+v error=%v", files, err)
 	}
@@ -82,7 +82,7 @@ func TestRussellMembersUsesLatestVerifiedRevision(t *testing.T) {
 		t.Fatal("browser accepted corrupt latest revision")
 	}
 
-	if _, _, err := RussellMembers(index); err == nil {
+	if _, _, err := RussellMembers(root, index); err == nil {
 		t.Fatal("ignored corrupt latest revision")
 	}
 }

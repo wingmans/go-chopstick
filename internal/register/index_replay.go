@@ -168,6 +168,7 @@ func publishCurrentSet(ctx context.Context, q *dbgen.Queries, root string, index
 	}
 
 	latest.Benchmark = index.YahooTicker
+
 	currentPath := filepath.Join(root, "sets", index.ID+".json")
 	if err := writeIndexFile(currentPath, &latest, true); err != nil {
 		return constituents.Set{}, err

@@ -2,22 +2,24 @@
 package appdata
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 )
 
 const (
 	// EnvName configures the directory containing all application data.
-	EnvName = "CHOPSTICK_DATA_DIR"
+	EnvName = "CHOP_DATA_DIR"
 
 	// DefaultRoot is the project-local application data directory.
 	DefaultRoot = "data"
 )
 
-// Root returns the configured application data directory.
-func Root() string {
-	root := strings.TrimSpace(os.Getenv(EnvName))
+// Dir is the application data directory selected at startup.
+type Dir string
+
+// Root returns the cleaned directory, defaulting to project-local storage.
+func (dir Dir) Root() string {
+	root := strings.TrimSpace(string(dir))
 	if root == "" {
 		return DefaultRoot
 	}
@@ -25,7 +27,7 @@ func Root() string {
 	return filepath.Clean(root)
 }
 
-// Path returns a path below the configured application data directory.
-func Path(elements ...string) string {
-	return filepath.Join(append([]string{Root()}, elements...)...)
+// Path returns a path below this data directory.
+func (dir Dir) Path(elements ...string) string {
+	return filepath.Join(append([]string{dir.Root()}, elements...)...)
 }

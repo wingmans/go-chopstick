@@ -16,7 +16,6 @@ import (
 	"wingmans/chopstick/internal/ingest/edgar/polling"
 	"wingmans/chopstick/internal/platform/ctxlog"
 
-	appconfig "wingmans/chopstick/internal/config"
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
@@ -25,8 +24,24 @@ const (
 	newsSeedDays                = 90
 )
 
+// DiscoveryConfig describes the retained indexes, filing cache and EDGAR scope.
+type DiscoveryConfig struct {
+	NATSURL           string
+	PollingDB         string
+	FilingsDirectory  string
+	MasterPath        string
+	IndexDirectory    string
+	IndexZipDirectory string
+	UserAgent         string
+	BaseURL           string
+	SetName           string
+	CIKs              []string
+	FormTypes         []string
+	FromYear          int
+}
+
 func EnsureMasterIndex(ctx context.Context, client *http.Client,
-	config appconfig.Config, logger *slog.Logger, requestGate *sec.RequestGate,
+	config DiscoveryConfig, logger *slog.Logger, requestGate *sec.RequestGate,
 ) error {
 	if _, err := os.Stat(config.MasterPath); err == nil {
 		return nil
@@ -57,7 +72,7 @@ func EnsureMasterIndex(ctx context.Context, client *http.Client,
 	return nil
 }
 
-func ReconcileMasterIndex(ctx context.Context, config appconfig.Config,
+func ReconcileMasterIndex(ctx context.Context, config DiscoveryConfig,
 	logger *slog.Logger,
 ) error {
 	bus, err := events.Connect(ctx, config.NATSURL)
@@ -77,20 +92,20 @@ func ReconcileMasterIndex(ctx context.Context, config appconfig.Config,
 	return discover(ctx, bus, store, config, logger, false, today)
 }
 
-func Discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
+func Discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config DiscoveryConfig,
 	logger *slog.Logger,
 ) error {
 	return discover(ctx, bus, store, config, logger, false, time.Time{})
 }
 
 // ReplayDiscoveries requeues the existing historical scope after a rebuild.
-func ReplayDiscoveries(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
+func ReplayDiscoveries(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config DiscoveryConfig,
 	logger *slog.Logger,
 ) error {
 	return discover(ctx, bus, store, config, logger, true, time.Time{})
 }
 
-func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config appconfig.Config,
+func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config DiscoveryConfig,
 	logger *slog.Logger, replay bool, newsThrough time.Time,
 ) error {
 	ctx = ctxlog.WithLogger(ctx, logger)

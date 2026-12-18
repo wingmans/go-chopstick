@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"strings"
-
 	"wingmans/chopstick/internal/register/dbgen"
 )
 

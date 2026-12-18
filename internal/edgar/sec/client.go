@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/platform/ctxlog"
-	"wingmans/chopstick/internal/platform/outbound"
 )
 
 const maxHTTPErrorBody = 4096
@@ -28,10 +27,6 @@ func newEDGARClient(client *http.Client, userAgent string) edgarClient {
 func newEDGARClientWithGate(client *http.Client, userAgent string,
 	requestGate *RequestGate,
 ) edgarClient {
-	if client == nil {
-		client = outbound.NewClient(30 * time.Second)
-	}
-
 	if requestGate == nil {
 		requestGate = NewRequestGate()
 	}
@@ -42,6 +37,10 @@ func newEDGARClientWithGate(client *http.Client, userAgent string,
 }
 
 func (c edgarClient) get(ctx context.Context, requestURL string) (*http.Response, error) {
+	if c.httpClient == nil {
+		return nil, errors.New("SEC HTTP client is required")
+	}
+
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request for %s: %w", requestURL, err)

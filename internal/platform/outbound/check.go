@@ -6,23 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"time"
-	"wingmans/chopstick/internal/platform/appdata"
-	"wingmans/chopstick/internal/platform/envfile"
 )
 
 // CheckGateway verifies gateway configuration, HTTP health, and authentication
 // without requesting data from an upstream provider.
-func CheckGateway(ctx context.Context) error {
-	if err := envfile.Load(appdata.Path("run", "outbound-gateway.env")); err != nil {
-		return err
-	}
-
-	gateway, err := parseGatewayURL(gatewayURLFromEnvironment())
-	if err != nil {
-		return err
-	}
-
-	user, password, err := gatewayCredentialsFromEnvironment()
+func CheckGateway(ctx context.Context, cfg Config) error {
+	gateway, err := cfg.endpoint()
 	if err != nil {
 		return err
 	}
@@ -44,7 +33,7 @@ func CheckGateway(ctx context.Context) error {
 	// The gateway authenticates before checking its host allowlist. This
 	// reserved host never needs an upstream and should be denied with 403.
 	if err := checkResponse(ctx, client, gateway.String()+"/",
-		"chopstick.invalid", user, password, http.StatusForbidden); err != nil {
+		"chopstick.invalid", cfg.Username, cfg.Password, http.StatusForbidden); err != nil {
 		return fmt.Errorf("gateway %s authentication check: %w", gateway, err)
 	}
 

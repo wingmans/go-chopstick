@@ -4,7 +4,6 @@ import (
 	"errors"
 	"reflect"
 	"testing"
-
 	"wingmans/chopstick/internal/platform/sqlite"
 )
 
@@ -53,11 +52,14 @@ INSERT INTO imports (source, observed_on, source_url, imported_at) VALUES
 INSERT INTO filers (cik, observed_on, name, search_name, phone, sic_code, sic_label,
                     business_street1, business_city, mailing_street1)
 VALUES
-    ('0001652044', '2026-12-08', 'Old Name', 'old name', '123', '0100', 'Filed title', 'Old street', 'Old city', 'Mail street'),
-    ('0001652044', '2026-12-09', 'Néw Name', 'new name', NULL, NULL, NULL, NULL, 'New city', NULL),
-    ('0001652044', '2026-12-10', 'Incomplete', 'incomplete', '456', NULL, NULL, NULL, NULL, NULL),
-    ('0000000100', '2026-12-08', 'Second Company', 'second company', NULL, '7370', NULL, NULL, NULL, NULL),
-    ('0000000100', '2026-12-09', 'Second Company', 'second company', NULL, '8999', NULL, NULL, NULL, NULL);
+    ('0001652044', '2026-12-08', 'Old Name', 'old name', '123', '0100', 'Filed title', 'Old street', 'Old city', 'Mail street');
+INSERT INTO filers (cik, observed_on, name, search_name, business_city) VALUES
+    ('0001652044', '2026-12-09', 'Néw Name', 'new name', 'New city');
+INSERT INTO filers (cik, observed_on, name, search_name, phone) VALUES
+    ('0001652044', '2026-12-10', 'Incomplete', 'incomplete', '456');
+INSERT INTO filers (cik, observed_on, name, search_name, sic_code) VALUES
+    ('0000000100', '2026-12-08', 'Second Company', 'second company', '7370'),
+    ('0000000100', '2026-12-09', 'Second Company', 'second company', '8999');
 INSERT INTO names VALUES ('0001652044', '2026-12-08', 'Résumé Company', '', '');
 INSERT INTO codes VALUES ('0100', 'Dictionary title');`)
 	if err != nil {
@@ -113,6 +115,7 @@ INSERT INTO codes VALUES ('0100', 'Dictionary title');`)
 			t.Fatalf("%+v matched %+v", filter, matches)
 		}
 	}
+
 	for _, filter := range []SearchFilter{
 		{Query: "ew Name", AsOf: date},
 		{Query: "Old", AsOf: date},

@@ -191,6 +191,7 @@ func runCalendarFilings(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 		fmt.Fprintln(output, "No filings match this calendar scope.")
 	} else {
 		const columns = "%-8s\t%v\t%v\t%v\t%v\t%v\t%v\t%v\t\n"
+
 		table := tabwriter.NewWriter(output, 0, 0, 2, ' ', tabwriter.AlignRight)
 		fmt.Fprintf(table, columns, "Form", "Indexed", "Cached", "Missing", "Processed", "Empty", "Review", "Failed")
 
@@ -294,18 +295,22 @@ func cachedCalendarSubmission(meta parser.FilingMetadata, filename string) (cale
 	if !calendarAccession.MatchString(meta.Accession) || filename != meta.Accession+".txt" {
 		return calendarFiling{}, false
 	}
+
 	cik, err := normalizeCIK(meta.CIK)
 	if err != nil {
 		return calendarFiling{}, false
 	}
+
 	date, err := time.Parse("20060102", meta.FilingDate)
 	if err != nil {
 		return calendarFiling{}, false
 	}
+
 	company := calendar.Company{CIK: cik}
 	if len(meta.Filers) != 0 {
 		company.Name = meta.Filers[0].Name
 	}
+
 	return calendarFiling{
 		accession: meta.Accession, form: meta.FormType, date: date.Format(time.DateOnly),
 		path: "edgar/data/" + strings.TrimLeft(cik, "0") + "/" + filename, company: company,

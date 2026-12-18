@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -36,7 +37,7 @@ type ArtifactsConfig struct {
 }
 
 // Artifacts inspects or serves disposable source-document artifacts.
-func Artifacts(ctx context.Context, cfg ArtifactsConfig) error {
+func Artifacts(ctx context.Context, output io.Writer, cfg ArtifactsConfig) error {
 	normalizedCIK, err := constituents.NormalizeCIK(cfg.CIK)
 	if err != nil {
 		return fmt.Errorf("--cik: %w", err)
@@ -60,12 +61,7 @@ func Artifacts(ctx context.Context, cfg ArtifactsConfig) error {
 		}
 	}
 
-	return runArtifacts(ctx, artifactCommandConfig{
-		operation: cfg.Operation, cik: cfg.CIK, accession: cfg.Accession,
-		parsedDir: cfg.ParsedDir, filingsDir: cfg.FilingsDir,
-		artifactsDir: cfg.ArtifactsDir, address: cfg.Address,
-		types: cfg.Types, filenames: cfg.Filenames, all: cfg.All,
-	})
+	return runArtifacts(ctx, output, cfg)
 }
 
 // OwnershipConfig selects an ownership backfill or status operation.
@@ -84,7 +80,7 @@ type OwnershipConfig struct {
 }
 
 // Ownership runs an ownership backfill or prints ownership status.
-func Ownership(ctx context.Context, client *http.Client,
+func Ownership(ctx context.Context, client *http.Client, output io.Writer,
 	cfg OwnershipConfig,
 ) error {
 	if cfg.Operation == "status" {
@@ -92,7 +88,7 @@ func Ownership(ctx context.Context, client *http.Client,
 			return errors.New("--database cannot be empty")
 		}
 
-		return printOwnershipStatus(ctx, cfg.DatabasePath)
+		return printOwnershipStatus(ctx, output, cfg.DatabasePath)
 	}
 
 	if cfg.FromYear < sec.EarliestPipelineYear {
@@ -111,7 +107,7 @@ func Ownership(ctx context.Context, client *http.Client,
 	}
 
 	if !cfg.Noop && strings.TrimSpace(cfg.UserAgent) == "" {
-		return errors.New("EDGAR_USER_AGENT cannot be empty")
+		return errors.New("CHOP_SEC_USER_AGENT cannot be empty")
 	}
 
 	forms, err := normalizeOwnershipForms(cfg.FormTypes)
@@ -120,7 +116,7 @@ func Ownership(ctx context.Context, client *http.Client,
 	}
 
 	return runOwnership(ctx, client, ownershipCommandConfig{
-		operation: cfg.Operation, masterPath: cfg.MasterPath,
+		masterPath:   cfg.MasterPath,
 		databasePath: cfg.DatabasePath,
 		download: sec.FilingDownloadConfig{
 			Directory: cfg.CacheDir, UserAgent: cfg.UserAgent,
@@ -164,13 +160,6 @@ type TaxonomyConfig struct {
 	OutputPath   string
 }
 
-// Taxonomy runs a filing taxonomy lint or coverage report.
-func Taxonomy(ctx context.Context, cfg TaxonomyConfig) error {
-	return runTaxonomyCommand(ctx, cfg.Operation, cfg.File,
-		cfg.TaxonomyPath, cfg.ParsedDir, cfg.Filter, cfg.SetName,
-		cfg.FromYear, cfg.ToYear, cfg.Format, cfg.OutputPath)
-}
-
 // DownloadIndex downloads and stitches SEC quarterly indexes.
 func DownloadIndex(ctx context.Context, client *http.Client,
 	cfg sec.Config,
@@ -185,6 +174,7 @@ func DownloadIndex(ctx context.Context, client *http.Client,
 
 // DownloadFilingsConfig selects a finite filing download and parse workflow.
 type DownloadFilingsConfig struct {
+	DataDir    appdata.Dir
 	MasterPath string
 	AnalysisDB string
 	Download   sec.FilingDownloadConfig
@@ -206,7 +196,7 @@ func DownloadFilings(ctx context.Context, client *http.Client,
 		"from_year", cfg.Filter.FromYear, "to_year", cfg.Filter.ToYear,
 		"noop", cfg.Download.Noop, "reprocess", cfg.Reprocess)
 
-	return ProcessFilings(ctx, client, cfg.MasterPath, cfg.AnalysisDB,
+	return ProcessFilings(ctx, client, cfg.DataDir, cfg.MasterPath, cfg.AnalysisDB,
 		cfg.Download, cfg.Filter, cfg.Reprocess)
 }
 
@@ -224,7 +214,7 @@ func ProcessSubmissions(ctx context.Context, cfg ParseConfig) error {
 }
 
 // BuildFilter resolves constituent and year selections into an index filter.
-func BuildFilter(cik, setName string, formTypes []string, year string,
+func BuildFilter(dir appdata.Dir, cik, setName string, formTypes []string, year string,
 	fromYear, toYear int,
 ) (sec.IndexFilter, error) {
 	forms, err := filingforms.ValidateSupportedFormTypes(formTypes)
@@ -233,7 +223,7 @@ func BuildFilter(cik, setName string, formTypes []string, year string,
 	}
 
 	filter := sec.IndexFilter{CIK: cik, FormTypes: forms}
-	if err := applySet(&filter, setName); err != nil {
+	if err := applySet(&filter, dir, setName); err != nil {
 		return sec.IndexFilter{}, err
 	}
 
@@ -244,7 +234,7 @@ func BuildFilter(cik, setName string, formTypes []string, year string,
 	return filter, nil
 }
 
-func applySet(filter *sec.IndexFilter, name string) error {
+func applySet(filter *sec.IndexFilter, dir appdata.Dir, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil
@@ -254,7 +244,7 @@ func applySet(filter *sec.IndexFilter, name string) error {
 		return errors.New("--set must be a set name, not a path")
 	}
 
-	set, err := constituents.LoadJSON(appdata.Path("sets", name+".json"))
+	set, err := constituents.LoadJSON(dir.Path("sets", name+".json"))
 	if err != nil {
 		return err
 	}

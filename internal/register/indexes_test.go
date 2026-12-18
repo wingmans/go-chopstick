@@ -151,6 +151,7 @@ func TestIndexImportAndReplay(t *testing.T) {
 		if err != nil || current.AsOf != want.date {
 			t.Fatalf("restore current %s: %v, %v", want.id, current, err)
 		}
+
 		if current.Benchmark != want.benchmark {
 			t.Fatalf("%s benchmark = %q, want %q", want.id, current.Benchmark, want.benchmark)
 		}

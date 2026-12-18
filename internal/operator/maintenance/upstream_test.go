@@ -5,15 +5,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"wingmans/chopstick/internal/platform/appdata"
+	"time"
 	"wingmans/chopstick/internal/platform/outbound"
 )
 
 func TestUpstreamProbeReportsHTTPStatusThroughGateway(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv(outbound.GatewayUserEnv, "probe-user")
-	t.Setenv(outbound.GatewayPassEnv, "probe-password")
-
 	gateway := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		user, password, ok := request.BasicAuth()
 		if !ok || user != "probe-user" || password != "probe-password" || request.Host != "configured.example" {
@@ -32,11 +28,10 @@ func TestUpstreamProbeReportsHTTPStatusThroughGateway(t *testing.T) {
 	}))
 	defer gateway.Close()
 
-	t.Setenv(outbound.GatewayURLEnv, gateway.URL)
-
 	var results []UpstreamProbe
 
-	ProbeUpstreams(t.Context(), []string{
+	client := outbound.NewClient(outbound.Config{GatewayURL: gateway.URL, Username: "probe-user", Password: "probe-password"}, 5*time.Second)
+	ProbeUpstreams(t.Context(), client, []string{
 		"https://configured.example/ready",
 		"https://configured.example/unavailable",
 	}, "test admin@example.com", func(probe UpstreamProbe) { results = append(results, probe) })

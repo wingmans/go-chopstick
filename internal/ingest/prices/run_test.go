@@ -52,7 +52,7 @@ func TestPriceStatusRequiresProvisionedDatabase(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 
-	err := Run(t.Context(), cfg, io.Discard, logger, time.Now)
+	err := Run(t.Context(), cfg, nil, io.Discard, logger, time.Now)
 	if err == nil || !strings.Contains(err.Error(), "./bin/chop setup --market --database '") {
 		t.Fatalf("status error = %v", err)
 	}
@@ -122,7 +122,7 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 
 	logger := slog.New(slog.DiscardHandler)
 	for range 2 {
-		if err := Run(t.Context(), cfg, &output, logger, time.Now); err != nil {
+		if err := Run(t.Context(), cfg, nil, &output, logger, time.Now); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -159,7 +159,7 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 	cfg.Command, cfg.From = "sync", from
 
 	cfg.Tickers = []string{"MSFT"}
-	if err := Run(t.Context(), cfg, &output, logger, time.Now); err != nil {
+	if err := Run(t.Context(), cfg, nil, &output, logger, time.Now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -194,7 +194,6 @@ func TestManifestAllowsDistinctShareClassesForOneCIK(t *testing.T) {
 func TestPriceSetsIncludeBenchmarks(t *testing.T) {
 	root := t.TempDir()
 	t.Chdir(root)
-	t.Setenv(appdata.EnvName, root)
 
 	const manifest = `{"name":"test","as_of":"2026-10-22","source":"test","benchmark":%q,"members":[
 		{"cik":"0000789019","ticker":"MSFT","name":"Microsoft","mic":"XNAS","isin":"US5949181045"}]}`
@@ -208,9 +207,9 @@ func TestPriceSetsIncludeBenchmarks(t *testing.T) {
 		want            []pricestore.Security
 	}{
 		{DefaultManifest, "", []pricestore.Security{stock, sp500, ndx}},
-		{appdata.Path("sets", "us-gaap.json"), "", []pricestore.Security{stock, sp500, ndx}},
-		{appdata.Path("sets", "sp500.json"), "^GSPC", []pricestore.Security{stock, sp500}},
-		{appdata.Path("sets", "nasdaq100.json"), "^NDX", []pricestore.Security{stock, ndx}},
+		{appdata.Dir(root).Path("sets", "us-gaap.json"), "", []pricestore.Security{stock, sp500, ndx}},
+		{appdata.Dir(root).Path("sets", "sp500.json"), "^GSPC", []pricestore.Security{stock, sp500}},
+		{appdata.Dir(root).Path("sets", "nasdaq100.json"), "^NDX", []pricestore.Security{stock, ndx}},
 		{"custom.json", "", []pricestore.Security{stock}},
 		{"export.json", "^NDX", []pricestore.Security{stock, ndx}},
 	} {
@@ -222,7 +221,7 @@ func TestPriceSetsIncludeBenchmarks(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		got, err := loadSecurities(Config{ManifestPath: test.path}, io.Discard)
+		got, err := loadSecurities(Config{DataDir: appdata.Dir(root), ManifestPath: test.path}, io.Discard)
 		if err != nil || !slices.Equal(got, test.want) {
 			t.Fatalf("%s securities = %+v, %v", test.path, got, err)
 		}
@@ -290,7 +289,7 @@ func testFetchBootstrap(t *testing.T, security pricestore.Security) {
 	logger := slog.New(slog.NewTextHandler(&output, nil))
 
 	err = executeFetch(
-		t.Context(), &output, logger, store, batches, client,
+		t.Context(), &output, logger, store, batches, &yahooFetcher{client: client},
 		[]pricestore.Security{security}, cfg,
 	)
 	if err != nil {
@@ -374,7 +373,7 @@ func TestExecuteSyncReturnsErrorForTickerFailure(t *testing.T) {
 	cfg := config{from: mustDate(t, "2020-01-01"), to: mustDate(t, "2026-10-23")}
 
 	var output bytes.Buffer
-	if err := executeSync(ctx, &output, logger, store, batches, client, securities, cfg); !errors.Is(err, ErrSyncIncomplete) {
+	if err := executeSync(ctx, &output, logger, store, batches, &yahooFetcher{client: client}, securities, cfg); !errors.Is(err, ErrSyncIncomplete) {
 		t.Fatalf("execute sync error = %v, want ErrSyncIncomplete", err)
 	}
 

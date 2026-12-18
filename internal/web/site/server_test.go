@@ -146,18 +146,23 @@ func TestPublicModulesArePrimaryNavigation(t *testing.T) {
 	}
 
 	sidebar := body[start : start+end]
+
 	paths := []string{base.RegisterPath, base.NewsPath, base.FilingsPath, base.OwnershipPath, base.ChartsPath, base.StatusPath}
 	if count := strings.Count(sidebar, `class="module-link"`); count != len(paths) {
 		t.Errorf("sidebar has %d links, want %d", count, len(paths))
 	}
+
 	previous := -1
+
 	for _, path := range paths {
 		index := strings.Index(sidebar, `href="`+path+`"`)
 		if index <= previous {
 			t.Errorf("sidebar link %q is missing or out of order", path)
 		}
+
 		previous = index
 	}
+
 	if strings.Contains(sidebar, "<strong>Applications</strong>") {
 		t.Error("sidebar renders the Applications heading")
 	}

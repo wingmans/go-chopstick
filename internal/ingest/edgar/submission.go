@@ -5,11 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"time"
+	"net/http"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
-	"wingmans/chopstick/internal/platform/outbound"
 
 	"github.com/nats-io/nats.go"
 
@@ -18,14 +17,12 @@ import (
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
-const submissionTimeout = 30 * time.Second
-
 // RunSubmission acquires authoritative raw submissions for selected filings.
-func RunSubmission(ctx context.Context, bus *events.NATS, cfg SubmissionConfig,
+func RunSubmission(ctx context.Context, bus *events.NATS, client *http.Client, cfg SubmissionConfig,
 	logger *slog.Logger,
 ) error {
 	downloader, err := sec.NewFilingDownloader(
-		outbound.NewClient(submissionTimeout), sec.FilingDownloadConfig{
+		client, sec.FilingDownloadConfig{
 			Directory: cfg.Directory, UserAgent: cfg.UserAgent,
 			BaseURL: cfg.BaseURL, RequestGate: cfg.RequestGate,
 		})

@@ -27,8 +27,8 @@ Install the pinned development tools and create the local environment file:
 make deps
 ```
 
-Set a contact address in `EDGAR_USER_AGENT` in `.env`. The example uses
-`EDGAR_SET=us-gaap`. For a fresh checkout with the default data root,
+Set a contact address in `CHOP_SEC_USER_AGENT` in `.env`. The example uses
+`CHOP_EDGAR_SET=us-gaap`. For a fresh checkout with the default data root,
 install the pilot set before startup. Preserve any existing set file.
 
 ```bash
@@ -75,7 +75,7 @@ make build
 ```
 
 All runtime databases, retained inputs, caches, and generated data live below
-`CHOPSTICK_DATA_DIR`, which defaults to `./data`.
+`CHOP_DATA_DIR`, which defaults to `./data`.
 
 ## Architecture
 

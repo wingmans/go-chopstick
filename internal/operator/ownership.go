@@ -1,10 +1,11 @@
 package operator
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
-	"os"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -13,7 +14,6 @@ import (
 )
 
 type ownershipCommandConfig struct {
-	operation    string
 	masterPath   string
 	databasePath string
 	download     sec.FilingDownloadConfig
@@ -25,10 +25,6 @@ type ownershipCommandConfig struct {
 }
 
 func runOwnership(ctx context.Context, client *http.Client, cfg ownershipCommandConfig) error {
-	if cfg.operation == "status" {
-		return printOwnershipStatus(ctx, cfg.databasePath)
-	}
-
 	summary, err := ImportOwnership(ctx, client,
 		ownershipimporter.Config{
 			MasterPath: cfg.masterPath, DatabasePath: cfg.databasePath,
@@ -44,17 +40,18 @@ func runOwnership(ctx context.Context, client *http.Client, cfg ownershipCommand
 	return err
 }
 
-func printOwnershipStatus(ctx context.Context, databasePath string) error {
+func printOwnershipStatus(ctx context.Context, output io.Writer, databasePath string) error {
 	coverage, counts, err := OwnershipStatus(ctx, databasePath)
 	if err != nil {
 		return fmt.Errorf("inspect ownership database: %w", err)
 	}
 
+	writer := bufio.NewWriter(output)
 	if len(coverage) == 0 {
-		fmt.Fprintln(os.Stdout, "No ownership completion runs recorded.")
+		fmt.Fprintln(writer, "No ownership completion runs recorded.")
 	} else {
 		for _, row := range coverage {
-			fmt.Fprintf(os.Stdout,
+			fmt.Fprintf(writer,
 				"%-13s %-8s %s through %s: %d processed, "+
 					"%d failed, %d unsupported\n",
 				ownershipFamilyLabel(row.Family), row.Status,
@@ -64,15 +61,15 @@ func printOwnershipStatus(ctx context.Context, databasePath string) error {
 	}
 
 	if len(counts) > 0 {
-		fmt.Fprintln(os.Stdout, "\nDurable filing outcomes:")
+		fmt.Fprintln(writer, "\nDurable filing outcomes:")
 
 		for _, count := range counts {
-			fmt.Fprintf(os.Stdout, "%-13s %-11s %d\n",
+			fmt.Fprintf(writer, "%-13s %-11s %d\n",
 				ownershipFamilyLabel(count.Family), count.Status, count.Count)
 		}
 	}
 
-	return nil
+	return writer.Flush()
 }
 
 func ownershipFamilyLabel(family string) string {

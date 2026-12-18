@@ -7,12 +7,11 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"wingmans/chopstick/cmd/internal/startup"
+	"wingmans/chopstick/cmd/internal/viewer"
 	"wingmans/chopstick/internal/platform/buildinfo"
 	"wingmans/chopstick/internal/platform/ctxlog"
-	"wingmans/chopstick/internal/platform/envfile"
 	"wingmans/chopstick/internal/web"
 
 	"github.com/alecthomas/kong"
@@ -35,7 +34,8 @@ func main() {
 }
 
 func run(args []string) int {
-	if err := envfile.Load(".env"); err != nil {
+	env, err := startup.Load(".env", os.Stderr)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 
 		return 1
@@ -43,7 +43,7 @@ func run(args []string) int {
 
 	var model cli
 
-	parser, err := newParser(&model)
+	parser, err := newParser(&model, env)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 
@@ -64,12 +64,12 @@ func run(args []string) int {
 		return 1
 	}
 
-	logger := ctxlog.New(os.Stdout, startup.LogLevel(model.Log, model.Verbose))
+	logger := ctxlog.New(os.Stdout, env.LogLevel(model.Log, model.Verbose))
 
 	ctx, stop := signal.NotifyContext(ctxlog.WithLogger(context.Background(), logger), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := web.Run(ctx, model.config(), logger); err != nil && !errors.Is(err, context.Canceled) {
+	if err := viewer.Serve(ctx, model.config(env), logger); err != nil && !errors.Is(err, context.Canceled) {
 		fmt.Fprintln(os.Stderr, err)
 
 		return 1
@@ -78,33 +78,24 @@ func run(args []string) int {
 	return 0
 }
 
-func newParser(model *cli) (*kong.Kong, error) {
-	cfg := web.Defaults()
+func newParser(model *cli, env startup.Environment) (*kong.Kong, error) {
+	cfg := web.Defaults(env.DataDir())
 
 	return kong.New(model, kong.Name("chop-web"), kong.Description("Serve local Chopstick views."),
 		kong.Vars{
 			"version":         buildinfo.Version,
-			"address":         value(cfg.HTTPAddress, "EDGAR_HTTP_ADDRESS", "EDGAR_FILINGS_ADDRESS", "EDGAR_NEWS_ADDRESS"),
-			"command_address": value(cfg.CommandAddress, "CHOP_COMMAND_ADDRESS"),
+			"address":         env.Value("CHOP_WEB_ADDRESS", cfg.HTTPAddress),
+			"command_address": env.Value("CHOP_INGEST_COMMAND_ADDRESS", cfg.CommandAddress),
 			"polling_db":      cfg.PollingDB, "analysis_db": cfg.AnalysisDB,
 			"ownership_db": cfg.OwnershipDB, "parsed_dir": cfg.ParsedDirectory,
 		})
 }
 
-func (c cli) config() web.Config {
+func (c cli) config(env startup.Environment) web.Config {
 	return web.Config{
+		DataDir:     env.DataDir(),
 		HTTPAddress: c.Address, CommandAddress: c.CommandAddress,
 		PollingDB: c.PollingDB, AnalysisDB: c.AnalysisDB, OwnershipDB: c.OwnershipDB,
-		ParsedDirectory: c.ParsedDir, SetName: value("", "EDGAR_SET"),
+		ParsedDirectory: c.ParsedDir, SetName: env.Value("CHOP_EDGAR_SET", ""),
 	}
-}
-
-func value(fallback string, names ...string) string {
-	for _, name := range names {
-		if setting := strings.TrimSpace(os.Getenv(name)); setting != "" {
-			return setting
-		}
-	}
-
-	return fallback
 }

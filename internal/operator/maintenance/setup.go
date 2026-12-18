@@ -11,7 +11,6 @@ import (
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/ingest"
-	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/platform/xerr"
 
@@ -185,7 +184,7 @@ func infrastructureError(config appconfig.Config, problems []string, needsSetup 
 			if localNATS {
 				report.Hints = append(report.Hints, "Check local NATS:", "  make nats-status")
 			} else {
-				report.Hints = append(report.Hints, "Check the NATS server configured by EDGAR_NATS_URL or --nats-url.")
+				report.Hints = append(report.Hints, "Check the NATS server configured by CHOP_NATS_URL or --nats-url.")
 			}
 		}
 
@@ -283,7 +282,7 @@ func NATSAddress(raw string) string {
 	for index, address := range addresses {
 		parsed, err := url.Parse(strings.TrimSpace(address))
 		if err != nil || parsed.Host == "" {
-			addresses[index] = "the configured EDGAR_NATS_URL"
+			addresses[index] = "the configured CHOP_NATS_URL"
 
 			continue
 		}
@@ -297,7 +296,7 @@ func NATSAddress(raw string) string {
 func infrastructureFlags(config appconfig.Config) string {
 	var flags strings.Builder
 
-	if config.NATSURL != events.DefaultURL && config.NATSURL != strings.TrimSpace(os.Getenv("EDGAR_NATS_URL")) {
+	if config.NATSURL != events.DefaultURL {
 		// Use an environment setting for URLs that can contain credentials.
 		if NATSAddress(config.NATSURL) == config.NATSURL {
 			flags.WriteString(" --nats-url " + xerr.ShellArg(config.NATSURL))
@@ -305,11 +304,11 @@ func infrastructureFlags(config appconfig.Config) string {
 	}
 
 	for _, setting := range []struct{ name, path, defaultPath string }{
-		{"polling-db", config.PollingDB, appdata.Path("polling.db")},
-		{"analysis-db", config.AnalysisDB, appdata.Path("analysis.db")},
-		{"ownership-db", config.OwnershipDB, appdata.Path("ownership.db")},
-		{"filings-dir", config.FilingsDirectory, appdata.Path("cache", "filings")},
-		{"parsed-dir", config.ParsedDirectory, appdata.Path("parsed")},
+		{"polling-db", config.PollingDB, config.DataDir.Path("polling.db")},
+		{"analysis-db", config.AnalysisDB, config.DataDir.Path("analysis.db")},
+		{"ownership-db", config.OwnershipDB, config.DataDir.Path("ownership.db")},
+		{"filings-dir", config.FilingsDirectory, config.DataDir.Path("cache", "filings")},
+		{"parsed-dir", config.ParsedDirectory, config.DataDir.Path("parsed")},
 	} {
 		if setting.path != setting.defaultPath {
 			flags.WriteString(" --" + setting.name + " " + xerr.ShellArg(setting.path))

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/membership"
 	"wingmans/chopstick/internal/platform/appdata"
@@ -230,11 +231,11 @@ func TestRussellVersionHistory(t *testing.T) {
 		}))
 		defer server.Close()
 
-		t.Setenv(outbound.GatewayURLEnv, server.URL)
+		client := outbound.NewClient(outbound.Config{GatewayURL: server.URL}, time.Second)
 
 		var output strings.Builder
 
-		err := membership.SyncRussell(t.Context(), []string{"russell1000"}, sec.DefaultCompanyTickersURL, userAgent, &output)
+		err := membership.SyncRussell(t.Context(), client, appdata.Dir(root), []string{"russell1000"}, sec.DefaultCompanyTickersURL, userAgent, &output)
 		if (err != nil) != (outcome == "failed") || !strings.Contains(output.String(), "outcome="+outcome) {
 			t.Fatalf("expected %s, got %s err=%v", outcome, output.String(), err)
 		}

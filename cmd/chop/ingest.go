@@ -9,6 +9,7 @@ import (
 	"time"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 type ingestCLI struct {
@@ -26,10 +27,10 @@ type ingestStatusCLI struct {
 }
 
 func (c *ingestStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	return c.printStatus(ctx, os.Stdout, time.Now(), runtime.Verbose)
+	return c.printStatus(ctx, runtime.commandDefaults, os.Stdout, time.Now(), runtime.Verbose)
 }
 
-func (c *ingestStatusCLI) manifestPath() (string, error) {
+func (c *ingestStatusCLI) manifestPath(dir appdata.Dir) (string, error) {
 	if c.Manifest != nil {
 		return *c.Manifest, nil
 	}
@@ -38,16 +39,16 @@ func (c *ingestStatusCLI) manifestPath() (string, error) {
 		return prices.DefaultManifest, nil
 	}
 
-	return prices.SetManifestPath(*c.Set)
+	return prices.SetManifestPath(dir, *c.Set)
 }
 
-func (c *ingestStatusCLI) printStatus(ctx context.Context, out io.Writer, now time.Time, verbose bool) error {
-	manifest, err := c.manifestPath()
+func (c *ingestStatusCLI) printStatus(ctx context.Context, defaults commandDefaults, out io.Writer, now time.Time, verbose bool) error {
+	manifest, err := c.manifestPath(defaults.DataDir)
 	if err != nil {
 		return err
 	}
 
-	freshness, err := prices.InspectFreshness(ctx, manifest, c.MarketDB, now)
+	freshness, err := prices.InspectFreshness(ctx, defaults.DataDir, manifest, c.MarketDB, now)
 	if err != nil {
 		return err
 	}
@@ -73,7 +74,7 @@ func (c *ingestStatusCLI) printStatus(ctx context.Context, out io.Writer, now ti
 
 	fmt.Fprintln(out)
 
-	edgarErr := c.printEDGARCoverage(ctx, out, now, verbose)
+	edgarErr := c.printEDGARCoverage(ctx, defaults, out, now, verbose)
 	if edgarErr != nil {
 		fmt.Fprintf(out, "EDGAR local index coverage unavailable: %v\n", edgarErr)
 	}
@@ -81,13 +82,14 @@ func (c *ingestStatusCLI) printStatus(ctx context.Context, out io.Writer, now ti
 	return edgarErr
 }
 
-func (c *ingestStatusCLI) printEDGARCoverage(ctx context.Context, out io.Writer, now time.Time, verbose bool) error {
-	config, err := configForSet(c.Set)
-	if err == nil {
-		err = config.ValidateIngest()
+func (c *ingestStatusCLI) printEDGARCoverage(ctx context.Context, defaults commandDefaults, out io.Writer, now time.Time, verbose bool) error {
+	settings, err := defaults.configForSet(c.Set)
+	if err != nil {
+		return err
 	}
 
-	if err != nil {
+	config := settings.Ingest()
+	if err := config.Validate(); err != nil {
 		return err
 	}
 

@@ -23,7 +23,7 @@ func TestProcessingSkipsIngestSettings(t *testing.T) {
 
 	var model cli
 
-	parser, err := newParser(&model, commandDefaultsFromEnvironment())
+	parser, err := newParser(&model, environmentDefaults())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,18 +35,18 @@ func TestProcessingSkipsIngestSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg := model.Process.Run.config()
+	cfg := model.Process.Run.config(environmentDefaults().DataDir)
 	if cfg.ParsedDirectory != "local" || cfg.AnalysisDB != "custom.db" || cfg.PollingDB != filepath.Join(root, "polling.db") ||
 		cfg.NATSURL != "nats://test:4222" || !model.Verbose {
 		t.Fatalf("processing config = %+v", cfg)
 	}
 
-	err = runCommand(parsed, t.Context(), &commandRuntime{Logger: slog.New(slog.DiscardHandler)})
+	err = runCommand(parsed, t.Context(), &commandRuntime{commandDefaults: environmentDefaults(), Logger: slog.New(slog.DiscardHandler)})
 	if err == nil || !strings.Contains(err.Error(), cfg.PollingDB) {
 		t.Fatalf("expected missing local polling database, got %v", err)
 	}
 
-	if _, err := configForSet(nil); err == nil || !strings.Contains(err.Error(), "EDGAR_FROM_YEAR") {
+	if _, err := environmentDefaults().configForSet(nil); err == nil || !strings.Contains(err.Error(), "EDGAR_FROM_YEAR") {
 		t.Fatalf("missing ingest validation: %v", err)
 	}
 }
@@ -62,7 +62,7 @@ func TestIngestRunFlags(t *testing.T) {
 
 	var model cli
 
-	parser, err := newParser(&model, commandDefaultsFromEnvironment())
+	parser, err := newParser(&model, environmentDefaults())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestIngestRunFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg, err := model.Ingest.Run.config()
+	cfg, err := model.Ingest.Run.config(environmentDefaults())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestIngestRunFlags(t *testing.T) {
 	}
 
 	model.Ingest.Run.Interval = 0
-	if _, err := model.Ingest.Run.config(); err == nil {
+	if _, err := model.Ingest.Run.config(environmentDefaults()); err == nil {
 		t.Fatal("accepted zero poll interval")
 	}
 }

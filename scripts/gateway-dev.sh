@@ -12,7 +12,7 @@ project_path() {
 
 gateway_dir="$(project_path "${CHOP_GATEWAY_DIR:-../go-proxy-app/throttling}")"
 rules_file="$(project_path "${CHOP_GATEWAY_RULES:-infra/outbound.rules}")"
-data_dir="$(project_path "${CHOPSTICK_DATA_DIR:-data}")"
+data_dir="$(project_path "${CHOP_DATA_DIR:-${CHOPSTICK_DATA_DIR:-data}}")"
 credentials_file="$(project_path "${CHOP_GATEWAY_CREDENTIALS:-$data_dir/run/outbound-gateway.env}")"
 gateway_image="${CHOP_GATEWAY_IMAGE:-go-proxy-app-throttling:0.2.0}"
 

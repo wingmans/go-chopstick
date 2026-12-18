@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/register"
 )
 
@@ -33,12 +32,12 @@ type registerReportCLI struct {
 	AsOf string `help:"As-of date in YYYY-MM-DD format. Defaults to today in UTC."`
 }
 
-func localRegister() register.Register {
-	return register.At(appdata.Root())
+func (d commandDefaults) localRegister() register.Register {
+	return register.At(d.DataDir.Root())
 }
 
-func (c *registerStatusCLI) Run(ctx context.Context) error {
-	imports, err := localRegister().SourceStatus(ctx, c.Source)
+func (c *registerStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	imports, err := runtime.localRegister().SourceStatus(ctx, c.Source)
 	if err != nil {
 		return err
 	}
@@ -68,19 +67,26 @@ func (c *registerStatusCLI) Run(ctx context.Context) error {
 	return nil
 }
 
-func (c *registerSyncCLI) Run(ctx context.Context) error {
-	cache := appdata.Path("cache", "register", "sec")
-	userAgent := environmentValue("EDGAR_USER_AGENT", defaultUserAgent)
+func (c *registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	cache := runtime.DataDir.Path("cache", "register", "sec")
+	userAgent := runtime.UserAgent
 
-	return localRegister().Sync(ctx, secClient(), cache, userAgent, c.Source, os.Stdout)
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+
+	return runtime.localRegister().Sync(ctx, client, cache, userAgent, c.Source, os.Stdout)
 }
 
-func (c *registerReprocessCLI) Run(ctx context.Context) error {
-	return localRegister().Reprocess(ctx, appdata.Path("cache", "register", "sec"), appdata.Path("cache", "filings"), c.Source, os.Stdout)
+func (c *registerReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	return runtime.localRegister().Reprocess(ctx, runtime.DataDir.Path("cache", "register", "sec"),
+		runtime.DataDir.Path("cache", "filings"), c.Source, os.Stdout)
 }
 
-func (c *registerReportCLI) Run(ctx context.Context) error {
-	securities, err := localRegister().LoadSecurities(ctx, c.AsOf)
+func (c *registerReportCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	securities, err := runtime.localRegister().LoadSecurities(ctx, c.AsOf)
 	if err != nil {
 		return err
 	}

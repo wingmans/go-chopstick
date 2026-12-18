@@ -8,14 +8,13 @@ import (
 	"path/filepath"
 	"strings"
 	"wingmans/chopstick/internal/operator/maintenance"
-	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/xerr"
 
 	appconfig "wingmans/chopstick/internal/config"
 )
 
-func (c *doctorRepairCLI) Run(ctx context.Context, doctor *doctorCLI) error {
-	config, err := configForSet(doctor.Set)
+func (c *doctorRepairCLI) Run(ctx context.Context, runtime *commandRuntime, doctor *doctorCLI) error {
+	config, err := runtime.configForSet(doctor.Set)
 	doctor.applyInfrastructure(&config)
 
 	if err == nil {
@@ -91,7 +90,7 @@ func writeRepairSettings(output io.Writer, config appconfig.Config, setOverride 
 	case setOverride:
 		source = "--set"
 	case config.SetName != "":
-		source = "EDGAR_SET"
+		source = "CHOP_EDGAR_SET"
 	}
 
 	setName := config.SetName
@@ -102,7 +101,7 @@ func writeRepairSettings(output io.Writer, config appconfig.Config, setOverride 
 	fmt.Fprintf(output, "  Constituent set: %s (from %s)\n", setName, source)
 
 	if config.SetName != "" && filepath.Base(config.SetName) == config.SetName && filepath.Ext(config.SetName) == "" {
-		fmt.Fprintf(output, "  Manifest: %s\n", appdata.Path("sets", config.SetName+".json"))
+		fmt.Fprintf(output, "  Manifest: %s\n", config.DataDir.Path("sets", config.SetName+".json"))
 	}
 
 	fmt.Fprintf(output, "  From year: %d\n", config.FromYear)

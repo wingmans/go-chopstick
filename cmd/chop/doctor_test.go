@@ -35,12 +35,12 @@ func TestPathSizeAndFormatBytes(t *testing.T) {
 func TestDoctorStorageShowsConfiguredPathsAndAlignedSizes(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
 
-	config, err := configForSet(new(""))
+	config, err := environmentDefaults().configForSet(new(""))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	config.AnalysisDB = appdata.Path("custom analysis.db")
+	config.AnalysisDB = environmentDefaults().DataDir.Path("custom analysis.db")
 	if err := os.WriteFile(config.AnalysisDB, make([]byte, 1536), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestDoctorRepairDryRunReportsSettingsSeparately(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
 	t.Setenv("EDGAR_SET", "other-set")
 
-	config, settingsErr := configForSet(new("missing"))
+	config, settingsErr := environmentDefaults().configForSet(new("missing"))
 	config.NATSURL = "nats://127.0.0.1:0"
 
 	var output bytes.Buffer

@@ -79,12 +79,15 @@ func TestOwnershipViewerUsesSelectedCompanySet(t *testing.T) {
 		`href="/viewer/0000000100/0000000100-26-000001/"`,
 		`class="ownership-filing"`,
 		`class="button button-compact"`)
+
 	previous := -1
+
 	for _, owner := range []string{"Bob Owner", "Alice Owner", "Carol Owner"} {
 		index := strings.Index(company.Body.String(), owner)
 		if index <= previous {
 			t.Fatalf("owner %q missing or out of order in beneficial ownership", owner)
 		}
+
 		previous = index
 	}
 

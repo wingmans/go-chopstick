@@ -31,15 +31,19 @@ func (v View) URL(page int, cik, isin string) string {
 	if v.Ticker != "" {
 		query.Set("ticker", v.Ticker)
 	}
+
 	if v.SIC != "" {
 		query.Set("sic", v.SIC)
 	}
+
 	if page > 1 {
 		query.Set("page", strconv.Itoa(page))
 	}
+
 	if cik != "" {
 		query.Set("cik", cik)
 	}
+
 	if isin != "" {
 		query.Set("isin", isin)
 	}
@@ -86,5 +90,6 @@ func olderObservation(date, profileDate string) string {
 	if date != profileDate {
 		return date
 	}
+
 	return ""
 }

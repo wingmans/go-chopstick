@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/platform/appdata"
 
 	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
@@ -19,7 +20,7 @@ func TestConfigFromEnvironment(t *testing.T) {
 	t.Setenv("EDGAR_FROM_YEAR", "2022")
 	t.Setenv("EDGAR_HTTP_ADDRESS", "127.0.0.1:9090")
 
-	config, err := configForSet(nil)
+	config, err := environmentDefaults().configForSet(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +47,7 @@ func TestConfigDefaultFinancialFormsIncludeAmendments(t *testing.T) {
 	t.Setenv("EDGAR_SET", "")
 	t.Setenv("EDGAR_FORM_TYPES", "")
 
-	config, err := configForSet(nil)
+	config, err := environmentDefaults().configForSet(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func TestConfigurationReportsMissingSet(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
 	t.Setenv("EDGAR_SET", "missing")
 
-	if _, err := configForSet(nil); !errors.Is(err, os.ErrNotExist) {
+	if _, err := environmentDefaults().configForSet(nil); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("resolve configuration: got %v, want missing set error", err)
 	}
 }
@@ -79,7 +80,7 @@ func TestHistoricalFlagsOverrideInvalidEnvironment(t *testing.T) {
 
 	var model cli
 
-	parser, err := newParser(&model, commandDefaultsFromEnvironment())
+	parser, err := newParser(&model, environmentDefaults())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func TestHistoricalFlagsOverrideInvalidEnvironment(t *testing.T) {
 
 	c := model.Backfill
 
-	cfg, err := historicalConfig(c.Set, c.FromYear, c.NATSURL)
+	cfg, err := environmentDefaults().historicalConfig(c.Set, c.FromYear, c.NATSURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,4 +99,8 @@ func TestHistoricalFlagsOverrideInvalidEnvironment(t *testing.T) {
 	if cfg.FromYear != 2024 || cfg.SetName != "valid" || !slices.Equal(cfg.CIKs, []string{"0000000001"}) {
 		t.Fatalf("year=%d set=%q CIKs=%v", cfg.FromYear, cfg.SetName, cfg.CIKs)
 	}
+}
+
+func environmentDefaults() commandDefaults {
+	return commandDefaultsFromEnvironment(startup.Environment{})
 }

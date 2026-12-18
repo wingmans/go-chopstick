@@ -20,11 +20,39 @@ owns its signal context and runs one command in the foreground.
 - `chop constituents` replaces the standalone executable. Specify the
   operation explicitly, including `sync`.
 
-The inventory records the original layout. The executable consolidation
-is implemented. The broader environment renames, gateway configuration
-and exit codes below remain proposals.
+## Implementation status
+
+| Phase | Status | Remaining work |
+| --- | --- | --- |
+| 1. Capture CLI behavior | Complete | Maintain coverage for both entrypoints. |
+| 2. Application contracts | Complete | Keep resource ownership and report destinations explicit. |
+| 3. Configuration and outbound HTTP | Complete | Keep legacy names during rollout. |
+| 4. Daemon migration | Complete | Keep worker processes independent. |
+| 5. Operator migration | Complete | Keep all command parsing under `cmd/`. |
+| 6. Compatibility rollout | Partial | Migrate external scripts and deployments before retiring aliases. |
+| 7. Boundary checks | Partial | The startup and HTTP guards are in place. Repository-wide lint still has unrelated findings. |
+
+The [startup settings](cmd/internal/startup/environment.go) resolve names and
+read project files. The [data directory](internal/platform/appdata/data.go)
+is an explicit value. The [gateway client](internal/platform/outbound/client.go)
+and health check take the same typed settings. Yahoo sync waits until a
+request is necessary, so a replay or an already current batch works offline.
+
+The [worker startup functions](cmd/chop/worker_startup.go) open the stores,
+acquire the existing locks and check JetStream. Only ingest constructs a
+gateway client and SEC request gate. Workers own their broker connections
+and reconnect independently. The [viewer startup](cmd/internal/viewer/viewer.go)
+opens the local site and passes the HTTP server to `web.Run`.
+
+The [service tests](cmd/chop/service_split_test.go) exercise these startup
+paths with temporary databases, a local broker and a fixture gateway.
+Artifact, ownership and taxonomy reports take an explicit writer. A taxonomy
+output path still selects a file. Exit code changes remain
+[postponed](TODO.md#in-the-future).
 
 ## Original inventory
+
+The paths and findings in this table describe the pre-migration layout.
 
 | File / Package | Category | Severity | 1-line Fix |
 | --- | --- | --- | --- |
@@ -142,7 +170,7 @@ where tests prove the precedence above. Kong v1.16.1 parses tagged values
 in `Value.Reset` before `Context.Apply` applies flags. A malformed integer
 can therefore block a valid override. Resolve typed, aliased and sensitive
 settings explicitly in `cmd/`. For example, a valid `--from-year` must
-win even when `EDGAR_FROM_YEAR` is malformed.
+win even when `CHOP_EDGAR_FROM_YEAR` is malformed.
 
 ### Environment names
 
@@ -150,7 +178,7 @@ Use `CHOP_` for shared settings and a subsystem prefix for settings
 with a single owner. All NATS clients share `CHOP_NATS_URL`. The ingest
 daemon and its callers share `CHOP_INGEST_COMMAND_ADDRESS`.
 
-| Proposed name | Existing name or aliases in priority order |
+| Canonical name | Legacy aliases in priority order |
 | --- | --- |
 | `CHOP_DATA_DIR` | `CHOPSTICK_DATA_DIR` |
 | `CHOP_LOG_LEVEL` | `LOG_LEVEL`, `LOGLEVEL` |
@@ -227,7 +255,7 @@ Retain the triggering signal at the executable boundary to distinguish
 - Check `Makefile`, `.air.toml`, `setup-dev.sh`, `scripts/edgar-e2e.sh`
   and `scripts/taxonomy-validation.sh` before changing launch contracts.
 
-## Migration plan
+## Migration acceptance criteria
 
 1. **Capture current behavior.** Record command names, defaults, aliases,
    output streams and exit codes.

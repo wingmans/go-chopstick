@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/xerr"
 )
 
 type pricesCLI struct {
@@ -113,7 +116,38 @@ func normalizePriceTickers(values []string) []string {
 }
 
 func runPrices(ctx context.Context, runtime *commandRuntime, cfg prices.Config) error {
-	return prices.Run(ctx, cfg, os.Stdout, runtime.Logger, time.Now)
+	cfg.DataDir = runtime.DataDir
+
+	return prices.Run(ctx, cfg, runtime.yahooClient, os.Stdout, runtime.Logger, time.Now)
+}
+
+// Yahoo sync can finish entirely from retained batches. Resolve the gateway
+// only when the runner actually needs a network request.
+func (d commandDefaults) yahooClient(ctx context.Context) (*http.Client, error) {
+	gateway, err := d.Env.Gateway(d.DataDir)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := outbound.CheckGateway(ctx, gateway); err != nil {
+		return nil, gatewayError(gateway.GatewayURL, err)
+	}
+
+	return outbound.NewClient(gateway, 30*time.Second), nil
+}
+
+func gatewayError(address string, err error) error {
+	report := &xerr.PreflightError{
+		Title: "Outbound gateway is unavailable", Problems: []string{err.Error()},
+	}
+
+	if address == "" || address == outbound.DefaultGatewayURL {
+		report.Hints = []string{"Start the local gateway:", "  make gateway-start"}
+	} else {
+		report.Hints = []string{"Check " + outbound.GatewayURLEnv + " and its credentials."}
+	}
+
+	return report
 }
 
 func (c *pricesFetchCLI) Run(ctx context.Context, runtime *commandRuntime) error {

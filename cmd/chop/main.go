@@ -12,7 +12,6 @@ import (
 	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/platform/buildinfo"
 	"wingmans/chopstick/internal/platform/ctxlog"
-	"wingmans/chopstick/internal/platform/envfile"
 	"wingmans/chopstick/internal/platform/xerr"
 
 	"github.com/alecthomas/kong"
@@ -26,7 +25,8 @@ func main() {
 
 // Run executes a single command and returns its exit code.
 func Run(args []string) int {
-	if err := envfile.Load(".env"); err != nil {
+	env, err := startup.Load(".env", os.Stderr)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 
 		return 1
@@ -34,7 +34,9 @@ func Run(args []string) int {
 
 	var model cli
 
-	parser, err := newParser(&model, commandDefaultsFromEnvironment())
+	defaults := commandDefaultsFromEnvironment(env)
+
+	parser, err := newParser(&model, defaults)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 
@@ -63,7 +65,7 @@ func Run(args []string) int {
 		output = os.Stdout
 	}
 
-	level := startup.LogLevel(model.Log, worker && model.Verbose)
+	level := env.LogLevel(model.Log, worker && model.Verbose)
 	logger := ctxlog.New(output, level)
 	ctx := ctxlog.WithLogger(context.Background(), logger)
 
@@ -71,9 +73,10 @@ func Run(args []string) int {
 	defer stop()
 
 	runtime := &commandRuntime{
-		Logger:   logger,
-		LogLevel: level,
-		Verbose:  model.Verbose,
+		commandDefaults: defaults,
+		Logger:          logger,
+		LogLevel:        level,
+		Verbose:         model.Verbose,
 	}
 
 	started := time.Now()

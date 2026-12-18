@@ -70,8 +70,11 @@ func (r Register) reprocessFilings(ctx context.Context, cache string, output io.
 
 	defer func() { _ = db.Close() }()
 
-	var replayed, failed int
-	var calendarWork []calendarFiling
+	var (
+		replayed, failed int
+		calendarWork     []calendarFiling
+	)
+
 	calendarForms := calendar.Forms()
 
 	for _, entry := range entries {
@@ -92,6 +95,7 @@ func (r Register) reprocessFilings(ctx context.Context, cache string, output io.
 					calendarWork = append(calendarWork, filing)
 				}
 			}
+
 			if !isProfileFiling(meta.FormType) {
 				continue
 			}

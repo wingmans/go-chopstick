@@ -12,7 +12,7 @@ trap on_exit EXIT
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLI_PATH="$ROOT_DIR/bin/chop"
-DATA_DIR="${CHOPSTICK_DATA_DIR:-$ROOT_DIR/data}"
+DATA_DIR="${CHOP_DATA_DIR:-${CHOPSTICK_DATA_DIR:-$ROOT_DIR/data}}"
 [[ "$DATA_DIR" = /* ]] || DATA_DIR="$ROOT_DIR/${DATA_DIR#./}"
 SET_NAME="us-gaap"
 FROM_YEAR="${FROM_YEAR:-2016}"
@@ -25,8 +25,8 @@ else
 fi
 
 cd "$ROOT_DIR"
-export LOGLEVEL=debug
-export CHOPSTICK_DATA_DIR="$DATA_DIR"
+export CHOP_LOG_LEVEL=debug
+export CHOP_DATA_DIR="$DATA_DIR"
 
 echo "Preparing US-GAAP coverage constituent set"
 mkdir -p "$DATA_DIR/sets"

@@ -33,7 +33,7 @@ func TestForexExportKeepsLegacyOptionsAndDefaults(t *testing.T) {
 
 	now := time.Date(2026, time.March, 12, 15, 30, 0, 0, time.FixedZone("CET", 3600))
 
-	config := model.Forex.Export.config(now)
+	config := model.Forex.Export.config(environmentDefaults().Env, now)
 	if parsed.Command() != "forex export" || config.Currency != "GBP" || config.CurrencyDenom != "EUR" ||
 		config.StartPeriod != "" || config.EndPeriod != "2026-03-12" || config.Output != "json" {
 		t.Fatalf("command = %q, config = %+v", parsed.Command(), config)
@@ -59,7 +59,7 @@ func TestForexStatusListsStoredPairsAndDateRanges(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	options := forexOptions{Database: path, From: "2026-11-20", To: "2026-11-24"}
+	options := forexOptions{Database: path, From: new("2026-11-20"), To: new("2026-11-24")}
 	status := forexStatusCLI{forexOptions: options}
 
 	var report bytes.Buffer

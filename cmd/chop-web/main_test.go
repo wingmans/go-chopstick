@@ -20,7 +20,7 @@ func TestWebSettings(t *testing.T) {
 	for _, address := range []string{"", "127.0.0.1:9004"} {
 		var model cli
 
-		parser, err := newParser(&model)
+		parser, err := newParser(&model, startup.Environment{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,7 +37,7 @@ func TestWebSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		cfg := model.config()
+		cfg := model.config(startup.Environment{})
 		if cfg.HTTPAddress != want || cfg.CommandAddress != "127.0.0.1:9003" ||
 			cfg.ParsedDirectory != "parsed" || cfg.SetName != "local" || cfg.AnalysisDB != filepath.Join(root, "analysis.db") ||
 			!model.Verbose {

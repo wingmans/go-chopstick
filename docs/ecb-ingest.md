@@ -63,7 +63,7 @@ The `weekday gaps checked` line shows the window used for `possible gaps`.
 The dates and `stored` count beneath each pair cover its full history
 in the database. Gap checks exclude weekends and TARGET closing days from
 1999 onward. `--verbose` lists the gap dates. Use `--log debug` for debug logs.
-Use `--database` to select another file, or `CHOPSTICK_DATA_DIR` to change the
+Use `--database` to select another file, or `CHOP_DATA_DIR` to change the
 default data root.
 
 ## Export
@@ -89,11 +89,11 @@ environment variable. `--start` and `-d` are aliases for `--from`, and
 
 | Flag | Environment variable | Default | Description |
 | --- | --- | --- | --- |
-| `-c`, `--currency` | `ECB_CURRENCY` | `USD` | Currency to convert |
-| `-n`, `--currency-denom` | `ECB_CURRENCY_DENOM` | `EUR` | Denomination currency |
-| `-s`, `--from` | `ECB_START_PERIOD` | One month ago | First observation date, `YYYY-MM-DD` |
-| `-e`, `--to` | `ECB_END_PERIOD` | Today | Last observation date, `YYYY-MM-DD` |
-| `-o`, `--output` | `ECB_OUTPUT` | `text` | Output format: `text`, `json`, or `csv` |
+| `-c`, `--currency` | `CHOP_FOREX_CURRENCY` | `USD` | Currency to convert |
+| `-n`, `--currency-denom` | `CHOP_FOREX_CURRENCY_DENOM` | `EUR` | Denomination currency |
+| `-s`, `--from` | `CHOP_FOREX_START_PERIOD` | One month ago | First observation date, `YYYY-MM-DD` |
+| `-e`, `--to` | `CHOP_FOREX_END_PERIOD` | Today | Last observation date, `YYYY-MM-DD` |
+| `-o`, `--output` | `CHOP_FOREX_OUTPUT` | `text` | Output format: `text`, `json`, or `csv` |
 
 The ECB dataset is fixed to `EXR`, and requests use a 30-second timeout.
 
@@ -127,11 +127,11 @@ go run ./cmd/chop forex export \
 Using environment variables:
 
 ```bash
-export ECB_CURRENCY="GBP"
-export ECB_CURRENCY_DENOM="EUR"
-export ECB_START_PERIOD="2025-01-01"
-export ECB_END_PERIOD="2025-01-31"
-export ECB_OUTPUT="json"
+export CHOP_FOREX_CURRENCY="GBP"
+export CHOP_FOREX_CURRENCY_DENOM="EUR"
+export CHOP_FOREX_START_PERIOD="2025-01-01"
+export CHOP_FOREX_END_PERIOD="2025-01-31"
+export CHOP_FOREX_OUTPUT="json"
 go run ./cmd/chop forex export
 ```
 

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/daemon"
@@ -24,12 +25,17 @@ import (
 const defaultUserAgent = "wingman paul@wingmen.io"
 
 type commandRuntime struct {
+	commandDefaults
+
 	Logger   *slog.Logger
 	LogLevel string
 	Verbose  bool
 }
 
 type commandDefaults struct {
+	Env     startup.Environment
+	DataDir appdata.Dir
+
 	FromYear       string
 	Set            string
 	NATSURL        string
@@ -39,19 +45,29 @@ type commandDefaults struct {
 	HTTPAddress    string
 }
 
-func secClient() *http.Client {
-	return outbound.NewClient(30 * time.Second)
+func (d commandDefaults) client(timeout time.Duration) (*http.Client, error) {
+	gateway, err := d.Env.Gateway(d.DataDir)
+	if err != nil {
+		return nil, err
+	}
+
+	return outbound.NewClient(gateway, timeout), nil
 }
 
-func commandDefaultsFromEnvironment() commandDefaults {
+func (d commandDefaults) secClient() (*http.Client, error) {
+	return d.client(30 * time.Second)
+}
+
+func commandDefaultsFromEnvironment(env startup.Environment) commandDefaults {
 	return commandDefaults{
-		FromYear:       environmentValue("EDGAR_FROM_YEAR", strconv.Itoa(sec.EarliestPipelineYear)),
-		Set:            environmentValue("EDGAR_SET", ""),
-		NATSURL:        environmentValue("EDGAR_NATS_URL", events.DefaultURL),
-		UserAgent:      environmentValue("EDGAR_USER_AGENT", defaultUserAgent),
-		BaseURL:        environmentValue("EDGAR_BASE_URL", ""),
-		CommandAddress: environmentValue("CHOP_COMMAND_ADDRESS", daemon.DefaultAddress),
-		HTTPAddress:    webAddressFromEnvironment(),
+		Env: env, DataDir: env.DataDir(),
+		FromYear:       env.Value("CHOP_EDGAR_FROM_YEAR", strconv.Itoa(sec.EarliestPipelineYear)),
+		Set:            env.Value("CHOP_EDGAR_SET", ""),
+		NATSURL:        env.Value("CHOP_NATS_URL", events.DefaultURL),
+		UserAgent:      env.Value("CHOP_SEC_USER_AGENT", defaultUserAgent),
+		BaseURL:        env.Value("CHOP_SEC_BASE_URL", ""),
+		CommandAddress: env.Value("CHOP_INGEST_COMMAND_ADDRESS", daemon.DefaultAddress),
+		HTTPAddress:    env.Value("CHOP_WEB_ADDRESS", "127.0.0.1:8083"),
 	}
 }
 
@@ -65,21 +81,21 @@ func (d commandDefaults) vars(version string) map[string]string {
 		"base_url":         d.BaseURL,
 		"command_address":  d.CommandAddress,
 		"http_address":     d.HTTPAddress,
-		"polling_db":       appdata.Path("polling.db"),
-		"analysis_db":      appdata.Path("analysis.db"),
-		"ownership_db":     appdata.Path("ownership.db"),
-		"market_db":        appdata.Path("market.db"),
-		"forex_db":         appdata.Path("forex.db"),
-		"forex_cache_dir":  appdata.Path("cache", "forex", "ecb"),
-		"market_batch_dir": appdata.Path("market", "yahoo", "batches"),
+		"polling_db":       d.DataDir.Path("polling.db"),
+		"analysis_db":      d.DataDir.Path("analysis.db"),
+		"ownership_db":     d.DataDir.Path("ownership.db"),
+		"market_db":        d.DataDir.Path("market.db"),
+		"forex_db":         d.DataDir.Path("forex.db"),
+		"forex_cache_dir":  d.DataDir.Path("cache", "forex", "ecb"),
+		"market_batch_dir": d.DataDir.Path("market", "yahoo", "batches"),
 		"market_manifest":  prices.DefaultManifest,
-		"master":           appdata.Path("cache", "indexes", "master.tsv"),
-		"indexes_dir":      appdata.Path("cache", "indexes", "quarterly"),
-		"index_zips":       appdata.Path("cache", "index-zips"),
-		"filings_dir":      appdata.Path("cache", "filings"),
-		"parsed_dir":       appdata.Path("parsed"),
-		"artifacts_dir":    appdata.Path("tmp", "artifacts"),
-		"coverage_output": appdata.Path(
+		"master":           d.DataDir.Path("cache", "indexes", "master.tsv"),
+		"indexes_dir":      d.DataDir.Path("cache", "indexes", "quarterly"),
+		"index_zips":       d.DataDir.Path("cache", "index-zips"),
+		"filings_dir":      d.DataDir.Path("cache", "filings"),
+		"parsed_dir":       d.DataDir.Path("parsed"),
+		"artifacts_dir":    d.DataDir.Path("tmp", "artifacts"),
+		"coverage_output": d.DataDir.Path(
 			"validation", "coverage-report.json"),
 	}
 }
@@ -93,74 +109,67 @@ func parseCalendarDate(name, value string) (time.Time, error) {
 	return parsed, nil
 }
 
-func environmentValue(name, fallback string) string {
-	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
-		return value
-	}
-
-	return fallback
-}
-
-func webAddressFromEnvironment() string {
-	for _, name := range []string{
-		"EDGAR_HTTP_ADDRESS", "EDGAR_FILINGS_ADDRESS", "EDGAR_NEWS_ADDRESS",
-	} {
-		if value := strings.TrimSpace(os.Getenv(name)); value != "" {
-			return value
-		}
-	}
-
-	return "127.0.0.1:8083"
-}
-
-func (c *indexRefreshCLI) Run(ctx context.Context) error {
+func (c *indexRefreshCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	year, err := pipelineYear(c.FromYear)
 	if err != nil {
 		return err
 	}
 
-	return operator.DownloadIndex(ctx, secClient(), sec.Config{
-		Directory:     appdata.Path("cache", "indexes", "quarterly"),
-		ZipDirectory:  appdata.Path("cache", "index-zips"),
-		MasterPath:    appdata.Path("cache", "indexes", "master.tsv"),
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+
+	return operator.DownloadIndex(ctx, client, sec.Config{
+		Directory:     runtime.DataDir.Path("cache", "indexes", "quarterly"),
+		ZipDirectory:  runtime.DataDir.Path("cache", "index-zips"),
+		MasterPath:    runtime.DataDir.Path("cache", "indexes", "master.tsv"),
 		SinceYear:     year,
-		UserAgent:     environmentValue("EDGAR_USER_AGENT", defaultUserAgent),
+		UserAgent:     runtime.UserAgent,
 		RefreshLatest: c.Latest, Stitch: true,
-		BaseURL: environmentValue("EDGAR_BASE_URL", ""), Noop: c.Noop,
+		BaseURL: runtime.BaseURL, Noop: c.Noop,
 	})
 }
 
-func (s selectionCLI) filter() (sec.IndexFilter, error) {
-	return operator.BuildFilter(s.CIK, s.Set, s.FormTypes, s.Year,
+func (s selectionCLI) filter(dir appdata.Dir) (sec.IndexFilter, error) {
+	return operator.BuildFilter(dir, s.CIK, s.Set, s.FormTypes, s.Year,
 		s.FromYear, s.ToYear)
 }
 
-func (c *filingsCLI) Run(ctx context.Context) error {
-	filter, err := c.filter()
+func (c *filingsCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	filter, err := c.filter(runtime.DataDir)
 	if err != nil {
 		return err
 	}
 
-	userAgent := environmentValue("EDGAR_USER_AGENT", defaultUserAgent)
+	userAgent := runtime.UserAgent
 	if strings.TrimSpace(userAgent) == "" {
-		return errors.New("EDGAR_USER_AGENT cannot be empty")
+		return errors.New("CHOP_SEC_USER_AGENT cannot be empty")
 	}
 
-	return operator.DownloadFilings(ctx, secClient(),
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+
+	return operator.DownloadFilings(ctx, client,
 		operator.DownloadFilingsConfig{
-			MasterPath: appdata.Path("cache", "indexes", "master.tsv"),
+			DataDir:    runtime.DataDir,
+			MasterPath: runtime.DataDir.Path("cache", "indexes", "master.tsv"),
 			AnalysisDB: c.AnalysisDB,
 			Download: sec.FilingDownloadConfig{
-				Directory: appdata.Path("cache", "filings"),
+				Directory: runtime.DataDir.Path("cache", "filings"),
 				UserAgent: userAgent,
-				BaseURL:   environmentValue("EDGAR_BASE_URL", ""),
+				BaseURL:   runtime.BaseURL,
 				Noop:      c.Noop,
 			},
 			Filter: filter, SetName: c.Set, Reprocess: c.Reprocess,
 		})
 }
 
-func (c *parseCLI) Run(ctx context.Context) error {
+func (c *parseCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	if len(c.Files) > 0 && c.hasSelection() {
 		return errors.New("--file cannot be combined with filing filters")
 	}
@@ -171,14 +180,15 @@ func (c *parseCLI) Run(ctx context.Context) error {
 		}
 	}
 
-	filter, err := c.filter()
+	filter, err := c.filter(runtime.DataDir)
 	if err != nil {
 		return err
 	}
 
 	return operator.ProcessSubmissions(ctx, operator.ParseConfig{
+		DataDir:    runtime.DataDir,
 		Files:      c.Files,
-		MasterPath: appdata.Path("cache", "indexes", "master.tsv"),
+		MasterPath: runtime.DataDir.Path("cache", "indexes", "master.tsv"),
 		AnalysisDB: c.AnalysisDB, Filter: filter,
 		Noop: c.Noop, Reprocess: c.Reprocess,
 	})
@@ -189,8 +199,8 @@ func (c *parseCLI) hasSelection() bool {
 		c.Year != "" || c.FromYear != 0 || c.ToYear != 0
 }
 
-func (c *coverageCLI) Run(ctx context.Context) error {
-	filter, err := operator.BuildFilter(c.CIK, c.Set, c.FormTypes, "",
+func (c *coverageCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	filter, err := operator.BuildFilter(runtime.DataDir, c.CIK, c.Set, c.FormTypes, "",
 		c.FromYear, c.ToYear)
 	if err != nil {
 		return err
@@ -205,20 +215,26 @@ func (c *coverageCLI) Run(ctx context.Context) error {
 	})
 }
 
-func (c *ownershipBackfillCLI) Run(ctx context.Context) error {
-	return operator.Ownership(ctx, secClient(),
+func (c *ownershipBackfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+
+	return operator.Ownership(ctx, client, os.Stdout,
 		operator.OwnershipConfig{
 			Operation: "backfill", MasterPath: c.Master,
 			DatabasePath: c.Database, CacheDir: c.CacheDir,
-			UserAgent: environmentValue("EDGAR_USER_AGENT", defaultUserAgent),
-			BaseURL:   environmentValue("EDGAR_BASE_URL", ""),
+			UserAgent: runtime.UserAgent,
+			BaseURL:   runtime.BaseURL,
 			FormTypes: c.FormTypes, FromYear: c.FromYear,
 			ToYear: c.ToYear, Reprocess: c.Reprocess, Noop: c.Noop,
 		})
 }
 
 func (c *ownershipStatusCLI) Run(ctx context.Context) error {
-	return operator.Ownership(ctx, nil,
+	return operator.Ownership(ctx, nil, os.Stdout,
 		operator.OwnershipConfig{
 			Operation: "status", DatabasePath: c.Database,
 		})
@@ -233,12 +249,12 @@ func artifactConfig(operation string, options artifactOptions) operator.Artifact
 }
 
 func (c *artifactListCLI) Run(ctx context.Context) error {
-	return operator.Artifacts(ctx,
+	return operator.Artifacts(ctx, os.Stdout,
 		artifactConfig("list", c.artifactOptions))
 }
 
 func (c *artifactCleanCLI) Run(ctx context.Context) error {
-	return operator.Artifacts(ctx,
+	return operator.Artifacts(ctx, os.Stdout,
 		artifactConfig("clean", c.artifactOptions))
 }
 
@@ -248,17 +264,17 @@ func (c *artifactExtractCLI) Run(ctx context.Context) error {
 	cfg.Filenames = c.Documents
 	cfg.All = c.All
 
-	return operator.Artifacts(ctx, cfg)
+	return operator.Artifacts(ctx, os.Stdout, cfg)
 }
 
 func (c *artifactServeCLI) Run(ctx context.Context) error {
 	cfg := artifactConfig("serve", c.artifactOptions)
 	cfg.Address = c.Address
 
-	return operator.Artifacts(ctx, cfg)
+	return operator.Artifacts(ctx, os.Stdout, cfg)
 }
 
-func (c taxonomyOptions) run(ctx context.Context, operation string,
+func (c taxonomyOptions) run(ctx context.Context, runtime *commandRuntime, operation string,
 ) error {
 	if strings.TrimSpace(c.File) != "" && c.hasSelection() {
 		return errors.New("--file cannot be combined with filters")
@@ -268,13 +284,13 @@ func (c taxonomyOptions) run(ctx context.Context, operation string,
 		return errors.New("--parsed-dir cannot be empty")
 	}
 
-	filter, err := operator.BuildFilter(c.CIK, c.Set, c.FormTypes,
+	filter, err := operator.BuildFilter(runtime.DataDir, c.CIK, c.Set, c.FormTypes,
 		c.Year, c.FromYear, c.ToYear)
 	if err != nil {
 		return err
 	}
 
-	return operator.Taxonomy(ctx, operator.TaxonomyConfig{
+	return operator.Taxonomy(ctx, os.Stdout, operator.TaxonomyConfig{
 		Operation: operation, File: c.File, TaxonomyPath: c.Taxonomy,
 		ParsedDir: c.ParsedDir, Filter: filter, SetName: c.Set,
 		FromYear: c.FromYear, ToYear: c.ToYear,
@@ -287,10 +303,10 @@ func (c taxonomyOptions) hasSelection() bool {
 		c.Year != "" || c.FromYear != 0 || c.ToYear != 0
 }
 
-func (c *taxonomyLintCLI) Run(ctx context.Context) error {
-	return c.run(ctx, "lint")
+func (c *taxonomyLintCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	return c.run(ctx, runtime, "lint")
 }
 
-func (c *taxonomyCoverageCLI) Run(ctx context.Context) error {
-	return c.run(ctx, "coverage")
+func (c *taxonomyCoverageCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	return c.run(ctx, runtime, "coverage")
 }

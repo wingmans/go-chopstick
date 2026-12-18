@@ -33,11 +33,14 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 	}
 
 	seedRegister(t, store)
+
 	const logo = `<svg xmlns="http://www.w3.org/2000/svg"/>`
+
 	logosDir := filepath.Join(root, "logos")
 	if err := os.Mkdir(logosDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(filepath.Join(logosDir, "0001652044.svg"), []byte(logo), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +66,7 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	cleared := requestServer(t, server, "/register?clear=1&q=ALPH&as_of=2026-12-04")
 	requireResponse(t, cleared, `name="q" type="search" value=""`, `name="as_of" type="date" value=""`)
+
 	if strings.Contains(cleared.Body.String(), `aria-label="Company results"`) {
 		t.Fatal("cleared register still has a results grid")
 	}
@@ -80,6 +84,7 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	byTicker := requestServer(t, server, "/register?q=googl&as_of=2026-12-04")
 	requireResponse(t, byTicker, `aria-label="Securities results"`, "GOOGL", "US02079K3059", "cik=0001652044", "<td>7370</td>")
+
 	if strings.Contains(byTicker.Body.String(), "US02079K1079") {
 		t.Fatal("ticker search returned a different share class")
 	}
@@ -104,6 +109,7 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 		`href="https://www.abc.xyz">https://www.abc.xyz</a></dd><dd class="register-investor-website">`,
 		`<dt>Investor website</dt><dd><a href="http://www.abc.xyz/investor"`,
 		"<dt>Postal code</dt><dd>94043", "<dt>Country</dt><dd>US", "<dt>SIC</dt>")
+
 	for _, absent := range []string{
 		"FUTURE", "https://example.org/submissions.zip", "SIC dictionary", "Security evidence",
 		"https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
@@ -115,15 +121,18 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	withoutSecurities := requestServer(t, server, "/register?cik=41&as_of=2026-12-04")
 	requireResponse(t, withoutSecurities, "Nestlé S.A.", "No linked securities.")
+
 	if strings.Contains(withoutSecurities.Body.String(), "/register/logos/") {
 		t.Fatal("company without a logo has a logo image")
 	}
 
 	logoResponse := requestServer(t, server, "/register/logos/0001652044.svg")
 	requireResponse(t, logoResponse, logo)
+
 	if got := logoResponse.Header().Get("Content-Type"); got != "image/svg+xml" {
 		t.Fatalf("logo content type = %q", got)
 	}
+
 	missingLogo := requestServer(t, server, "/register/logos/0000000041.svg")
 	if missingLogo.Code != http.StatusNotFound {
 		t.Fatalf("missing logo status = %d", missingLogo.Code)
@@ -144,29 +153,38 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 
 	groups := requestServer(t, server, "/register/sic-options")
 	requireResponse(t, groups, `data-sic="01xx"`, `data-sic="73xx"`)
+
 	if strings.Contains(groups.Body.String(), "<html") || strings.Contains(groups.Body.String(), "Programming") {
 		t.Fatal("initial picker should return group options only")
 	}
+
 	prefix := requestServer(t, server, "/register/sic-options?sic=737")
 	requireResponse(t, prefix, `data-sic="737x"`, `data-sic="7370"`, "Programming")
+
 	if strings.Contains(prefix.Body.String(), `data-sic="0100"`) {
 		t.Fatal("picker prefix returned an unrelated code")
 	}
+
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/register/sic-options?sic=73xx", nil)
-	request.Header.Set("HX-Request", "true")
+	request.Header.Set("Hx-Request", "true")
+
 	fragment := httptest.NewRecorder()
 	server.ServeHTTP(fragment, request)
 	requireResponse(t, fragment, `data-sic="73xx"`, `data-sic="7370"`, "Programming")
+
 	if strings.Contains(fragment.Body.String(), "<html") || strings.Contains(fragment.Body.String(), `data-sic="0100"`) {
 		t.Fatal("wildcard should return a fragment with matching options only")
 	}
+
 	requireResponse(t, requestServer(t, server, "/register/sic-options?sic=gram"), "No matching SIC codes.")
 
 	firstPage := requestServer(t, server, "/register?q=Batch&sic=100&as_of=2026-12-04")
 	requireResponse(t, firstPage, "1–25", "Batch 100", "Batch 124", `as_of=2026-12-04&amp;page=2&amp;q=Batch&amp;sic=100`)
+
 	if strings.Contains(firstPage.Body.String(), "Batch 125") {
 		t.Fatal("first page contained a 26th row")
 	}
+
 	secondPage := requestServer(t, server, "/register?q=Batch&sic=100&as_of=2026-12-04&page=2")
 	requireResponse(t, secondPage, "26–26", "Batch 125", `as_of=2026-12-04&amp;q=Batch&amp;sic=100`)
 
@@ -191,12 +209,14 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = db.Close() })
 
 	const indexName = "idx_filers_search_name_observed_on_cik"
 	if _, err := db.ExecContext(t.Context(), "DROP INDEX "+indexName); err != nil {
 		t.Fatal(err)
 	}
+
 	failed := requestServer(t, server, "/register?q=Alph&as_of=2026-12-04")
 	if failed.Code != http.StatusServiceUnavailable || !strings.Contains(failed.Body.String(), "no such index: "+indexName) {
 		t.Fatalf("register database error: %d %s", failed.Code, failed.Body)
@@ -288,11 +308,11 @@ func seedRegister(t *testing.T, store register.Register) {
 INSERT INTO entities VALUES
     ('alphabet', 'Alphabet Inc.', '5493006MHB84DD0ZWV18', 'source'),
     ('nestle', 'Nestlé S.A.', '', 'source');
-INSERT INTO securities (id, isin, cusip, figi, kind, share_class, first_seen_on, source,
-    underlying_security_id, underlying_units, depositary_units, underlying_source)
-VALUES ('a', 'US02079K3059', '', '', 'common stock', 'A', '2026-12-04', 'source', NULL, 0, 0, ''),
-       ('c', 'US02079K1079', '', '', 'common stock', 'C', '2026-12-04', 'source', NULL, 0, 0, ''),
-       ('n', 'CH0038863350', '', '', 'common stock', '', '1994-01-01', 'source', NULL, 0, 0, '');
+INSERT INTO securities (id, isin, cusip, kind, share_class, first_seen_on, figi, source,
+    underlying_units, underlying_source, depositary_units)
+VALUES ('a', 'US02079K3059', '', 'common stock', 'A', '2026-12-04', '', 'source', 0, '', 0),
+       ('c', 'US02079K1079', '', 'common stock', 'C', '2026-12-04', '', 'source', 0, '', 0),
+       ('n', 'CH0038863350', '', 'common stock', '', '1994-01-01', '', 'source', 0, '', 0);
 INSERT INTO listings (id, security_id, ticker, mic, figi, valid_from, valid_to, source)
 VALUES ('a', 'a', 'GOOGL', 'XNAS', '', '2026-12-04', '', 'source'),
        ('c', 'c', 'GOOG', 'XNAS', '', '2026-12-04', '', 'source'),
@@ -313,8 +333,9 @@ INSERT INTO codes VALUES
 INSERT INTO filers (cik, observed_on, name, search_name, sic_code, business_street1, business_street2,
     business_city, business_region, business_region_code, business_postal_code, business_country, mailing_city) VALUES
     ('0001652044', '2026-12-04', 'Alphabet Inc.', 'alphabet inc.', '7370', 'Amphitheatre Parkway', 'Suite 5',
-     'Mountain View', 'California', 'CA', '94043', 'US', 'Palo Alto'),
-    ('0000000041', '2026-12-04', 'Nestlé S.A.', 'nestle s.a.', '0100', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+     'Mountain View', 'California', 'CA', '94043', 'US', 'Palo Alto');
+INSERT INTO filers (cik, observed_on, name, search_name, sic_code) VALUES
+    ('0000000041', '2026-12-04', 'Nestlé S.A.', 'nestle s.a.', '0100');
 INSERT INTO names VALUES ('0001652044', '2026-12-04', 'Prior Name', '2015-01-01', '2016-01-01');
 WITH RECURSIVE batch(cik) AS (VALUES(100) UNION ALL SELECT cik + 1 FROM batch WHERE cik < 125)
 INSERT INTO filers (cik, observed_on, name, search_name, sic_code)

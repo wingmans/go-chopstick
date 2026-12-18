@@ -40,6 +40,7 @@ func reuseSubmission(ctx context.Context, source string, cfg ProcessingConfig,
 	result.Filing = &stored
 	if cfg.Noop {
 		result.Action = ActionReused
+
 		return result, nil
 	}
 
@@ -55,6 +56,7 @@ func reuseSubmission(ctx context.Context, source string, cfg ProcessingConfig,
 	}
 
 	result.Action = ActionReused
+
 	return result, nil
 }
 

@@ -4,9 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 	"wingmans/chopstick/internal/platform/appdata"
-	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/platform/xerr"
 
@@ -34,11 +32,11 @@ func Setup(ctx context.Context, database, directory string) error {
 
 func setupCommand(database, batchDir string) string {
 	command := "./bin/chop setup --market"
-	if database != appdata.Path("market.db") {
+	if database != appdata.Dir("").Path("market.db") {
 		command += " --database " + xerr.ShellArg(database)
 	}
 
-	if batchDir != appdata.Path("market", "yahoo", "batches") {
+	if batchDir != appdata.Dir("").Path("market", "yahoo", "batches") {
 		command += " --batch-dir " + xerr.ShellArg(batchDir)
 	}
 
@@ -50,19 +48,4 @@ func storageError(cfg config, problem string) error {
 		Title: "Market storage is unavailable", Problems: []string{problem},
 		Hints: []string{"Initialize the configured market storage:", "  " + setupCommand(cfg.databasePath, cfg.batchDir)},
 	}
-}
-
-func gatewayError(err error) error {
-	report := &xerr.PreflightError{
-		Title: "Outbound gateway is unavailable", Problems: []string{err.Error()},
-	}
-
-	address := strings.TrimSpace(os.Getenv(outbound.GatewayURLEnv))
-	if address == "" || address == outbound.DefaultGatewayURL {
-		report.Hints = []string{"Start the local gateway:", "  make gateway-start"}
-	} else {
-		report.Hints = []string{"Check " + outbound.GatewayURLEnv + " and its credentials."}
-	}
-
-	return report
 }

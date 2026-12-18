@@ -18,10 +18,12 @@ import (
 // dashboardData prepares the data needed to render the dashboard page based on the current request.
 func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, error) {
 	filters := r.URL.Query()
+
 	cleared := filters.Get("clear") == "1"
 	if cleared {
 		filters = nil
 	}
+
 	cik := strings.TrimSpace(filters.Get("cik"))
 	query := strings.TrimSpace(filters.Get("q"))
 	formType := strings.TrimSpace(filters.Get("form_type"))
@@ -42,6 +44,7 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 	switch strings.ToUpper(formType) {
 	case "S-1", "S-1/A":
 		data.FormType = strings.ToUpper(formType)
+
 		return s.catalogDashboardData(r.Context(), data, cik)
 	}
 
@@ -108,17 +111,21 @@ func (s handler) catalogDashboardData(ctx context.Context, data filingpages.Dash
 		for _, member := range s.set.Members {
 			if strings.EqualFold(member.Ticker, data.Query) && data.Query != "" {
 				filter.CIK = member.CIK
+
 				break
 			}
 		}
+
 		if filter.CIK != "" {
 			filter.Query = ""
 		}
 	}
+
 	if data.Year != "" {
 		if len(data.Year) > 4 || strings.Trim(data.Year, "0123456789") != "" {
 			return data, nil
 		}
+
 		digits := 4 - len(data.Year)
 		filter.From = data.Year + strings.Repeat("0", digits) + "-01-01"
 		filter.To = data.Year + strings.Repeat("9", digits) + "-12-31"

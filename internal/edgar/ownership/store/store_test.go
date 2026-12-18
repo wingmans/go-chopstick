@@ -11,10 +11,12 @@ import (
 
 func TestLatestCoverageOrdersMixedTimestamps(t *testing.T) {
 	ctx := t.Context()
+
 	store, err := Initialize(ctx, filepath.Join(t.TempDir(), "ownership.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { _ = store.Close() })
 
 	const version = "test"

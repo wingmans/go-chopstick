@@ -9,11 +9,11 @@ import (
 	"time"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/platform/appdata"
-	"wingmans/chopstick/internal/web/site"
 )
 
 // Config contains the web listener, read models, and ingest command endpoint.
 type Config struct {
+	DataDir         appdata.Dir
 	HTTPAddress     string
 	CommandAddress  string
 	PollingDB       string
@@ -24,43 +24,21 @@ type Config struct {
 }
 
 // Defaults provides local paths and default listener addresses.
-func Defaults() Config {
+func Defaults(dir appdata.Dir) Config {
 	return Config{
+		DataDir:         dir,
 		HTTPAddress:     "127.0.0.1:8083",
 		CommandAddress:  daemon.DefaultAddress,
-		PollingDB:       appdata.Path("polling.db"),
-		AnalysisDB:      appdata.Path("analysis.db"),
-		OwnershipDB:     appdata.Path("ownership.db"),
-		ParsedDirectory: appdata.Path("parsed"),
+		PollingDB:       dir.Path("polling.db"),
+		AnalysisDB:      dir.Path("analysis.db"),
+		OwnershipDB:     dir.Path("ownership.db"),
+		ParsedDirectory: dir.Path("parsed"),
 	}
 }
 
-// Run serves the provisioned SQLite views and local filing artifacts.
-func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
-	if cfg.OwnershipDB == "" {
-		return errors.New("ownership database path is required")
-	}
-
-	if cfg.PollingDB == "" {
-		return errors.New("polling database path is required")
-	}
-
-	application, err := site.Open(ctx, site.Config{
-		DataDir: appdata.Root(), ParsedDir: cfg.ParsedDirectory,
-		AnalysisDB: cfg.AnalysisDB, OwnershipDB: cfg.OwnershipDB, PollingDB: cfg.PollingDB,
-		SetDir: appdata.Path("sets"), SetName: cfg.SetName,
-	}, downloadRequester{address: cfg.CommandAddress}, logger)
-	if err != nil {
-		return err
-	}
-
-	defer func() { _ = application.Close() }()
-
-	server := &http.Server{
-		Addr: cfg.HTTPAddress, Handler: application, ReadHeaderTimeout: 5 * time.Second,
-	}
-
-	logger.Info("starting web", "address", cfg.HTTPAddress)
+// Run serves the configured HTTP application until cancellation or listener failure.
+func Run(ctx context.Context, server *http.Server, logger *slog.Logger) error {
+	logger.Info("starting web", "address", server.Addr)
 
 	done := make(chan error, 1)
 	go func() { done <- server.ListenAndServe() }()
@@ -84,19 +62,4 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 
 		return errors.Join(err, serveErr)
 	}
-}
-
-type downloadRequester struct {
-	address string
-}
-
-func (r downloadRequester) RequestDownload(ctx context.Context, accession string) error {
-	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
-	defer cancel()
-
-	_, err := daemon.Send(ctx, r.address, daemon.Request{
-		Command: daemon.CommandDownload, Accession: accession,
-	})
-
-	return err
 }

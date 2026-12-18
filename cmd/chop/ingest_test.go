@@ -59,7 +59,7 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 	now := time.Date(2026, time.November, 2, 23, 0, 0, 0, time.UTC) // Monday before the New York cutoff.
 
 	var output bytes.Buffer
-	if err := command.printStatus(t.Context(), &output, now, true); err != nil {
+	if err := command.printStatus(t.Context(), environmentDefaults(), &output, now, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,7 +91,7 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 		output.Reset()
 
 		listing := ingestStatusCLI{Filings: &test.selection}
-		if err := listing.printEDGARCoverage(t.Context(), &output, now, true); err != nil {
+		if err := listing.printEDGARCoverage(t.Context(), environmentDefaults(), &output, now, true); err != nil {
 			t.Fatal(err)
 		}
 
@@ -107,7 +107,7 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 
 		var model cli
 
-		parser, err := newParser(&model, testDefaults())
+		parser, err := newParser(&model, environmentDefaults())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,7 +117,7 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 		}
 
 		var report bytes.Buffer
-		if err := model.Ingest.Status.printStatus(t.Context(), &report, now, model.Verbose); err != nil {
+		if err := model.Ingest.Status.printStatus(t.Context(), environmentDefaults(), &report, now, model.Verbose); err != nil {
 			t.Fatal(err)
 		}
 
@@ -129,7 +129,7 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 
 		report.Reset()
 
-		if err := model.Ingest.Status.printStatus(t.Context(), &report, now, false); err != nil {
+		if err := model.Ingest.Status.printStatus(t.Context(), environmentDefaults(), &report, now, false); err != nil {
 			t.Fatal(err)
 		}
 
@@ -158,7 +158,7 @@ EDGAR (test, 2026-QTR4):
 
 	output.Reset()
 
-	if err := command.printStatus(t.Context(), &output, now, true); !errors.Is(err, os.ErrNotExist) {
+	if err := command.printStatus(t.Context(), environmentDefaults(), &output, now, true); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("missing market database error = %v", err)
 	}
 
@@ -178,7 +178,7 @@ EDGAR (test, 2026-QTR4):
 
 	output.Reset()
 
-	if err := command.printStatus(t.Context(), &output, now.Add(3*time.Hour), true); !errors.Is(err, os.ErrNotExist) {
+	if err := command.printStatus(t.Context(), environmentDefaults(), &output, now.Add(3*time.Hour), true); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("missing index error = %v", err)
 	}
 

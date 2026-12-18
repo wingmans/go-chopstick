@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/platform/ctxlog"
-	"wingmans/chopstick/internal/platform/outbound"
 )
 
 const (
@@ -94,10 +93,6 @@ func DownloadIndex(ctx context.Context, client *http.Client, cfg Config) error {
 
 	if cfg.Directory == "" {
 		return errors.New("directory is required")
-	}
-
-	if client == nil {
-		client = outbound.NewClient(30 * time.Second)
 	}
 
 	edgarClient := newEDGARClientWithGate(client, cfg.UserAgent,

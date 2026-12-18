@@ -16,13 +16,13 @@ import (
 )
 
 // SetManifestPath resolves a published constituent set shared with EDGAR.
-func SetManifestPath(name string) (string, error) {
+func SetManifestPath(root appdata.Dir, name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if !filepath.IsLocal(name) || filepath.Base(name) != name || filepath.Ext(name) != "" {
 		return "", xerr.New(xerr.InvalidInput, "INVALID_PRICE_SET", "--set requires a constituent set name such as sp500")
 	}
 
-	path := appdata.Path("sets", name+".json")
+	path := root.Path("sets", name+".json")
 	if _, err := os.Stat(path); err != nil {
 		return "", &xerr.PreflightError{Title: "Price set is unavailable", Problems: []string{err.Error()}}
 	}
@@ -37,7 +37,7 @@ func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
 
 	tickers := slices.Clone(cfg.Tickers)
 	if len(cfg.Sets) == 0 {
-		manifest, err := readManifest(source)
+		manifest, err := readManifest(cfg.DataDir, source)
 		if err != nil {
 			return nil, err
 		}
@@ -54,7 +54,7 @@ func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
 
 		var err error
 
-		all, err = combineSets(names, out)
+		all, err = combineSets(cfg.DataDir, names, out)
 		if err != nil {
 			return nil, err
 		}
@@ -78,7 +78,7 @@ func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
 
 // Preserve set and member order. The first set supplies the display name
 // when later sets identify the same security.
-func combineSets(names []string, out io.Writer) ([]member, error) {
+func combineSets(root appdata.Dir, names []string, out io.Writer) ([]member, error) {
 	type origin struct{ set, cik string }
 
 	seen := make(map[string]origin)
@@ -89,7 +89,7 @@ func combineSets(names []string, out io.Writer) ([]member, error) {
 	)
 
 	for _, name := range names {
-		members, err := setMembers(name, out)
+		members, err := setMembers(root, name, out)
 		if err != nil {
 			return nil, err
 		}
@@ -123,13 +123,13 @@ func combineSets(names []string, out io.Writer) ([]member, error) {
 	return combined, nil
 }
 
-func setMembers(name string, out io.Writer) ([]member, error) {
+func setMembers(root appdata.Dir, name string, out io.Writer) ([]member, error) {
 	for _, fund := range membership.RussellFunds() {
 		if name != fund.Index {
 			continue
 		}
 
-		set, total, err := membership.RussellMembers(name)
+		set, total, err := membership.RussellMembers(root, name)
 		if err == nil {
 			set.Members = slices.DeleteFunc(set.Members, func(m member) bool {
 				return !tickerPattern.MatchString(m.Ticker) || !cikPattern.MatchString(m.CIK) ||
@@ -148,12 +148,12 @@ func setMembers(name string, out io.Writer) ([]member, error) {
 		return append(set.Members, member{Ticker: set.Benchmark, Name: fund.Title}), nil
 	}
 
-	path, err := SetManifestPath(name)
+	path, err := SetManifestPath(root, name)
 	if err != nil {
 		return nil, err
 	}
 
-	manifest, err := readManifest(path)
+	manifest, err := readManifest(root, path)
 
 	return manifest.Members, err
 }

@@ -10,8 +10,6 @@ import (
 	"slices"
 	"time"
 	"wingmans/chopstick/internal/edgar/sec"
-
-	appconfig "wingmans/chopstick/internal/config"
 )
 
 // IndexCoverage reports raw filing availability for the current quarter.
@@ -34,9 +32,9 @@ type IndexedFiling struct {
 
 // InspectIndexCoverage compares the master index with the local filing cache
 // using the same filing selection as startup reconciliation.
-func InspectIndexCoverage(ctx context.Context, config appconfig.Config, now time.Time, includeFilings bool) (IndexCoverage, error) {
+func InspectIndexCoverage(ctx context.Context, config DiscoveryConfig, now time.Time, includeFilings bool) (IndexCoverage, error) {
 	if config.SetName == "" || len(config.CIKs) == 0 {
-		return IndexCoverage{}, errors.New("EDGAR_SET must select a nonempty constituent set")
+		return IndexCoverage{}, errors.New("CHOP_EDGAR_SET must select a nonempty constituent set")
 	}
 
 	inventory, err := InspectIndex(config.IndexDirectory, config.MasterPath)

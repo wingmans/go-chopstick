@@ -60,6 +60,7 @@ FILER:
 	if err != nil || len(rows) != 1 || rows[0].Filer.Website.Value != "" || rows[0].Filer.FiscalYearEnd.Value != "" {
 		t.Fatalf("submissions replay: rows=%+v, err=%v", rows, err)
 	}
+
 	report, err := store.CalendarReport(ctx, CalendarFilter{Kind: "ipo"}, 0, 10)
 	if err != nil || len(report.Entries) != 0 {
 		t.Fatalf("source-only calendar replay: report=%+v, err=%v", report, err)
@@ -79,6 +80,7 @@ FILER:
 		filer.FiscalYearEnd.Value != "06-30" {
 		t.Fatalf("full replay did not populate the profile: %+v", filer)
 	}
+
 	report, err = store.CalendarReport(ctx, CalendarFilter{Kind: "ipo"}, 0, 10)
 	if err != nil || len(report.Entries) != 1 || report.Entries[0].Date != "2025-05-05" ||
 		report.Entries[0].Milestone != "first_trading" || report.Entries[0].SourceURL != "https://www.sec.gov/Archives/edgar/data/1/0000000001-25-000003.txt" {

@@ -7,8 +7,8 @@ rebuild. [Architecture](../architecture.md) describes event delivery.
 
 ## Source files and local commands
 
-Paths are relative to `CHOPSTICK_DATA_DIR`, which defaults to `data/`.
-Set `EDGAR_USER_AGENT` to include contact information. Network requests
+Paths are relative to `CHOP_DATA_DIR`, which defaults to `data/`.
+Set `CHOP_SEC_USER_AGENT` to include contact information. Network requests
 use the [outbound gateway](../outbound-gateway.md).
 
 | Input or output | Location |

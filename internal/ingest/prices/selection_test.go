@@ -11,15 +11,12 @@ import (
 	"testing"
 	"time"
 	"wingmans/chopstick/internal/platform/appdata"
-	"wingmans/chopstick/internal/platform/outbound"
 )
 
 func TestCombinedPriceSelection(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv(appdata.EnvName, root)
-	t.Setenv(outbound.GatewayURLEnv, "invalid")
 
-	dir := appdata.Path("sets")
+	dir := appdata.Dir(root).Path("sets")
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -38,8 +35,9 @@ func TestCombinedPriceSelection(t *testing.T) {
 	writeSet("two", "BF-B", "0000000042")
 
 	cfg := Config{
+		DataDir: appdata.Dir(root),
 		Command: "sync", Sets: []string{"one", "two", "one"}, From: mustDate(t, "2026-12-15"), Through: mustDate(t, "2026-12-16"),
-		DatabasePath: appdata.Path("market.db"), BatchDir: appdata.Path("batches"),
+		DatabasePath: appdata.Dir(root).Path("market.db"), BatchDir: appdata.Dir(root).Path("batches"),
 	}
 
 	var output bytes.Buffer
@@ -71,7 +69,7 @@ func TestCombinedPriceSelection(t *testing.T) {
 	} {
 		cfg.Sets = []string{"one", test.name}
 
-		err := Run(t.Context(), cfg, io.Discard, slog.New(slog.DiscardHandler), time.Now)
+		err := Run(t.Context(), cfg, nil, io.Discard, slog.New(slog.DiscardHandler), time.Now)
 		if err == nil || !strings.Contains(err.Error(), test.problem) {
 			t.Errorf("sets %v: %v", cfg.Sets, err)
 		}

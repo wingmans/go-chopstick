@@ -9,12 +9,9 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
-	"wingmans/chopstick/internal/platform/appdata"
-	"wingmans/chopstick/internal/platform/envfile"
 )
 
 const (
@@ -28,28 +25,40 @@ const (
 	defaultMaxDelay   = 30 * time.Second
 )
 
-// NewClient returns a concrete HTTP client that can reach external HTTPS
-// services only through the configured gateway.
-func NewClient(timeout time.Duration) *http.Client {
-	loadErr := envfile.Load(appdata.Path(
-		"run", "outbound-gateway.env",
-	))
-
-	return newClientWithError(
-		timeout, gatewayURLFromEnvironment(), loadErr,
-	)
+// Config contains the gateway settings for one invocation.
+type Config struct {
+	GatewayURL string `json:"-"`
+	Username   string `json:"-"`
+	Password   string `json:"-"`
 }
 
-func newClient(timeout time.Duration, rawGatewayURL string) *http.Client {
-	return newClientWithError(timeout, rawGatewayURL, nil)
+// Keep credentials and unvalidated URLs out of diagnostic output.
+func (Config) String() string       { return "outbound gateway (redacted)" }
+func (cfg Config) GoString() string { return cfg.String() }
+
+// Validate checks the endpoint and credential pair without making a request.
+func (cfg Config) Validate() error {
+	_, err := cfg.endpoint()
+
+	return err
 }
 
-func newClientWithError(
-	timeout time.Duration, rawGatewayURL string, loadErr error,
-) *http.Client {
-	gatewayURL, configErr := parseGatewayURL(rawGatewayURL)
-	user, password, credentialsErr := gatewayCredentialsFromEnvironment()
-	configErr = errors.Join(loadErr, configErr, credentialsErr)
+func (cfg Config) endpoint() (*url.URL, error) {
+	if (cfg.Username == "") != (cfg.Password == "") {
+		return nil, fmt.Errorf("%s and %s must be configured together", GatewayUserEnv, GatewayPassEnv)
+	}
+
+	if cfg.GatewayURL == "" {
+		return parseGatewayURL(DefaultGatewayURL)
+	}
+
+	return parseGatewayURL(cfg.GatewayURL)
+}
+
+// NewClient only forwards HTTPS requests through the configured gateway.
+// Invalid settings fail closed before any connection is made.
+func NewClient(cfg Config, timeout time.Duration) *http.Client {
+	gatewayURL, configErr := cfg.endpoint()
 
 	return &http.Client{
 		Timeout: timeout,
@@ -57,8 +66,8 @@ func newClientWithError(
 			next: &gatewayTransport{
 				gatewayURL: gatewayURL,
 				configErr:  configErr,
-				user:       user,
-				password:   password,
+				user:       cfg.Username,
+				password:   cfg.Password,
 				next:       directTransport(),
 			},
 			maxRetries: defaultMaxRetries,
@@ -67,24 +76,6 @@ func newClientWithError(
 			jitter:     randomJitter,
 		},
 	}
-}
-
-func gatewayCredentialsFromEnvironment() (string, string, error) {
-	user := strings.TrimSpace(os.Getenv(GatewayUserEnv))
-	password := strings.TrimSpace(os.Getenv(GatewayPassEnv))
-
-	if user == "" && password == "" {
-		return "", "", nil
-	}
-
-	if user == "" || password == "" {
-		return "", "", fmt.Errorf(
-			"%s and %s must be configured together",
-			GatewayUserEnv, GatewayPassEnv,
-		)
-	}
-
-	return user, password, nil
 }
 
 func directTransport() *http.Transport {
@@ -99,25 +90,17 @@ func directTransport() *http.Transport {
 	return cloned
 }
 
-func gatewayURLFromEnvironment() string {
-	if value := strings.TrimSpace(os.Getenv(GatewayURLEnv)); value != "" {
-		return value
-	}
-
-	return DefaultGatewayURL
-}
-
 func parseGatewayURL(value string) (*url.URL, error) {
 	gatewayURL, err := url.Parse(strings.TrimSpace(value))
 	if err != nil {
-		return nil, fmt.Errorf("parse %s: %w", GatewayURLEnv, err)
+		return nil, fmt.Errorf("invalid %s", GatewayURLEnv)
 	}
 
 	if gatewayURL.Scheme != "http" && gatewayURL.Scheme != "https" {
 		return nil, fmt.Errorf("%s must use http or https", GatewayURLEnv)
 	}
 
-	if gatewayURL.Host == "" {
+	if gatewayURL.Hostname() == "" {
 		return nil, fmt.Errorf("%s must include a host", GatewayURLEnv)
 	}
 
@@ -138,6 +121,12 @@ type gatewayTransport struct {
 	user       string
 	password   string
 	next       http.RoundTripper
+}
+
+func (t *gatewayTransport) CloseIdleConnections() {
+	if closer, ok := t.next.(interface{ CloseIdleConnections() }); ok {
+		closer.CloseIdleConnections()
+	}
 }
 
 func (t *gatewayTransport) RoundTrip(
@@ -180,6 +169,12 @@ type retryTransport struct {
 	baseDelay  time.Duration
 	maxDelay   time.Duration
 	jitter     func(time.Duration) time.Duration
+}
+
+func (t *retryTransport) CloseIdleConnections() {
+	if closer, ok := t.next.(interface{ CloseIdleConnections() }); ok {
+		closer.CloseIdleConnections()
+	}
 }
 
 func (t *retryTransport) RoundTrip(

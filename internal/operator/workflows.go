@@ -20,6 +20,7 @@ import (
 
 // ParseConfig selects local filing submissions for parsing.
 type ParseConfig struct {
+	DataDir    appdata.Dir
 	Files      []string
 	MasterPath string
 	AnalysisDB string
@@ -30,11 +31,13 @@ type ParseConfig struct {
 
 // Parse processes local filing submissions.
 func Parse(ctx context.Context, cfg ParseConfig) error {
+	dir := cfg.DataDir
+
 	processing := workflow.ProcessingConfig{
-		Directory:        appdata.Path("parsed"),
-		FilingsDirectory: appdata.Path("cache", "filings"),
+		Directory:        dir.Path("parsed"),
+		FilingsDirectory: dir.Path("cache", "filings"),
 		AnalysisDBPath:   cfg.AnalysisDB,
-		Register:         register.At(appdata.Root()),
+		Register:         register.At(dir.Root()),
 		Reprocess:        cfg.Reprocess,
 		Noop:             cfg.Noop,
 	}
@@ -51,7 +54,7 @@ func Parse(ctx context.Context, cfg ParseConfig) error {
 	_, err := workflow.ProcessLocalFilings(
 		ctx,
 		cfg.MasterPath,
-		appdata.Path("cache", "filings"),
+		dir.Path("cache", "filings"),
 		processing,
 		cfg.Filter,
 	)
@@ -119,6 +122,7 @@ func Coverage(ctx context.Context, cfg CoverageConfig) error {
 func ProcessFilings(
 	ctx context.Context,
 	client *http.Client,
+	dir appdata.Dir,
 	masterPath string,
 	analysisDB string,
 	config sec.FilingDownloadConfig,
@@ -131,10 +135,10 @@ func ProcessFilings(
 		masterPath,
 		config,
 		workflow.ProcessingConfig{
-			Directory:        appdata.Path("parsed"),
+			Directory:        dir.Path("parsed"),
 			FilingsDirectory: config.Directory,
 			AnalysisDBPath:   analysisDB,
-			Register:         register.At(appdata.Root()),
+			Register:         register.At(dir.Root()),
 			Reprocess:        reprocess,
 			Noop:             config.Noop,
 		},

@@ -181,6 +181,7 @@ func processSEC(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 				return err
 			}
 		}
+
 		if source == sicSource {
 			break
 		}
@@ -340,6 +341,7 @@ func storeSIC(ctx context.Context, queries *dbgen.Queries, path string) (int, er
 	if err != nil {
 		return 0, err
 	}
+
 	if err := queries.ClearCodes(ctx); err != nil {
 		return 0, err
 	}
@@ -439,6 +441,7 @@ type SICOption struct {
 // SICOptions returns a list of SIC options matching the given search term.
 func (r Register) SICOptions(ctx context.Context, term string) ([]SICOption, error) {
 	term = strings.ToLower(strings.TrimSpace(term))
+
 	prefix := strings.TrimRight(term, "x")
 	if len(term) > 4 || strings.Trim(prefix, "0123456789") != "" || (term != prefix && len(prefix) < 2) {
 		return nil, nil
@@ -455,8 +458,11 @@ func (r Register) SICOptions(ctx context.Context, term string) ([]SICOption, err
 		return nil, err
 	}
 
-	var options []SICOption
-	var lastGroup string
+	var (
+		options   []SICOption
+		lastGroup string
+	)
+
 	for _, code := range codes {
 		if term == "" {
 			group := code.Code[:2]
@@ -464,16 +470,21 @@ func (r Register) SICOptions(ctx context.Context, term string) ([]SICOption, err
 				options = append(options, SICOption{Code: group + "xx"})
 				lastGroup = group
 			}
+
 			continue
 		}
+
 		if !strings.HasPrefix(code.Code, prefix) {
 			continue
 		}
+
 		if len(options) == 0 && (len(prefix) == 2 || len(prefix) == 3) {
 			options = append(options, SICOption{Code: prefix + strings.Repeat("x", 4-len(prefix))})
 		}
+
 		options = append(options, SICOption{Code: code.Code, Label: code.Label})
 	}
+
 	return options, nil
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -14,7 +15,6 @@ import (
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/platform/ctxlog"
-	"wingmans/chopstick/internal/platform/outbound"
 
 	"golang.org/x/net/html/charset"
 )
@@ -69,36 +69,24 @@ type AtomFetcher struct {
 
 const defaultFeedURL = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=&company=&datea=&dateb=&owner=include&count=100&output=atom"
 
-// NewAtomFetcherWithGate shares the application-wide SEC request budget.
-func NewAtomFetcherWithGate(userHeader string,
+// NewAtomFetcherWithClient uses the shared SEC client and request gate.
+func NewAtomFetcherWithClient(client *http.Client, userHeader, feedURL string,
 	requestGate *RequestGate,
 ) *AtomFetcher {
-	return newAtomFetcher(userHeader, defaultFeedURL, requestGate)
-}
+	if feedURL == "" {
+		feedURL = defaultFeedURL
+	}
 
-func newAtomFetcher(userHeader, feedURL string,
-	requestGate *RequestGate,
-) *AtomFetcher {
 	if requestGate == nil {
 		requestGate = NewRequestGate()
 	}
 
 	return &AtomFetcher{
-		client:      outbound.NewClient(30 * time.Second),
+		client:      client,
 		userAgent:   userHeader,
 		feedURL:     feedURL,
 		requestGate: requestGate,
 	}
-}
-
-// NewAtomFetcherWithClient creates a fetcher with an injected client.
-func NewAtomFetcherWithClient(client *http.Client, userHeader, feedURL string,
-	requestGate *RequestGate,
-) *AtomFetcher {
-	fetcher := newAtomFetcher(userHeader, feedURL, requestGate)
-	fetcher.client = client
-
-	return fetcher
 }
 
 // Regex helpers to extract SEC-specific fields out of summary/title markup.
@@ -115,6 +103,10 @@ var (
 func (f *AtomFetcher) FetchLatest(
 	ctx context.Context,
 ) ([]FilingNotice, error) {
+	if f.client == nil {
+		return nil, errors.New("SEC HTTP client is required")
+	}
+
 	f.deadLetters = nil
 	ctxlog.FromContext(ctx).Debug("fetching SEC Atom feed", "url", f.feedURL)
 

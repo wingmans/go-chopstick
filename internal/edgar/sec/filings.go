@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/platform/ctxlog"
-	"wingmans/chopstick/internal/platform/outbound"
 )
 
 const maxNormalizedFilingSize = 1 << 30
@@ -39,10 +38,6 @@ type FilingDownloader struct {
 func NewFilingDownloader(client *http.Client, cfg FilingDownloadConfig) (*FilingDownloader, error) {
 	if err := validateFilingDownloadConfig(cfg); err != nil {
 		return nil, err
-	}
-
-	if client == nil {
-		client = outbound.NewClient(30 * time.Second)
 	}
 
 	gate := cfg.RequestGate

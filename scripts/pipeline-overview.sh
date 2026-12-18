@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-data_dir="${CHOPSTICK_DATA_DIR:-./data}"
+data_dir="${CHOP_DATA_DIR:-${CHOPSTICK_DATA_DIR:-./data}}"
 polling_db="${data_dir}/polling.db"
 market_db="${data_dir}/market.db"
 market_batches="${data_dir}/market/yahoo/batches"
