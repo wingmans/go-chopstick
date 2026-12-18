@@ -264,6 +264,32 @@ func TestRunBatchRejectsSuspiciousPriceGap(t *testing.T) {
 	}
 }
 
+func TestValidateFetchedPrices1933BankHoliday(t *testing.T) {
+	for _, test := range []struct {
+		symbol, last, next string
+		valid              bool
+	}{
+		{"^GSPC", "1933-03-03", "1933-03-15", true},
+		{"^GSPC", "1933-03-02", "1933-03-15", false},
+		{"^GSPC", "1933-03-03", "1933-03-16", false},
+		{"^GSPC", "2026-03-03", "2026-03-15", false},
+		{"OTHER", "1933-03-03", "1933-03-15", false},
+	} {
+		item := pricestore.WorkItem{
+			Kind: pricestore.WorkBootstrap, Security: pricestore.Security{Symbol: test.symbol},
+			From: mustDate(t, "1900-01-01"), Through: mustDate(t, test.next),
+		}
+		prices := []pricestore.Price{testPrice(mustDate(t, test.last)), testPrice(item.Through)}
+		err := validateFetchedPrices(item, prices)
+		if test.valid && err != nil {
+			t.Fatal(err)
+		}
+		if !test.valid && (err == nil || !strings.Contains(err.Error(), "suspicious gap")) {
+			t.Errorf("%s %s to %s: expected suspicious gap, got %v", test.symbol, test.last, test.next, err)
+		}
+	}
+}
+
 func TestValidateFetchedPrices(t *testing.T) {
 	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	item := pricestore.WorkItem{

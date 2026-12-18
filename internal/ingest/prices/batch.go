@@ -39,7 +39,7 @@ func (store *csvBatchStore) Write(
 	prices []pricestore.Price,
 	actions []pricestore.CorporateAction,
 ) (string, error) {
-	if !tickerPattern.MatchString(item.Security.Symbol) {
+	if !tickerPattern.MatchString(strings.TrimPrefix(item.Security.Symbol, "^")) {
 		return "", fmt.Errorf(
 			"unsafe Yahoo symbol for CSV batch: %q", item.Security.Symbol,
 		)

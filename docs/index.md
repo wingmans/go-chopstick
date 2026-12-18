@@ -188,14 +188,18 @@ but missing highs or lows use a left tick for the open and a right tick for
 the close. Hover over a dividend or split marker for its details. The header
 shows the latest stored close and its
 change from the previous observation. The **5D** range shows the
-latest five stored observations. Use the currency selector to plot daily
-ECB rates from `forex.db`.
+latest five stored observations. Choose a pair under **Currency** and
+select **Forex** to plot daily ECB rates from `forex.db`. **Clear** opens
+`/charts` with no search, selection, or chart settings.
 
 Enter a ticker in **Compare** to plot it alongside the selected stock.
 Any benchmark with daily prices in `market.db` can be used by ticker. Both
 series start at 100 on the first shared trading date in the selected
 range. Hover to see each return since that date. Choose **Adjusted close**
-to use adjusted prices for both series. Comparisons use lines.
+to use adjusted prices for both series. **Close**, **Adjusted close**, and
+**Candles** all show the first stock's trading volume on shared dates.
+**Candles** shows the first stock's candles alongside the second ticker's
+dashed closing-price line. Hover to see the first stock's original prices.
 **Clear comparison** returns to one series and restores **Candles** if
 that was the prior view.
 

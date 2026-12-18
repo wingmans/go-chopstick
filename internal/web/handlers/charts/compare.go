@@ -36,6 +36,14 @@ func (d plotLoader) comparePrices(
 	}
 
 	primaryLabel, referenceLabel := view.Symbol, view.Comparison
+	for i, index := range primaryIndices {
+		if view.Basis == "candles" {
+			points[i].Candle = new(dailyCandle(history[index]))
+		} else {
+			points[i].Volume = history[index].Volume
+		}
+	}
+
 	options.Averages = alignAveragesToSharedDates(options.Averages, primaryIndices)
 	view.Chart = func(_ context.Context, w io.Writer) error {
 		return d.renderer.Compare(w, points, primaryLabel, referenceLabel, options)

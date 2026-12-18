@@ -146,15 +146,27 @@ func writeBrowserFixture(t *testing.T) string {
 
 	comparison := []ComparisonPoint{
 		{Date: "2026-11-10", Primary: 40, Reference: 200},
-		{Date: "2026-11-11", Primary: 42, Reference: 180},
-		{Date: "2026-11-12", Primary: 44, Reference: 190},
-		{Date: "2026-11-13", Primary: 38, Reference: 210},
-		{Date: "2026-11-16", Primary: 48, Reference: 170},
+		{Date: "2026-11-11", Primary: 42, Reference: 180, Volume: new(int64(0))},
+		{Date: "2026-11-12", Primary: 44, Reference: 190, Volume: new(int64(1200))},
+		{Date: "2026-11-13", Primary: 38, Reference: 210, Volume: new(int64(1300))},
+		{Date: "2026-11-16", Primary: 48, Reference: 170, Volume: new(int64(1400))},
 	}
 	comparisonOptions := Options{Averages: []MovingAverage{
 		{Period: 2, Offset: 1, Values: []float64{41, 43, 41, 43}},
 	}}
 
+	if err := renderer.Compare(&page, comparison, "AAPL", "MSFT", comparisonOptions); err != nil {
+		t.Fatal(err)
+	}
+
+	page.WriteString(`</div><div id="comparison-candles" style="width:480px">`)
+	for i, point := range comparison {
+		comparison[i].Volume = nil
+		comparison[i].Candle = &Candle{
+			Date: point.Date, Open: new(point.Primary + 2), High: new(point.Primary + 3),
+			Low: new(point.Primary - 1), Close: point.Primary, Volume: new(int64(1000 + i)),
+		}
+	}
 	if err := renderer.Compare(&page, comparison, "AAPL", "MSFT", comparisonOptions); err != nil {
 		t.Fatal(err)
 	}

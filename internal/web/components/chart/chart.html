@@ -40,6 +40,9 @@
 				<div><dt>{{.Comparison.ReferenceLabel}}</dt><dd data-readout="reference">{{.Comparison.ReferenceReturn}}</dd></div>
 			</dl>
 			<span class="price-chart-base">Base 100 on <time datetime="{{.Comparison.BaseDate}}">{{.Comparison.BaseDate}}</time></span>
+			{{if not .Candle.Date}}
+				<dl><div><dt>{{.Comparison.PrimaryLabel}} Volume</dt><dd data-readout="volume">{{optionalVolume .Comparison.Volume}}</dd></div></dl>
+			{{end}}
 		{{else if .Daily.Key}}
 			<time data-readout="timestamp" datetime="{{.Daily.Date}}">{{.Daily.Date}}</time>
 			<dl>
@@ -48,13 +51,6 @@
 			</dl>
 		{{else if eq .Mode "candles"}}
 			<time data-readout="timestamp" datetime="{{.Candle.Date}}">{{.Candle.Date}}</time>
-			<dl>
-				<div><dt>Open</dt><dd data-readout="open">{{optionalPrice .Candle.Open}}</dd></div>
-				<div><dt>High</dt><dd data-readout="high">{{optionalPrice .Candle.High}}</dd></div>
-				<div><dt>Low</dt><dd data-readout="low">{{optionalPrice .Candle.Low}}</dd></div>
-				<div><dt>Close</dt><dd data-readout="close">{{number .Candle.Close 2}}</dd></div>
-				<div><dt>Volume</dt><dd data-readout="volume">{{optionalVolume .Candle.Volume}}</dd></div>
-			</dl>
 		{{else}}
 			<time data-readout="timestamp" datetime="{{.Bar.At.UTC.Format "2006-01-02T15:04:05Z"}}">{{.Bar.At.UTC.Format "2006-01-02 15:04 UTC"}}</time>
 			<dl>
@@ -63,6 +59,15 @@
 				<div><dt>Low</dt><dd data-readout="low">{{number .Bar.Low 2}}</dd></div>
 				<div><dt>Close</dt><dd data-readout="close">{{number .Bar.Close 2}}</dd></div>
 				<div><dt>Volume</dt><dd data-readout="volume">{{volume .Bar.Volume}}</dd></div>
+			</dl>
+		{{end}}
+		{{if .Candle.Date}}
+			<dl>
+				<div><dt>{{if .Comparison.PrimaryLabel}}{{.Comparison.PrimaryLabel}} {{end}}Open</dt><dd data-readout="open">{{optionalPrice .Candle.Open}}</dd></div>
+				<div><dt>High</dt><dd data-readout="high">{{optionalPrice .Candle.High}}</dd></div>
+				<div><dt>Low</dt><dd data-readout="low">{{optionalPrice .Candle.Low}}</dd></div>
+				<div><dt>Close</dt><dd data-readout="close">{{number .Candle.Close 2}}</dd></div>
+				<div><dt>Volume</dt><dd data-readout="volume">{{optionalVolume .Candle.Volume}}</dd></div>
 			</dl>
 		{{end}}
 		{{if .AverageReads}}
@@ -78,7 +83,7 @@
 		{{if .EventsJSON}}<span data-readout="events" hidden></span>{{end}}
 	</div>
 	<canvas data-chart="{{.Mode}}" role="img"
-		aria-label="{{if eq .Mode "comparison"}}Indexed price comparison{{else if eq .Mode "forex"}}Daily reference rates{{else if eq .Mode "candles"}}Daily candles and volume{{else if eq .Mode "price"}}Daily closing prices and volume{{else}}Historical closing prices{{end}}"></canvas>
+		aria-label="{{if eq .Mode "comparison"}}Indexed price comparison with {{.Comparison.PrimaryLabel}} {{if .Candle.Date}}candles and {{end}}volume{{else if eq .Mode "forex"}}Daily reference rates{{else if eq .Mode "candles"}}Daily candles and volume{{else if eq .Mode "price"}}Daily closing prices and volume{{else}}Historical closing prices{{end}}"></canvas>
 	{{if .Message}}<p role="status">{{.Message}}</p>{{end}}
 	<script type="application/json" data-chart-points>{{.JSON}}</script>
 	{{if .AveragesJSON}}<script type="application/json" data-chart-averages>{{.AveragesJSON}}</script>{{end}}

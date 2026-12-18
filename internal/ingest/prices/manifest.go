@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 var (
@@ -16,20 +19,10 @@ var (
 	tickerPattern = regexp.MustCompile(`^[A-Z][A-Z0-9.-]*$`)
 )
 
-type member struct {
-	CIK    string `json:"cik"`
-	Ticker string `json:"ticker"`
-	Name   string `json:"name"`
-}
+type member = constituents.Member
+type constituentManifest = constituents.Set
 
-type constituentManifest struct {
-	Name    string   `json:"name"`
-	AsOf    string   `json:"as_of"`
-	Source  string   `json:"source"`
-	Members []member `json:"members"`
-}
-
-// readManifest reads and validates a constituent manifest from the given path.
+// readManifest validates company constituents before adding price-only indexes.
 func readManifest(path string) (constituentManifest, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -51,6 +44,22 @@ func readManifest(path string) (constituentManifest, error) {
 
 	if err := validateManifest(&manifest); err != nil {
 		return constituentManifest{}, fmt.Errorf("validate manifest %s: %w", path, err)
+	}
+
+	sp500 := member{Ticker: "^GSPC", Name: "S&P 500"}
+	nasdaq100 := member{Ticker: "^NDX", Name: "Nasdaq-100"}
+	switch manifest.Benchmark {
+	case sp500.Ticker:
+		manifest.Members = append(manifest.Members, sp500)
+	case nasdaq100.Ticker:
+		manifest.Members = append(manifest.Members, nasdaq100)
+	case "":
+		switch filepath.Clean(path) {
+		case DefaultManifest, appdata.Path("sets", "us-gaap.json"):
+			manifest.Members = append(manifest.Members, sp500, nasdaq100)
+		}
+	default:
+		return constituentManifest{}, fmt.Errorf("manifest %s: unsupported benchmark %q", path, manifest.Benchmark)
 	}
 
 	return manifest, nil

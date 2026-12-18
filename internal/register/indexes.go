@@ -14,14 +14,17 @@ import (
 )
 
 type Index struct {
-	ID, Name, Provider string
+	ID, Name, Provider, YahooTicker string
 }
 
 var ErrIndexNotFound = errors.New("index or snapshot not found")
 
 // Indexes returns the indexes supported by the constituent workflow.
 func Indexes() []Index {
-	return []Index{{"sp500", "S&P 500", "S&P Dow Jones Indices"}, {"nasdaq100", "Nasdaq-100", "Nasdaq"}}
+	return []Index{
+		{"sp500", "S&P 500", "S&P Dow Jones Indices", "^GSPC"},
+		{"nasdaq100", "Nasdaq-100", "Nasdaq", "^NDX"},
+	}
 }
 
 func indexDefinition(id string) (Index, error) {

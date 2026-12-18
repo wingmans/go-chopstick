@@ -12,6 +12,9 @@ type ComparisonPoint struct {
 	Date      string  `json:"date"`
 	Primary   float64 `json:"primary"`
 	Reference float64 `json:"reference"`
+	Volume    *int64  `json:"volume,omitempty"`
+	// Candle retains the primary stock's original prices for the hover readout.
+	Candle *Candle `json:"candle,omitempty"`
 }
 
 type comparisonReadout struct {
@@ -21,6 +24,7 @@ type comparisonReadout struct {
 	ReferenceLabel  string
 	PrimaryReturn   string
 	ReferenceReturn string
+	Volume          *int64
 }
 
 // Compare rebases two aligned series to 100 on their first date. Points must
@@ -33,24 +37,41 @@ func (r *Renderer) Compare(w io.Writer, points []ComparisonPoint, primary, refer
 
 	base := points[0]
 	indexed := make([]ComparisonPoint, 0, len(points))
+	complete := 0
 
 	for _, point := range points {
 		if !positiveFinite(point.Primary) || !positiveFinite(point.Reference) {
 			return fmt.Errorf("invalid comparison values on %s", point.Date)
 		}
 
-		indexed = append(indexed, ComparisonPoint{
-			Date: point.Date, Primary: 100 * (point.Primary / base.Primary), Reference: 100 * (point.Reference / base.Reference),
-		})
+		if (base.Candle == nil) != (point.Candle == nil) ||
+			point.Candle != nil && (point.Candle.Close != point.Primary || point.Candle.Date != point.Date) {
+			return fmt.Errorf("invalid primary candle on %s", point.Date)
+		}
+
+		if point.Candle != nil && point.Candle.complete() {
+			complete++
+		}
+
+		point.Primary = 100 * (point.Primary / base.Primary)
+		point.Reference = 100 * (point.Reference / base.Reference)
+		indexed = append(indexed, point)
 	}
 
 	latest := indexed[len(indexed)-1]
 	opts.Averages = rebaseAverages(opts.Averages, base.Primary)
 
-	return r.render(w, plot{Mode: "comparison", Options: opts, Comparison: comparisonReadout{
+	view := plot{Mode: "comparison", Options: opts, Comparison: comparisonReadout{
 		Date: latest.Date, BaseDate: base.Date, PrimaryLabel: primary, ReferenceLabel: reference,
 		PrimaryReturn: comparisonPercent(latest.Primary), ReferenceReturn: comparisonPercent(latest.Reference),
-	}}, indexed)
+		Volume: latest.Volume,
+	}}
+	if latest.Candle != nil {
+		view.Candle = *latest.Candle
+		view.Message = candleNotice(complete, len(points))
+	}
+
+	return r.render(w, view, indexed)
 }
 
 func rebaseAverages(averages []MovingAverage, base float64) []MovingAverage {

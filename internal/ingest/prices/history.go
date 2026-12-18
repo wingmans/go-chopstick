@@ -5,7 +5,7 @@ import (
 	"wingmans/chopstick/internal/ingest/prices/internal/store"
 )
 
-// Security identifies one provider symbol and its current SEC issuer.
+// Security identifies a provider symbol. Indexes have no issuer CIK.
 type Security struct {
 	CIK    string
 	Symbol string

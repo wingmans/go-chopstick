@@ -128,10 +128,16 @@ func TestIndexImportAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, want := range []struct{ id, date string }{{"sp500", next.AsOf}, {"nasdaq100", ndx.AsOf}} {
+	for _, want := range []struct{ id, date, benchmark string }{
+		{"sp500", next.AsOf, "^GSPC"},
+		{"nasdaq100", ndx.AsOf, "^NDX"},
+	} {
 		current, err := constituents.LoadJSON(filepath.Join(root, "sets", want.id+".json"))
 		if err != nil || current.AsOf != want.date {
 			t.Fatalf("restore current %s: %v, %v", want.id, current, err)
+		}
+		if current.Benchmark != want.benchmark {
+			t.Fatalf("%s benchmark = %q, want %q", want.id, current.Benchmark, want.benchmark)
 		}
 
 		history, err := rebuilt.IndexHistory(ctx, want.id, "")

@@ -27,17 +27,18 @@ templ Page(ctx context.Context, view View, search SearchResults, pairs []string)
 					/>
 					@partials.Submit("Search")
 				</form>
-				if len(pairs) > 0 {
-					<form class="filter-form" method="get" action={ base.ChartsPath }>
+				<form class="filter-form" method="get" action={ base.ChartsPath }>
+					if len(pairs) > 0 {
 						<select name="symbol" aria-label="Currency pair" required>
-							<option value="" disabled selected?={ !slices.Contains(pairs, view.Symbol) }>Choose a currency pair</option>
+							<option value="" disabled selected?={ !slices.Contains(pairs, view.Symbol) }>Currency</option>
 							for _, pair := range pairs {
 								<option value={ pair } selected?={ view.Symbol == pair }>{ pair }</option>
 							}
 						</select>
-						<button class="button" type="submit">Show forex</button>
-					</form>
-				}
+						<button class="button" type="submit">Forex</button>
+					}
+					<a class="button" href={ templ.URL(base.ChartsPath) }>Clear</a>
+				</form>
 			</header>
 			<main class="module-content">
 				if search.Notice != "" {

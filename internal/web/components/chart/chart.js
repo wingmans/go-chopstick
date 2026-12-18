@@ -14,10 +14,8 @@
   function connectChart(panel, canvas, data) {
     const forex = canvas.dataset.chart === "forex";
     const intraday = canvas.dataset.chart === "intraday";
-    const candles = canvas.dataset.chart === "candles";
     const comparison = canvas.dataset.chart === "comparison";
     const dailyField = { forex: "rate", price: "price", comparison: "primary" }[canvas.dataset.chart];
-    const stock = candles || dailyField === "price";
     const monthRange = panel.querySelector(".price-chart-ranges [aria-current]")?.textContent === "1M";
     const digits = forex ? 4 : 2;
     const price = new Intl.NumberFormat("en-US", {
@@ -35,6 +33,13 @@
       return;
     }
     if (!Array.isArray(points) || !points.length) return;
+
+    // Draw the primary candles on the shared base-100 axis. Hover shows raw prices.
+    const comparisonCandles = comparison && !!points[0].candle;
+    const candles = canvas.dataset.chart === "candles" || comparisonCandles;
+    const stock = candles || dailyField === "price";
+    const bars = comparisonCandles ? points.map((point) => point.candle) : points;
+    const candleScale = comparisonCandles ? 100 / bars[0].close : 1;
 
     const fields = Object.fromEntries(
       Array.from(panel.querySelectorAll("[data-readout]"), (field) => [field.dataset.readout, field]),
@@ -87,18 +92,19 @@
           low = Math.min(low, averageValue);
           high = Math.max(high, averageValue);
         }
-        if (stock && Number.isFinite(point.volume)) {
-          maxVolume = Math.max(maxVolume ?? 0, point.volume);
+        const bar = bars[index];
+        if ((stock || comparison) && Number.isFinite(bar.volume)) {
+          maxVolume = Math.max(maxVolume ?? 0, bar.volume);
         }
         if (!candles) continue;
-        if (hasCandle(point)) {
-          low = Math.min(low, point.low);
-          high = Math.max(high, point.high);
+        if (hasCandle(bar)) {
+          low = Math.min(low, bar.low * candleScale);
+          high = Math.max(high, bar.high * candleScale);
         } else {
           incomplete = true;
-          if (Number.isFinite(point.open)) {
-            low = Math.min(low, point.open);
-            high = Math.max(high, point.open);
+          if (Number.isFinite(bar.open)) {
+            low = Math.min(low, bar.open * candleScale);
+            high = Math.max(high, bar.open * candleScale);
           }
         }
       }
@@ -112,7 +118,7 @@
     }
 
     function readout(index) {
-      const bar = points[index];
+      const bar = bars[index];
       const stamp = stamps[index];
       fields.timestamp.dateTime = stamp;
       if (fields.volume) fields.volume.textContent = Number.isFinite(bar.volume) ? volume.format(bar.volume) : "—";
@@ -127,11 +133,10 @@
       }
       if (comparison) {
         fields.timestamp.textContent = stamp;
-        fields.primary.textContent = returnPercent(value(bar));
-        fields.reference.textContent = returnPercent(reference(bar));
-        return;
-      }
-      if (dailyField) {
+        fields.primary.textContent = returnPercent(primaryAt(index));
+        fields.reference.textContent = returnPercent(referenceAt(index));
+        if (!candles) return;
+      } else if (dailyField) {
         fields.timestamp.textContent = stamp;
         fields[dailyField].textContent = price.format(value(bar));
         return;
@@ -184,7 +189,7 @@
       context.save();
       context.globalAlpha = candles ? 0.55 : 0.3;
       for (let index = first; index <= last; index++) {
-        const point = points[index];
+        const point = bars[index];
         if (!Number.isFinite(point.volume)) continue;
         const height = point.volume / maxVolume * volumeHeight;
         context.fillStyle = candles ? candleColor(point) : chartColor("muted");
@@ -193,10 +198,11 @@
       context.restore();
     }
 
-    function drawCandles(x, y, width) {
-      if (scale.incomplete) drawSeries(x, y, chartColor("incomplete"));
+    function drawCandles(x, axisY, width) {
+      if (scale.incomplete) drawSeries(x, axisY, chartColor("incomplete"));
+      const y = (price) => axisY(price * candleScale);
       for (let index = first; index <= last; index++) {
-        const point = points[index];
+        const point = bars[index];
         const column = x(index);
         const color = candleColor(point);
         context.strokeStyle = color;

@@ -196,6 +196,7 @@
       "calendar labels should have space between them");
 
     chart.parentElement.style.width = "720px";
+    window.dispatchEvent(new Event("resize"));
     await until(() => canvas.width === 1440, "calendar did not return to full size");
     for (let i = 0; i < 4; i++) wheel(canvas, 0.99, -100, true);
     const months = names(22);
@@ -235,14 +236,15 @@
     assert(countColor(canvas, 8, 126, 113) > 100, "primary line did not draw");
     assert(countColor(canvas, 124, 63, 152) > 100, "reference line did not draw");
     assert(countColor(canvas, 37, 99, 235) > 100, "primary moving average did not draw");
-    readout(chart, { timestamp: "2026-11-16", primary: "+20.00%", reference: "-15.00%", "sma-2": "+7.50%" });
+    assert(volumeBars.get(canvas).length === 3, "expected three positive volume bars for the primary stock");
+    readout(chart, { timestamp: "2026-11-16", primary: "+20.00%", reference: "-15.00%", "sma-2": "+7.50%", volume: "1,400" });
     hover(canvas, 0.01);
-    readout(chart, { timestamp: "2026-11-10", primary: "0.00%", reference: "0.00%", "sma-2": "—" });
+    readout(chart, { timestamp: "2026-11-10", primary: "0.00%", reference: "0.00%", "sma-2": "—", volume: "—" });
     hover(canvas, 0.5);
-    readout(chart, { timestamp: "2026-11-12", primary: "+10.00%", reference: "-5.00%", "sma-2": "+7.50%" });
+    readout(chart, { timestamp: "2026-11-12", primary: "+10.00%", reference: "-5.00%", "sma-2": "+7.50%", volume: "1,200" });
     chart.querySelector("[data-chart-zoom-in]").click();
     hover(canvas, 0.01);
-    readout(chart, { timestamp: "2026-11-11", primary: "+5.00%", reference: "-10.00%", "sma-2": "+2.50%" });
+    readout(chart, { timestamp: "2026-11-11", primary: "+5.00%", reference: "-10.00%", "sma-2": "+2.50%", volume: "0" });
     canvas.dispatchEvent(new PointerEvent("pointerleave"));
     readout(chart, { timestamp: "2026-11-13", primary: "-5.00%", reference: "+5.00%" });
   }
@@ -271,7 +273,8 @@
       const lastPrice = { timestamp: "2026-11-17", price: "355.58", volume: "3,000,000" };
 
       assert(devicePixelRatio === 2, "browser fixture must run at DPR 2");
-      assert(observers.size === 6, "each chart must have its own observer");
+      const chartCount = document.querySelectorAll("price-chart").length;
+      assert(observers.size === chartCount, "each chart must have its own observer");
       assert(stockCanvas.width === 960, "canvas backing width should be twice its CSS width");
       readout(stock, latest);
       readout(forex, lastRate);
@@ -325,6 +328,15 @@
       checkAverages(daily);
       checkNavigation(daily, candles, forex);
       checkComparison(document.querySelector("#comparison price-chart"));
+      const mixed = document.querySelector("#comparison-candles price-chart");
+      const mixedCanvas = mixed.querySelector("canvas");
+      assert(countColor(mixedCanvas, 185, 28, 28) > 100, "primary candles did not draw");
+      assert(countColor(mixedCanvas, 124, 63, 152) > 100, "comparison line missing over candles");
+      assert(volumeBars.get(mixedCanvas).length === 5, "primary volume bars missing");
+      readout(mixed, { primary: "+20.00%", reference: "-15.00%", close: "48.00", volume: "1,004" });
+      hover(mixedCanvas, 0.5);
+      readout(mixed, { primary: "+10.00%", reference: "-5.00%", open: "46.00", high: "47.00",
+        low: "43.00", close: "44.00", volume: "1,002", "sma-2": "+7.50%" });
       await checkCalendar(document.querySelector("#calendar price-chart"));
 
       daily.querySelector("[data-chart-zoom-in]").click();
@@ -332,6 +344,7 @@
       daily.parentElement.style.width = "400px";
       daily.style.setProperty("--price-chart-height", "280px");
       stockHost.style.width = "340px";
+      window.dispatchEvent(new Event("resize"));
       await until(() => stockCanvas.width === 680 && dailyCanvas.width === 800 && dailyCanvas.height === 560,
         "canvases did not resize their backing buffers to the container");
       assert(countColor(dailyCanvas, 172, 20, 109) > 0,
@@ -348,7 +361,7 @@
       bars[1].close = 104;
       script.textContent = JSON.stringify(bars);
       stock.replaceWith(replacement);
-      await until(() => observers.size === 6, "replacement chart did not attach exactly once");
+      await until(() => observers.size === chartCount, "replacement chart did not attach exactly once");
       readout(replacement, latest);
       const replacementCanvas = replacement.querySelector("canvas");
       assert(replacementCanvas.width === 680, "replacement canvas did not size to its container");
@@ -361,10 +374,10 @@
       hover(replacementCanvas, 0.5);
       readout(replacement, { close: "104.00" });
       readout(stock, first);
-      assert(observers.size === 6, "chart replacement leaked an observer");
+      assert(observers.size === chartCount, "chart replacement leaked an observer");
 
       replacement.remove();
-      assert(observers.size === 5, "removing a chart did not disconnect its observer");
+      assert(observers.size === chartCount - 1, "removing a chart did not disconnect its observer");
       hover(replacementCanvas, 0);
       readout(replacement, { close: "104.00" });
       readout(forex, lastRate);

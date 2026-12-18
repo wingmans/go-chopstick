@@ -202,13 +202,17 @@ func (d plotLoader) loadPrices(ctx context.Context, view chartpages.View) (chart
 	return view, plotReady
 }
 
+func dailyCandle(row prices.DailyPrice) chart.Candle {
+	return chart.Candle{
+		Date: row.Date, Open: row.Open, High: row.High, Low: row.Low, Close: row.Close, Volume: row.Volume,
+	}
+}
+
 func priceChart(renderer *chart.Renderer, history []prices.DailyPrice, basis, currency string, options chart.Options) templ.ComponentFunc {
 	if basis == "candles" {
 		bars := make([]chart.Candle, 0, len(history))
 		for _, row := range history {
-			bars = append(bars, chart.Candle{
-				Date: row.Date, Open: row.Open, High: row.High, Low: row.Low, Close: row.Close, Volume: row.Volume,
-			})
+			bars = append(bars, dailyCandle(row))
 		}
 
 		return func(_ context.Context, w io.Writer) error {

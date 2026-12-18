@@ -191,19 +191,29 @@ func (r *Renderer) Candles(w io.Writer, bars []Candle, opts Options) error {
 	complete := 0
 
 	for _, bar := range bars {
-		if bar.Open != nil && bar.High != nil && bar.Low != nil {
+		if bar.complete() {
 			complete++
 		}
 	}
 
-	if complete < len(bars) {
-		view.Message = fmt.Sprintf(
-			"Full candles for %d of %d sessions. Where available, a left tick marks the open and a right tick marks the close.",
-			complete, len(bars),
-		)
-	}
+	view.Message = candleNotice(complete, len(bars))
 
 	return r.render(w, view, bars)
+}
+
+func (bar Candle) complete() bool {
+	return bar.Open != nil && bar.High != nil && bar.Low != nil
+}
+
+func candleNotice(complete, total int) string {
+	if complete == total {
+		return ""
+	}
+
+	return fmt.Sprintf(
+		"Full candles for %d of %d sessions. Where available, a left tick marks the open and a right tick marks the close.",
+		complete, total,
+	)
 }
 
 // Empty renders the available time ranges alongside a message.

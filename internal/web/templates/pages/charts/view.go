@@ -62,10 +62,9 @@ func (view *View) SetPriceLinks() {
 	target.Basis = "adjusted"
 	view.Bases = append(view.Bases, target.Link("Adjusted close", view.Basis == target.Basis))
 
+	target.Basis = "candles"
+	view.Bases = append(view.Bases, target.Link("Candles", view.Basis == target.Basis))
 	if view.Comparison == "" {
-		target.Basis = "candles"
-		view.Bases = append(view.Bases, target.Link("Candles", view.Basis == target.Basis))
-
 		return
 	}
 

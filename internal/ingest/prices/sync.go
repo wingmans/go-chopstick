@@ -433,7 +433,7 @@ func validateFetchedPrices(item pricestore.WorkItem, prices []pricestore.Price) 
 			)
 		}
 
-		if current.Sub(previous) > maxPriceGap {
+		if current.Sub(previous) > maxPriceGap && !is1933BankHoliday(item.Security.Symbol, previous, current) {
 			return fmt.Errorf(
 				"%s price series has a suspicious gap from %s to %s",
 				item.Security.Symbol,
@@ -455,6 +455,14 @@ func validateFetchedPrices(item pricestore.WorkItem, prices []pricestore.Price) 
 	}
 
 	return nil
+}
+
+// The NYSE last traded on March 3 and reopened on March 15. Require both
+// sessions so a missing close on either side still fails validation.
+func is1933BankHoliday(symbol string, previous, current time.Time) bool {
+	return symbol == "^GSPC" &&
+		previous.Format(time.DateOnly) == "1933-03-03" &&
+		current.Format(time.DateOnly) == "1933-03-15"
 }
 
 func calendarDate(value time.Time) time.Time {

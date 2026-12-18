@@ -26,6 +26,21 @@ Use `--manifest PATH` for a custom file. Choose one of these flags per run.
 The default remains `golden/us-gaap.json`. Each command prints its selected
 manifest and ticker count.
 
+Each price run reads the set's optional `benchmark` field alongside its
+company members. Register writes `"benchmark": "^GSPC"` for the S&P 500
+and `"benchmark": "^NDX"` for the Nasdaq-100 when publishing the current
+sets. These indexes have no CIK and leave EDGAR selection unchanged.
+The default selection and `--set us-gaap` include both indexes.
+
+To sync just the two indexes, run
+
+```bash
+./bin/chop prices sync --ticker '^GSPC' --ticker '^NDX'
+```
+
+After sync, search for either symbol in Charts or enter it in the comparison
+field. These price indexes exclude reinvested dividends.
+
 `sync` works through eligible symbols and normally resumes from each ticker's
 last observed close. It checks for retained batches before requesting missing
 work through the gateway. `--bootstrap-from` sets the history start for
@@ -46,6 +61,13 @@ Downloaded price series fail closed when Yahoo returns duplicate, unordered,
 stale, or suspiciously discontinuous observations. Failed coverage validation
 does not advance the synchronization watermark; the work remains pending for
 retry and inspection with `chop prices status`.
+
+The gap check allows up to seven calendar days between observations.
+For `^GSPC`, it also accepts consecutive closes on March 3 and March 15,
+1933. The [New York Fed's account of the bank holiday][bank-holiday]
+confirms that the exchange was closed between those sessions.
+
+[bank-holiday]: https://www.newyorkfed.org/medialibrary/media/research/epr/09v15n1/0907silb.html#page=10
 
 A missing close on the final observation for the latest market date
 is logged as a warning and counted as awaiting a close. That work remains
@@ -83,9 +105,9 @@ Yahoo series are identified by provider and symbol. CIK and company name are
 current manifest metadata, so an issuer transition updates them without
 creating a second price series.
 
-`fetch` and `sync` each default to a 25-symbol limit. Use
-`--max-symbols 0` to disable it. Use repeated `--ticker` flags
-to limit any command to specific manifest members:
+`fetch` runs one batch. `sync` continues through batches of eligible work.
+Both default to 25 symbols per batch. Use `--max-symbols 0` to disable that
+limit. Use repeated `--ticker` flags to select specific symbols.
 
 ```bash
 chop prices fetch --ticker MSFT --ticker AAPL

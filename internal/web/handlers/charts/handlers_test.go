@@ -52,6 +52,8 @@ func chartMarketFixture(t *testing.T) string {
 		       ('other', 'AAPL', '2099-01-01', 'USD', 999, 999, '');
 		UPDATE prices SET open = 108, high = 112, low = 107, volume = 1000000
 		WHERE provider = 'yahoo' AND symbol = 'AAPL' AND observation_date = '2025-03-31';
+		UPDATE prices SET volume = 750000
+		WHERE provider = 'yahoo' AND symbol = 'MSFT' AND observation_date = '2025-03-31';
 		INSERT INTO corporate_actions (provider, symbol, source_id, action_date, action_type, amount, updated_at)
 		VALUES ('yahoo', 'AAPL', 'dividend:1', '2025-03-26', 'dividend', 0.25, '');
 	`)
@@ -118,6 +120,28 @@ func TestChartsReadStoredDailyPrices(t *testing.T) {
 	}
 }
 
+func TestComparisonVolumeFollowsFirstStock(t *testing.T) {
+	server := chartRoutes(chartMarketFixture(t))
+	for _, basis := range []string{"close", "adjusted"} {
+		for _, test := range []struct {
+			symbol, compare, label string
+			volume                 int64
+		}{
+			{"AAPL", "MSFT", "1,000,000", 1_000_000},
+			{"MSFT", "AAPL", "750,000", 750_000},
+		} {
+			path := "/charts/plot?range=5D&price=" + basis + "&symbol=" + test.symbol + "&compare=" + test.compare
+			response := requestServer(t, server, path)
+			requireResponse(t, response, test.symbol+` Volume</dt><dd data-readout="volume">`+test.label)
+			points := readChartPoints[chart.ComparisonPoint](t, response.Body.String())
+			if len(points) != 3 || points[0].Volume != nil || points[1].Volume != nil ||
+				points[2].Volume == nil || *points[2].Volume != test.volume {
+				t.Fatalf("%s: unexpected volume on shared dates: %+v", path, points)
+			}
+		}
+	}
+}
+
 func TestChartsAlignComparisonAndPrimaryAverage(t *testing.T) {
 	server := chartRoutes(chartMarketFixture(t))
 
@@ -158,13 +182,26 @@ func TestChartsAlignComparisonAndPrimaryAverage(t *testing.T) {
 func TestChartsRestoreCandlesAndAveragesAfterComparison(t *testing.T) {
 	server := chartRoutes(chartMarketFixture(t))
 
-	comparison := requestServer(t, server, "/charts/plot?symbol=AAPL&range=5D&price=candles&compare=MSFT&sma=2")
-	adjustedURL := "/charts/plot?compare=MSFT&price=adjusted&range=5D&resume=candles&sma=2&symbol=AAPL"
-	requireResponse(t, comparison, `hx-get="`+html.EscapeString(adjustedURL)+`"`)
+	lines := requestServer(t, server, "/charts/plot?symbol=AAPL&range=5D&price=close&compare=MSFT&sma=2")
+	candlesURL := "/charts/plot?compare=MSFT&price=candles&range=5D&sma=2&symbol=AAPL"
+	requireResponse(t, lines, `hx-get="`+html.EscapeString(candlesURL)+`">Candles</a>`)
 
-	if strings.Contains(comparison.Body.String(), ">Candles</a>") {
-		t.Fatal("comparison offered a price series it cannot render")
+	comparison := requestServer(t, server, candlesURL)
+	adjustedURL := "/charts/plot?compare=MSFT&price=adjusted&range=5D&resume=candles&sma=2&symbol=AAPL"
+	requireResponse(t, comparison, `hx-get="`+html.EscapeString(adjustedURL)+`"`,
+		`aria-current="true">Candles</span>`, "Full candles for 1 of 3 sessions", "AAPL Open",
+		`data-readout="volume">1,000,000`, `data-chart="comparison"`)
+
+	points := readChartPoints[chart.ComparisonPoint](t, comparison.Body.String())
+	if len(points) != 3 || points[0].Candle == nil || points[0].Candle.Date != "2025-03-25" ||
+		points[0].Candle.Open != nil || points[0].Candle.Close != 95 || points[2].Candle == nil ||
+		points[2].Candle.High == nil || *points[2].Candle.High != 112 || points[2].Candle.Close != 110 ||
+		math.Abs(points[2].Primary-100*110.0/95) > 1e-9 || math.Abs(points[2].Reference-110) > 1e-9 {
+		t.Fatalf("unexpected comparison candles: %+v", points)
 	}
+
+	reloaded := requestServer(t, server, comparison.Header().Get("Hx-Replace-Url"))
+	requireResponse(t, reloaded, `aria-current="true">Candles</span>`, "AAPL Open", "MSFT")
 
 	adjusted := requestServer(t, server, adjustedURL)
 	clearURL := "/charts/plot?price=candles&range=5D&sma=2&symbol=AAPL"
@@ -244,7 +281,7 @@ func TestChartsWithNoMarketDatabase(t *testing.T) {
 
 	server := chartRoutes(root)
 	page := requestServer(t, server, "/charts")
-	requireResponse(t, page, "Choose a stock or currency pair.")
+	requireResponse(t, page, "Choose a stock or currency pair.", `href="/charts">Clear</a>`)
 
 	if strings.Contains(page.Body.String(), "data-chart-points") {
 		t.Fatal("empty chart displayed data without a selected symbol")
@@ -296,6 +333,9 @@ func TestChartsReadLocalReferenceRates(t *testing.T) {
 	}
 
 	server := chartRoutes(root)
+	page := requestServer(t, server, "/charts?symbol=EUR%2FUSD&range=5D")
+	requireResponse(t, page, ">Currency</option>", ">Forex</button>", `href="/charts">Clear</a>`)
+
 	fragment := requestServer(t, server, "/charts/plot?symbol=EUR%2FUSD&range=5D")
 	requireResponse(t, fragment)
 

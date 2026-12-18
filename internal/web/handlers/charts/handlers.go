@@ -94,7 +94,7 @@ func chartSelectionFromQuery(query url.Values) chartpages.Selection {
 	selection.Comparison = strings.ToUpper(strings.TrimSpace(query.Get("compare")))
 	selection.ResumeCandles = selection.Comparison != "" && (selection.Basis == "candles" || query.Get("resume") == "candles")
 
-	if selection.Basis == "" || selection.Basis == "candles" && selection.Comparison != "" {
+	if selection.Basis == "" {
 		selection.Basis = "close"
 	}
 

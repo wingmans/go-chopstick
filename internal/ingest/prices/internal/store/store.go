@@ -31,7 +31,7 @@ const (
 	WorkRepair WorkKind = "repair"
 )
 
-// Security identifies one provider symbol and its current SEC issuer.
+// Security identifies a provider symbol. Indexes have no issuer CIK.
 type Security struct {
 	CIK    string
 	Symbol string
@@ -506,10 +506,12 @@ func (store *Store) ReadSyncState(ctx context.Context, provider, symbol string) 
 }
 
 func validateSecurity(security Security) error {
-	if strings.TrimSpace(security.CIK) == "" ||
-		strings.TrimSpace(security.Symbol) == "" ||
-		strings.TrimSpace(security.Name) == "" {
-		return errors.New("security CIK, symbol, and name are required")
+	if strings.TrimSpace(security.Symbol) == "" || strings.TrimSpace(security.Name) == "" {
+		return errors.New("security symbol and name are required")
+	}
+
+	if !strings.HasPrefix(security.Symbol, "^") && strings.TrimSpace(security.CIK) == "" {
+		return errors.New("issuer CIK is required")
 	}
 
 	return nil

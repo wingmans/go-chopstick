@@ -11,10 +11,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
+	"wingmans/chopstick/internal/platform/appdata"
 
 	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
 	sourceyahoo "wingmans/chopstick/internal/ingest/prices/internal/yahoo"
@@ -188,15 +191,67 @@ func TestManifestAllowsDistinctShareClassesForOneCIK(t *testing.T) {
 	}
 }
 
+func TestPriceSetsIncludeBenchmarks(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	t.Setenv(appdata.EnvName, root)
+
+	const manifest = `{"name":"test","as_of":"2026-10-22","source":"test","benchmark":%q,"members":[
+		{"cik":"0000789019","ticker":"MSFT","name":"Microsoft","mic":"XNAS","isin":"US5949181045"}]}`
+	stock := pricestore.Security{CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft"}
+	sp500 := pricestore.Security{Symbol: "^GSPC", Name: "S&P 500"}
+	ndx := pricestore.Security{Symbol: "^NDX", Name: "Nasdaq-100"}
+
+	for _, test := range []struct {
+		path, benchmark string
+		want            []pricestore.Security
+	}{
+		{DefaultManifest, "", []pricestore.Security{stock, sp500, ndx}},
+		{appdata.Path("sets", "us-gaap.json"), "", []pricestore.Security{stock, sp500, ndx}},
+		{appdata.Path("sets", "sp500.json"), "^GSPC", []pricestore.Security{stock, sp500}},
+		{appdata.Path("sets", "nasdaq100.json"), "^NDX", []pricestore.Security{stock, ndx}},
+		{"custom.json", "", []pricestore.Security{stock}},
+		{"export.json", "^NDX", []pricestore.Security{stock, ndx}},
+	} {
+		if err := os.MkdirAll(filepath.Dir(test.path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(test.path, fmt.Appendf(nil, manifest, test.benchmark), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		got, err := loadSecurities(config{manifestPath: test.path})
+		if err != nil || !slices.Equal(got, test.want) {
+			t.Fatalf("%s securities = %+v, %v", test.path, got, err)
+		}
+	}
+
+	got, err := loadSecurities(config{manifestPath: DefaultManifest, tickers: []string{"^GSPC", "^NDX"}})
+	if err != nil || !slices.Equal(got, []pricestore.Security{sp500, ndx}) {
+		t.Fatalf("benchmark selection = %+v, %v", got, err)
+	}
+}
+
 func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
+	for _, security := range []pricestore.Security{
+		{CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft Corporation"},
+		{Symbol: "^GSPC", Name: "S&P 500"},
+		{Symbol: "^NDX", Name: "Nasdaq-100"},
+	} {
+		t.Run(security.Symbol, func(t *testing.T) {
+			testFetchBootstrap(t, security)
+		})
+	}
+}
+
+func testFetchBootstrap(t *testing.T, security pricestore.Security) {
+	t.Helper()
 	date := mustDate(t, "2026-10-23")
 
-	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(response, yahooFixture([]int64{
-			date.Add(14 * time.Hour).Unix(),
-		}))
-	}))
-	defer server.Close()
+	fixture := yahooFixture(security.Symbol, []int64{date.Add(14 * time.Hour).Unix()})
+	transport := http.NewFileTransportFS(fstest.MapFS{
+		security.Symbol: {Data: []byte(fixture)},
+	})
 
 	root := t.TempDir()
 
@@ -207,17 +262,13 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 
 	defer func() { _ = store.Close() }()
 
-	security := pricestore.Security{
-		CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft Corporation",
-	}
-
 	now := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
 	if err := store.RegisterSecurities(t.Context(), providerYahoo, []pricestore.Security{security}, now); err != nil {
 		t.Fatalf("register security: %v", err)
 	}
 
 	client := sourceyahoo.NewClient(
-		server.Client(), server.URL, slog.New(slog.DiscardHandler),
+		&http.Client{Transport: transport}, "https://fixture.test", slog.New(slog.DiscardHandler),
 	)
 
 	batches, err := newCSVBatchStore(filepath.Join(root, "batches"))
@@ -252,10 +303,15 @@ func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
 	}
 
 	batchPath := filepath.Join(
-		root, "batches", "MSFT", "bootstrap_2020-01-01_2026-10-23.csv",
+		root, "batches", security.Symbol, "bootstrap_2020-01-01_2026-10-23.csv",
 	)
 	if _, err := os.Stat(batchPath); err != nil {
 		t.Fatalf("inspect retained CSV batch: %v", err)
+	}
+
+	matches, err := store.SearchSecurities(t.Context(), providerYahoo, security.Symbol)
+	if err != nil || len(matches) != 1 || matches[0] != security {
+		t.Fatalf("search for %s = %+v, %v", security.Symbol, matches, err)
 	}
 
 	rows, err := store.DailyPrices(t.Context(), providerYahoo, security.Symbol, "", "", 1)
@@ -325,7 +381,7 @@ func TestExecuteSyncReturnsErrorForTickerFailure(t *testing.T) {
 	}
 }
 
-func yahooFixture(timestamps []int64) string {
+func yahooFixture(symbol string, timestamps []int64) string {
 	opens := make([]string, len(timestamps))
 	highs := make([]string, len(timestamps))
 	lows := make([]string, len(timestamps))
@@ -347,7 +403,7 @@ func yahooFixture(timestamps []int64) string {
 	return fmt.Sprintf(`{
   "chart": {
     "result": [{
-      "meta": {"currency": "USD", "symbol": "MSFT"},
+      "meta": {"currency": "USD", "symbol": %q},
       "timestamp": [%s],
       "indicators": {
         "quote": [{"open": [%s], "close": [%s], "high": [%s], "low": [%s], "volume": [%s]}],
@@ -357,7 +413,7 @@ func yahooFixture(timestamps []int64) string {
     "error": null
   }
 }`,
-		strings.Join(formattedTimestamps, ","),
+		symbol, strings.Join(formattedTimestamps, ","),
 		strings.Join(opens, ","),
 		strings.Join(closes, ","),
 		strings.Join(highs, ","),

@@ -35,10 +35,11 @@ type Member struct {
 
 // Set is a snapshot of a named constituent set.
 type Set struct {
-	Name    string   `json:"name"`
-	AsOf    string   `json:"as_of"`
-	Source  string   `json:"source"`
-	Members []Member `json:"members"`
+	Name      string   `json:"name"`
+	Benchmark string   `json:"benchmark,omitempty"`
+	AsOf      string   `json:"as_of"`
+	Source    string   `json:"source"`
+	Members   []Member `json:"members"`
 }
 
 // NormalizeCIK returns the SEC's ten-digit representation of a CIK.
