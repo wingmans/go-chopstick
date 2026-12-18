@@ -1,12 +1,10 @@
-// Package config resolves shared Chopstick paths and environment settings.
+// Package config resolves shared Chopstick paths and EDGAR settings.
 package config
 
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/constituents"
@@ -45,53 +43,11 @@ type Config struct {
 	MaxAttempts       int
 }
 
-// FromEnvironment returns service configuration without involving CLI
-// parsing. Command-line adapters may override the returned typed values.
-func FromEnvironment() (Config, error) {
-	return ConfigForSet(nil)
-}
-
-// ConfigForSet resolves environment settings with an optional set override.
-// It returns the resolved values even when a setting fails validation.
-func ConfigForSet(override *string) (Config, error) {
-	fromYear, yearErr := environmentInt("EDGAR_FROM_YEAR",
-		sec.EarliestPipelineYear)
-
-	forms, formErr := filingforms.ValidateSupportedFormTypes(strings.Split(
-		environmentValue("EDGAR_FORM_TYPES",
-			"10-K,10-K/A,10-Q,10-Q/A,8-K,8-K/A"), ",",
-	))
-	if formErr != nil {
-		formErr = fmt.Errorf("EDGAR_FORM_TYPES: %w", formErr)
-	}
-
-	setName := environmentValue("EDGAR_SET", "")
-	if override != nil {
-		setName = strings.TrimSpace(*override)
-	}
-
-	config := Defaults()
-	config.FormTypes = forms
-	config.FromYear = fromYear
-	config.SetName = setName
-
-	setErr := config.LoadConstituentSet(setName)
-	if setErr != nil {
-		setErr = fmt.Errorf("constituent set %q: %w", setName, setErr)
-	}
-
-	if err := errors.Join(yearErr, formErr, setErr); err != nil {
-		return config, err
-	}
-
-	return config, config.Validate()
-}
-
 // Defaults resolves paths and addresses without loading an ingest scope.
 func Defaults() Config {
 	return Config{
-		NATSURL:           environmentValue("EDGAR_NATS_URL", events.DefaultURL),
-		CommandAddress:    environmentValue("CHOP_COMMAND_ADDRESS", daemon.DefaultAddress),
+		NATSURL:           events.DefaultURL,
+		CommandAddress:    daemon.DefaultAddress,
 		PollingDB:         appdata.Path("polling.db"),
 		FilingsDirectory:  appdata.Path("cache", "filings"),
 		ParsedDirectory:   appdata.Path("parsed"),
@@ -100,11 +56,11 @@ func Defaults() Config {
 		MasterPath:        appdata.Path("cache", "indexes", "master.tsv"),
 		IndexDirectory:    appdata.Path("cache", "indexes", "quarterly"),
 		IndexZipDirectory: appdata.Path("cache", "index-zips"),
-		UserAgent:         environmentValue("EDGAR_USER_AGENT", DefaultUserAgent),
-		BaseURL:           environmentValue("EDGAR_BASE_URL", ""),
-		HTTPAddress:       webAddressFromEnvironment(),
+		UserAgent:         DefaultUserAgent,
+		BaseURL:           "",
+		HTTPAddress:       "127.0.0.1:8083",
 		Interval:          time.Minute,
-		SetName:           environmentValue("EDGAR_SET", ""),
+		SetName:           "",
 		CIKs:              nil,
 		FormTypes:         filingforms.SupportedFormTypes(),
 		FromYear:          sec.EarliestPipelineYear,
@@ -139,6 +95,23 @@ func (c *Config) LoadConstituentSet(name string) error {
 
 // Validate checks service configuration independently of a command parser.
 func (c *Config) Validate() error {
+	if strings.TrimSpace(c.HTTPAddress) == "" {
+		return errors.New("HTTP address is required")
+	}
+
+	if strings.TrimSpace(c.ParsedDirectory) == "" {
+		return errors.New("parsed directory path is required")
+	}
+
+	if strings.TrimSpace(c.AnalysisDB) == "" {
+		return errors.New("analysis database path is required")
+	}
+
+	return c.ValidateIngest()
+}
+
+// ValidateIngest checks acquisition without requiring processing or viewer paths.
+func (c *Config) ValidateIngest() error {
 	switch {
 	case strings.TrimSpace(c.NATSURL) == "":
 		return errors.New("NATS URL is required")
@@ -146,8 +119,6 @@ func (c *Config) Validate() error {
 		return errors.New("command address is required")
 	case strings.TrimSpace(c.UserAgent) == "":
 		return errors.New("SEC user agent is required")
-	case strings.TrimSpace(c.HTTPAddress) == "":
-		return errors.New("HTTP address is required")
 	case c.Interval <= 0:
 		return errors.New("poll interval must be positive")
 	case c.MaxAttempts <= 0:
@@ -162,8 +133,6 @@ func (c *Config) Validate() error {
 	for name, path := range map[string]string{
 		"polling database":   c.PollingDB,
 		"filings directory":  c.FilingsDirectory,
-		"parsed directory":   c.ParsedDirectory,
-		"analysis database":  c.AnalysisDB,
 		"ownership database": c.OwnershipDB,
 		"master index":       c.MasterPath,
 	} {
@@ -173,38 +142,4 @@ func (c *Config) Validate() error {
 	}
 
 	return nil
-}
-
-func environmentValue(name, fallback string) string {
-	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
-		return value
-	}
-
-	return fallback
-}
-
-func environmentInt(name string, fallback int) (int, error) {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return fallback, nil
-	}
-
-	value, err := strconv.Atoi(raw)
-	if err != nil {
-		return 0, fmt.Errorf("%s must be an integer", name)
-	}
-
-	return value, nil
-}
-
-func webAddressFromEnvironment() string {
-	for _, name := range []string{
-		"EDGAR_HTTP_ADDRESS", "EDGAR_FILINGS_ADDRESS", "EDGAR_NEWS_ADDRESS",
-	} {
-		if value := strings.TrimSpace(os.Getenv(name)); value != "" {
-			return value
-		}
-	}
-
-	return "127.0.0.1:8083"
 }

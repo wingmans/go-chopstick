@@ -1,0 +1,524 @@
+package main
+
+import (
+	"context"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func testDefaults() commandDefaults {
+	return commandDefaults{
+		FromYear: "2020", Set: "test-set", NATSURL: "nats://test:4222",
+		UserAgent: "test-agent", CommandAddress: "127.0.0.1:8084",
+		HTTPAddress: "127.0.0.1:8083",
+	}
+}
+
+func TestKongParsesCommandHierarchy(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		args    []string
+		command string
+		check   func(*testing.T, cli)
+	}{
+		{
+			name:    "backfill",
+			args:    []string{"backfill"},
+			command: "backfill",
+		},
+		{
+			name:    "repeated filing forms",
+			args:    []string{"filings", "-f", "10-K", "-f", "10-Q", "-r"},
+			command: "filings",
+			check: func(t *testing.T, model cli) {
+				t.Helper()
+
+				if len(model.Filings.FormTypes) != 2 ||
+					!model.Filings.Reprocess {
+					t.Fatalf("unexpected filings: %+v", model.Filings)
+				}
+			},
+		},
+		{
+			name: "repeated parse files",
+			args: []string{
+				"parse", "--file", "one.txt", "--file",
+				"two.txt", "-n",
+			},
+			command: "parse",
+			check: func(t *testing.T, model cli) {
+				t.Helper()
+
+				if len(model.Parse.Files) != 2 || !model.Parse.Noop {
+					t.Fatalf("unexpected parse: %+v", model.Parse)
+				}
+			},
+		},
+		{
+			name:    "coverage aliases",
+			args:    []string{"coverage", "-s", "golden", "-c", "1", "-f", "10-K", "-m", "master.tsv", "-d", "parsed", "-o", "report.json"},
+			command: "coverage",
+		},
+		{
+			name:    "default index refresh",
+			args:    []string{"index", "-y", "2021", "-r"},
+			command: "index refresh",
+			check: func(t *testing.T, model cli) {
+				t.Helper()
+
+				if model.Index.Refresh.FromYear != "2021" ||
+					!model.Index.Refresh.Latest {
+					t.Fatalf("unexpected index: %+v", model.Index.Refresh)
+				}
+			},
+		},
+		{
+			name:    "explicit index refresh",
+			args:    []string{"index", "refresh"},
+			command: "index refresh",
+		},
+		{
+			name:    "index import",
+			args:    []string{"index", "import", "--latest"},
+			command: "index import",
+		},
+		{
+			name:    "index status",
+			args:    []string{"index", "status"},
+			command: "index status",
+		},
+		{
+			name:    "ingest status",
+			args:    []string{"ingest", "status"},
+			command: "ingest status",
+		},
+		{
+			name:    "forex status",
+			args:    []string{"forex", "status", "--currency-denom", "EUR", "--verbose"},
+			command: "forex status",
+		},
+		{
+			name:    "forex sync",
+			args:    []string{"forex", "sync", "--currency", "GBP", "--from", "2026-11-20", "--to", "2026-11-24"},
+			command: "forex sync",
+		},
+		{
+			name:    "default ownership backfill",
+			args:    []string{"ownership", "-f", "4", "--noop"},
+			command: "ownership backfill",
+			check: func(t *testing.T, model cli) {
+				t.Helper()
+
+				if len(model.Ownership.Backfill.FormTypes) != 1 ||
+					!model.Ownership.Backfill.Noop {
+					t.Fatalf("unexpected ownership: %+v",
+						model.Ownership.Backfill)
+				}
+			},
+		},
+		{
+			name:    "ownership status",
+			args:    []string{"ownership", "status"},
+			command: "ownership status",
+		},
+		{
+			name:    "artifacts list",
+			args:    []string{"artifacts", "list", "--cik", "1", "--accession", "a"},
+			command: "artifacts list",
+		},
+		{
+			name: "artifacts extract repeated options",
+			args: []string{
+				"artifacts", "extract", "--cik", "1", "--accession", "a",
+				"--type", "instance", "--type", "schema",
+				"--document", "one.xml", "--document", "two.xsd",
+			},
+			command: "artifacts extract",
+			check: func(t *testing.T, model cli) {
+				t.Helper()
+
+				if len(model.Artifacts.Extract.Types) != 2 ||
+					len(model.Artifacts.Extract.Documents) != 2 {
+					t.Fatalf("unexpected extract: %+v", model.Artifacts.Extract)
+				}
+			},
+		},
+		{
+			name:    "artifacts serve",
+			args:    []string{"artifacts", "serve", "--cik", "1", "--accession", "a"},
+			command: "artifacts serve",
+		},
+		{
+			name:    "artifacts clean",
+			args:    []string{"artifacts", "clean", "--cik", "1", "--accession", "a"},
+			command: "artifacts clean",
+		},
+		{
+			name:    "taxonomy lint",
+			args:    []string{"taxonomy", "lint"},
+			command: "taxonomy lint",
+		},
+		{
+			name:    "taxonomy coverage",
+			args:    []string{"taxonomy", "coverage", "--format", "json"},
+			command: "taxonomy coverage",
+		},
+		{
+			name:    "doctor",
+			args:    []string{"doctor"},
+			command: "doctor check",
+		},
+		{
+			name:    "doctor with existing flags",
+			args:    []string{"doctor", "--verbose", "--upstream", "https://www.sec.gov/"},
+			command: "doctor check",
+		},
+		{
+			name:    "doctor repair dry run",
+			args:    []string{"doctor", "repair", "--dry-run", "--set", "sp500"},
+			command: "doctor repair",
+		},
+		{
+			name:    "status",
+			args:    []string{"status"},
+			command: "status",
+		},
+		{
+			name:    "rebuild edgar",
+			args:    []string{"rebuild", "edgar", "--confirm"},
+			command: "rebuild edgar",
+		},
+		{
+			name:    "default failures list",
+			args:    []string{"failures", "--limit", "12"},
+			command: "failures list",
+			check: func(t *testing.T, model cli) {
+				t.Helper()
+
+				if model.Failures.List.Limit != 12 {
+					t.Fatalf("unexpected failures: %+v", model.Failures.List)
+				}
+			},
+		},
+		{
+			name:    "explicit failures list",
+			args:    []string{"failures", "list"},
+			command: "failures list",
+		},
+		{
+			name:    "failures retry",
+			args:    []string{"failures", "retry", "--stage", "download"},
+			command: "failures retry",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			var model cli
+
+			parser, err := newParser(&model, testDefaults())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			parsed, err := parser.Parse(test.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if parsed.Command() != test.command {
+				t.Fatalf("command = %q, want %q", parsed.Command(),
+					test.command)
+			}
+
+			if test.check != nil {
+				test.check(t, model)
+			}
+		})
+	}
+}
+
+func TestKongParsesPriceCommands(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		args    []string
+		command string
+	}{
+		{
+			name: "fetch", command: "prices fetch",
+			args: []string{
+				"prices", "fetch", "--set", "sp500", "--ticker", "msft", "--ticker", "aapl",
+				"--max-symbols", "2", "--max-duration", "30s",
+			},
+		},
+		{
+			name: "sync", command: "prices sync",
+			args: []string{"prices", "sync", "--set", "sp500", "--sync-timeout", "4h"},
+		},
+		{
+			name: "status", command: "prices status",
+			args: []string{"prices", "status", "--set", "sp500", "--to", "2026-11-03"},
+		},
+		{
+			name: "repair", command: "prices repair",
+			args: []string{
+				"prices", "repair", "--set", "sp500", "--ticker", "MSFT",
+				"--from", "2026-10-01", "--to", "2026-10-31",
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			var model cli
+
+			parser, err := newParser(&model, testDefaults())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			parsed, err := parser.Parse(test.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if parsed.Command() != test.command {
+				t.Fatalf("command = %q, want %q", parsed.Command(), test.command)
+			}
+
+			if test.name == "fetch" &&
+				(len(model.Prices.Fetch.Tickers) != 2 ||
+					model.Prices.Fetch.MaxSymbols != 2 ||
+					model.Prices.Fetch.MaxDuration.String() != "30s") {
+				t.Fatalf("unexpected price fetch: %+v", model.Prices.Fetch)
+			}
+		})
+	}
+}
+
+func TestPriceSetSelection(t *testing.T) {
+	t.Parallel()
+
+	for _, command := range []string{"fetch", "sync", "status", "repair", "reprocess"} {
+		var model cli
+
+		parser, err := newParser(&model, testDefaults())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		args := []string{
+			"prices", command, "--set", "russell1000", "--set", "russell2500", "-t", "iwb",
+			"--from", "2026-12-01", "--to", "2026-12-16",
+		}
+		if _, err := parser.Parse(args); err != nil {
+			t.Fatal(err)
+		}
+
+		sets := map[string][]string{
+			"fetch": model.Prices.Fetch.Sets, "sync": model.Prices.Sync.Sets,
+			"status": model.Prices.Status.Sets, "repair": model.Prices.Repair.Sets,
+			"reprocess": model.Prices.Reprocess.Sets,
+		}
+		if !slices.Equal(sets[command], []string{"russell1000", "russell2500"}) {
+			t.Fatalf("prices %s sets = %v", command, sets[command])
+		}
+	}
+}
+
+func TestIngestSetManifest(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CHOPSTICK_DATA_DIR", root)
+	manifest := filepath.Join(root, "sets", "sp500.json")
+
+	if err := os.Mkdir(filepath.Dir(manifest), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(manifest, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		flags []string
+		want  string
+	}{
+		{nil, "golden/us-gaap.json"},
+		{[]string{"--manifest", "custom.json"}, "custom.json"},
+		{[]string{"--set", "sp500"}, manifest},
+		{[]string{"--set", "sp500", "--manifest", "custom.json"}, ""},
+		{[]string{"--set", "../sp500"}, ""},
+		{[]string{"--set", "missing"}, ""},
+	} {
+		var model cli
+
+		parser, err := newParser(&model, testDefaults())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var got string
+		if _, err = parser.Parse(append([]string{"ingest", "status"}, test.flags...)); err == nil {
+			got, err = model.Ingest.Status.manifestPath()
+		}
+
+		if got != test.want || (err != nil) != (test.want == "") {
+			t.Errorf("flags %v resolved to %q with error %v, want %q", test.flags, got, err, test.want)
+		}
+	}
+}
+
+func TestKongRejectsInvalidArguments(t *testing.T) {
+	t.Parallel()
+
+	for _, args := range [][]string{
+		{"unknown"},
+		{"artifacts", "extract", "--cik", "1"},
+		{"failures", "retry", "--stage", "unknown"},
+		{"taxonomy", "lint", "--format", "yaml"},
+		{"prices", "repair", "--ticker", "MSFT"},
+		{"prices", "sync", "--set", "sp500", "--set", "russell1000", "--manifest", "custom.json"},
+		{"setup", "--polling", "--analysis"},
+		{"setup", "--ownership", "--market"},
+	} {
+		var model cli
+
+		parser, err := newParser(&model, testDefaults())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := parser.Parse(args); err == nil {
+			t.Fatalf("Parse(%v) succeeded", args)
+		}
+	}
+}
+
+func TestTypedCommandsRejectInvalidCombinations(t *testing.T) {
+	t.Parallel()
+
+	tests := [][]string{
+		{"parse", "--file", "one.txt", "--cik", "123"},
+		{"parse", "--file", "one.xml"},
+		{"rebuild", "edgar", "--set", "golden"},
+		{"ownership", "--form-type", "10-K", "--noop"},
+		{"failures", "--limit", "0"},
+	}
+
+	for _, args := range tests {
+		var model cli
+
+		parser, err := newParser(&model, testDefaults())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		parsed, err := parser.Parse(args)
+		if err != nil {
+			continue
+		}
+
+		runtime := &commandRuntime{
+			Logger: slog.New(slog.DiscardHandler),
+		}
+
+		err = runCommand(parsed, context.Background(), runtime)
+		if err == nil {
+			t.Errorf("Run(%v) succeeded", args)
+		} else if strings.Contains(err.Error(), "binding") {
+			t.Errorf("Run(%v) failed to bind context: %v", args, err)
+		}
+	}
+}
+
+func TestNoArgumentsSelectHelp(t *testing.T) {
+	t.Parallel()
+
+	args := argsWithDefaultHelp(nil)
+	if len(args) != 1 || args[0] != "--help" {
+		t.Fatalf("argsWithDefaultHelp(nil) = %v", args)
+	}
+}
+
+func TestForexSelectsHelpWithoutSubcommand(t *testing.T) {
+	t.Parallel()
+
+	for _, input := range [][]string{{"forex"}, {"forex", "-?"}} {
+		args := argsWithDefaultHelp(input)
+		if len(args) != 2 || args[0] != "forex" || args[1] != "--help" {
+			t.Errorf("argsWithDefaultHelp(%v) = %v", input, args)
+		}
+	}
+}
+
+func TestEnvironmentDefaultsReachKong(t *testing.T) {
+	t.Setenv("EDGAR_FROM_YEAR", "2024")
+	t.Setenv("EDGAR_SET", "golden")
+	t.Setenv("EDGAR_NATS_URL", "nats://example.test:4222")
+
+	defaults := commandDefaultsFromEnvironment()
+
+	var model cli
+
+	parser, err := newParser(&model, defaults)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := parser.Parse([]string{"backfill"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if model.Backfill.FromYear != "2024" || model.Backfill.Set != "golden" ||
+		model.Backfill.NATSURL != "nats://example.test:4222" {
+		t.Fatalf("environment defaults not applied: %+v", model.Backfill)
+	}
+}
+
+func TestInternalContainsNoCLIParser(t *testing.T) {
+	t.Parallel()
+
+	files := token.NewFileSet()
+
+	err := filepath.WalkDir("../../internal", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+
+		file, err := parser.ParseFile(files, path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+
+		for _, imp := range file.Imports {
+			switch imp.Path.Value {
+			case `"flag"`, `"github.com/alecthomas/kong"`, `"os/signal"`:
+				t.Errorf("%s imports %s outside cmd", path, imp.Path.Value)
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

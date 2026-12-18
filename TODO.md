@@ -32,6 +32,26 @@
   policy.
   Source [`docs/ownership-scope.md`][s4]
 
+## Russell constituents
+
+- **postponed** — Check the IWB and SMMD holdings against an authoritative
+  dated Russell membership source. Report missing and extra securities
+  before treating either ETF as complete index coverage.
+  Source [Russell plan][s12]
+- **postponed** — Resolve ambiguous or missing CIKs using dated, confirmed
+  Register listings or reviewed identifier evidence. Record the evidence
+  and retain unresolved rows when a match remains uncertain.
+  Source [CIK enrichment note][s13]
+- **postponed** — Compare membership separately from weights and market
+  values. Report additions, removals, share-class changes and overlap
+  between the two funds for matching observation dates.
+  Source [Russell plan][s12]
+- **postponed** — Define how to select a reviewed revision for each date
+  and handle unresolved holdings. Then support offline Register replay
+  and publish validated Russell sets.
+  Keep proxy provenance visible and exclude unresolved CIKs from EDGAR.
+  Source [Russell plan][s12]
+
 ## Database and market
 
 - **postponed** — Revisit consistent market chart reads during concurrent
@@ -69,6 +89,12 @@
   deterministic suggestions without changing the registry.
   Source [`.docs/05-taxonomy/taxonomy-tuner.md`][s11]
 
+## IN THE FUTURE
+
+- **postponed** — Design how price sync should handle stale constituent
+  lists, delistings, and missing or invalid prices.
+  Source [Market data guide][s7]
+
 [s1]: zDocs/archive/priority-queue.md
 [s2]: zDocs/archive/corp-cal.md
 [s3]: zDocs/archive/plan-register-indexes.md
@@ -80,3 +106,5 @@
 [s9]: scripts/edgar-e2e.sh
 [s10]: scripts/taxonomy-validation.sh
 [s11]: zDocs/unverified/taxonomy-tuner.md
+[s12]: russel.md
+[s13]: zz-Russel.md

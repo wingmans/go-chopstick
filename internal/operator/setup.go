@@ -6,7 +6,7 @@ import (
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/ingest/prices"
-	"wingmans/chopstick/internal/operator/internal/maintenance"
+	"wingmans/chopstick/internal/operator/maintenance"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/register"
 )

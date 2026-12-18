@@ -54,8 +54,8 @@ No gateway username or password needs to be configured manually.
 reuses it when the policy and image tag match. A new container can use an
 existing local image.
 
-`make setup` tries to start the gateway. `chop-ingest` checks gateway health and
-credentials in the background. The independent `chop-web` service can
+`make setup` tries to start the gateway. `chop ingest run` checks gateway
+health and credentials in the background. The independent `chop-web` service can
 serve local data during a gateway outage. New downloads require a working
 gateway. These gateway checks use
 a host denied by the allowlist and make no upstream request.

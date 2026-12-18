@@ -10,7 +10,8 @@ stores the views served by web.
 The executables share one Go module. Nested `internal` directories let Go
 enforce each app's private implementation boundary.
 
-- `cmd/chop-ingest` wires `internal/ingest`. The `edgar`, `forex`, `prices`,
+- `cmd/chop` owns Kong parsing, signal handling and operator dispatch.
+  `chop ingest run` wires `internal/ingest`. The `edgar`, `forex`, `prices`,
   and `membership` packages sit alongside each other under `ingest`.
   `internal/ingest/edgar` owns Atom, quarterly-index import, reconciliation,
   selection, submission acquisition, and the polling store. Setup and
@@ -18,9 +19,9 @@ enforce each app's private implementation boundary.
   `internal/ingest/membership` acquires index membership snapshots, using the
   shared set model in `internal/constituents`.
 - `internal/ingest/daemon` defines the commands and JSON payloads used by
-  `chop`, `chop-web`, and `chop-ingest`. `internal/platform/transport`
+  `chop`, `chop-web`, and `chop ingest run`. `internal/platform/transport`
   handles the TCP exchange.
-- `cmd/chop-process` wires `internal/process` for financial extraction
+- `chop process run` wires `internal/process` for financial extraction
   and ownership processing. The workers are private to
   processing. The operator runs backfill through the ingest and process APIs.
   Financial extraction and operator filing commands share the submission
@@ -28,9 +29,9 @@ enforce each app's private implementation boundary.
 - `cmd/chop-web` starts `internal/web`, which configures and runs the HTTP
   server. The `site` package assembles its routes and owns the read-only
   analysis, polling, and ownership stores.
-- `cmd/chop` starts `internal/operator/cli`. The operator's private
-  maintenance package provisions stores, checks dependencies, and coordinates
-  EDGAR backfill and rebuild. The CLI renders diagnostic and daemon reports.
+- `internal/operator/maintenance` provisions stores, checks dependencies
+  and coordinates EDGAR backfill and rebuild. The CLI renders diagnostic
+  and daemon reports.
   `internal/ingest/forex` selects pairs, resolves date windows, and runs sync
   and reprocess, reporting each completed pair to the CLI.
 - `internal/edgar/events` owns the shared JetStream contract and bindings.
@@ -86,8 +87,8 @@ starting its workers or listener and prints the database path and the setup
 command. Run that command, then restart the service. Services open existing
 databases only.
 
-- `chop-ingest` requires polling and ownership.
-- `chop-process` requires polling, analysis, and ownership.
+- `chop ingest run` requires polling and ownership.
+- `chop process run` requires polling, analysis, and ownership.
 - `chop-web` requires polling, analysis, and ownership at startup. It opens
   market, forex, and Register on demand.
 
@@ -95,7 +96,6 @@ News reads the polling catalog directly. The [Register](register.md)
 stores SEC profiles, securities, dated index membership, and calendar
 observations. Its calendar extraction runs through the CLI.
 `chop constituents` coordinates index acquisition, import and replay.
-The standalone `constituents` executable calls the same CLI in process.
 
 The ingest and process daemons each hold a lock for their own role.
 `chop-web` can read committed data while backfill writes to the databases.

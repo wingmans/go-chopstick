@@ -62,8 +62,6 @@ Go slices keep capabilities visible without a plugin registry, dynamic
 loading or a dependency injection framework. Extend the relevant slice
 when adding a source and test its supported operations.
 
-The [standalone executable][standalone] forwards to the same commands
-in process. Existing scripts can still omit the `sync` verb there.
 For Register workflows, use the following commands.
 
 ```sh
@@ -202,7 +200,7 @@ reviewed sets and Register replay.
   and coverage limits. Run the focused tests without live imports.
 
 ```sh
-go test ./internal/operator/cli ./cmd/ingest/constituents \
+go test ./cmd/chop \
   ./internal/ingest/membership/... ./internal/ingest/prices/... \
   ./internal/constituents ./internal/register
 ```
@@ -360,14 +358,13 @@ snapshots give the following acceptance example. Future counts will vary.
 [history]: internal/ingest/membership/russell_history.go
 [ishares]: internal/ingest/membership/internal/ishares/holdings.go
 [holdings-guide]: docs/register.md#russell-holdings
-[prices-cli]: internal/operator/cli/prices.go
+[prices-cli]: cmd/chop/prices.go
 [selection]: internal/ingest/prices/selection.go
 [manifest]: internal/ingest/prices/manifest.go
 [runner]: internal/ingest/prices/run.go
 [yahoo]: internal/ingest/prices/internal/yahoo/client.go
 [market-guide]: docs/market-inspection.md
-[cli]: internal/operator/cli/constituents.go
-[standalone]: cmd/ingest/constituents/main.go
+[cli]: cmd/chop/constituents.go
 [indexes]: internal/register/indexes.go
 [membership]: internal/ingest/membership/snapshot.go
 [sec]: internal/edgar/sec/companies.go

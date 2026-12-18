@@ -1,0 +1,446 @@
+package maintenance
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest"
+	"wingmans/chopstick/internal/ingest/edgar/polling"
+	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/process"
+	"wingmans/chopstick/internal/web"
+
+	appconfig "wingmans/chopstick/internal/config"
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	ingestedgar "wingmans/chopstick/internal/ingest/edgar"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
+)
+
+func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
+	t.Setenv(appdata.EnvName, t.TempDir())
+
+	cfg := appconfig.Defaults()
+	cfg.NATSURL = startTestJetStream(t)
+
+	cfg.CommandAddress, cfg.HTTPAddress = availableAddress(t), availableAddress(t)
+	cfg.Interval = time.Hour
+
+	now := time.Now().UTC()
+	cfg.FromYear = now.Year()
+
+	const candidate = "0000000900-26-000001"
+
+	var downloads atomic.Int32
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if filepath.Base(r.URL.Path) != candidate+".txt" {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		downloads.Add(1)
+
+		_, _ = fmt.Fprintf(w, "<SEC-DOCUMENT>%s.txt\n<SEC-HEADER>header\n"+
+			"ACCESSION NUMBER: %s\nCONFORMED SUBMISSION TYPE: F-1\nCENTRAL INDEX KEY: 0000000900\n"+
+			"FILED AS OF DATE: %s\n</SEC-HEADER>\n<DOCUMENT>\n<TYPE>F-1\n<SEQUENCE>1\n"+
+			"<FILENAME>prospectus.htm\n<TEXT>\n<html>Example prospectus</html>\n</TEXT>\n</DOCUMENT>\n",
+			candidate, candidate, now.Format("20060102"))
+	}))
+	t.Cleanup(upstream.Close)
+	t.Setenv(outbound.GatewayURLEnv, upstream.URL)
+	t.Setenv(outbound.GatewayUserEnv, "fixture")
+	t.Setenv(outbound.GatewayPassEnv, "fixture")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+
+	if err := Setup(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(cfg.MasterPath), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	index := fmt.Sprintf("900|Outside-set candidate|F-1|%s|edgar/data/900/%s.txt\n"+
+		"901|Older candidate|10-12B|%s|edgar/data/901/0000000901-26-000002.txt\n",
+		now.Format(time.DateOnly), candidate, now.AddDate(0, 0, -90).Format(time.DateOnly))
+	if err := os.WriteFile(cfg.MasterPath, []byte(index), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	logger := slog.New(slog.DiscardHandler)
+	for range 2 {
+		if err := ingestedgar.ReconcileMasterIndex(ctx, cfg, logger); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	catalog, err := pollingstore.OpenReadOnly(ctx, cfg.PollingDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = catalog.Close() }()
+
+	stats, err := catalog.Stats(ctx)
+	if err != nil || stats.Accessions != 1 || stats.OutboxPublished != 1 || downloads.Load() != 0 {
+		t.Fatalf("seed stats = %+v, downloads = %d, error = %v", stats, downloads.Load(), err)
+	}
+
+	filing, err := catalog.GetFiling(ctx, candidate)
+	if err != nil || filing.CIK != "0000000900" || filing.FormType != "F-1" {
+		t.Fatalf("seeded filing = %+v, error = %v", filing, err)
+	}
+
+	cfg.SetName, cfg.CIKs = "fixture", []string{"0000789019"}
+	runTestService(t, ctx, cfg, ingest.Run)
+
+	bus, err := events.Connect(ctx, cfg.NATSURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.CloseImmediately()
+
+	waitForService(t, ctx, "candidate selection", func() bool {
+		info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.SelectionDurable)
+
+		return err == nil && info.Delivered.Consumer > 0 && info.NumAckPending == 0
+	})
+
+	info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.SubmissionDurable)
+	if err != nil || info.NumPending != 0 || info.Delivered.Consumer != 0 || downloads.Load() != 0 {
+		t.Fatalf("candidate was scheduled for automatic download: %+v, requests = %d, error = %v", info, downloads.Load(), err)
+	}
+
+	setupViewerDatabases(t)
+
+	webConfig := web.Defaults()
+	webConfig.HTTPAddress, webConfig.CommandAddress = cfg.HTTPAddress, cfg.CommandAddress
+	runTestService(t, ctx, webConfig, web.Run)
+
+	url := "http://" + webConfig.HTTPAddress
+
+	waitForService(t, ctx, "candidate News page", func() bool {
+		return requestStatus(ctx, http.MethodGet, url+"/news?topic=ipo") == http.StatusOK
+	})
+	waitForService(t, ctx, "candidate download request", func() bool {
+		return requestStatus(ctx, http.MethodPost, url+"/news/actions/download/"+candidate) == http.StatusOK
+	})
+	waitForService(t, ctx, "candidate Viewer", func() bool {
+		return requestStatus(ctx, http.MethodGet, url+"/viewer/0000000900/"+candidate+"/") == http.StatusOK
+	})
+
+	if downloads.Load() != 1 {
+		t.Fatalf("download requests = %d, want 1", downloads.Load())
+	}
+}
+
+func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
+	t.Setenv(appdata.EnvName, t.TempDir())
+
+	cfg := appconfig.Defaults()
+	cfg.NATSURL = startTestJetStream(t)
+
+	cfg.SetName, cfg.CIKs = "fixture", []string{"0000789019"}
+	cfg.CommandAddress, cfg.HTTPAddress = availableAddress(t), availableAddress(t)
+	cfg.Interval = time.Hour
+	cfg.MaxAttempts = 1
+
+	const (
+		financial   = "0001193125-26-191457"
+		owner       = "0000000001-26-000001"
+		failedOwner = "0000000001-26-000002"
+	)
+
+	sample, err := os.ReadFile("../../../golden/formtypes/sample_8-K.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch filepath.Base(r.URL.Path) {
+		case financial + ".txt":
+			_, _ = w.Write(sample)
+		case owner + ".txt":
+			_, _ = fmt.Fprintf(w, ownershipSubmission, owner, owner)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(gateway.Close)
+	t.Setenv(outbound.GatewayURLEnv, gateway.URL)
+	t.Setenv(outbound.GatewayUserEnv, "user")
+	t.Setenv(outbound.GatewayPassEnv, "pass")
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+
+	if err := Setup(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(cfg.MasterPath), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(cfg.MasterPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	bus, err := events.Connect(ctx, cfg.NATSURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.CloseImmediately()
+
+	catalog, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = catalog.Close() }()
+
+	stopIngest := runTestService(t, ctx, cfg, ingest.Run)
+
+	fixtures := []events.Event{
+		{AccessionNumber: financial, CIK: "0000789019", FormType: "8-K", FilingDate: "2026-04-29"},
+		{AccessionNumber: owner, CIK: "0000000100", FormType: "4", FilingDate: "2026-02-15"},
+		{AccessionNumber: failedOwner, CIK: "0000000100", FormType: "4", FilingDate: "2026-02-15"},
+	}
+	for index := range fixtures {
+		event := &fixtures[index]
+		event.EventID = "filing.discovered:" + event.AccessionNumber
+		event.FilingPath = "edgar/data/" + strings.TrimLeft(event.CIK, "0") + "/" + event.AccessionNumber + ".txt"
+		event.SourceFeed = "ATOM"
+	}
+
+	if _, err := polling.RecordDiscoveries(ctx, catalog, fixtures); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := polling.PublishPending(ctx, catalog, bus); err != nil {
+		t.Fatal(err)
+	}
+
+	waitForService(t, ctx, "acquisition backlog", func() bool {
+		financialWork, err := bus.JetStream().ConsumerInfo(events.StreamName, events.ExtractionDurable)
+		if err != nil || financialWork.NumPending != 1 {
+			return false
+		}
+
+		ownershipWork, err := bus.JetStream().ConsumerInfo(events.StreamName, events.OwnershipProcessDurable)
+
+		if err != nil || ownershipWork.NumPending != 1 {
+			return false
+		}
+
+		failures, err := catalog.WorkFailures(ctx, "download")
+
+		return err == nil && len(failures) == 1 && failures[0].AccessionNumber == failedOwner
+	})
+
+	for _, event := range fixtures[:2] {
+		path, err := sec.LocalFilingPath(cfg.FilingsDirectory, event.FilingPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	stopIngest()
+	gateway.Close()
+
+	if _, err := os.Stat(filepath.Join(cfg.FilingsDirectory, failedOwner+".txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed download left a final file: %v", err)
+	}
+
+	setupViewerDatabases(t)
+
+	webConfig := web.Defaults()
+	webConfig.HTTPAddress = cfg.HTTPAddress
+	webConfig.CommandAddress = cfg.CommandAddress
+
+	stopWeb := runTestService(t, ctx, webConfig, web.Run)
+
+	url := "http://" + webConfig.HTTPAddress
+
+	waitForService(t, ctx, "web news page", func() bool {
+		return requestStatus(ctx, http.MethodGet, url+"/news") == http.StatusOK
+	})
+
+	if status := requestStatus(ctx, http.MethodGet, url+"/viewer/"+fixtures[0].CIK+"/"+financial+"/"); status != http.StatusOK {
+		t.Fatalf("open cached filing before processing: status=%d", status)
+	}
+
+	stopWeb()
+
+	stopProcess := runTestService(t, ctx, processingConfig(cfg), process.Run)
+
+	analysis, err := filingstore.OpenReadOnly(ctx, cfg.AnalysisDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = analysis.Close() }()
+
+	ownership, err := ownershipstore.OpenReadOnly(ctx, cfg.OwnershipDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ownership.Close() }()
+
+	waitForService(t, ctx, "financial and ownership imports", func() bool {
+		if _, err := analysis.LoadFilingView(ctx, fixtures[0].CIK, financial); err != nil {
+			return false
+		}
+
+		completed, err := ownership.Status(ctx, owner)
+
+		return err == nil && completed.Status == "processed"
+	})
+	stopProcess()
+
+	runTestService(t, ctx, webConfig, web.Run)
+	waitForService(t, ctx, "web after processing", func() bool {
+		return requestStatus(ctx, http.MethodGet, url+"/news") == http.StatusOK
+	})
+
+	action := url + "/news/actions/download/" + financial
+	if status := requestStatus(ctx, http.MethodPost, action); status != http.StatusServiceUnavailable {
+		t.Fatalf("request download with ingest stopped: status=%d", status)
+	}
+
+	restartIngest := runTestService(t, ctx, cfg, ingest.Run)
+	defer restartIngest()
+
+	waitForService(t, ctx, "on-demand download through ingest", func() bool {
+		return requestStatus(ctx, http.MethodPost, action) == http.StatusOK
+	})
+}
+
+func availableAddress(t *testing.T) string {
+	t.Helper()
+
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = listener.Close() }()
+
+	return listener.Addr().String()
+}
+
+func runTestService[T any](t *testing.T, parent context.Context, cfg T,
+	run func(context.Context, T, *slog.Logger) error,
+) func() {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(parent)
+	done := make(chan struct{})
+
+	var err error
+
+	go func() {
+		defer close(done)
+
+		err = run(ctx, cfg, slog.New(slog.DiscardHandler))
+	}()
+
+	stop := func() {
+		cancel()
+
+		select {
+		case <-done:
+			if err != nil && !errors.Is(err, context.Canceled) {
+				t.Errorf("service exit: %v", err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Errorf("service %T did not stop", cfg)
+		}
+	}
+	t.Cleanup(stop)
+
+	return stop
+}
+
+func waitForService(t *testing.T, ctx context.Context, operation string, ready func() bool) {
+	t.Helper()
+
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+
+	for !ready() {
+		select {
+		case <-ctx.Done():
+			t.Fatalf("waiting for %s: %v", operation, ctx.Err())
+		case <-ticker.C:
+		}
+	}
+}
+
+func requestStatus(ctx context.Context, method, url string) int {
+	request, err := http.NewRequestWithContext(ctx, method, url, nil)
+	if err != nil {
+		return 0
+	}
+
+	// Each probe closes its connection so web shutdown can finish promptly.
+	request.Close = true
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return 0
+	}
+	defer func() { _ = response.Body.Close() }()
+
+	return response.StatusCode
+}
+
+const ownershipSubmission = `<SEC-DOCUMENT>%s.txt
+<SEC-HEADER>header
+ACCESSION NUMBER: %s
+CONFORMED SUBMISSION TYPE: 4
+CENTRAL INDEX KEY: 0000000100
+FILED AS OF DATE: 20260215
+CONFORMED PERIOD OF REPORT: 20260210
+PUBLIC DOCUMENT COUNT: 1
+</SEC-HEADER>
+<DOCUMENT>
+<TYPE>4
+<SEQUENCE>1
+<FILENAME>form4.xml
+<TEXT>
+<XML>
+<ownershipDocument>
+<documentType>4</documentType>
+<periodOfReport>2026-02-10</periodOfReport>
+<issuer><issuerCik>0000000100</issuerCik><issuerName>Example Inc</issuerName>
+<issuerTradingSymbol>EXM</issuerTradingSymbol></issuer>
+<reportingOwner><reportingOwnerId><rptOwnerCik>0000000200</rptOwnerCik>
+<rptOwnerName>Owner One</rptOwnerName></reportingOwnerId>
+<reportingOwnerRelationship><isDirector>1</isDirector></reportingOwnerRelationship>
+</reportingOwner>
+</ownershipDocument>
+</XML>
+</TEXT>
+</DOCUMENT>
+</SEC-DOCUMENT>
+`

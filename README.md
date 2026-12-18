@@ -5,12 +5,12 @@ application. It keeps source acquisition, durable pipeline work, domain
 transformation, and HTTP presentation in one repository with explicit package
 boundaries.
 
-The repository builds three independent services and an operator CLI:
+The repository builds two executables, `chop` and `chop-web`. The CLI
+runs operator commands and starts either worker as a foreground process.
 
-- `chop-ingest` discovers and downloads SEC filings and handles live commands.
-- `chop-process` consumes filing events and maintains the SQLite views.
-- `chop-web` serves the SQLite views and filing artifacts over HTTP.
-- `chop` is the operator and local-data command-line interface.
+- `chop ingest run` discovers and downloads filings and handles live commands.
+- `chop process run` builds financial and ownership views from retained files.
+- `chop-web` serves local views and filing artifacts over HTTP.
 
 `chop forex` handles ECB exchange rates, and `chop prices` handles Yahoo
 prices and corporate actions. Run [`chop constituents list`][constituents]
@@ -47,13 +47,15 @@ JetStream resources. It also tries to start the outbound gateway.
 Start these foreground services in separate terminals:
 
 ```bash
-./bin/chop-ingest
-./bin/chop-process
+./bin/chop ingest run
+./bin/chop process run
 ./bin/chop-web
 ```
 
-Ingest and processing use JetStream. The web service reads the provisioned
-views while the other services, NATS, and the gateway are stopped.
+Ingest can queue work while processing is stopped. Processing can drain
+that queue with ingest, the gateway and the viewer stopped. Both workers
+need local JetStream. The viewer can browse provisioned data with both
+workers, NATS and the gateway stopped. A new download from News needs ingest.
 
 Use another terminal for operator commands:
 
@@ -92,7 +94,7 @@ The main ownership rules are:
 - `internal/constituents` owns the shared constituent model.
 - `internal/register` stores profiles, securities, index membership,
   and calendar evidence.
-- `internal/operator` owns the operator CLI and maintenance workflows.
+- `internal/operator` owns operator workflows and maintenance.
 - `internal/web` owns HTTP configuration, handlers, templates, and assets.
 - `internal/platform` owns technical support; its `outbound` package is the
   only production external HTTP-client factory.

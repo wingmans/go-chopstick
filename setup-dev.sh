@@ -193,11 +193,11 @@ wait_for_web() {
 
 start_workers() {
   local deadline
-  nohup ./bin/chop-process --verbose </dev/null >"$log_dir/chop-process.log" 2>&1 &
+  nohup ./bin/chop process run --verbose </dev/null >"$log_dir/chop-process.log" 2>&1 &
   process_pid=$!
-  nohup ./bin/chop-ingest --verbose </dev/null >"$log_dir/chop-ingest.log" 2>&1 &
+  nohup ./bin/chop ingest run --verbose </dev/null >"$log_dir/chop-ingest.log" 2>&1 &
   ingest_pid=$!
-  printf 'Worker PIDs: chop-process %s, chop-ingest %s\n' "$process_pid" "$ingest_pid"
+  printf 'Worker PIDs: processing %s, ingest %s\n' "$process_pid" "$ingest_pid"
 
   deadline=$((SECONDS + 15))
   until grep -Fq 'starting processing' "$log_dir/chop-process.log" 2>/dev/null; do
@@ -211,8 +211,8 @@ start_workers() {
 
 start_services() {
   local process_pid ingest_pid
-  printf '  + nohup ./bin/chop-process --verbose\n'
-  printf '  + nohup ./bin/chop-ingest --verbose\n'
+  printf '  + nohup ./bin/chop process run --verbose\n'
+  printf '  + nohup ./bin/chop ingest run --verbose\n'
   "$noop" || start_workers
   run ./bin/chop --verbose status
 

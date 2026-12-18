@@ -6,8 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
-	"strings"
 	"time"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/platform/appdata"
@@ -25,16 +23,15 @@ type Config struct {
 	SetName         string
 }
 
-// Defaults resolves the web service's environment settings and local paths.
+// Defaults provides local paths and default listener addresses.
 func Defaults() Config {
 	return Config{
-		HTTPAddress:     value("127.0.0.1:8083", "EDGAR_HTTP_ADDRESS", "EDGAR_FILINGS_ADDRESS", "EDGAR_NEWS_ADDRESS"),
-		CommandAddress:  value(daemon.DefaultAddress, "CHOP_COMMAND_ADDRESS"),
+		HTTPAddress:     "127.0.0.1:8083",
+		CommandAddress:  daemon.DefaultAddress,
 		PollingDB:       appdata.Path("polling.db"),
 		AnalysisDB:      appdata.Path("analysis.db"),
 		OwnershipDB:     appdata.Path("ownership.db"),
 		ParsedDirectory: appdata.Path("parsed"),
-		SetName:         value("", "EDGAR_SET"),
 	}
 }
 
@@ -87,16 +84,6 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
 
 		return errors.Join(err, serveErr)
 	}
-}
-
-func value(fallback string, names ...string) string {
-	for _, name := range names {
-		if setting := strings.TrimSpace(os.Getenv(name)); setting != "" {
-			return setting
-		}
-	}
-
-	return fallback
 }
 
 type downloadRequester struct {

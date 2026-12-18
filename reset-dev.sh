@@ -63,7 +63,7 @@ preview_reset() {
   local removal=remove path
   "$noop" && removal='would remove'
 
-  printf '  Stop chop-web, chop-ingest, and chop-process using this data directory\n'
+  printf '  Stop chop-web and the ingest and processing workers using this data directory\n'
   printf '  make nats-stop\n'
   printf '  make nats-reset\n'
   for path in "$data_dir"/nats/{store,nats.pid,nats.log}; do
@@ -77,7 +77,12 @@ preview_reset() {
 open_file_pids() {
   local path open_pids pid status=0
   local files=()
-  for path in "${databases[@]}" "$data_dir"/{chop-ingest,chop-process,chop-web}.lock; do
+  local paths=("$data_dir"/{chop-ingest,chop-process}.lock)
+  case "${1:-}" in
+    workers) shift ;;
+    *) paths+=("${databases[@]}" "$data_dir/chop-web.lock") ;;
+  esac
+  for path in "${paths[@]}"; do
     [[ ! -e "$path" ]] || files+=("$path")
   done
   [[ ${files[0]+present} ]] || return 0
@@ -101,8 +106,12 @@ stop_chopstick_services() {
     executable="$(ps -ww -p "$pid" -o comm=)" || continue
 
     case "${executable##*/}" in
-      chop-web|chop-ingest|chop-process)
-        matching_pid="$(open_file_pids -a -p "$pid")"
+      chop|chop-web|chop-ingest|chop-process)
+        # A finite chop command can have the same databases open as a worker.
+        case "${executable##*/}" in
+          chop) matching_pid="$(open_file_pids workers -a -p "$pid")" ;;
+          *) matching_pid="$(open_file_pids -a -p "$pid")" ;;
+        esac
         [[ "$matching_pid" == "$pid" ]] || continue
         printf 'Stopping %s (PID %s)\n' "${executable##*/}" "$pid"
         kill -TERM "$pid" || {

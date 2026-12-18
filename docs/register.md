@@ -86,8 +86,8 @@ import. The `chop constituents import` command below loads index membership.
 
 Run `./bin/chop constituents list` to see the supported indexes, data
 sources, operations and destinations. The list works offline without
-a Register database. The standalone `./bin/constituents` command remains
-available for existing scripts.
+a Register database. Update older scripts to use `./bin/chop constituents`
+with an explicit subcommand such as `sync`.
 
 Open **Register → Indexes** to browse the S&P 500, Nasdaq-100,
 Russell 1000 and Russell 2500. Search by company or ticker and select a

@@ -1,4 +1,4 @@
-// Package daemon defines the local command contract for chop-ingest.
+// Package daemon defines the local command contract for the ingest worker.
 package daemon
 
 import (
@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	// DefaultAddress is the local chop-ingest command address.
+	// DefaultAddress is the local ingest command address.
 	DefaultAddress = "127.0.0.1:8084"
 
 	CommandStatus        = "status"
@@ -22,7 +22,7 @@ const (
 	CommandDownload      = "filing.download"
 )
 
-// Request is one command sent to chop-ingest.
+// Request is one command sent to the ingest worker.
 type Request struct {
 	Command     string              `json:"command"`
 	Stage       string              `json:"stage,omitempty"`
@@ -31,7 +31,7 @@ type Request struct {
 	Accession   string              `json:"accession,omitempty"`
 }
 
-// Response is one command result returned by chop-ingest.
+// Response is one command result returned by the ingest worker.
 type Response struct {
 	Status      *Status              `json:"status,omitempty"`
 	IndexImport *IndexImportResponse `json:"index_import,omitempty"`
@@ -106,7 +106,7 @@ type IndexImportStatus struct {
 	Duplicates int       `json:"duplicates"`
 }
 
-// Status is the live state reported by chop-ingest.
+// Status is the live state reported by the ingest worker.
 type Status struct {
 	StartedAt      time.Time          `json:"started_at"`
 	HTTPAddress    string             `json:"http_address"`
@@ -126,7 +126,7 @@ type Failure struct {
 	LastError       string    `json:"last_error"`
 }
 
-// Send sends one command to chop-ingest and waits for its response.
+// Send sends one command to the ingest worker and waits for its response.
 func Send(
 	ctx context.Context,
 	address string,

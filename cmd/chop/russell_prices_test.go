@@ -1,0 +1,123 @@
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/platform/outbound"
+)
+
+func TestRussellPriceCommands(t *testing.T) {
+	var sources, charts atomic.Int32
+
+	day := time.Date(2026, 12, 16, 15, 0, 0, 0, time.UTC).Unix()
+	root := mockRussell(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/healthz":
+			w.WriteHeader(http.StatusOK)
+		case "/":
+			http.Error(w, "denied", http.StatusForbidden)
+		case "/files/company_tickers.json":
+			sources.Add(1)
+			fmt.Fprint(w, tickerFixture)
+		case iwbPath:
+			sources.Add(1)
+			fmt.Fprint(w, strings.ReplaceAll(fundCSV(false), "Dec 16", "Dec 15"))
+		case smmdPath:
+			sources.Add(1)
+			fmt.Fprint(w, fundCSV(true))
+		case "/v8/finance/chart/IWB":
+			if r.Host != "query1.finance.yahoo.com" {
+				t.Errorf("unexpected upstream %s", r.Host)
+			}
+
+			charts.Add(1)
+			fmt.Fprintf(w, `{"chart":{"result":[{"meta":{"currency":"USD","symbol":"IWB"},
+				"timestamp":[%d],"indicators":{"quote":[{"open":[20],"close":[22],"volume":[500]}],
+				"adjclose":[{"adjclose":[21]}]},"events":{"dividends":{"one":{"date":%d,"amount":1}}}}]}}`, day, day)
+		default:
+			t.Errorf("unexpected gateway request %s %s", r.Host, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	})
+
+	if code := runConstituents([]string{"sync", "--index", "russell1000", "--index", "russell2500"}); code != 0 {
+		t.Fatalf("holdings sync exit code %d", code)
+	}
+
+	db := filepath.Join(root, "market.db")
+	if err := prices.Setup(t.Context(), db, filepath.Join(root, "market", "yahoo", "batches")); err != nil {
+		t.Fatal(err)
+	}
+
+	sets := filepath.Join(root, "sets")
+	if err := os.MkdirAll(sets, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	const sp500 = `{"name":"sp500","source":"test","as_of":"2026-12-16","benchmark":"^GSPC",
+		"members":[{"ticker":"BF.B","name":"Issuer","cik":"0000000042"}]}`
+	if err := os.WriteFile(filepath.Join(sets, "sp500.json"), []byte(sp500), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, flags := range [][]string{
+		{"--set", "russell1000", "--ticker", "IWB"},
+		{"--set", "russell2500", "--ticker", "SMMD"},
+		{"--set", "sp500", "--set", "russell1000", "--ticker", "^GSPC", "--ticker", "BF-B", "--ticker", "IWB"},
+	} {
+		if code := Run(append([]string{"prices", "status"}, flags...)); code != 0 {
+			t.Fatalf("status %v exit code %d", flags, code)
+		}
+	}
+
+	runPrices := func(command string, tickers ...string) {
+		t.Helper()
+
+		args := make([]string, 0, 10+2*len(tickers))
+
+		args = append(args,
+			"prices", command, "--set", "russell1000", "--set", "russell2500",
+			"--from", "2026-12-16", "--to", "2026-12-16",
+		)
+		for _, ticker := range tickers {
+			args = append(args, "--ticker", ticker)
+		}
+
+		if code := Run(args); code != 0 {
+			t.Fatalf("%s exit code %d", command, code)
+		}
+	}
+	runPrices("status", "BF.A", "BF-B", "IWB", "SMMD")
+	runPrices("fetch", "IWB")
+	t.Setenv(outbound.GatewayURLEnv, "invalid")
+	runPrices("sync", "IWB")
+	runPrices("reprocess", "IWB")
+	runPrices("repair", "SMMD")
+
+	if charts.Load() != 1 || sources.Load() != 3 {
+		t.Fatalf("unexpected gateway requests: %d charts, %d sources", charts.Load(), sources.Load())
+	}
+
+	history, err := prices.OpenHistory(t.Context(), db, prices.Provider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = history.Close() }()
+
+	rows, err := history.DailyPrices(t.Context(), "IWB", "", "", 0)
+	if err != nil || len(rows) != 1 || rows[0].AdjustedClose != 21 || rows[0].Volume == nil || *rows[0].Volume != 500 {
+		t.Fatalf("ETF prices %+v, err=%v", rows, err)
+	}
+
+	actions, err := history.ChartActions(t.Context(), "IWB", "2026-12-16", "2026-12-16")
+	if err != nil || len(actions) != 1 || actions[0].Type != "dividend" || actions[0].Amount != 1 {
+		t.Fatalf("ETF actions %+v, err=%v", actions, err)
+	}
+}

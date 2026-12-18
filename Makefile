@@ -55,10 +55,7 @@ generate:
 build: generate
 	mkdir -p $(BIN_DIR)
 	go build -o $(BIN_DIR)/chop ./cmd/chop
-	go build -o $(BIN_DIR)/chop-ingest ./cmd/chop-ingest
-	go build -o $(BIN_DIR)/chop-process ./cmd/chop-process
 	go build -o $(BIN_DIR)/chop-web ./cmd/chop-web
-	go build -o $(BIN_DIR)/constituents ./cmd/ingest/constituents
 
 serve-dev:
 	$(AIR) -c .air.toml

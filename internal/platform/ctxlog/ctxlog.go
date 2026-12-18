@@ -5,7 +5,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"os"
 	"strings"
 
 	"github.com/lmittmann/tint"
@@ -13,52 +12,12 @@ import (
 
 type loggerKeyType struct{}
 
-type Option func(*options)
-
-type options struct {
-	levelOverride *string
-	output        io.Writer
-}
-
 func LoggerKey() loggerKeyType {
 	return loggerKeyType{}
 }
 
-func New(opts ...Option) *slog.Logger {
-	o := &options{output: os.Stdout}
-
-	for _, opt := range opts {
-		opt(o)
-	}
-
-	level := slog.LevelInfo
-
-	if o.levelOverride != nil {
-		level = parseLogLevel(*o.levelOverride)
-	} else if raw := logLevelEnvironment(); raw != "" {
-		level = parseLogLevel(raw)
-	}
-
-	return slog.New(tint.NewTextHandler(o.output, tintOptions(level)))
-}
-
-// func NewLoggerFromEnv() *slog.Logger {
-// 	raw := logLevelEnvironment()
-
-// 	level := slog.LevelInfo
-// 	if raw != "" {
-// 		level = parseLogLevel(raw)
-// 	}
-
-// 	return slog.New(tint.NewTextHandler(os.Stdout, tintOptions(level)))
-// }
-
-func logLevelEnvironment() string {
-	if raw := os.Getenv("LOG_LEVEL"); raw != "" {
-		return raw
-	}
-
-	return os.Getenv("LOGLEVEL")
+func New(output io.Writer, level string) *slog.Logger {
+	return slog.New(tint.NewTextHandler(output, tintOptions(parseLogLevel(level))))
 }
 
 func tintOptions(level slog.Level) *tint.Options {
@@ -78,17 +37,6 @@ func tintOptions(level slog.Level) *tint.Options {
 			return a
 		},
 	}
-}
-
-// func WithLevelOverride(lvl string) Option {
-// 	return func(o *options) {
-// 		o.levelOverride = &lvl
-// 	}
-// }
-
-// WithOutput sends logs to the given writer instead of stdout.
-func WithOutput(output io.Writer) Option {
-	return func(o *options) { o.output = output }
 }
 
 func WithLogger(ctx context.Context, logger *slog.Logger) context.Context {

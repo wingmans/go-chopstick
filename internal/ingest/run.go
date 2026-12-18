@@ -26,13 +26,13 @@ import (
 
 // Run starts discovery, acquisition, and the local command server.
 func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
-	if err := cfg.Validate(); err != nil {
+	if err := cfg.ValidateIngest(); err != nil {
 		return err
 	}
 
 	lock, err := appdata.AcquireLock(appdata.Path("chop-ingest.lock"))
 	if err != nil {
-		return fmt.Errorf("start chop-ingest: %w", err)
+		return fmt.Errorf("start chop ingest run: %w", err)
 	}
 	defer func() { _ = lock.Close() }()
 

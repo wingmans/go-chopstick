@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
-	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/platform/appdata"
@@ -21,15 +21,30 @@ import (
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
+// Config contains only the local paths and broker settings used by processing.
+type Config struct {
+	NATSURL          string
+	PollingDB        string
+	OwnershipDB      string
+	AnalysisDB       string
+	FilingsDirectory string
+	ParsedDirectory  string
+	MaxAttempts      int
+}
+
 // Run processes retained filings and selection decisions until canceled.
-func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+func Run(ctx context.Context, cfg Config, logger *slog.Logger) error {
+	if strings.TrimSpace(cfg.NATSURL) == "" {
+		return errors.New("NATS URL is required")
+	}
+
 	if cfg.MaxAttempts <= 0 {
 		return errors.New("maximum attempts must be positive")
 	}
 
 	lock, err := appdata.AcquireLock(appdata.Path("chop-process.lock"))
 	if err != nil {
-		return fmt.Errorf("start chop-process: %w", err)
+		return fmt.Errorf("start chop process run: %w", err)
 	}
 	defer func() { _ = lock.Close() }()
 

@@ -1,12 +1,11 @@
 # Chopstick
 
-The repository builds three independently started EDGAR services and an
-operator CLI:
+The repository builds two executables, `chop` and `chop-web`. The CLI
+runs operator commands and starts either worker as a foreground process.
 
-- `chop-ingest` discovers, selects, and downloads filings.
-- `chop-process` builds financial and ownership views from downloaded filings.
-- `chop-web` serves those views and local filing artifacts.
-- `chop` runs operator commands and one-shot data workflows.
+- `chop ingest run` discovers and downloads filings and handles live commands.
+- `chop process run` builds financial and ownership views from retained files.
+- `chop-web` serves local views and filing artifacts over HTTP.
 
 Future options for accelerating large index scans are recorded in the
 [master index performance note](master-index-performance.md).
@@ -19,7 +18,7 @@ See the [database conventions](database-conventions.md) for key names,
 missing values, and numeric units.
 
 NATS remains a separate local service and carries durable filing events. Live
-control requests use the local TCP transport between `chop` and `chop-ingest`.
+control requests go to the ingest worker over local TCP.
 NATS disconnects and reconnects are logged. Outbox publication uses a bounded
 acknowledgement wait; a timeout fails the current stage and leaves unpublished
 rows pending for the next run.
@@ -46,10 +45,19 @@ make setup
 Start each service in its own terminal:
 
 ```bash
-./bin/chop-ingest
-./bin/chop-process
+./bin/chop ingest run
+./bin/chop process run
 ./bin/chop-web
 ```
+
+When upgrading, run `make build` and update launch scripts. Replace
+`chop-ingest` and `chop-process` with the worker commands above. Replace
+the old `constituents` executable with `chop constituents` and include
+the operation, for example `chop constituents sync`. Existing worker log
+and lock filenames stay the same.
+
+Use `chop status` to query a running ingest worker. Use `chop ingest status`
+to inspect local coverage while the worker is stopped.
 
 For web development, install Air and run `make serve-dev` in place of
 `./bin/chop-web`. Air regenerates Templ output and restarts the site when
@@ -107,8 +115,8 @@ go run ./cmd/chop failures retry --stage download
 go run ./cmd/chop failures retry --stage ownership
 ```
 
-Backfill and rebuild drain the pipeline queues directly. Stop `chop-ingest`
-and `chop-process` before either command. `chop-web` can keep serving
+Backfill and rebuild drain the pipeline queues directly. Stop both workers
+before either command. `chop-web` can keep serving
 committed data during backfill.
 
 ```bash
@@ -128,7 +136,7 @@ Stop `chop-web` before rebuild replaces `analysis.db`. Start it again when
 rebuild logs `starting backfill`.
 
 Atom and quarterly-index ingestion are application operations. The continuous
-Atom poller belongs to `chop-ingest`. Submit a quarterly-index import to
+Atom poller belongs to `chop ingest run`. Submit a quarterly-index import to
 ingest through the control CLI:
 
 ```bash
@@ -246,15 +254,15 @@ CHOP_CHART_BROWSER=1 go test ./internal/web/components/chart -run TestChartInBro
 
 The control CLI does not mutate a running application's SQLite files. Live
 status and failure operations use the command contract in
-`internal/ingest/daemon` over local TCP and are handled by `chop-ingest`. The
-default command address is `127.0.0.1:8084` and can be changed with
+`internal/ingest/daemon` over local TCP. The ingest worker listens at
+`127.0.0.1:8084` by default. Override the address with
 `CHOP_COMMAND_ADDRESS` or `--command-address`.
 
 NATS remains separate and carries pipeline events. It is not the CLI command
 transport.
 
 `doctor` performs direct dependency checks so it remains useful when NATS or
-`chop-ingest` is unavailable. Backfill and rebuild use the databases and
+`chop ingest run` is unavailable. Backfill and rebuild use the databases and
 JetStream directly. Index import uses the local command transport and
 ingest-owned storage paths. Index status uses the same transport and does
 not inspect daemon storage from the CLI process.
