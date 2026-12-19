@@ -1,6 +1,7 @@
 package register
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -11,10 +12,12 @@ import (
 )
 
 type IndexView struct {
-	Indexes       []register.Index
-	History       register.IndexHistory
-	Companies     []IndexCompany
-	Query, Notice string
+	Indexes        []register.Index
+	History        register.IndexHistory
+	Companies      []IndexCompany
+	Query, Notice  string
+	First, Total   int
+	Previous, Next string
 }
 
 type IndexCompany struct {
@@ -34,6 +37,7 @@ templ IndexPage(data IndexView) {
 					for _, index := range data.Indexes {
 						<a class="button" href={ templpkg.URL(base.IndexesPath + "/" + index.ID) } aria-current={ strconv.FormatBool(index.ID == data.History.Index.ID) }>{ index.Name }</a>
 					}
+					<a class="button register-index-clear" href={ templpkg.URL(base.IndexesPath) }>Clear</a>
 				</nav>
 				if data.Notice != "" {
 					<p role="status">{ data.Notice }</p>
@@ -78,6 +82,7 @@ templ IndexConstituents(data IndexView) {
 				@partials.Submit("Apply")
 			</form>
 			@IndexChanges(data.History)
+			@indexPagination(data)
 			<div class="table-wrap">
 				@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Company", "Member tickers", "Filings")) {
 					for _, company := range data.Companies {
@@ -104,11 +109,26 @@ templ IndexConstituents(data IndexView) {
 					}
 				}
 			</div>
+			@indexPagination(data)
 			if len(data.Companies) == 0 {
 				<p class="panel-body" role="status">No matching constituents.</p>
 			}
 		}
 	</section>
+}
+
+templ indexPagination(data IndexView) {
+	if data.Previous != "" || data.Next != "" {
+		<nav class="panel-heading register-pagination" aria-label="Index results pages">
+			<span>{ fmt.Sprintf("%d–%d of %d", data.First, data.First + len(data.Companies) - 1, data.Total) }</span>
+			if data.Previous != "" {
+				<a href={ templpkg.URL(data.Previous) }>Previous</a>
+			}
+			if data.Next != "" {
+				<a href={ templpkg.URL(data.Next) }>Next</a>
+			}
+		</nav>
+	}
 }
 
 templ IndexChanges(history register.IndexHistory) {

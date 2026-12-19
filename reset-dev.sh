@@ -38,7 +38,7 @@ done
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$root_dir"
-data_dir="${CHOP_DATA_DIR:-${CHOPSTICK_DATA_DIR:-data}}"
+data_dir="${CHOP_DATA_DIR:-data}"
 [[ "$data_dir" = /* ]] || data_dir="$root_dir/${data_dir#./}"
 [[ ! -e "$data_dir" && ! -L "$data_dir" || -d "$data_dir" ]] ||
   fail "Data directory is unavailable: $data_dir"

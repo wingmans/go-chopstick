@@ -3,7 +3,7 @@ set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 nats_server="${root_dir}/.tools/bin/nats-server"
-data_dir="${CHOP_DATA_DIR:-${CHOPSTICK_DATA_DIR:-data}}"
+data_dir="${CHOP_DATA_DIR:-data}"
 [[ "${data_dir}" = /* ]] || data_dir="${root_dir}/${data_dir#./}"
 state_dir="${data_dir}/nats"
 store_dir="${state_dir}/store"

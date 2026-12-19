@@ -75,6 +75,39 @@ func TestIWBMissingWeight(t *testing.T) {
 	}
 }
 
+func TestIWBSharedListing(t *testing.T) {
+	fund, err := Lookup("russell1000")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const (
+		weighted = "SYY,SYSCO HOLDINGS CORP,EQUITY,Consumer Staples,Equity,26726471.04,NYSE,0.06,0.06\n"
+		other    = "SYY,SYSCO HOLDINGS,EQUITY,Consumer Staples,Equity,174343.68,NYSE,-,-\n"
+	)
+
+	fund.minRows = 2
+	for _, rows := range []string{weighted + other, other + weighted} {
+		_, holdings, err := fund.parse([]byte(iwbPreamble + iwbHeader + rows))
+		if err != nil || len(holdings) != 2 {
+			t.Fatalf("holdings=%+v err=%v", holdings, err)
+		}
+	}
+
+	for _, rows := range []string{
+		weighted + weighted,
+		other + other,
+		weighted + other + other,
+		weighted + strings.Replace(other, "HOLDINGS", "HOLDINGS CORP", 1),
+		weighted + strings.Replace(other, "NYSE", "NASDAQ", 1),
+		weighted + strings.Replace(other, "-,-", "0,0", 1),
+	} {
+		if _, _, err := fund.parse([]byte(iwbPreamble + iwbHeader + rows)); err == nil {
+			t.Errorf("accepted duplicate listing %q", rows)
+		}
+	}
+}
+
 func TestSMMDUnlistedRights(t *testing.T) {
 	fund, err := Lookup("russell2500")
 	if err != nil {

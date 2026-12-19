@@ -118,8 +118,9 @@ For Register workflows, use the following commands.
   incomplete downloads.
 - Distinct unlisted positions can share a ticker. For example, SMMD
   reports ADRO for both a position and its contingent value right.
-  Preserve both names. Reject duplicate listed tickers and repeated
-  nonempty ISINs or CUSIPs.
+  Preserve both names. Reject repeated nonempty ISINs or CUSIPs.
+  Reject duplicate listed tickers except for
+  [paired IWB positions][holdings-guide].
 - Reuse [`constituents.NormalizeTicker` and `NormalizeCIK`][sets]. Handle
   provider-specific share-class spellings in the adapter. Preserve the
   original ticker and keep separate classes even when they share a CIK.
@@ -239,6 +240,7 @@ date. An unchanged fund can legitimately have an older retained date.
 
 Convert eligible holdings to the existing constituent member type. Keep
 listed securities with valid tickers, names and unique SEC matches.
+Select paired IWB positions once using the name with a reported weight.
 Preserve separate share classes. Count and report excluded rows once
 per fund, including missing or ambiguous CIKs, invalid ticker spellings
 and unlisted positions. Keep the raw files intact.
@@ -278,7 +280,8 @@ offline, then sync the desired sets.
 
 Resolve and validate every requested set before registering securities
 or scheduling work. Merge by normalized ticker in a deterministic order.
-Reject conflicting CIKs for the same ticker and identify both sets.
+For conflicting issuer CIKs, identify both sets and reject writes.
+Read-only status warns and checks coverage once per Yahoo symbol.
 Apply `--ticker` after combining stocks and benchmarks. Existing date,
 batch, timeout, retry and recovery behavior continues to apply.
 

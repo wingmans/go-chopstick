@@ -57,7 +57,7 @@ func (part table) equities(symbol string) ([]Holding, error) {
 }
 
 func (part table) readRows(columns map[string]int, weight, symbol string) ([]Holding, error) {
-	seen := make(map[string]bool)
+	seen := make(map[string]*Holding)
 	holdings := make([]Holding, 0, len(part.rows))
 
 	for i, row := range part.rows {
@@ -92,7 +92,7 @@ func (part table) readRows(columns map[string]int, weight, symbol string) ([]Hol
 			return nil, errors.New("SMMD expanded holdings still include IWM")
 		}
 
-		if err := h.checkDuplicate(seen); err != nil {
+		if err := h.checkDuplicate(seen, symbol); err != nil {
 			return nil, err
 		}
 
@@ -102,7 +102,15 @@ func (part table) readRows(columns map[string]int, weight, symbol string) ([]Hol
 	return holdings, nil
 }
 
-func (h Holding) checkDuplicate(seen map[string]bool) error {
+// IWB can report two names for a listing, with a weight on just one row.
+func (h *Holding) sharesListing(first *Holding) bool {
+	return first != nil && !h.Unlisted() && h.Exchange != "" && h.Exchange != "-" &&
+		first.SourceTicker == h.SourceTicker && first.Exchange == h.Exchange &&
+		first.Name != h.Name && (first.WeightPct == "") != (h.WeightPct == "") &&
+		first.ISIN == "" && h.ISIN == "" && first.CUSIP == "" && h.CUSIP == ""
+}
+
+func (h *Holding) checkDuplicate(seen map[string]*Holding, symbol string) error {
 	// An unlisted position and its contingent value right can share a ticker.
 	identity := "ticker:" + h.Ticker
 	if h.Unlisted() {
@@ -119,11 +127,17 @@ func (h Holding) checkDuplicate(seen map[string]bool) error {
 	}
 
 	for _, key := range keys {
-		if seen[key] {
+		if first, exists := seen[key]; exists {
+			if symbol == "IWB" && key == identity && h.sharesListing(first) {
+				seen[key] = nil // Both positions accounted for.
+
+				continue
+			}
+
 			return fmt.Errorf("duplicate equity %q", key)
 		}
 
-		seen[key] = true
+		seen[key] = h
 	}
 
 	return nil

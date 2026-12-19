@@ -102,8 +102,7 @@ The XBRL reader configures `CharsetReader` to pass through ASCII and UTF-8
 content. Other unknown charsets still produce an extraction diagnostic instead
 of being silently mis-decoded.
 
-Use `CHOP_LOG_LEVEL` for logging. The older `LOG_LEVEL` and `LOGLEVEL` names
-remain available during migration.
+Use `CHOP_LOG_LEVEL` for logging.
 
 ### Verification
 

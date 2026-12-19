@@ -99,12 +99,18 @@ func (c *constituentsSyncCLI) Run(ctx context.Context, runtime *commandRuntime) 
 		wikipediaURL = *c.WikipediaURL
 	}
 
-	set, err := membership.FetchSP500(ctx, client, wikipediaURL, tickerURL, userAgent)
+	store := runtime.localRegister()
+
+	history, err := store.IndexHistory(ctx, "sp500", "")
+	if err != nil {
+		return fmt.Errorf("load latest S&P 500 snapshot: %w", err)
+	}
+
+	set, err := membership.FetchSP500(ctx, client, wikipediaURL, tickerURL, userAgent, history.Snapshot)
 	if err != nil {
 		return err
 	}
 
-	store := runtime.localRegister()
 	if err := store.FillIndexIdentifiers(ctx, &set); err != nil {
 		return fmt.Errorf("resolve Register identifiers: %w", err)
 	}

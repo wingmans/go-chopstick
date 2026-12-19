@@ -90,9 +90,10 @@ a Register database. Update older scripts to use `./bin/chop constituents`
 with an explicit subcommand such as `sync`.
 
 Open **Register → Indexes** to browse the S&P 500, Nasdaq-100,
-Russell 1000 and Russell 2500. Search by company or ticker and select a
-snapshot date to compare it with the previous retained date. Companies
-with a CIK link to their profiles and local filings.
+Russell 1000 and Russell 2500. Search matches the start of a company name
+or ticker, ignoring case. Select a snapshot date to compare it with the
+previous retained date. Companies with a CIK link to their profiles and
+local filings.
 
 The Russell pages use [saved ETF holdings](#russell-holdings). They show
 the latest verified revision for each date, including unlisted holdings
@@ -115,6 +116,13 @@ Schedule `./bin/chop constituents sync` externally for S&P 500 updates.
 The command fetches one snapshot and reports additions, removals and
 ticker renames. An explicit `--index sp500` selects the same workflow.
 Import later Nasdaq-100 snapshots as reviewed JSON in the same format.
+
+S&P 500 sync checks each Wikipedia ticker and CIK against the SEC directory.
+If both are absent, sync can reuse the company name from the latest Register
+S&P 500 snapshot dated today or earlier when the pair matches exactly.
+It logs a warning with the ticker, CIK and snapshot date. A conflicting SEC
+listing or an unverified pair blocks publication. Sync reports all such
+discrepancies together and leaves the published set unchanged.
 
 Keep `data/cache/constituents/` when recreating `register.db`. Full
 `./bin/chop register reprocess` restores the index history and each latest
@@ -176,6 +184,12 @@ positions with distinct names can share a ticker, including a security
 and its contingent value right. The CLI assigns a CIK only when the
 normalized ticker matches one issuer. Unmatched and ambiguous tickers
 count separately.
+
+IWB can list two positions under the same ticker and exchange, as it did
+for SYY on 2026-12-17. Sync retains both when the names differ, exactly one
+has a reported weight and neither has an ISIN or CUSIP. Register compares
+these positions by name as well as ticker and CIK. Price selection uses
+the weighted name once per ticker and CIK. The market values stay separate.
 
 Snapshots live under `CHOP_DATA_DIR`, which defaults to `data/`.
 

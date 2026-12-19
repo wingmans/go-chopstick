@@ -16,7 +16,7 @@ func TestForexExportFlagsOverrideEnvironment(t *testing.T) {
 	t.Setenv("CHOP_FOREX_CURRENCY", "cad")
 	t.Setenv("CHOP_FOREX_CURRENCY_DENOM", "jpy")
 	t.Setenv("CHOP_FOREX_START_PERIOD", "2025-01-01")
-	unsetSettings(t, "CHOP_FOREX_END_PERIOD", "ECB_END_PERIOD")
+	unsetSettings(t, "CHOP_FOREX_END_PERIOD")
 	t.Setenv("CHOP_FOREX_OUTPUT", "text")
 
 	var model cli

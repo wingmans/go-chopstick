@@ -4,10 +4,14 @@ import "testing"
 
 func TestLogLevel(t *testing.T) {
 	unset(t, "CHOP_LOG_LEVEL")
-	t.Setenv("LOGLEVEL", "warn")
-	t.Setenv("LOG_LEVEL", "info")
 
 	if got := (Environment{}).LogLevel(nil, false); got != "info" {
+		t.Errorf("default level = %q", got)
+	}
+
+	t.Setenv("CHOP_LOG_LEVEL", "warn")
+
+	if got := (Environment{}).LogLevel(nil, false); got != "warn" {
 		t.Errorf("environment level = %q", got)
 	}
 
@@ -18,11 +22,5 @@ func TestLogLevel(t *testing.T) {
 
 	if got := (Environment{}).LogLevel(&level, true); got != "debug" {
 		t.Errorf("verbose worker level = %q", got)
-	}
-
-	t.Setenv("LOG_LEVEL", "")
-
-	if got := (Environment{}).LogLevel(nil, false); got != "warn" {
-		t.Errorf("legacy level = %q", got)
 	}
 }

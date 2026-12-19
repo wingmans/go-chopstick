@@ -40,21 +40,15 @@ An explicit flag wins over the process environment, then `.env`, then
 the compiled default. Gateway credentials have an additional fallback
 under the selected data directory. See [gateway setup](outbound-gateway.md).
 
-Use the names in [`.env.example`](../.env.example). Within each source,
-a `CHOP_` name wins over its
-[legacy aliases](../cleanup-cli-plan.md#environment-names).
-A warning identifies a deprecated key without printing its value.
-Restart a running worker or viewer to pick up changes.
-
-When upgrading, build both executables before renaming settings. Update
-the names in your shell, service definitions and local `.env` while keeping
-the same values. An old name exported by the shell still takes precedence
-over a new name in `.env`. For example, replace `EDGAR_NATS_URL` with
-`CHOP_NATS_URL` wherever the broker address is set.
+Use the names in [`.env.example`](../.env.example). Both executables and
+the development scripts ignore
+[retired names](../cleanup-cli-plan.md#environment-names).
+When upgrading, rename settings in your shell, service definitions and
+local `.env`, then restart the workers and viewer.
 
 For a custom root, export `CHOP_DATA_DIR` before using Make or development
-scripts. Those scripts read the shell environment. Keep the same root
-for provisioning, the workers and the viewer.
+scripts. Those scripts read the shell environment and default to `data/`.
+Check the target directory with `bash reset-dev.sh --noop` before a reset.
 
 ## Development
 

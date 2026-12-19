@@ -25,8 +25,13 @@ Repeat `--set` to combine named sets for `prices status`, `fetch`, `sync`,
 `--set sp500` reads `sets/sp500.json` under the data root (`data` by default).
 Use `--manifest PATH` alone for a custom file. The default remains
 `golden/us-gaap.json`. Named sets share one selection per normalized ticker.
-Different share classes remain separate. Conflicting CIKs for a ticker stop
-the run before downloads. Repeat `--ticker` to filter the combined selection.
+Different share classes remain separate. Repeat `--ticker` to filter the
+combined selection.
+
+When two sets disagree on a stock's CIK, `prices status` warns with both
+sets and CIKs, then checks the Yahoo symbol once. This read-only check
+leaves issuer metadata unchanged. Combined `fetch`, `sync`, `repair` and
+`reprocess` commands reject the conflict before writes or downloads.
 
 The manifest reader includes the optional `benchmark` field alongside the
 company members. Register writes `"benchmark": "^GSPC"` for the S&P 500

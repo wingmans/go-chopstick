@@ -511,6 +511,7 @@ table.data-table {
 
 .register-pagination { justify-content: flex-end; }
 .register-index-nav { justify-content: flex-start; }
+.register-index-clear { margin-inline-start: auto; }
 
 .register-search .register-sic-field {
   position: relative;

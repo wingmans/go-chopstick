@@ -111,15 +111,33 @@ func (file RussellFile) members(listedOnly bool) (constituents.Set, error) {
 }
 
 func (s russellSnapshot) members(listedOnly bool) constituents.Set {
+	type listing struct{ ticker, cik string }
+
+	positions := make(map[listing]int)
 	set := constituents.Set{Name: s.Index, Benchmark: s.Fund, AsOf: s.AsOf, Source: s.SourceURL}
 	for _, h := range s.Holdings {
 		if listedOnly && (h.CIK == "" || h.Unlisted() || h.Exchange == "" || h.Exchange == "-") {
 			continue
 		}
 
-		set.Members = append(set.Members, constituents.Member{
+		member := constituents.Member{
 			Ticker: h.Ticker, CIK: h.CIK, Name: h.Name, ISIN: h.ISIN,
-		})
+		}
+		if listedOnly {
+			key := listing{h.Ticker, h.CIK}
+			if i, found := positions[key]; found {
+				// Prefer the position with a reported weight for the display name.
+				if h.WeightPct != "" {
+					set.Members[i] = member
+				}
+
+				continue
+			}
+
+			positions[key] = len(set.Members)
+		}
+
+		set.Members = append(set.Members, member)
 	}
 
 	return set

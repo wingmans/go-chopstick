@@ -29,7 +29,7 @@ done
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$root_dir"
-data_dir="${CHOP_DATA_DIR:-${CHOPSTICK_DATA_DIR:-data}}"
+data_dir="${CHOP_DATA_DIR:-data}"
 [[ "$data_dir" = /* ]] || data_dir="$root_dir/${data_dir#./}"
 [[ ! -e "$data_dir" && ! -L "$data_dir" || -d "$data_dir" ]] ||
   fail "Data directory is unavailable: $data_dir"
@@ -165,7 +165,7 @@ build_web_command() {
   local setting value
   printf -v web_command 'set -e\ncd %q\nexport CHOP_DATA_DIR=%q\nexport CHOP_EDGAR_SET=%q\n' \
     "$root_dir" "$data_dir" "$CHOP_EDGAR_SET"
-  for setting in CHOP_INGEST_COMMAND_ADDRESS CHOP_WEB_ADDRESS CHOP_COMMAND_ADDRESS EDGAR_HTTP_ADDRESS EDGAR_FILINGS_ADDRESS EDGAR_NEWS_ADDRESS; do
+  for setting in CHOP_INGEST_COMMAND_ADDRESS CHOP_WEB_ADDRESS; do
     value="$(printenv "$setting")" && {
       printf -v web_command '%s\nexport %s=%q' "$web_command" "$setting" "$value"
       continue

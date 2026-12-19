@@ -1,10 +1,12 @@
 package register
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"wingmans/chopstick/internal/constituents"
@@ -81,6 +83,22 @@ func TestIndexBrowser(t *testing.T) {
 	}
 }
 
+func TestIndexSearchMatchesPrefixesOnly(t *testing.T) {
+	members := []constituents.Member{
+		{Ticker: "ATEN", Name: "A10 NETWORKS"},
+		{Ticker: "ABC-K", Name: "Alpha"},
+		{Ticker: "KEX", Name: "Example"},
+		{Ticker: "XYZ", Name: "King"},
+	}
+
+	for _, query := range []string{"K", "k"} {
+		rows := indexCompanies(members, query)
+		if len(rows) != 2 || rows[0].Name != "Example" || rows[1].Name != "King" {
+			t.Fatalf("unexpected prefix matches for %q: %+v", query, rows)
+		}
+	}
+}
+
 func TestUnresolvedIndexRows(t *testing.T) {
 	members := []constituents.Member{
 		{Ticker: "ADRO", Name: "Chinook"},
@@ -89,5 +107,65 @@ func TestUnresolvedIndexRows(t *testing.T) {
 	}
 	if rows := indexCompanies(members, "adro"); len(rows) != 2 || rows[0].Name != "Chinook" || rows[1].Name != "Chinook CVR" {
 		t.Fatalf("expected two distinct holdings, got %+v", rows)
+	}
+}
+
+func TestIndexPaginationAndClear(t *testing.T) {
+	root := t.TempDir()
+	server := http.NewServeMux()
+	Register(server, root, nil)
+
+	store := register.At(root)
+	if err := store.Setup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	set := constituents.Set{Name: "sp500", AsOf: "2026-12-17", Source: "https://example.com/sp500"}
+
+	for i := 500; i > 0; i-- {
+		name := "Other"
+		if i <= 201 {
+			name = "A & B"
+		}
+
+		set.Members = append(set.Members, constituents.Member{
+			CIK: strconv.Itoa(i), Ticker: fmt.Sprintf("T%03d", i), Name: fmt.Sprintf("%s %03d", name, i),
+		})
+	}
+
+	if err := store.ImportIndex(t.Context(), set, "", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+
+	const path = "/register/indexes/sp500"
+
+	first := requestServer(t, server, path+"?q=A+%26+B")
+	requireResponse(t, first, `class="button register-index-clear" href="/register/indexes">Clear</a>`,
+		"1–100 of 201", "T001", "T100", `href="/register/indexes/sp500?date=2026-12-17&amp;page=2&amp;q=A+%26+B">Next</a>`)
+
+	if strings.Contains(first.Body.String(), ">Previous</a>") || strings.Count(first.Body.String(), `href="/filings?cik=`) != 100 {
+		t.Fatal("unexpected first page")
+	}
+
+	second := requestServer(t, server, path+"?date=2026-12-17&page=2&q=A+%26+B")
+	requireResponse(t, second, "101–200 of 201", "T101", "T200",
+		`href="/register/indexes/sp500?date=2026-12-17&amp;q=A+%26+B">Previous</a>`,
+		`href="/register/indexes/sp500?date=2026-12-17&amp;page=3&amp;q=A+%26+B">Next</a>`)
+
+	last := requestServer(t, server, path+"?date=2026-12-17&page=3&q=A+%26+B")
+	requireResponse(t, last, "201–201 of 201", "T201", ">Previous</a>")
+
+	if strings.Contains(last.Body.String(), ">Next</a>") || strings.Count(last.Body.String(), `href="/filings?cik=`) != 1 {
+		t.Fatal("unexpected last page")
+	}
+
+	requireResponse(t, requestServer(t, server, path+"?page=9223372036854775807"), "1–100 of 500")
+	requireResponse(t, requestServer(t, server, path+"?q=absent&page=2"), "No matching constituents.")
+
+	cleared := requestServer(t, server, "/register/indexes")
+	requireResponse(t, cleared, "Stock indexes", "Russell 1000")
+
+	if strings.Contains(cleared.Body.String(), "<table") || strings.Contains(cleared.Body.String(), "Index results pages") {
+		t.Fatal("Clear should remove the grid and paging controls")
 	}
 }

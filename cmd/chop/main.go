@@ -25,7 +25,7 @@ func main() {
 
 // Run executes a single command and returns its exit code.
 func Run(args []string) int {
-	env, err := startup.Load(".env", os.Stderr)
+	env, err := startup.Load(".env")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 

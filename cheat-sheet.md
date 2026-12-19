@@ -1,0 +1,107 @@
+# Chopstick daily cheat sheet
+
+Run commands from the repo root after [first-time setup](README.md#development).
+Use the same `CHOP_DATA_DIR` in every terminal. The default is `./data`.
+
+## 1. Start services
+
+Start the gateway for downloads. Start NATS only for the EDGAR workers.
+
+```bash
+make gateway-start
+make nats-start
+```
+
+To download SEC filings and queue them for processing, leave this running
+in a separate terminal. Skip it for forex and prices.
+
+```bash
+./bin/chop ingest run
+```
+
+## 2. Import ECB forex rates
+
+For a new pair, specify the currencies. This example imports USD per EUR.
+Add `--from 2022-01-01` for older rates. A new pair defaults to one month.
+
+```bash
+./bin/chop forex sync --currency USD --currency-denom EUR
+```
+
+For daily updates, sync all stored pairs and check coverage.
+
+```bash
+./bin/chop forex sync
+./bin/chop forex status
+```
+
+## 3. Import Yahoo prices
+
+Before the first sync or when membership changes, refresh the sets you use.
+
+```bash
+./bin/chop constituents sync --index sp500
+./bin/chop constituents sync --index russell1000 --index russell2500
+```
+
+Nasdaq-100 uses reviewed JSON. Import the bundled baseline only if you
+have no local Nasdaq-100 set yet.
+
+```bash
+./bin/chop constituents import golden/nasdaq100-2026-11-02.json
+```
+
+Run one command per index. Each includes its stocks and benchmark.
+The Russell sets use the IWB and SMMD ETFs as index proxies.
+
+```bash
+./bin/chop prices sync --set sp500
+./bin/chop prices sync --set nasdaq100
+./bin/chop prices sync --set russell1000
+./bin/chop prices sync --set russell2500
+```
+
+Check pending work across the sets you imported. Omit any unused sets here
+and during replay. Rerun the corresponding sync to resume.
+
+```bash
+./bin/chop prices status --set sp500 --set nasdaq100 \
+  --set russell1000 --set russell2500
+```
+
+If two sets disagree on a stock's CIK, status warns and counts the symbol
+once. Resolve the conflict before running a combined sync or replay.
+
+## 4. Process local data
+
+**SEC filings.** In a separate terminal, keep this worker running to process
+queued financial and ownership filings. It needs NATS and the retained files.
+It can continue with ingest stopped and no internet connection.
+
+```bash
+./bin/chop process run
+```
+
+**Forex and prices.** Daily syncs already write to `forex.db` and `market.db`.
+Use these commands only to replay cached ECB XML and Yahoo CSV files offline.
+
+```bash
+./bin/chop forex reprocess
+./bin/chop prices reprocess --set sp500 --set nasdaq100 \
+  --set russell1000 --set russell2500
+```
+
+## 5. Run the web viewer
+
+Start the viewer in its own terminal. Browsing local data works offline
+with the workers, NATS and gateway stopped.
+
+```bash
+./bin/chop-web
+```
+
+Open [Charts](http://127.0.0.1:8083/charts) or
+[Filings](http://127.0.0.1:8083/filings).
+
+To shut down, press Ctrl+C in each foreground terminal, then run
+`make nats-stop` and `make gateway-stop`.

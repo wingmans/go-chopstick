@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLI_PATH="${CLI_PATH:-$ROOT_DIR/bin/chop}"
-DATA_DIR="${CHOP_DATA_DIR:-${CHOPSTICK_DATA_DIR:-$ROOT_DIR/data}}"
+DATA_DIR="${CHOP_DATA_DIR:-$ROOT_DIR/data}"
 [[ "$DATA_DIR" = /* ]] || DATA_DIR="$ROOT_DIR/${DATA_DIR#./}"
 SET_NAME="${SET_NAME:-us-gaap}"
 FORM_TYPE="${FORM_TYPE:-10-K}"
@@ -20,7 +20,7 @@ ACCEPTED_HARD_CORE_GAPS=0
 UNEXPLAINED_HARD_CORE_GAPS=0
 
 cd "$ROOT_DIR"
-export CHOP_LOG_LEVEL="${CHOP_LOG_LEVEL:-${LOG_LEVEL:-${LOGLEVEL:-debug}}}"
+export CHOP_LOG_LEVEL="${CHOP_LOG_LEVEL:-debug}"
 export CHOP_DATA_DIR="$DATA_DIR"
 
 if [[ ! -x "$CLI_PATH" ]]; then

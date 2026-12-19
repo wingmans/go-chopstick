@@ -61,8 +61,45 @@ func TestCombinedPriceSelection(t *testing.T) {
 
 	writeSet("two", "BF-B", "0000000043")
 
+	status := cfg
+	status.Command = "status"
+	status.Tickers = []string{"BF.B"}
+
+	for _, names := range [][]string{{"one", "two"}, {"two", "one"}} {
+		status.Sets = names
+
+		got, err := loadSecurities(status, io.Discard)
+		if err != nil || len(got) != 1 || got[0].Symbol != "BF-B" || got[0].CIK != "" || got[0].Name != "" {
+			t.Fatalf("status chose an issuer for %v: %+v err=%v", names, got, err)
+		}
+
+		output.Reset()
+
+		if err := Run(t.Context(), status, nil, &output, slog.New(slog.DiscardHandler), time.Now); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, want := range []string{
+			"Warning: conflicting CIKs for BF-B", `one ("0000000042")`, `two ("0000000043")`,
+			"BF-B bootstrap", "1 of 1 selected symbols require work",
+		} {
+			if !strings.Contains(output.String(), want) {
+				t.Errorf("missing %q in %s", want, &output)
+			}
+		}
+	}
+
+	for _, command := range []string{"sync", "fetch", "repair", "reprocess"} {
+		cfg.Command = command
+
+		err := Run(t.Context(), cfg, nil, io.Discard, slog.New(slog.DiscardHandler), time.Now)
+		if err == nil || !strings.Contains(err.Error(), "conflicting CIKs for BF-B in one") {
+			t.Errorf("%s should reject conflicting issuers, got %v", command, err)
+		}
+	}
+
+	cfg.Command = "sync"
 	for _, test := range []struct{ name, problem string }{
-		{"two", "conflicting CIKs for BF-B in one"},
 		{"russell2500", "chop constituents sync --index russell2500"},
 		{"../one", "--set requires"},
 		{"missing", "Price set is unavailable"},

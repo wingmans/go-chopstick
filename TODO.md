@@ -20,6 +20,16 @@
 
 ## Register and ownership
 
+- **partial** — Resolve the S&P 500 sync conflict for `SYY`. On 2026-12-18
+  Wikipedia listed Sysco Corp (`0000096021`) and the SEC ticker directory
+  listed Sysco Holdings Corp (`0002134688`). Both CIKs share the 2026-10-06
+  8-K (`0001104659-26-114079`) and 8-A12B (`0001104659-26-114102`).
+  Verify the issuer transition and effective date before changing the CIK.
+  Define how to distinguish succession from ticker reuse, preserve filing
+  and price history, and handle a correction when that date already has a
+  snapshot. Register currently rejects conflicting same-day snapshots.
+  Source `chop constituents sync --index sp500` on 2026-12-18 and
+  [Register snapshot rules](docs/register.md#comparing-snapshots)
 - **postponed** — Record official index membership effective dates
   separately from observation dates.
   Source [`zDocs/plan-register-indexes.md`][s3]

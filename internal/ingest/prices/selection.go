@@ -54,7 +54,7 @@ func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
 
 		var err error
 
-		all, err = combineSets(cfg.DataDir, names, out)
+		all, err = combineSets(cfg, names, out)
 		if err != nil {
 			return nil, err
 		}
@@ -78,8 +78,11 @@ func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
 
 // Preserve set and member order. The first set supplies the display name
 // when later sets identify the same security.
-func combineSets(root appdata.Dir, names []string, out io.Writer) ([]member, error) {
-	type origin struct{ set, cik string }
+func combineSets(cfg Config, names []string, out io.Writer) ([]member, error) {
+	type origin struct {
+		set, cik string
+		index    int
+	}
 
 	seen := make(map[string]origin)
 
@@ -89,7 +92,7 @@ func combineSets(root appdata.Dir, names []string, out io.Writer) ([]member, err
 	)
 
 	for _, name := range names {
-		members, err := setMembers(root, name, out)
+		members, err := setMembers(cfg.DataDir, name, out)
 		if err != nil {
 			return nil, err
 		}
@@ -98,8 +101,16 @@ func combineSets(root appdata.Dir, names []string, out io.Writer) ([]member, err
 			item.Ticker = constituents.NormalizeTicker(item.Ticker)
 			if first, ok := seen[item.Ticker]; ok {
 				if first.cik != item.CIK {
-					return nil, fmt.Errorf("conflicting CIKs for %s in %s (%q) and %s (%q)",
+					conflict := fmt.Errorf("conflicting CIKs for %s in %s (%q) and %s (%q)",
 						item.Ticker, first.set, first.cik, name, item.CIK)
+					if cfg.Command != "status" || first.cik == "" || item.CIK == "" {
+						return nil, conflict
+					}
+
+					// Coverage needs only the provider and symbol.
+					combined[first.index] = member{Ticker: item.Ticker}
+
+					fmt.Fprintf(out, "Warning: %v. Checking Yahoo coverage by symbol only.\n", conflict)
 				}
 
 				if item.CIK != "" {
@@ -109,7 +120,7 @@ func combineSets(root appdata.Dir, names []string, out io.Writer) ([]member, err
 				continue
 			}
 
-			seen[item.Ticker] = origin{set: name, cik: item.CIK}
+			seen[item.Ticker] = origin{set: name, cik: item.CIK, index: len(combined)}
 			if item.CIK == "" {
 				benchmarks++
 			}

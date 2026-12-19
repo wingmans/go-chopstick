@@ -1,13 +1,11 @@
 package startup
 
 import (
-	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +24,7 @@ func unset(t *testing.T, keys ...string) {
 	}
 }
 
-func TestLegacySettingsDuringRollout(t *testing.T) {
+func TestRetiredSettingsAreIgnored(t *testing.T) {
 	for key, legacy := range map[string][]string{
 		"CHOP_DATA_DIR":               {"CHOPSTICK_DATA_DIR"},
 		"CHOP_LOG_LEVEL":              {"LOG_LEVEL", "LOGLEVEL"},
@@ -46,42 +44,37 @@ func TestLegacySettingsDuringRollout(t *testing.T) {
 	} {
 		t.Run(key, func(t *testing.T) {
 			unset(t, key)
-			unset(t, legacy...)
 
-			var env Environment
-
-			for _, name := range slices.Backward(legacy) {
-				t.Setenv(name, name)
-
-				if env.Value(key, "") != name {
-					t.Errorf("expected %s to supply %s", name, key)
-				}
+			file := make(map[string]string)
+			for _, name := range legacy {
+				file[name] = "old file value"
+				t.Setenv(name, "old process value")
 			}
 
-			t.Setenv(key, "canonical")
+			env := Environment{file: file}
+			if got := env.Value(key, "default"); got != "default" {
+				t.Errorf("%s used a retired setting", key)
+			}
 
-			if env.Value(key, "") != "canonical" {
-				t.Errorf("%s did not override its aliases", key)
+			file[key] = "current"
+			if got := env.Value(key, "default"); got != "current" {
+				t.Errorf("a retired setting overrode %s in the project file", key)
 			}
 		})
 	}
 }
 
-func TestSettingPriorityAndWarnings(t *testing.T) {
-	const (
-		key = "CHOP_EDGAR_FROM_YEAR"
-		old = "EDGAR_FROM_YEAR"
-	)
-	unset(t, key, old)
+func TestSettingPriority(t *testing.T) {
+	const key = "CHOP_EDGAR_FROM_YEAR"
+
+	unset(t, key, "CHOP_EDGAR_SET")
 
 	path := filepath.Join(t.TempDir(), ".env")
-	if err := os.WriteFile(path, []byte(key+"=2024\n"+old+"=2020\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(key+"=2024\nCHOP_EDGAR_SET=\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	var warnings bytes.Buffer
-
-	env, err := Load(path, &warnings)
+	env, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,23 +83,15 @@ func TestSettingPriorityAndWarnings(t *testing.T) {
 		t.Fatalf("file year = %q", got)
 	}
 
+	if got := env.Value("CHOP_EDGAR_SET", "default"); got != "" {
+		t.Fatalf("empty project setting became %q", got)
+	}
+
 	if _, ok := os.LookupEnv(key); ok {
 		t.Fatal("project setting leaked into process environment")
 	}
 
-	t.Setenv(old, " 2025 ")
-
-	for range 2 {
-		if got := env.Value(key, "1994"); got != "2025" {
-			t.Fatalf("process alias = %q", got)
-		}
-	}
-
-	if strings.Count(warnings.String(), "warning:") != 1 || strings.Contains(warnings.String(), "2025") {
-		t.Fatalf("unexpected deprecation output %q", warnings.String())
-	}
-
-	t.Setenv(key, "2026")
+	t.Setenv(key, " 2026 ")
 
 	if got := env.Value(key, "1994"); got != "2026" {
 		t.Fatalf("canonical year = %q", got)
@@ -120,7 +105,7 @@ func TestSettingPriorityAndWarnings(t *testing.T) {
 }
 
 func TestGatewaySourceOrderAndAuthentication(t *testing.T) {
-	unset(t, "CHOP_DATA_DIR", "CHOPSTICK_DATA_DIR", outbound.GatewayURLEnv, outbound.GatewayUserEnv, outbound.GatewayPassEnv)
+	unset(t, "CHOP_DATA_DIR", outbound.GatewayURLEnv, outbound.GatewayUserEnv, outbound.GatewayPassEnv)
 	root := t.TempDir()
 
 	run := filepath.Join(root, "run")
@@ -167,7 +152,7 @@ func TestGatewaySourceOrderAndAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	env, err := Load(local, nil)
+	env, err := Load(local)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +216,7 @@ func TestInvalidSettingsDoNotExposeValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Load(path, nil); err == nil || strings.Contains(err.Error(), secret) {
+	if _, err := Load(path); err == nil || strings.Contains(err.Error(), secret) {
 		t.Fatal("expected a redacted file error")
 	}
 }

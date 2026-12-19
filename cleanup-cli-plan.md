@@ -26,10 +26,10 @@ owns its signal context and runs one command in the foreground.
 | --- | --- | --- |
 | 1. Capture CLI behavior | Complete | Maintain coverage for both entrypoints. |
 | 2. Application contracts | Complete | Keep resource ownership and report destinations explicit. |
-| 3. Configuration and outbound HTTP | Complete | Keep legacy names during rollout. |
+| 3. Configuration and outbound HTTP | Complete | Keep gateway credentials separate from application settings. |
 | 4. Daemon migration | Complete | Keep worker processes independent. |
 | 5. Operator migration | Complete | Keep all command parsing under `cmd/`. |
-| 6. Compatibility rollout | Partial | Local launch checks passed. Verify deployed binaries and migrate remaining settings before retiring aliases. |
+| 6. Compatibility rollout | Complete locally | External deployments must use the current environment names. |
 | 7. Boundary checks | Partial | The startup and HTTP guards are in place. Repository-wide lint still has unrelated findings. |
 
 The [startup settings](cmd/internal/startup/environment.go) resolve names and
@@ -52,18 +52,15 @@ output path still selects a file. Exit code changes remain
 
 ### Compatibility rollout
 
-Local checks with temporary binaries covered both sets of environment
-names, ingest status, processing after ingest stopped and the viewer with
-the broker stopped. The
-[startup tests](cmd/internal/startup/environment_test.go) cover alias
-priority and deprecation warnings.
+Environment aliases have been removed. The
+[startup tests](cmd/internal/startup/environment_test.go) verify that
+retired keys in the shell and project file no longer affect settings.
+CLI flag aliases remain supported.
 
-Before removing aliases, verify that each installed `chop` accepts both
-`ingest run --help` and `process run --help`. Follow the
-[configuration guide](docs/index.md#configuration) to migrate settings.
-Check the data root for all three services, the broker for both workers
-and the listener addresses for ingest and web. Verify that startup logs
-contain no deprecated keys.
+Follow the [configuration guide](docs/index.md#configuration) when
+upgrading another installation. Check the data root for all three
+services, the broker for both workers and the listener addresses for
+ingest and web.
 
 ## Original inventory
 
@@ -183,7 +180,7 @@ one-off selections such as `--ticker` explicit on the command line.
 Kong environment tags are acceptable for ordinary non-secret settings
 where tests prove the precedence above. Kong v1.16.1 parses tagged values
 in `Value.Reset` before `Context.Apply` applies flags. A malformed integer
-can therefore block a valid override. Resolve typed, aliased and sensitive
+can therefore block a valid override. Resolve typed and sensitive
 settings explicitly in `cmd/`. For example, a valid `--from-year` must
 win even when `CHOP_EDGAR_FROM_YEAR` is malformed.
 
@@ -193,7 +190,7 @@ Use `CHOP_` for shared settings and a subsystem prefix for settings
 with a single owner. All NATS clients share `CHOP_NATS_URL`. The ingest
 daemon and its callers share `CHOP_INGEST_COMMAND_ADDRESS`.
 
-| Canonical name | Legacy aliases in priority order |
+| Current name | Retired names (ignored) |
 | --- | --- |
 | `CHOP_DATA_DIR` | `CHOPSTICK_DATA_DIR` |
 | `CHOP_LOG_LEVEL` | `LOG_LEVEL`, `LOGLEVEL` |
@@ -211,9 +208,9 @@ daemon and its callers share `CHOP_INGEST_COMMAND_ADDRESS`.
 | `CHOP_FOREX_END_PERIOD` | `ECB_END_PERIOD` |
 | `CHOP_FOREX_OUTPUT` | `ECB_OUTPUT` |
 
-Within each source, prefer the canonical name, then the documented
-aliases. Warn once per deprecated key without printing its value. Ignore
-unrelated tool variables. Preserve the commands each setting applies to.
+Replace retired names wherever they are set. If a setting appears only
+under a retired name, the application uses the next available source or
+the compiled default without a warning.
 
 ### Outbound HTTP and secrets
 
@@ -261,9 +258,8 @@ Retain the triggering signal at the executable boundary to distinguish
   Preserve supported spellings during the compatibility window.
 - Preserve `-v` for version. Daemon `--verbose` enables debug logging,
   while `chop --verbose` expands reports. Keep `--log` explicit.
-- Preserve `EDGAR_HTTP_ADDRESS`, `EDGAR_FILINGS_ADDRESS` and
-  `EDGAR_NEWS_ADDRESS` in their existing fallback order during rollout.
-  Keep `CHOP_COMMAND_ADDRESS` separate from the web listener.
+- Use `CHOP_WEB_ADDRESS` for the web listener and
+  `CHOP_INGEST_COMMAND_ADDRESS` for the ingest command endpoint.
 - Use `chop constituents sync` in older scripts that omitted the verb.
   Preserve the `starting processing` readiness
   message consumed by `setup-dev.sh`.
@@ -283,9 +279,9 @@ Retain the triggering signal at the executable boundary to distinguish
    directly, then run and cancel operations without CLI parsing, process
    exits, environment variables or configuration files.
 3. **Normalize configuration.** Move settings resolution to startup.
-   Introduce canonical names and aliases. Pass typed gateway settings
+   Use canonical names. Pass typed gateway settings
    to client construction and health checks. Update `.env.example`.
-   **Done when** tests cover precedence across sources and aliases,
+   **Done when** tests cover precedence across sources, retired keys,
    explicit empty, zero and false values, invalid shadowed values,
    redaction, gateway authentication and offline commands.
 4. **Migrate daemons to Kong.** Use `chop-web`, `chop process run`
@@ -299,7 +295,7 @@ Retain the triggering signal at the executable boundary to distinguish
    **Done when** compatibility tests pass, `internal/operator/cli` is
    gone and no Kong imports or parser types remain under `internal/`.
 6. **Retire compatibility shims.** Update launch scripts, development
-   tooling and documentation. Retain environment aliases during rollout.
+   tooling and documentation. Remove environment aliases.
    **Done when** supported launch workflows pass with canonical names and
    no script depends on a retired command, variable or exit code.
 7. **Enforce boundaries.** Follow the AST checks in

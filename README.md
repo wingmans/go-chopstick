@@ -1,5 +1,7 @@
 # Chopstick
 
+See the [daily cheat sheet](cheat-sheet.md) for imports, workers and the viewer.
+
 Chopstick is a local SEC EDGAR ingestion, processing, and inspection
 application. It keeps source acquisition, durable pipeline work, domain
 transformation, and HTTP presentation in one repository with explicit package

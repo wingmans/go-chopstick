@@ -28,6 +28,23 @@ func TestUnresolvedHoldingsWithSharedTickers(t *testing.T) {
 	}
 }
 
+func TestListedHoldingsWithSharedTickers(t *testing.T) {
+	positions := []constituents.Member{
+		{Ticker: "SYY", CIK: "0002134688", Name: "SYSCO HOLDINGS"},
+		{Ticker: "SYY", CIK: "0002134688", Name: "SYSCO HOLDINGS CORP"},
+	}
+
+	changes := compareIndexMembers(positions, positions)
+	if len(changes.Added) != 0 || len(changes.Removed) != 0 {
+		t.Fatalf("unchanged positions reported as changes: %+v", changes)
+	}
+
+	changes = compareIndexMembers(positions, positions[1:])
+	if len(changes.Added) != 0 || !slices.Equal(changes.Removed, positions[:1]) {
+		t.Fatalf("wrong position removed: %+v", changes)
+	}
+}
+
 func TestIndexImportAndReplay(t *testing.T) {
 	ctx := t.Context()
 	root := t.TempDir()

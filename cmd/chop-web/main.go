@@ -34,7 +34,7 @@ func main() {
 }
 
 func run(args []string) int {
-	env, err := startup.Load(".env", os.Stderr)
+	env, err := startup.Load(".env")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 

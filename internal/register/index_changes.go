@@ -32,10 +32,22 @@ func compareIndexMembers(previous, current []constituents.Member) IndexChanges {
 
 	type identity struct{ cik, ticker, name string }
 
+	// Separate fund positions that share a listing on either date.
+	shared := make(map[string]bool)
+	for _, members := range [][]constituents.Member{previous, current} {
+		seen := make(map[string]bool)
+		for _, member := range members {
+			if seen[member.Ticker] {
+				shared[member.Ticker] = true
+			}
+
+			seen[member.Ticker] = true
+		}
+	}
+
 	key := func(member constituents.Member) identity {
 		id := identity{cik: member.CIK, ticker: member.Ticker}
-		// Unresolved holdings can share a ticker or have only a dash.
-		if member.CIK == "" {
+		if member.CIK == "" || shared[member.Ticker] {
 			id.name = member.Name
 		}
 

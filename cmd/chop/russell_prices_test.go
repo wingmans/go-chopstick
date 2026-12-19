@@ -9,7 +9,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"wingmans/chopstick/internal/ingest/membership"
 	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 )
 
@@ -25,10 +27,12 @@ func TestRussellPriceCommands(t *testing.T) {
 			http.Error(w, "denied", http.StatusForbidden)
 		case "/files/company_tickers.json":
 			sources.Add(1)
-			fmt.Fprint(w, tickerFixture)
+			fmt.Fprint(w, strings.TrimSuffix(tickerFixture, "}")+`,"5":{"ticker":"SYY","cik_str":2134688}}`)
 		case iwbPath:
 			sources.Add(1)
 			fmt.Fprint(w, strings.ReplaceAll(fundCSV(false), "Dec 16", "Dec 15"))
+			fmt.Fprintln(w, "SYY,SYSCO HOLDINGS CORP,Consumer Staples,Equity,26726471.04,NYSE,352406,0.06")
+			fmt.Fprintln(w, "SYY,SYSCO HOLDINGS,Consumer Staples,Equity,174343.68,NYSE,2304,-")
 		case smmdPath:
 			sources.Add(1)
 			fmt.Fprint(w, fundCSV(true))
@@ -51,6 +55,23 @@ func TestRussellPriceCommands(t *testing.T) {
 		t.Fatalf("holdings sync exit code %d", code)
 	}
 
+	files, err := membership.RussellSnapshots(root, "russell1000")
+	if err != nil || len(files) != 1 {
+		t.Fatalf("snapshots=%v err=%v", files, err)
+	}
+
+	raw, err := files[0].Holdings()
+	if err != nil || len(raw.Members) != 1002 || raw.Members[3].Name != "SYSCO HOLDINGS" ||
+		raw.Members[4].Name != "SYSCO HOLDINGS CORP" {
+		t.Fatalf("expected both Sysco positions in Register, err=%v", err)
+	}
+
+	selected, count, err := membership.RussellMembers(appdata.Dir(root), "russell1000")
+	if err != nil || count != 1002 || len(selected.Members) != 3 ||
+		selected.Members[2].Ticker != "SYY" || selected.Members[2].Name != "SYSCO HOLDINGS CORP" {
+		t.Fatalf("expected one SYY listing for prices, got %+v err=%v", selected.Members, err)
+	}
+
 	db := filepath.Join(root, "market.db")
 	if err := prices.Setup(t.Context(), db, filepath.Join(root, "market", "yahoo", "batches")); err != nil {
 		t.Fatal(err)
@@ -68,7 +89,7 @@ func TestRussellPriceCommands(t *testing.T) {
 	}
 
 	for _, flags := range [][]string{
-		{"--set", "russell1000", "--ticker", "IWB"},
+		{"--set", "russell1000", "--ticker", "IWB", "--ticker", "SYY"},
 		{"--set", "russell2500", "--ticker", "SMMD"},
 		{"--set", "sp500", "--set", "russell1000", "--ticker", "^GSPC", "--ticker", "BF-B", "--ticker", "IWB"},
 	} {

@@ -45,7 +45,7 @@ func TestConfigFromEnvironment(t *testing.T) {
 func TestConfigDefaultFinancialFormsIncludeAmendments(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
 	t.Setenv("CHOP_EDGAR_SET", "")
-	unsetSettings(t, "CHOP_EDGAR_FORM_TYPES", "EDGAR_FORM_TYPES")
+	unsetSettings(t, "CHOP_EDGAR_FORM_TYPES")
 
 	config, err := environmentDefaults().configForSet(nil)
 	if err != nil {
