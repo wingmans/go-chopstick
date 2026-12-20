@@ -77,3 +77,13 @@ SELECT
     (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NULL) AS outbox_pending,
     (SELECT COUNT(*) FROM outbox_messages WHERE published_at IS NOT NULL) AS outbox_published,
     (SELECT COUNT(*) FROM work_failures WHERE resolved_at IS NULL) AS failures;
+
+-- name: ListIndexFilings :many
+SELECT accession_number, filing_date, form_type
+FROM processed_accessions
+WHERE filing_date BETWEEN sqlc.arg(from_date) AND sqlc.arg(through_date);
+
+-- name: SetAtomFilingDate :exec
+UPDATE processed_accessions
+SET filing_date = sqlc.arg(filing_date)
+WHERE accession_number = sqlc.arg(accession_number) AND source_feed = 'ATOM';

@@ -126,6 +126,10 @@ func recordImport(masterPath string, files []string,
 	state.Version = importStateVersion
 	state.Last = &summary
 
+	return writeIndexState(path, state)
+}
+
+func writeIndexState(path string, state any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return fmt.Errorf("create index state directory: %w", err)
 	}

@@ -57,6 +57,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listFilingsStmt, err = db.PrepareContext(ctx, listFilings); err != nil {
 		return nil, fmt.Errorf("error preparing query ListFilings: %w", err)
 	}
+	if q.listIndexFilingsStmt, err = db.PrepareContext(ctx, listIndexFilings); err != nil {
+		return nil, fmt.Errorf("error preparing query ListIndexFilings: %w", err)
+	}
 	if q.listPendingOutboxMessagesStmt, err = db.PrepareContext(ctx, listPendingOutboxMessages); err != nil {
 		return nil, fmt.Errorf("error preparing query ListPendingOutboxMessages: %w", err)
 	}
@@ -80,6 +83,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.resolveWorkFailureStmt, err = db.PrepareContext(ctx, resolveWorkFailure); err != nil {
 		return nil, fmt.Errorf("error preparing query ResolveWorkFailure: %w", err)
+	}
+	if q.setAtomFilingDateStmt, err = db.PrepareContext(ctx, setAtomFilingDate); err != nil {
+		return nil, fmt.Errorf("error preparing query SetAtomFilingDate: %w", err)
 	}
 	return &q, nil
 }
@@ -141,6 +147,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listFilingsStmt: %w", cerr)
 		}
 	}
+	if q.listIndexFilingsStmt != nil {
+		if cerr := q.listIndexFilingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listIndexFilingsStmt: %w", cerr)
+		}
+	}
 	if q.listPendingOutboxMessagesStmt != nil {
 		if cerr := q.listPendingOutboxMessagesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listPendingOutboxMessagesStmt: %w", cerr)
@@ -179,6 +190,11 @@ func (q *Queries) Close() error {
 	if q.resolveWorkFailureStmt != nil {
 		if cerr := q.resolveWorkFailureStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing resolveWorkFailureStmt: %w", cerr)
+		}
+	}
+	if q.setAtomFilingDateStmt != nil {
+		if cerr := q.setAtomFilingDateStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setAtomFilingDateStmt: %w", cerr)
 		}
 	}
 	return err
@@ -231,6 +247,7 @@ type Queries struct {
 	hasOutboxMessageStmt           *sql.Stmt
 	listCalendarFilingsStmt        *sql.Stmt
 	listFilingsStmt                *sql.Stmt
+	listIndexFilingsStmt           *sql.Stmt
 	listPendingOutboxMessagesStmt  *sql.Stmt
 	listWorkFailuresStmt           *sql.Stmt
 	markOutboxPublishedStmt        *sql.Stmt
@@ -239,6 +256,7 @@ type Queries struct {
 	recordWorkFailureStmt          *sql.Stmt
 	resetWorkFailureAttemptsStmt   *sql.Stmt
 	resolveWorkFailureStmt         *sql.Stmt
+	setAtomFilingDateStmt          *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -256,6 +274,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		hasOutboxMessageStmt:           q.hasOutboxMessageStmt,
 		listCalendarFilingsStmt:        q.listCalendarFilingsStmt,
 		listFilingsStmt:                q.listFilingsStmt,
+		listIndexFilingsStmt:           q.listIndexFilingsStmt,
 		listPendingOutboxMessagesStmt:  q.listPendingOutboxMessagesStmt,
 		listWorkFailuresStmt:           q.listWorkFailuresStmt,
 		markOutboxPublishedStmt:        q.markOutboxPublishedStmt,
@@ -264,5 +283,6 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		recordWorkFailureStmt:          q.recordWorkFailureStmt,
 		resetWorkFailureAttemptsStmt:   q.resetWorkFailureAttemptsStmt,
 		resolveWorkFailureStmt:         q.resolveWorkFailureStmt,
+		setAtomFilingDateStmt:          q.setAtomFilingDateStmt,
 	}
 }

@@ -214,3 +214,43 @@ func (s *Store) Stats(ctx context.Context) (Stats, error) {
 func (s *Store) Close() error {
 	return errors.Join(s.queries.Close(), s.db.Close())
 }
+
+// IndexFiling holds the catalog fields compared with a refreshed SEC index.
+type IndexFiling struct {
+	FilingDate string
+	FormType   string
+}
+
+// IndexFilings returns the monitored interval without the News page limit.
+func (s *Store) IndexFilings(ctx context.Context, from, through string) (map[string]IndexFiling, error) {
+	rows, err := s.queries.ListIndexFilings(ctx, dbgen.ListIndexFilingsParams{
+		FromDate: from, ThroughDate: through,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	filings := make(map[string]IndexFiling, len(rows))
+	for _, row := range rows {
+		filings[row.AccessionNumber] = IndexFiling{FilingDate: row.FilingDate, FormType: row.FormType}
+	}
+
+	return filings, nil
+}
+
+// MatchDailyFiling keeps the first discovery source but replaces Atom's
+// update date with the SEC filing date for the News date filter.
+func (s *Store) MatchDailyFiling(ctx context.Context, accession, date string) (string, error) {
+	filing, err := s.GetFiling(ctx, accession)
+	if err != nil {
+		return "", err
+	}
+
+	if filing.SourceFeed == "ATOM" && filing.FilingDate != date {
+		err = s.queries.SetAtomFilingDate(ctx, dbgen.SetAtomFilingDateParams{
+			AccessionNumber: accession, FilingDate: date,
+		})
+	}
+
+	return filing.SourceFeed, err
+}

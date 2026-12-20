@@ -201,13 +201,7 @@ func DownloadIndex(ctx context.Context, client *http.Client, cfg Config) error {
 	}
 
 	if cfg.Stitch {
-		if err := StitchToContext(ctx, cfg.Directory, masterPath); err != nil {
-			return err
-		}
-
-		if _, err := writeChecksumContext(ctx, masterPath, "generated", ""); err != nil {
-			return err
-		}
+		return StitchToContext(ctx, cfg.Directory, masterPath)
 	}
 
 	return nil
@@ -317,7 +311,9 @@ func StitchToContext(ctx context.Context, directory, destination string) error {
 		return fmt.Errorf("store stitched index %s: %w", destination, err)
 	}
 
-	return nil
+	_, err = writeChecksumContext(ctx, destination, "generated", "")
+
+	return err
 }
 
 func downloadArchive(ctx context.Context, client edgarClient,
@@ -404,16 +400,12 @@ func ensureZip(ctx context.Context, client edgarClient, archive Archive,
 	zipPath string, force bool,
 ) (string, bool, error) {
 	_, err := os.Stat(zipPath)
-	switch {
-	case err == nil && canOpenZip(zipPath) && !force:
-		return zipPath, false, nil
-	case err == nil:
-		if removeErr := os.Remove(zipPath); removeErr != nil {
-			return "", false, fmt.Errorf("remove invalid archive %s: %w", zipPath, removeErr)
-		}
-	case errors.Is(err, os.ErrNotExist):
-	case err != nil:
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", false, fmt.Errorf("check %s: %w", zipPath, err)
+	}
+
+	if !force && err == nil && canOpenZip(zipPath) {
+		return zipPath, false, nil
 	}
 
 	if !force {
@@ -473,10 +465,11 @@ func extractIndexContext(ctx context.Context, zipPath, indexPath string) error {
 	}
 	defer func() { _ = source.Close() }()
 
-	output, err := os.Create(indexPath)
+	output, err := os.CreateTemp(filepath.Dir(indexPath), ".quarter-*.part")
 	if err != nil {
 		return fmt.Errorf("create index: %w", err)
 	}
+	defer func() { _ = os.Remove(output.Name()) }()
 	defer func() { _ = output.Close() }()
 
 	scanner := bufio.NewScanner(newContextReader(ctx, source))
@@ -492,25 +485,36 @@ func extractIndexContext(ctx context.Context, zipPath, indexPath string) error {
 		}
 	}
 
+	rows := 0
+
 	for scanner.Scan() {
 		line := strings.TrimSuffix(scanner.Text(), "\r")
 		if line == "" {
 			continue
 		}
 
-		fields := strings.Split(line, separator)
-		if len(fields) < 5 {
-			return fmt.Errorf("invalid master.idx row: %q", line)
+		if _, err := parseIndexLine(line); err != nil {
+			return fmt.Errorf("invalid master.idx row: %w", err)
 		}
 
 		if _, err := fmt.Fprintln(output, line); err != nil {
 			return fmt.Errorf("write index: %w", err)
 		}
+
+		rows++
 	}
 
 	if err := scanner.Err(); err != nil {
 		return fmt.Errorf("read master.idx: %w", err)
 	}
 
-	return nil
+	if rows == 0 {
+		return errors.New("master.idx contains no filings")
+	}
+
+	if err := output.Close(); err != nil {
+		return fmt.Errorf("close index: %w", err)
+	}
+
+	return os.Rename(output.Name(), indexPath)
 }

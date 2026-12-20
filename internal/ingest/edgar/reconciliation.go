@@ -8,8 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
-	"strings"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
@@ -191,18 +189,7 @@ func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 			continue
 		}
 
-		accession := strings.TrimSuffix(filepath.Base(record.FilingPath),
-			filepath.Ext(record.FilingPath))
-		batch = append(batch, events.Event{
-			SchemaVersion: events.EventSchemaVersion, EventID: "filing.discovered:" + accession,
-			AccessionNumber: accession, CIK: record.CIK,
-			CompanyName: record.CompanyName, FormType: record.FormType,
-			FilingDate: record.DateFiled.Format("2006-01-02"),
-			FilingPath: record.FilingPath,
-			FilingURL: "https://www.sec.gov/Archives/" +
-				strings.TrimPrefix(record.FilingPath, "/"),
-			SourceFeed: "BATCH", Timestamp: time.Now().UTC(),
-		})
+		batch = append(batch, indexEvent(record))
 		selected++
 
 		if len(batch) == cap(batch) {

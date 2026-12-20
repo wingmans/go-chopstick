@@ -64,10 +64,12 @@ before downloading missing filings.
 ./bin/chop ownership status
 ```
 
-The [automatic master-index scope](../internal/ingest/edgar/ownership_scope.go)
+Daily and weekly [index reconciliation](news.md#discovery-and-download)
+uses the live selection rules for new discoveries across all issuers.
+The [historical master-index scope](../internal/ingest/edgar/ownership_scope.go)
 is narrower. A matching constituent CIK selects Form 4 or structured
 Schedule 13D/G, including amendments. Forms 3, 5 and 13F are outside this
-automatic index policy.
+historical selection.
 
 ## Why the Master Index Can Select Issuers
 

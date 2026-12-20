@@ -31,9 +31,11 @@ describes the existing parsers, import paths and automatic selection rules.
 3. **Validate additional investors.** Check the same table against
    Duquesne Family Office and Berkshire Hathaway. Reprocess existing
    notices and verify that ambiguous links remain unresolved.
+4. **Reconcile discovery.** Keep Atom running, catch up from daily indexes
+   and compare the catalog with refreshed quarterly indexes each week.
 
-Next, verify daily index reconciliation, expand market-wide acquisition
-and measure OpenFIGI coverage before publishing company reports.
+Next, expand market-wide ownership acquisition and measure OpenFIGI
+coverage before publishing company reports.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -127,6 +129,34 @@ each affected quarter.
 **Notice replay.** Five cached 13F-NT filings supplied 21 manager
 references, 13 with CIKs. All five name multiple managers and remain
 unresolved. The ownership database retained 4,887 filings.
+
+### Step 4 results — daily and weekly reconciliation
+
+Ingest checks for work at startup and at 06:00 New York time. The first
+pass covers seven calendar days ending the day before the latest scheduled
+run. Subsequent passes resume from saved progress. A failed pass retries
+within an hour. The SEC directory determines which days have indexes.
+Ingest rechecks the active quarter and the prior quarter during rollover
+for late publications.
+
+Under `cache/indexes/daily/`, each raw `master.YYYYMMDD.idx` has a
+`YYYY-MM-DD.json` report named for its publication date. Within each
+report, look up the filing date and divide `atom` by `indexed` for the
+Atom match rate. Each unique accession in that publication counts once.
+The `all` and `ownership` groups also show `known_batch` and `new`.
+The index filing date replaces the Atom update date in News. The catalog
+keeps the first source and queues each accession once.
+
+Each Saturday or on catch-up, ingest refreshes the relevant quarters
+through Friday. It compares the monitored dates in those quarters,
+starting no earlier than the initial window. It queues missing discoveries
+and lists differences in `weekly-YYYY-MM-DD.json` using Friday's date.
+Review form and date changes and possible removals by accession. The
+weekly check leaves existing records in place.
+
+Offline fixtures cover missing publications, retries, duplicate CIK paths,
+late entries, quarter rollover and outbox deduplication. Live coverage
+measurement starts when ingest runs with these changes.
 
 ## Daily acquisition and retention
 

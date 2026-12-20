@@ -38,9 +38,16 @@ first day of trading are separate milestones. [SEC reporting manual][manual]
 
 At ingest startup, reconciliation selects candidates from the local master
 index for the 90 calendar days ending today in UTC, including issuers
-outside the configured financial set. A stale index can leave gaps. Live
-Atom discovery continues between reconciliations. The polling catalog
-deduplicates by accession. An amendment has its own accession.
+outside the configured financial set. Atom keeps discovery running live.
+At startup and at 06:00 New York time, ingest catches up on published
+daily indexes for all forms. The first run covers seven completed calendar
+days. The polling catalog uses the index filing date and deduplicates by
+accession. An amendment has its own accession.
+
+Weekly reconciliation catches additional filings and flags possible
+corrections and removals for review. Find the reports in
+`cache/indexes/daily/`. The [ownership plan](../ownership-plan.md)
+explains the coverage counts.
 
 Filter `/news` by topic, company, CIK, form, or date. A cached submission
 opens locally. For a cache miss, the web service asks ingest over TCP to

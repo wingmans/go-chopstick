@@ -107,7 +107,14 @@ func parseIndexLine(line string) (EdgarIndex, error) {
 		return EdgarIndex{}, fmt.Errorf("expected 5 or 6 fields, got %d", len(fields))
 	}
 
-	dateFiled, err := time.Parse(indexDateLayout, strings.TrimSpace(fields[3]))
+	date := strings.TrimSpace(fields[3])
+
+	layout := indexDateLayout
+	if len(date) == 8 {
+		layout = "20060102"
+	}
+
+	dateFiled, err := time.Parse(layout, date)
 	if err != nil {
 		return EdgarIndex{}, fmt.Errorf("invalid date filed %q: %w", fields[3], err)
 	}

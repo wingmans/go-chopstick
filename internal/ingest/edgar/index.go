@@ -348,17 +348,7 @@ func readEvents(ctx context.Context,
 				continue
 			}
 
-			accession := accessionFromPath(record.FilingPath)
-			discoveries = append(discoveries, events.Event{
-				SchemaVersion: 1, EventID: "filing.discovered:" + accession,
-				AccessionNumber: accession, CIK: record.CIK,
-				CompanyName: record.CompanyName, FormType: record.FormType,
-				FilingDate: record.DateFiled.Format("2006-01-02"),
-				FilingPath: record.FilingPath,
-				FilingURL: "https://www.sec.gov/Archives/" +
-					strings.TrimPrefix(record.FilingPath, "/"),
-				SourceFeed: "BATCH", Timestamp: time.Now().UTC(),
-			})
+			discoveries = append(discoveries, indexEvent(record))
 		}
 
 		if err := file.Close(); err != nil {
@@ -383,4 +373,19 @@ func accessionFromPath(path string) string {
 	}
 
 	return base
+}
+
+func indexEvent(record sec.EdgarIndex) events.Event {
+	accession := accessionFromPath(record.FilingPath)
+
+	return events.Event{
+		SchemaVersion: events.EventSchemaVersion, EventID: "filing.discovered:" + accession,
+		AccessionNumber: accession, CIK: record.CIK,
+		CompanyName: record.CompanyName, FormType: record.FormType,
+		FilingDate: record.DateFiled.Format(time.DateOnly),
+		FilingPath: record.FilingPath,
+		FilingURL: "https://www.sec.gov/Archives/" +
+			strings.TrimPrefix(record.FilingPath, "/"),
+		SourceFeed: "BATCH", Timestamp: time.Now().UTC(),
+	}
 }

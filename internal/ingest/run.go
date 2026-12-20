@@ -38,6 +38,7 @@ func Run(ctx context.Context, cfg Config, server *transport.Server, client *http
 
 	running.Go(func() {
 		reconcileAtStartup(ctx, cfg.DiscoveryConfig, client, logger.With("role", "reconcile"), gate)
+		edgar.RunIndexSchedule(ctx, client, cfg.DiscoveryConfig, store, gate, logger.With("role", "indexes"))
 	})
 
 	for _, role := range []string{"atom", "selection", "submission"} {

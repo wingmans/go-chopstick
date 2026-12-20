@@ -262,6 +262,46 @@ func (q *Queries) ListFilings(ctx context.Context, arg ListFilingsParams) ([]Pro
 	return items, nil
 }
 
+const listIndexFilings = `-- name: ListIndexFilings :many
+SELECT accession_number, filing_date, form_type
+FROM processed_accessions
+WHERE filing_date BETWEEN ?1 AND ?2
+`
+
+type ListIndexFilingsParams struct {
+	FromDate    string
+	ThroughDate string
+}
+
+type ListIndexFilingsRow struct {
+	AccessionNumber string
+	FilingDate      string
+	FormType        string
+}
+
+func (q *Queries) ListIndexFilings(ctx context.Context, arg ListIndexFilingsParams) ([]ListIndexFilingsRow, error) {
+	rows, err := q.query(ctx, q.listIndexFilingsStmt, listIndexFilings, arg.FromDate, arg.ThroughDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIndexFilingsRow{}
+	for rows.Next() {
+		var i ListIndexFilingsRow
+		if err := rows.Scan(&i.AccessionNumber, &i.FilingDate, &i.FormType); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const preferIndexPath = `-- name: PreferIndexPath :exec
 UPDATE processed_accessions
 SET cik = ?1,
@@ -295,5 +335,21 @@ func (q *Queries) PreferIndexPath(ctx context.Context, arg PreferIndexPathParams
 		arg.FilingURL,
 		arg.AccessionNumber,
 	)
+	return err
+}
+
+const setAtomFilingDate = `-- name: SetAtomFilingDate :exec
+UPDATE processed_accessions
+SET filing_date = ?1
+WHERE accession_number = ?2 AND source_feed = 'ATOM'
+`
+
+type SetAtomFilingDateParams struct {
+	FilingDate      string
+	AccessionNumber string
+}
+
+func (q *Queries) SetAtomFilingDate(ctx context.Context, arg SetAtomFilingDateParams) error {
+	_, err := q.exec(ctx, q.setAtomFilingDateStmt, setAtomFilingDate, arg.FilingDate, arg.AccessionNumber)
 	return err
 }
