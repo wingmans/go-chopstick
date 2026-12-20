@@ -108,8 +108,20 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listCompanyInsiderTransactionsStmt, err = db.PrepareContext(ctx, listCompanyInsiderTransactions); err != nil {
 		return nil, fmt.Errorf("error preparing query ListCompanyInsiderTransactions: %w", err)
 	}
+	if q.listInvestorFilingsStmt, err = db.PrepareContext(ctx, listInvestorFilings); err != nil {
+		return nil, fmt.Errorf("error preparing query ListInvestorFilings: %w", err)
+	}
+	if q.listInvestorRowsStmt, err = db.PrepareContext(ctx, listInvestorRows); err != nil {
+		return nil, fmt.Errorf("error preparing query ListInvestorRows: %w", err)
+	}
+	if q.listInvestorsStmt, err = db.PrepareContext(ctx, listInvestors); err != nil {
+		return nil, fmt.Errorf("error preparing query ListInvestors: %w", err)
+	}
 	if q.listLatestCoverageByFamilyStmt, err = db.PrepareContext(ctx, listLatestCoverageByFamily); err != nil {
 		return nil, fmt.Errorf("error preparing query ListLatestCoverageByFamily: %w", err)
+	}
+	if q.listReportingManagersStmt, err = db.PrepareContext(ctx, listReportingManagers); err != nil {
+		return nil, fmt.Errorf("error preparing query ListReportingManagers: %w", err)
 	}
 	if q.replaceSecurityIdentifierStmt, err = db.PrepareContext(ctx, replaceSecurityIdentifier); err != nil {
 		return nil, fmt.Errorf("error preparing query ReplaceSecurityIdentifier: %w", err)
@@ -271,9 +283,29 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listCompanyInsiderTransactionsStmt: %w", cerr)
 		}
 	}
+	if q.listInvestorFilingsStmt != nil {
+		if cerr := q.listInvestorFilingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listInvestorFilingsStmt: %w", cerr)
+		}
+	}
+	if q.listInvestorRowsStmt != nil {
+		if cerr := q.listInvestorRowsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listInvestorRowsStmt: %w", cerr)
+		}
+	}
+	if q.listInvestorsStmt != nil {
+		if cerr := q.listInvestorsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listInvestorsStmt: %w", cerr)
+		}
+	}
 	if q.listLatestCoverageByFamilyStmt != nil {
 		if cerr := q.listLatestCoverageByFamilyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listLatestCoverageByFamilyStmt: %w", cerr)
+		}
+	}
+	if q.listReportingManagersStmt != nil {
+		if cerr := q.listReportingManagersStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listReportingManagersStmt: %w", cerr)
 		}
 	}
 	if q.replaceSecurityIdentifierStmt != nil {
@@ -368,7 +400,11 @@ type Queries struct {
 	listCompanyBeneficialReportsStmt        *sql.Stmt
 	listCompanyInsiderHoldingsStmt          *sql.Stmt
 	listCompanyInsiderTransactionsStmt      *sql.Stmt
+	listInvestorFilingsStmt                 *sql.Stmt
+	listInvestorRowsStmt                    *sql.Stmt
+	listInvestorsStmt                       *sql.Stmt
 	listLatestCoverageByFamilyStmt          *sql.Stmt
+	listReportingManagersStmt               *sql.Stmt
 	replaceSecurityIdentifierStmt           *sql.Stmt
 	upsertCoverageStmt                      *sql.Stmt
 	upsertFilingStmt                        *sql.Stmt
@@ -408,7 +444,11 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listCompanyBeneficialReportsStmt:        q.listCompanyBeneficialReportsStmt,
 		listCompanyInsiderHoldingsStmt:          q.listCompanyInsiderHoldingsStmt,
 		listCompanyInsiderTransactionsStmt:      q.listCompanyInsiderTransactionsStmt,
+		listInvestorFilingsStmt:                 q.listInvestorFilingsStmt,
+		listInvestorRowsStmt:                    q.listInvestorRowsStmt,
+		listInvestorsStmt:                       q.listInvestorsStmt,
 		listLatestCoverageByFamilyStmt:          q.listLatestCoverageByFamilyStmt,
+		listReportingManagersStmt:               q.listReportingManagersStmt,
 		replaceSecurityIdentifierStmt:           q.replaceSecurityIdentifierStmt,
 		upsertCoverageStmt:                      q.upsertCoverageStmt,
 		upsertFilingStmt:                        q.upsertFilingStmt,

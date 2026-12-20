@@ -102,3 +102,188 @@ func (q *Queries) DeleteInstitutionalSummaries(ctx context.Context, accession st
 	_, err := q.exec(ctx, q.deleteInstitutionalSummariesStmt, deleteInstitutionalSummaries, accession)
 	return err
 }
+
+const listInvestorFilings = `-- name: ListInvestorFilings :many
+SELECT p.cik, p.name, f.accession, f.form_type, f.filing_date, f.report_date,
+       f.amendment_type, f.report_kind,
+       coalesce(s.entry_count, '') AS entry_count,
+       coalesce(s.total_value, '') AS total_value,
+       coalesce(s.has_confidential_omissions, 0) AS confidential
+FROM filing_parties fp
+JOIN parties p ON p.id = fp.party_id
+JOIN filings f ON f.accession = fp.accession
+LEFT JOIN institutional_summaries s ON s.accession = f.accession
+WHERE fp.party_id = ?1 AND fp.role = 'manager'
+  AND f.status = 'processed' AND f.form_family = 'institutional'
+ORDER BY f.report_date DESC, f.filing_date DESC, f.accession DESC
+`
+
+type ListInvestorFilingsRow struct {
+	CIK           string
+	Name          string
+	Accession     string
+	FormType      string
+	FilingDate    string
+	ReportDate    string
+	AmendmentType string
+	ReportKind    string
+	EntryCount    string
+	TotalValue    string
+	Confidential  int64
+}
+
+func (q *Queries) ListInvestorFilings(ctx context.Context, managerPartyID string) ([]ListInvestorFilingsRow, error) {
+	rows, err := q.query(ctx, q.listInvestorFilingsStmt, listInvestorFilings, managerPartyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInvestorFilingsRow{}
+	for rows.Next() {
+		var i ListInvestorFilingsRow
+		if err := rows.Scan(
+			&i.CIK,
+			&i.Name,
+			&i.Accession,
+			&i.FormType,
+			&i.FilingDate,
+			&i.ReportDate,
+			&i.AmendmentType,
+			&i.ReportKind,
+			&i.EntryCount,
+			&i.TotalValue,
+			&i.Confidential,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInvestorRows = `-- name: ListInvestorRows :many
+SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value
+FROM institutional_positions
+WHERE accession = ?1
+ORDER BY row_number
+`
+
+type ListInvestorRowsRow struct {
+	IssuerName    string
+	CUSIP         string
+	SecurityClass string
+	Amount        string
+	AmountType    string
+	PutCall       string
+	ReportedValue string
+}
+
+func (q *Queries) ListInvestorRows(ctx context.Context, accession string) ([]ListInvestorRowsRow, error) {
+	rows, err := q.query(ctx, q.listInvestorRowsStmt, listInvestorRows, accession)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInvestorRowsRow{}
+	for rows.Next() {
+		var i ListInvestorRowsRow
+		if err := rows.Scan(
+			&i.IssuerName,
+			&i.CUSIP,
+			&i.SecurityClass,
+			&i.Amount,
+			&i.AmountType,
+			&i.PutCall,
+			&i.ReportedValue,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInvestors = `-- name: ListInvestors :many
+SELECT p.cik, p.name, CAST(MAX(f.report_date) AS TEXT) AS latest_period
+FROM filing_parties fp
+JOIN parties p ON p.id = fp.party_id
+JOIN filings f ON f.accession = fp.accession
+WHERE fp.role = 'manager' AND p.cik != ''
+  AND f.status = 'processed' AND f.form_family = 'institutional'
+  AND (instr(lower(p.name), lower(?1)) > 0
+       OR instr(p.cik, ?1) > 0)
+GROUP BY p.id
+ORDER BY latest_period DESC, p.name COLLATE NOCASE, p.cik
+LIMIT 25
+`
+
+type ListInvestorsRow struct {
+	CIK          string
+	Name         string
+	LatestPeriod string
+}
+
+func (q *Queries) ListInvestors(ctx context.Context, search string) ([]ListInvestorsRow, error) {
+	rows, err := q.query(ctx, q.listInvestorsStmt, listInvestors, search)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInvestorsRow{}
+	for rows.Next() {
+		var i ListInvestorsRow
+		if err := rows.Scan(&i.CIK, &i.Name, &i.LatestPeriod); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReportingManagers = `-- name: ListReportingManagers :many
+SELECT p.cik
+FROM filing_parties fp
+JOIN parties p ON p.id = fp.party_id
+WHERE fp.accession = ?1 AND fp.role = 'reporting_manager'
+`
+
+func (q *Queries) ListReportingManagers(ctx context.Context, accession string) ([]string, error) {
+	rows, err := q.query(ctx, q.listReportingManagersStmt, listReportingManagers, accession)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var cik string
+		if err := rows.Scan(&cik); err != nil {
+			return nil, err
+		}
+		items = append(items, cik)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

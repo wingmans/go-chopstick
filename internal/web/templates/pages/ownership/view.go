@@ -1,7 +1,9 @@
 package ownership
 
 import (
+	"fmt"
 	"math/big"
+	"strconv"
 	"strings"
 
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
@@ -12,7 +14,33 @@ type DirectoryView struct {
 	SetAsOf   string
 	Query     string
 	Members   []Member
+	Investors []ownershipstore.Investor
 	Available bool
+}
+
+func formatInteger(value int64) string {
+	return formatHoldingAmount(strconv.FormatInt(value, 10))
+}
+
+func formatWeight(value, total int64) string {
+	if total == 0 {
+		return "—"
+	}
+
+	return fmt.Sprintf("%.2f%%", 100*float64(value)/float64(total))
+}
+
+func formatChange(position ownershipstore.InvestorPosition) string {
+	if position.Prior == nil {
+		return "—"
+	}
+
+	change := position.Amount - *position.Prior
+	if change > 0 {
+		return "+" + formatInteger(change)
+	}
+
+	return formatInteger(change)
 }
 
 type Member struct {

@@ -29,3 +29,42 @@ DELETE FROM institutional_summaries WHERE accession = sqlc.arg(accession);
 
 -- name: DeleteInstitutionalNotices :exec
 DELETE FROM institutional_notices WHERE accession = sqlc.arg(accession);
+
+-- name: ListInvestors :many
+SELECT p.cik, p.name, CAST(MAX(f.report_date) AS TEXT) AS latest_period
+FROM filing_parties fp
+JOIN parties p ON p.id = fp.party_id
+JOIN filings f ON f.accession = fp.accession
+WHERE fp.role = 'manager' AND p.cik != ''
+  AND f.status = 'processed' AND f.form_family = 'institutional'
+  AND (instr(lower(p.name), lower(sqlc.arg(search))) > 0
+       OR instr(p.cik, sqlc.arg(search)) > 0)
+GROUP BY p.id
+ORDER BY latest_period DESC, p.name COLLATE NOCASE, p.cik
+LIMIT 25;
+
+-- name: ListInvestorFilings :many
+SELECT p.cik, p.name, f.accession, f.form_type, f.filing_date, f.report_date,
+       f.amendment_type, f.report_kind,
+       coalesce(s.entry_count, '') AS entry_count,
+       coalesce(s.total_value, '') AS total_value,
+       coalesce(s.has_confidential_omissions, 0) AS confidential
+FROM filing_parties fp
+JOIN parties p ON p.id = fp.party_id
+JOIN filings f ON f.accession = fp.accession
+LEFT JOIN institutional_summaries s ON s.accession = f.accession
+WHERE fp.party_id = sqlc.arg(manager_party_id) AND fp.role = 'manager'
+  AND f.status = 'processed' AND f.form_family = 'institutional'
+ORDER BY f.report_date DESC, f.filing_date DESC, f.accession DESC;
+
+-- name: ListReportingManagers :many
+SELECT p.cik
+FROM filing_parties fp
+JOIN parties p ON p.id = fp.party_id
+WHERE fp.accession = sqlc.arg(accession) AND fp.role = 'reporting_manager';
+
+-- name: ListInvestorRows :many
+SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value
+FROM institutional_positions
+WHERE accession = sqlc.arg(accession)
+ORDER BY row_number;

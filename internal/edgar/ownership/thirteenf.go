@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/parser"
 )
 
@@ -59,7 +60,7 @@ func parse13F(ctx context.Context, path string, documents []parser.SubmissionDoc
 	}
 
 	if managerCIK == "" {
-		managerCIK = firstDescendantText(root, "cik")
+		managerCIK = firstDescendantText(root.child("headerData"), "cik")
 	}
 
 	managerName := cover.value("filingManager", "name")
@@ -88,6 +89,13 @@ func parse13F(ctx context.Context, path string, documents []parser.SubmissionDoc
 	for _, manager := range cover.path("otherManagersInfo").childrenNamed(
 		"otherManager") {
 		row++
+		// Keep the referenced manager distinct from the filer. A missing
+		// or invalid CIK leaves the reference local to this filing.
+		cik, _ := constituents.NormalizeCIK(manager.value("cik"))
+		filing.Parties = append(filing.Parties, Party{
+			Key: fmt.Sprintf("reporting_manager:%d", row), Role: "reporting_manager",
+			CIK: cik, Name: manager.value("name"),
+		})
 		filing.InstitutionalNotices = append(filing.InstitutionalNotices,
 			InstitutionalNotice{
 				Row: row, ManagerKey: "manager", ReportPeriod: reportPeriod,

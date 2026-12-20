@@ -1,0 +1,143 @@
+package ownership
+
+import (
+	"context"
+	"fmt"
+	templpkg "github.com/a-h/templ"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/web/components/artifactviewer"
+	"wingmans/chopstick/internal/web/templates/base"
+	"wingmans/chopstick/internal/web/templates/partials"
+)
+
+templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport) {
+	@base.Shell(base.Page{Title: data.Manager.Name + " · 13F holdings", ActivePath: base.OwnershipPath, BodyClass: "ownership-page"}) {
+		<section id="workspace" class="workspace ownership-workspace">
+			<header class="module-header">
+				<a class="back" href="/ownership">← Ownership</a>
+				<strong>13F holdings</strong>
+			</header>
+			<main class="module-content">
+				<section class="heading">
+					<h1>{ data.Manager.Name }</h1>
+					<div class="subtitle">CIK { data.Manager.CIK } · Period ending { data.Manager.LatestPeriod }</div>
+				</section>
+				if data.Notice != nil {
+					<section class="notice">
+						if data.Current.Date != "" {
+							{ data.Notice.Name } filed a notice. This table covers the reporting manager’s entire disclosed portfolio.
+						} else {
+							The notice could not be matched to a single reporting manager’s holdings for this quarter.
+						}
+						@ownershipFilingLink(renderCtx, data.Notice.CIK, "", data.Notice.FormType, data.Notice.Accession, data.Notice.FilingDate)
+					</section>
+				}
+				if data.Current.Date == "" {
+					<section class="notice warning">No verified holdings baseline for this period. Changes are unavailable.</section>
+				} else {
+					if !data.Current.Complete || (data.Previous.Date != "" && !data.Previous.Complete) {
+						<section class="notice warning">
+							Disclosures are partial or the rows do not match the filing summary.
+							Changes are unavailable. Totals and weights cover only the rows shown.
+						</section>
+					} else if data.Previous.Date == "" {
+						<section class="notice">No holdings baseline for the preceding quarter. Changes are unavailable.</section>
+					}
+					<section class="panel">
+						<div class="panel-heading">
+							<h2>{ fmt.Sprint(len(data.Positions)) } positions · { data.Current.Date }</h2>
+							<strong>Reported value USD { formatInteger(data.Current.TotalUSD) }</strong>
+						</div>
+						<div class="table-wrap">
+							@partials.DataTable(partials.TableOptions{Class: "investor-positions"}, partials.TableColumns("Security", "Movement", "Prior shares", "Current shares", "Change", "Value USD", "Weight", "Filing")) {
+								for _, position := range data.Positions {
+									<tr>
+										@securityCell(position)
+										<td>{ position.Movement }</td>
+										<td class="num">
+											if position.Prior != nil {
+												{ formatInteger(*position.Prior) }
+											} else {
+												—
+											}
+										</td>
+										<td class="num">{ formatInteger(position.Amount) }</td>
+										<td class="num">{ formatChange(position) }</td>
+										<td class="num">{ formatInteger(position.ValueUSD) }</td>
+										<td class="num">{ formatWeight(position.ValueUSD, data.Current.TotalUSD) }</td>
+										@positionLinks(data.Manager.CIK, position)
+									</tr>
+								}
+							}
+						</div>
+					</section>
+					<p class="muted">
+						Changes compare reported quantities without split adjustments. Corporate actions can affect comparisons.
+						PRN denotes principal amounts. Weights use the full reported 13F value.
+					</p>
+					if len(data.NoLongerReported) > 0 {
+						<section class="panel ownership-section">
+							<div class="panel-heading">
+								<h2>No longer reported</h2>
+								<span class="muted">Last reported { data.Previous.Date }</span>
+							</div>
+							<div class="table-wrap">
+								@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Security", "Prior shares", "Prior value USD", "Filing")) {
+									for _, position := range data.NoLongerReported {
+										<tr>
+											@securityCell(position)
+											<td class="num">{ formatInteger(position.Amount) }</td>
+											<td class="num">{ formatInteger(position.ValueUSD) }</td>
+											@positionLinks(data.Manager.CIK, position)
+										</tr>
+									}
+								}
+							</div>
+						</section>
+					}
+					<section class="panel ownership-section">
+						<div class="panel-heading"><h2>Source filings</h2></div>
+						<div class="table-wrap">
+							@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Period", "Reported USD", "Filing")) {
+								@quarterSources(renderCtx, data.Current)
+								if data.Previous.Date != "" {
+									@quarterSources(renderCtx, data.Previous)
+								}
+							}
+						</div>
+					</section>
+				}
+			</main>
+		</section>
+	}
+}
+
+templ quarterSources(renderCtx context.Context, quarter ownershipstore.InvestorQuarter) {
+	<tr>
+		<td>{ quarter.Date }</td>
+		<td class="num">{ formatInteger(quarter.TotalUSD) }</td>
+		<td>
+			for _, source := range quarter.Filings {
+				@ownershipFilingLink(renderCtx, source.CIK, "", source.FormType, source.Accession, source.FilingDate)
+				if source.AmendmentType != "" {
+					<span class="source">{ source.AmendmentType }</span>
+				}
+			}
+		</td>
+	</tr>
+}
+
+templ securityCell(position ownershipstore.InvestorPosition) {
+	<td>
+		{ position.Issuer }
+		<span class="source">{ position.CUSIP } · { position.Class } · { position.AmountType } { position.PutCall }</span>
+	</td>
+}
+
+templ positionLinks(cik string, position ownershipstore.InvestorPosition) {
+	<td>
+		for _, accession := range position.Accessions {
+			<a class="source" href={ templpkg.SafeURL(artifactviewer.URL(cik, accession)) }>{ partials.ShortAccession(accession) }</a>
+		}
+	</td>
+}

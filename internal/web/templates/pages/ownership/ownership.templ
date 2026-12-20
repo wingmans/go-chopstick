@@ -10,24 +10,46 @@ import (
 )
 
 templ DirectoryPage(renderCtx context.Context, data DirectoryView) {
-	@base.Shell(base.Page{Title: "Company ownership", ActivePath: base.OwnershipPath, BodyClass: "ownership-page"}) {
+	@base.Shell(base.Page{Title: "Ownership", ActivePath: base.OwnershipPath, BodyClass: "ownership-page"}) {
 		<section id="workspace" class="workspace ownership-workspace">
 			<header class="module-header">
-				<strong>Company ownership</strong>
-				if data.SetName != "" {
+				<strong>Ownership</strong>
+				if data.SetName != "" || data.Available {
 					<form class="filter-form" role="search" method="get" action={ base.OwnershipPath }>
 						<input
 							type="search"
 							class="filter-query"
 							name="q"
-							aria-label="Ticker, company, or CIK"
+							aria-label="Ticker, company, investor, or CIK"
 							value={ data.Query }
-							placeholder="Search ticker, company, or CIK"
+							placeholder="Search ticker, company, investor, or CIK"
 						/>@partials.Submit("Search")
 					</form>
 				}
 			</header>
 			<main class="module-content">
+				if data.Available {
+					<section class="panel">
+						<div class="panel-heading">
+							<h2>13F investors</h2>
+							<span class="muted">Up to 25 managers · search by name or CIK</span>
+						</div>
+						<div class="table-wrap investor-directory">
+							@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Manager", "CIK", "Latest period")) {
+								if len(data.Investors) == 0 {
+									<tr><td class="empty" colspan="3">No matching 13F filings in the local database.</td></tr>
+								}
+								for _, investor := range data.Investors {
+									<tr>
+										<td><a href={ templpkg.SafeURL("/ownership/investors/" + investor.CIK) }>{ investor.Name }</a></td>
+										<td>{ investor.CIK }</td>
+										<td>{ investor.LatestPeriod }</td>
+									</tr>
+								}
+							}
+						</div>
+					</section>
+				}
 				<section class="heading">
 					<h1>Company ownership</h1>
 					if data.SetName != "" {

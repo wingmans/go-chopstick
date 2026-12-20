@@ -1,0 +1,297 @@
+package store
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"fmt"
+	"math"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/edgar/ownership/store/dbgen"
+)
+
+type Investor struct {
+	CIK, Name, LatestPeriod string
+}
+
+type InvestorReport struct {
+	Manager                     Investor
+	Notice                      *InvestorFiling
+	Current, Previous           InvestorQuarter
+	Positions, NoLongerReported []InvestorPosition
+}
+
+type InvestorQuarter struct {
+	Date     string
+	Filings  []InvestorFiling
+	TotalUSD int64
+	Complete bool
+}
+
+type InvestorFiling struct {
+	CIK, Name, FormType, Accession, FilingDate, AmendmentType string
+}
+
+type InvestorSecurity struct {
+	CUSIP, Class, AmountType, PutCall string
+}
+
+type InvestorPosition struct {
+	InvestorSecurity
+
+	Issuer           string
+	Amount, ValueUSD int64
+	Prior            *int64
+	Movement         string
+	Accessions       []string
+}
+
+func (store *Store) ListInvestors(ctx context.Context, search string) ([]Investor, error) {
+	rows, err := store.queries.ListInvestors(ctx, strings.TrimSpace(search))
+	if err != nil {
+		return nil, fmt.Errorf("list 13F managers: %w", err)
+	}
+
+	result := make([]Investor, len(rows))
+	for i, row := range rows {
+		result[i] = Investor(row)
+	}
+
+	return result, nil
+}
+
+// LoadInvestorReport reads the latest disclosure and the immediately preceding
+// calendar quarter for the same reporting manager in one database snapshot.
+func (store *Store) LoadInvestorReport(ctx context.Context, cik string) (InvestorReport, error) {
+	normalized, err := constituents.NormalizeCIK(cik)
+	if err != nil {
+		return InvestorReport{}, fmt.Errorf("normalize manager CIK: %w", err)
+	}
+
+	tx, err := store.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return InvestorReport{}, fmt.Errorf("begin investor report: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	report, err := investorReport(ctx, store.queries.WithTx(tx), normalized)
+	if err != nil {
+		return InvestorReport{}, fmt.Errorf("read investor report: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return InvestorReport{}, fmt.Errorf("finish investor report: %w", err)
+	}
+
+	return report, nil
+}
+
+func investorReport(ctx context.Context, queries *dbgen.Queries, cik string) (InvestorReport, error) {
+	var report InvestorReport
+
+	filings, err := queries.ListInvestorFilings(ctx, "cik:"+cik)
+	if err != nil {
+		return report, err
+	}
+
+	if len(filings) == 0 {
+		return report, os.ErrNotExist
+	}
+
+	latest := filings[0]
+	date := latest.ReportDate
+	report.Manager = Investor{CIK: cik, Name: latest.Name, LatestPeriod: date}
+
+	if strings.HasPrefix(latest.FormType, "13F-NT") {
+		notice := investorSource(latest)
+		report.Notice = &notice
+
+		managers, err := queries.ListReportingManagers(ctx, latest.Accession)
+		if err != nil || len(managers) != 1 || managers[0] == "" || managers[0] == cik {
+			return report, err
+		}
+
+		filings, err = queries.ListInvestorFilings(ctx, "cik:"+managers[0])
+		if err != nil {
+			return report, err
+		}
+	}
+
+	current := quarterFilings(filings, date)
+	if len(current) == 0 {
+		return report, nil
+	}
+
+	report.Manager = Investor{CIK: current[0].CIK, Name: current[0].Name, LatestPeriod: date}
+
+	var positions, prior portfolio
+
+	report.Current, positions, err = readQuarter(ctx, queries, current)
+	if err != nil {
+		return report, err
+	}
+
+	period, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return report, err
+	}
+
+	previousDate := time.Date(period.Year(), period.Month()-2, 0, 0, 0, 0, 0, time.UTC)
+	previous := quarterFilings(filings, previousDate.Format(time.DateOnly))
+
+	report.Previous, prior, err = readQuarter(ctx, queries, previous)
+	if err != nil {
+		return report, err
+	}
+
+	report.compare(positions, prior)
+
+	return report, nil
+}
+
+// Filings arrive newest first. Stop at the latest baseline or restatement.
+// An additive amendment alone cannot establish a portfolio.
+func quarterFilings(filings []dbgen.ListInvestorFilingsRow, date string) []dbgen.ListInvestorFilingsRow {
+	var selected []dbgen.ListInvestorFilingsRow
+
+	for _, f := range filings {
+		if f.ReportDate != date {
+			continue
+		}
+
+		if !strings.HasPrefix(f.FormType, "13F-HR") {
+			return nil
+		}
+
+		selected = append(selected, f)
+		if f.AmendmentType != "NEW HOLDINGS" {
+			slices.Reverse(selected)
+
+			return selected
+		}
+	}
+
+	return nil
+}
+
+func investorSource(f dbgen.ListInvestorFilingsRow) InvestorFiling {
+	return InvestorFiling{
+		CIK: f.CIK, Name: f.Name, FormType: f.FormType, Accession: f.Accession,
+		FilingDate: f.FilingDate, AmendmentType: f.AmendmentType,
+	}
+}
+
+type portfolio map[InvestorSecurity]*InvestorPosition
+
+func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow) (InvestorQuarter, portfolio, error) {
+	quarter := InvestorQuarter{Complete: len(filings) > 0}
+	positions := make(portfolio)
+
+	for _, f := range filings {
+		quarter.Date = f.ReportDate
+		quarter.Filings = append(quarter.Filings, investorSource(f))
+
+		// Read every source row from the selected accessions. Separate lines
+		// for investment discretion can share all security identifiers.
+		rows, err := queries.ListInvestorRows(ctx, f.Accession)
+		if err != nil {
+			return quarter, nil, err
+		}
+
+		var total int64
+
+		for _, row := range rows {
+			amount, amountErr := strconv.ParseInt(row.Amount, 10, 64)
+
+			value, valueErr := strconv.ParseInt(row.ReportedValue, 10, 64)
+			if amountErr != nil || valueErr != nil || amount < 0 || value < 0 || value > math.MaxInt64-total {
+				return quarter, nil, fmt.Errorf("invalid 13F quantity or value in %s for %s", f.Accession, row.CUSIP)
+			}
+
+			total += value
+			// The SEC switched from thousands to whole dollars by filing date.
+			if f.FilingDate < "2023-01-03" {
+				if value > math.MaxInt64/1000 {
+					return quarter, nil, fmt.Errorf("13F value overflow in %s", f.Accession)
+				}
+
+				value *= 1000
+			}
+
+			key := InvestorSecurity{CUSIP: row.CUSIP, Class: row.SecurityClass, AmountType: row.AmountType, PutCall: row.PutCall}
+
+			position := positions[key]
+			if position == nil {
+				position = &InvestorPosition{InvestorSecurity: key, Issuer: row.IssuerName}
+				positions[key] = position
+			}
+
+			if amount > math.MaxInt64-position.Amount || value > math.MaxInt64-quarter.TotalUSD {
+				return quarter, nil, fmt.Errorf("13F total overflow in %s", f.Accession)
+			}
+
+			position.Amount += amount
+			position.ValueUSD += value
+			quarter.TotalUSD += value
+
+			if !slices.Contains(position.Accessions, f.Accession) {
+				position.Accessions = append(position.Accessions, f.Accession)
+			}
+		}
+
+		if f.Confidential != 0 || f.ReportKind == "13F COMBINATION REPORT" ||
+			f.EntryCount != strconv.Itoa(len(rows)) || f.TotalValue != strconv.FormatInt(total, 10) {
+			quarter.Complete = false
+		}
+	}
+
+	return quarter, positions, nil
+}
+
+func (report *InvestorReport) compare(current, prior portfolio) {
+	canCompare := report.Current.Complete && report.Previous.Complete
+
+	for key, position := range current {
+		previous := prior[key]
+		switch {
+		case !canCompare:
+			position.Movement = "Unavailable"
+		case previous == nil:
+			position.Movement = "New"
+		default:
+			position.Prior = &previous.Amount
+			switch {
+			case position.Amount > previous.Amount:
+				position.Movement = "Increased"
+			case position.Amount < previous.Amount:
+				position.Movement = "Reduced"
+			default:
+				position.Movement = "Unchanged"
+			}
+		}
+
+		report.Positions = append(report.Positions, *position)
+	}
+
+	if canCompare {
+		for key, position := range prior {
+			if current[key] == nil {
+				report.NoLongerReported = append(report.NoLongerReported, *position)
+			}
+		}
+	}
+
+	slices.SortFunc(report.Positions, compareInvestorValues)
+	slices.SortFunc(report.NoLongerReported, compareInvestorValues)
+}
+
+func compareInvestorValues(a, b InvestorPosition) int {
+	return cmp.Or(cmp.Compare(b.ValueUSD, a.ValueUSD), cmp.Compare(a.Issuer, b.Issuer),
+		cmp.Compare(a.CUSIP, b.CUSIP), cmp.Compare(a.Class, b.Class),
+		cmp.Compare(a.AmountType, b.AmountType), cmp.Compare(a.PutCall, b.PutCall))
+}
