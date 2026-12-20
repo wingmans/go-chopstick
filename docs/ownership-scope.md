@@ -86,6 +86,45 @@ Use `chop failures list` to inspect download and processing errors.
 Completion describes the available index rows. It cannot establish that
 all publications are present or that every holding was disclosed.
 
+### First acquisition checks
+
+After the two-quarter acquisition, use these read-only checks before
+requesting any older history. Keep ingest running for the failure lists.
+Increase the limit if a list reaches 100 rows.
+
+```sh
+./bin/chop ownership status --verbose
+./bin/chop failures list --stage download --limit 100
+./bin/chop failures list --stage ownership --limit 100
+```
+
+1. Record the window, latest indexed dates and coverage by family.
+   Compare the dates with the daily publications and check for failures
+   beyond the latest index. An empty outbox alone cannot prove coverage.
+   Separate absent raw files from cached filings awaiting processing.
+2. Confirm all eight [acceptance filings](../ownership-plan.md) have a
+   cached submission and a processed outcome. Check the filing links in
+   the investor reports. For Q2 and Q3 2026, verify the following under
+   `/ownership/investors/{cik}`.
+   - Pershing (`2026053`) has 16 September positions. Check the June
+     amendment and confirm the notice (`1336528`) leads to the same
+     positions. Hertz appears separately as no longer reported.
+   - Berkshire (`1067983`) has 30 September positions. Apple appears once
+     with 227,917,808 shares and unchanged quantity.
+   - Duquesne (`1536411`) has 65 September positions. Both quarters warn
+     about value discrepancies. Share changes remain visible, with USD
+     values and weights withheld.
+3. Check the report periods and any newer amendments before comparing
+   results. The pages show the latest quarter. For the fixed reference
+   periods, run the offline tests below. Record raw bytes and SQLite size
+   after processing settles. Check that another pass over unchanged
+   inputs leaves accession counts and reports stable.
+
+```sh
+go test -mod=readonly -count=1 ./internal/web/site \
+  -run '^Test(Pershing|Berkshire|Duquesne)InvestorReport$'
+```
+
 ### Load older history explicitly
 
 The separate ownership backfill defaults to 2022 onward. Preview the

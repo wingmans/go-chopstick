@@ -36,9 +36,10 @@ describes the existing parsers, import paths and automatic selection rules.
 5. **Acquire ownership market-wide.** Start with filings since the earlier
    of the last two completed quarter ends. Measure coverage and validate
    reports before explicitly importing older history.
-
-Next, verify the first live acquisition against the investor acceptance
-cases and measure OpenFIGI coverage before publishing company reports.
+6. **Validate reporting and pilot security matching.** Replay the cached
+   filings and investor fixtures offline, then measure OpenFIGI coverage
+   on the original 13F sample. Repeat the investor checks on the first
+   live acquisition before publishing company reports.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -197,9 +198,32 @@ latency was 3.58 ms for Cresset's 1,891 positions and 1.01 ms for Walmart's
 company report. Only 32 submissions were institutional. Measure SQLite
 again after the first full window before extrapolating.
 
-The live download has not been run. Before loading older years, check
-coverage by family, review failures, and repeat the Pershing, Duquesne
-and Berkshire comparisons. See the [operator notes](docs/ownership-scope.md).
+### Step 6 results — offline validation, 2026-12-20
+
+The local master and polling catalog cover different filings. The master
+ends December 14. The catalog includes later discoveries through December
+18. Of 3,984 supported catalog accessions in the window, 3,601 had a
+processed outcome and 320 had cached submissions without an outcome.
+The remaining 63 had unresolved download errors on December 15–18
+(60 HTTP 504 and three HTTP 502). These included 62 Forms 4 and one
+Schedule 13D/A, all outside the local master.
+
+Replaying the union of cached inputs in an isolated database processed
+6,148 unique filings. The 3,295 master and 3,921 catalog inputs overlap
+by 1,068 accessions. All 320 pending catalog submissions parsed. A
+second pass reused every filing. The 65 holdings reports reconciled to
+their summaries after excluding eight all-zero placeholder rows in
+confidential reports declaring zero entries. Five notices remained
+separate. The live ownership database was unchanged.
+
+All eight acceptance filings were indexed but absent from the local raw
+cache. Adding the checked-in fixtures to the isolated replay reproduced
+the Pershing, Berkshire and Duquesne results above, including the notice
+and Duquesne warnings. Replaying them left the reports unchanged.
+
+The market-wide download is still pending. Follow the
+[first acquisition checks](docs/ownership-scope.md#first-acquisition-checks)
+before loading older years.
 
 ## Daily acquisition and retention
 
@@ -267,6 +291,62 @@ the issuer, instrument type and listing before confirming a match.
 - Measure coverage against the 2,252 distinct 13F CUSIPs in the planning
   sample. Report unique matches, conflicts and misses separately. Check
   the [OpenFIGI reuse terms][figi] before distributing identifier data.
+- If the keyless pilot demonstrates useful coverage, register for an
+  OpenFIGI API key before scaling up. Keep the key outside the repository.
+
+### Step 6 mapping pilot — 2026-12-20
+
+**Proceed with the free source.** The keyless experiment produced 1,464
+security candidates across 1,457 issuer CIKs. They matched 480 of the 503
+symbols (95.4%) in the December 18 S&P 500 set by both ticker and CIK.
+Another 984 candidates fell outside that set. This measures the overlap
+with a small portfolio sample. A missing constituent may simply have no
+position in the sample. No Register records were written.
+
+The original 4,728 position rows yielded 2,252 distinct identifiers.
+The expanded replay above includes other filings. The following counts
+are mutually exclusive.
+
+| Outcome | Identifiers |
+|---|---:|
+| Unique candidate, including 1,219 common stocks and 41 ETPs | 1,464 |
+| No exact SEC listing, including 727 ETPs | 728 |
+| Class spelling requires review | 3 |
+| Conflicting or ambiguous share classes or issuer CIKs | 0 |
+| Warrants without a share-class FIGI | 2 |
+| No US equity result | 54 |
+| Excluded placeholder `000000000` | 1 |
+
+Of 2,251 identifiers submitted, 2,095 yielded a single share class via
+`ID_CUSIP`. Retrying the 104 letter-prefixed misses as `ID_CINS` recovered
+100 more, bringing share-class coverage to 2,195 (97.5%). Use `ID_CINS`
+first for those identifiers in future runs. In 56 cases multiple symbols
+referred to one share class.
+
+The pilot compared US equity results with tickers, exchanges and CIKs
+in the December 11 SEC submissions ZIP. It checked 1,470 ticker queries,
+including spelling variants. Candidates required a single SEC listing
+and agreement between identifier and ticker lookups on share class,
+US composite, ticker, instrument type and name. Local 13D/G disclosures
+corroborated 100 candidate CIKs. Review names and dated issuer evidence
+before confirming links. A present-day ticker cannot establish which
+issuer used it on a reporting date.
+
+For example, OpenFIGI returned distinct classes for `BRK/A` and `BRK/B`.
+The SEC spellings `BRK-A`, `BRK-B` and `BF-B` returned no match. Keep
+these three cases for review. Preserve historical 13D/G evidence for
+older identifiers even when a current lookup fails.
+
+The [mapping API][mapping] ran through the gateway in batches of up to
+ten. The 384 completed request and response pairs occupy 1.32 MB under
+`cache/openfigi/2026-12-20/` in the data directory. For offline replay,
+pair files by base name and rows by array position. Retry incomplete
+batches separately. All retries completed.
+
+Keep exchange-traded products (ETPs), such as funds and notes, in manager
+portfolios. A fund position contributes no direct shares to the ownership
+totals of companies in its portfolio. Keep fund and note matches separate
+from common stock even when the SEC supplies an issuer CIK.
 
 ## Reports
 
