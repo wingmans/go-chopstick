@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -22,7 +23,7 @@ import (
 
 // Run starts discovery, acquisition, and the local command server.
 func Run(ctx context.Context, cfg Config, server *transport.Server, client *http.Client,
-	gate *sec.RequestGate, store *pollingstore.Store, ownership *ownershipstore.Store, logger *slog.Logger,
+	gate *sec.RequestGate, store *pollingstore.Store, ownershipDB *ownershipstore.Store, logger *slog.Logger,
 ) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -31,7 +32,7 @@ func Run(ctx context.Context, cfg Config, server *transport.Server, client *http
 	acquisition := edgar.SubmissionConfig{
 		Directory: cfg.FilingsDirectory, UserAgent: cfg.UserAgent,
 		BaseURL: cfg.BaseURL, MaxAttempts: cfg.MaxAttempts,
-		Store: store, Ownership: ownership, RequestGate: gate,
+		Store: store, Ownership: ownershipDB, RequestGate: gate,
 	}
 
 	var running sync.WaitGroup
@@ -51,7 +52,7 @@ func Run(ctx context.Context, cfg Config, server *transport.Server, client *http
 
 	logger.Info("starting ingest", "command_address", cfg.CommandAddress,
 		"set", cfg.SetName, "financial_forms", cfg.FormTypes,
-		"ownership_forms", edgar.AutomaticOwnershipFormTypes(),
+		"ownership_forms", ownership.SupportedFormTypes(),
 		"on_demand_forms", []string{"S-1", "S-1/A"})
 
 	err := server.Start(ctx, func(payload []byte) []byte { return admin.Handle(ctx, payload) })

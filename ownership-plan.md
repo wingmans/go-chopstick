@@ -33,9 +33,12 @@ describes the existing parsers, import paths and automatic selection rules.
    notices and verify that ambiguous links remain unresolved.
 4. **Reconcile discovery.** Keep Atom running, catch up from daily indexes
    and compare the catalog with refreshed quarterly indexes each week.
+5. **Acquire ownership market-wide.** Start with filings since the earlier
+   of the last two completed quarter ends. Measure coverage and validate
+   reports before explicitly importing older history.
 
-Next, expand market-wide ownership acquisition and measure OpenFIGI
-coverage before publishing company reports.
+Next, verify the first live acquisition against the investor acceptance
+cases and measure OpenFIGI coverage before publishing company reports.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -157,6 +160,46 @@ weekly check leaves existing records in place.
 Offline fixtures cover missing publications, retries, duplicate CIK paths,
 late entries, quarter rollover and outbox deduplication. Live coverage
 measurement starts when ingest runs with these changes.
+
+### Step 5 results — market-wide ownership acquisition
+
+Automatic master discovery covers all issuers for supported ownership
+forms, including notices and amendments. The financial start year and
+constituent set still apply to financial filings. Older ownership history
+requires an explicit `chop ownership backfill`. Moving the start date does
+not remove stored history. The index supplies filing dates. The report
+period comes from the submission, so a late amendment can still require
+an older baseline.
+
+On December 20, 2026, the automatic window starts June 30. The local
+master runs through December 14. A read-only check with
+`chop ownership status --verbose` found the following unique accessions.
+
+| Family | Indexed | Cached | Missing raw | Processed |
+|---|---:|---:|---:|---:|
+| 13F | 23,630 | 41 | 23,589 | 3 |
+| 13D/G | 14,793 | 284 | 14,509 | 155 |
+| Forms 3/4/5 | 69,026 | 2,970 | 66,056 | 814 |
+| **Total** | **107,449** | **3,295** | **104,154** | **972** |
+
+The December 11 submissions metadata gives **5.99 GB** for 103,146 of the
+missing files. Sizes for 1,008 others were unavailable. Allow roughly
+**12 hours** for the initial downloads at the observed mean times by
+family. The local logs contained 2,747 insider, 145 beneficial and 32
+institutional downloads. Larger filings, concurrent work and retries can
+change that estimate. The figures exclude later daily publications.
+
+An isolated replay of 3,601 cached submissions from June 30 through
+December 18 included recent Atom discoveries beyond the master. All parsed
+in 4.86 seconds with local reads and storage. The uncompressed inputs took
+76.67 MB and SQLite grew 17.31 MB. In 21 local reads per report, median
+latency was 3.58 ms for Cresset's 1,891 positions and 1.01 ms for Walmart's
+company report. Only 32 submissions were institutional. Measure SQLite
+again after the first full window before extrapolating.
+
+The live download has not been run. Before loading older years, check
+coverage by family, review failures, and repeat the Pershing, Duquesne
+and Berkshire comparisons. See the [operator notes](docs/ownership-scope.md).
 
 ## Daily acquisition and retention
 

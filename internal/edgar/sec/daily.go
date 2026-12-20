@@ -67,7 +67,7 @@ func DailyIndex(ctx context.Context, client *http.Client, cfg Config, day time.T
 
 	raw, err := os.ReadFile(path)
 	if err == nil {
-		if records, parseErr := parseDaily(ctx, raw); parseErr == nil {
+		if records, parseErr := ParseDailyIndex(ctx, raw); parseErr == nil {
 			return records, nil
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -88,7 +88,7 @@ func DailyIndex(ctx context.Context, client *http.Client, cfg Config, day time.T
 		return nil, fmt.Errorf("read daily index: %w", err)
 	}
 
-	records, err := parseDaily(ctx, raw)
+	records, err := ParseDailyIndex(ctx, raw)
 	if err != nil {
 		return nil, fmt.Errorf("parse %s: %w", name, err)
 	}
@@ -117,7 +117,8 @@ func DailyIndex(ctx context.Context, client *http.Client, cfg Config, day time.T
 
 var submissionPath = regexp.MustCompile(`^edgar/data/[0-9]+/[0-9]{10}-[0-9]{2}-[0-9]{6}\.txt$`)
 
-func parseDaily(ctx context.Context, raw []byte) ([]EdgarIndex, error) {
+// ParseDailyIndex validates the raw daily index, including its header.
+func ParseDailyIndex(ctx context.Context, raw []byte) ([]EdgarIndex, error) {
 	_, body, ok := bytes.Cut(raw, []byte("CIK|Company Name|Form Type|Date Filed|File Name"))
 	if !ok {
 		return nil, errors.New("missing daily index header")

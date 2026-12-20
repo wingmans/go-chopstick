@@ -33,13 +33,10 @@
 - **postponed** — Record official index membership effective dates
   separately from observation dates.
   Source [`zDocs/plan-register-indexes.md`][s3]
-- **partial** — Complete unvalidated Schedule 13D/G issuer-selection recall
-  checks.
-  Source [`docs/ownership-scope.md`][s4]
 - **postponed** — Reassess legacy unstructured Schedule 13D/G parsing.
   Source [`zDocs/ownership-plan.md`][s5]
-- **postponed** — Reassess automatic Forms 3/5 and separate 13F acquisition
-  policy.
+- **partial** — Validate market-wide ownership coverage and storage after
+  the first two-quarter acquisition.
   Source [`docs/ownership-scope.md`][s4]
 
 ## Russell constituents

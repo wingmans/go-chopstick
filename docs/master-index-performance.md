@@ -35,7 +35,7 @@ Discovery currently performs these operations sequentially:
 1. Scan `master.tsv` one line at a time with `bufio.Scanner`.
 2. Split and normalize every row.
 3. Parse the filing date for every valid row.
-4. Apply financial and issuer-scoped ownership policies. Startup also
+4. Apply financial and market-wide ownership policies. Startup also
    includes [recent News candidates](news.md).
 5. Collect matching records in batches of 1,000.
 6. Insert accessions and outbox messages into `polling.db` in one transaction.
@@ -196,7 +196,7 @@ pipeline.
 Any optimization must produce the same durable discovery set:
 
 - configured financial forms only for the selected constituent set;
-- configured issuer-scoped ownership forms for the selected constituent set;
+- supported ownership forms in the rolling two-quarter filing window;
 - one durable event per accession;
 - unchanged event JSON and NATS subjects;
 - unchanged outbox acknowledgement and retry behavior;

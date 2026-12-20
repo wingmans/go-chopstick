@@ -2,15 +2,18 @@ package operator
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/ctxlog"
 
 	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
 type ownershipCommandConfig struct {
@@ -40,8 +43,8 @@ func runOwnership(ctx context.Context, client *http.Client, cfg ownershipCommand
 	return err
 }
 
-func printOwnershipStatus(ctx context.Context, output io.Writer, databasePath string) error {
-	coverage, counts, err := OwnershipStatus(ctx, databasePath)
+func printOwnershipStatus(ctx context.Context, output io.Writer, cfg OwnershipConfig) error {
+	coverage, counts, err := OwnershipStatus(ctx, cfg.DatabasePath)
 	if err != nil {
 		return fmt.Errorf("inspect ownership database: %w", err)
 	}
@@ -52,10 +55,10 @@ func printOwnershipStatus(ctx context.Context, output io.Writer, databasePath st
 	} else {
 		for _, row := range coverage {
 			fmt.Fprintf(writer,
-				"%-13s %-8s %s through %s: %d processed, "+
+				"%-13s %-8s %s through %s: %d expected, %d processed, "+
 					"%d failed, %d unsupported\n",
 				ownershipFamilyLabel(row.Family), row.Status,
-				row.FromDate, row.ThroughDate, row.Processed,
+				row.FromDate, row.ThroughDate, row.Expected, row.Processed,
 				row.Failed, row.Unsupported)
 		}
 	}
@@ -66,6 +69,33 @@ func printOwnershipStatus(ctx context.Context, output io.Writer, databasePath st
 		for _, count := range counts {
 			fmt.Fprintf(writer, "%-13s %-11s %d\n",
 				ownershipFamilyLabel(count.Family), count.Status, count.Count)
+		}
+	}
+
+	if cfg.MasterPath != "" {
+		db, err := ownershipstore.OpenReadOnly(ctx, cfg.DatabasePath)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = db.Close() }()
+
+		today := time.Now().UTC()
+
+		rows, err := ownershipimporter.InspectCoverage(ctx, db, cfg.MasterPath, cfg.CacheDir, today)
+		if err != nil {
+			return fmt.Errorf("inspect indexed ownership filings: %w", err)
+		}
+
+		fmt.Fprintf(writer, "\nAutomatic ownership coverage from %s (local indexes)\n",
+			ownership.AutomaticStart(today).Format(time.DateOnly))
+
+		for _, row := range rows {
+			fmt.Fprintf(writer, "%-13s %-8s %d expected, latest indexed filing %s\n",
+				ownershipFamilyLabel(row.Family), row.Status, row.Expected, cmp.Or(row.ThroughDate, "none"))
+			fmt.Fprintf(writer, "  Raw files    %d cached (%.2f MB), %d missing\n",
+				row.Cached, float64(row.Bytes)/1e6, row.Expected-row.Cached)
+			fmt.Fprintf(writer, "  Processing   %d processed, %d failed, %d unsupported, %d pending\n",
+				row.Processed, row.Failed, row.Unsupported, row.Expected-row.Processed-row.Failed-row.Unsupported)
 		}
 	}
 

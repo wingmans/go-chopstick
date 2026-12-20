@@ -113,3 +113,45 @@ PUBLIC DOCUMENT COUNT: 1
 		t.Fatal(err)
 	}
 }
+
+func TestOwnershipParseFailureCanBeRetried(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	ctx := t.Context()
+
+	db, err := ownershipstore.Initialize(ctx, filepath.Join(root, "ownership.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = db.Close() })
+
+	const id = "0000000001-26-000001"
+
+	event := events.Event{
+		AccessionNumber: id, FilingDate: "2026-02-15", FormType: "4",
+		FilingPath: "edgar/data/100/" + id + ".txt",
+	}
+	if err := os.WriteFile(filepath.Join(root, id+".txt"), []byte("invalid submission"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	decision, err := applyOwnership(ctx, db, root, event)
+	if err == nil || decision != ownershipimporter.DecisionFailed {
+		t.Fatalf("parse failure would be acknowledged: %s, %v", decision, err)
+	}
+
+	status, err := db.Status(ctx, id)
+	if err != nil || status.Status != "failed" || status.Diagnostic == "" {
+		t.Fatalf("failure was not retained: %+v, %v", status, err)
+	}
+
+	writeOwnershipCacheFile(t, root, event.FilingPath, id)
+
+	for _, want := range []ownershipimporter.Decision{ownershipimporter.DecisionProcessed, ownershipimporter.DecisionReused} {
+		got, err := applyOwnership(ctx, db, root, event)
+		if err != nil || got != want {
+			t.Fatalf("retry = %s, %v, want %s", got, err, want)
+		}
+	}
+}

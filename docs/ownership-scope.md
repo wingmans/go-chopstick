@@ -52,37 +52,62 @@ affected notices. No database schema change is needed.
 
 ## Acquisition and parser support
 
-The [structured parsers](../internal/edgar/ownership/forms.go) support
-these families and amendments. Legacy `SC 13D/G` entries are recognized
-and recorded as unsupported. Live selection accepts recognized ownership
-forms before applying the financial filters. Explicit historical imports
-use the local master index and default to 2022 onward. Preview a selection
-before downloading missing filings.
+Automatic acquisition covers Forms 3, 4 and 5, structured Schedules 13D/G,
+13F-HR holdings, 13F-NT notices and their amendments across all issuers.
+The [form registry](../internal/edgar/ownership/forms.go) defines parser
+support. Financial filings retain their own company set and start year.
+
+Startup, general backfill and rebuild use the same ownership window.
+They select filings from the earlier of the last two completed calendar
+quarter ends through today in UTC. For example, on December 20, 2026
+selection starts at June 30. This captures July and August submissions for
+June holdings and subsequent filings for September. The index contains
+filing dates. The parsed report period determines which quarters to compare.
+A late amendment may need an earlier baseline from a manual backfill.
+
+Atom and [daily index reconciliation](news.md#discovery-and-download)
+continue to discover new filings, including late entries. The polling
+store deduplicates accessions before publishing. An owner and an issuer
+can both appear in the index for the same filing. The submission supplies
+the issuer relationships. Each amendment has a separate accession.
+
+### Check coverage
+
+`chop ownership status --verbose` compares the local master and daily
+indexes with raw submissions and the current parser's outcomes. Each
+family shows the latest indexed filing date, expected unique accessions,
+cached files and bytes, missing files, processed, failed, unsupported
+and pending counts. The report reads local data without downloading.
+Atom discoveries can appear in durable totals before the indexes arrive.
+
+A missing or empty file, failed parse or absent current outcome makes the
+family partial. Pending includes filings whose download has yet to finish.
+Use `chop failures list` to inspect download and processing errors.
+Completion describes the available index rows. It cannot establish that
+all publications are present or that every holding was disclosed.
+
+### Load older history explicitly
+
+The separate ownership backfill defaults to 2022 onward. Preview the
+requested years and forms with `--noop` before downloading. To include
+amendments, select those forms as well. Legacy `SC 13D/G` entries are
+recognized by the manual importer and recorded as unsupported.
 
 ```sh
-./bin/chop ownership backfill --form-type 13F-HR --from-year 2025 --noop
-./bin/chop ownership status
+./bin/chop ownership status --verbose
+./bin/chop ownership backfill --from-year 2025 --to-year 2025 --noop
 ```
 
-Daily and weekly [index reconciliation](news.md#discovery-and-download)
-uses the live selection rules for new discoveries across all issuers.
-The [historical master-index scope](../internal/ingest/edgar/ownership_scope.go)
-is narrower. A matching constituent CIK selects Form 4 or structured
-Schedule 13D/G, including amendments. Forms 3, 5 and 13F are outside this
-historical selection.
+An unfiltered ownership backfill records coverage for the unique
+accessions in its input. Filtered passes leave the last full coverage
+interval intact. Older filings remain available as the window moves.
 
-## Why the Master Index Can Select Issuers
+## Previous issuer selection policy
 
-The SEC master index commonly contains one ownership accession under both the
-reporting owner and the issuer. Discovery deduplicates by accession, so the
-filing is selected when any row for that accession has a CIK in the configured
-set.
+The following measurements describe the former constituent filter.
+They provide a baseline for comparing the change in acquisition volume.
 
-This can select a filing in which a set member is the reporting owner of an
-outside issuer. That is a harmless extra download. Missing an issuer filing is
-the important failure mode.
-
-## Validation Snapshot
+### Validation snapshot
 
 The existing partial `ownership.db` was compared with the 2022 through 2026
 master index before the clean rebuild. Parsed issuer relationships were the
@@ -96,16 +121,16 @@ oracle, and candidate selection used only master-index rows.
 
 The partial database contained no parsed Schedule 13G issuer relationships and
 no Schedule 13D issuer relationships for `us-gaap`. Those cells could not be
-validated. These cells still need an issuer-level recall check.
+validated.
 
 Candidate precision in the parsed sample was 92.2% for `us-gaap` Form 4 and
 98.7% for `sp500` Form 4. Lower precision creates extra downloads but does not
 lose issuer data.
 
-## Clean-Rebuild Candidate Counts
+### Previous candidate counts
 
 The retained master index used for this assessment yielded these unique
-accession counts under the automatic index policy:
+accession counts under the former index policy.
 
 | Set | Form 4/4A | Schedule 13D | Schedule 13G | Total |
 |---|---:|---:|---:|---:|

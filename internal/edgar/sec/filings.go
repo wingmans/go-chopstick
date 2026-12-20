@@ -352,3 +352,26 @@ func archiveURL(baseURL, relativePath string) string {
 
 	return baseURL + "/" + strings.TrimLeft(relativePath, "/")
 }
+
+// RawFilingSize returns zero for absent or empty submissions.
+func RawFilingSize(directory, filingPath string) (int64, error) {
+	path, err := LocalFilingPath(directory, filingPath)
+	if err != nil {
+		return 0, err
+	}
+
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
+	}
+
+	if err != nil {
+		return 0, fmt.Errorf("inspect raw filing: %w", err)
+	}
+
+	if !info.Mode().IsRegular() {
+		return 0, fmt.Errorf("raw filing %s is not a regular file", path)
+	}
+
+	return info.Size(), nil
+}

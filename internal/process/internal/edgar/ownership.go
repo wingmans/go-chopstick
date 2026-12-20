@@ -2,6 +2,7 @@ package edgar
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
@@ -51,6 +52,17 @@ func applyOwnership(ctx context.Context, store *ownershipstore.Store,
 
 	decision, _, err := ownershipimporter.ProcessRetained(
 		ctx, store, directory, record)
+
+	// Batch imports retain a failed outcome and continue. The consumer
+	// needs an error to retry that same accession instead of acknowledging it.
+	if err == nil && decision == ownershipimporter.DecisionFailed {
+		status, readErr := store.Status(ctx, event.AccessionNumber)
+		if readErr != nil {
+			return decision, readErr
+		}
+
+		return decision, fmt.Errorf("process ownership %s: %s", event.AccessionNumber, status.Diagnostic)
+	}
 
 	return decision, err
 }

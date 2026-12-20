@@ -128,6 +128,8 @@ func Run(ctx context.Context, client *http.Client,
 	defer func() { _ = session.Close(context.WithoutCancel(ctx)) }()
 
 	started := time.Now().UTC()
+	recordCoverage := len(config.FormTypes) == 0 && config.Limit == 0
+	coverage := newCoverage()
 	reader := sec.NewIndexReader(file, sec.IndexFilter{
 		FromYear: config.FromYear, ToYear: config.ToYear,
 	})
@@ -159,16 +161,38 @@ func Run(ctx context.Context, client *http.Client,
 
 		summary.Selected++
 
-		result, err := process(ctx, store, session, downloader, config, record)
+		accession, err := ownership.AccessionFromPath(record.FilingPath)
+		if err != nil {
+			return summary, err
+		}
+
+		first, err := session.MarkSeen(ctx, accession)
+		if err != nil {
+			return summary, err
+		}
+
+		if !first {
+			summary.Reused++
+
+			continue
+		}
+
+		result, err := ProcessOne(ctx, store, downloader, config, record)
 		if err != nil {
 			return summary, err
 		}
 
 		incrementSummary(&summary, result)
+
+		if recordCoverage {
+			if err := coverage.count(ctx, store, config.Download.Directory, record, accession); err != nil {
+				return summary, err
+			}
+		}
 	}
 
-	if len(config.FormTypes) == 0 && config.Limit == 0 {
-		if err := recordCoverage(ctx, store, config, started); err != nil {
+	if recordCoverage {
+		if err := coverage.save(ctx, store, config, started); err != nil {
 			return summary, err
 		}
 	}
@@ -178,26 +202,6 @@ func Run(ctx context.Context, client *http.Client,
 	}
 
 	return summary, nil
-}
-
-func process(ctx context.Context, store *ownershipstore.Store, session *ownershipstore.ImportSession,
-	downloader *sec.FilingDownloader, config Config, record sec.EdgarIndex,
-) (Decision, error) {
-	accession, err := ownership.AccessionFromPath(record.FilingPath)
-	if err != nil {
-		return DecisionFailed, err
-	}
-
-	firstSeen, err := session.MarkSeen(ctx, accession)
-	if err != nil {
-		return DecisionFailed, err
-	}
-
-	if !firstSeen {
-		return DecisionReused, nil
-	}
-
-	return ProcessOne(ctx, store, downloader, config, record)
 }
 
 // ProcessOne processes one recognized ownership event without batch-local
@@ -499,63 +503,6 @@ func enabledForms(forms []string) map[string]bool {
 	}
 
 	return result
-}
-
-func recordCoverage(ctx context.Context, store *ownershipstore.Store,
-	config Config, started time.Time,
-) error {
-	fromDate := ""
-	if config.FromYear != 0 {
-		fromDate = fmt.Sprintf("%04d-01-01", config.FromYear)
-	}
-
-	throughDate := time.Now().UTC().Format("2006-01-02")
-	if config.ToYear != 0 {
-		throughDate = fmt.Sprintf("%04d-12-31", config.ToYear)
-	}
-
-	counts, err := store.Counts(ctx, fromDate, throughDate)
-	if err != nil {
-		return err
-	}
-
-	byFamily := make(map[string]map[string]int64)
-	for _, count := range counts {
-		if byFamily[count.Family] == nil {
-			byFamily[count.Family] = make(map[string]int64)
-		}
-
-		byFamily[count.Family][count.Status] = count.Count
-	}
-
-	now := time.Now().UTC()
-
-	for _, family := range []string{
-		ownership.FamilyInstitutional, ownership.FamilyInsider,
-		ownership.FamilyBeneficial,
-	} {
-		values := byFamily[family]
-		processed := values["processed"]
-		failed := values["failed"]
-		unsupported := values["unsupported"]
-
-		status := "complete"
-		if failed > 0 {
-			status = "partial"
-		}
-
-		if err := store.SaveCoverage(ctx, ownershipstore.Coverage{
-			Family: family, FromDate: fromDate, ThroughDate: throughDate,
-			Version:   ownership.ParserVersion,
-			Expected:  processed + failed + unsupported,
-			Processed: processed, Failed: failed, Unsupported: unsupported,
-			Status: status, StartedAt: started, CompletedAt: now,
-		}); err != nil {
-			return err
-		}
-	}
-
-	return nil
 }
 
 func logFailure(ctx context.Context, record sec.EdgarIndex, err error) {

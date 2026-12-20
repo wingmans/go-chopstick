@@ -233,11 +233,14 @@ func (c *ownershipBackfillCLI) Run(ctx context.Context, runtime *commandRuntime)
 		})
 }
 
-func (c *ownershipStatusCLI) Run(ctx context.Context) error {
-	return operator.Ownership(ctx, nil, os.Stdout,
-		operator.OwnershipConfig{
-			Operation: "status", DatabasePath: c.Database,
-		})
+func (c *ownershipStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	cfg := operator.OwnershipConfig{Operation: "status", DatabasePath: c.Database}
+	if runtime.Verbose {
+		cfg.MasterPath = runtime.DataDir.Path("cache", "indexes", "master.tsv")
+		cfg.CacheDir = runtime.DataDir.Path("cache", "filings")
+	}
+
+	return operator.Ownership(ctx, nil, os.Stdout, cfg)
 }
 
 func artifactConfig(operation string, options artifactOptions) operator.ArtifactsConfig {

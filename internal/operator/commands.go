@@ -88,7 +88,7 @@ func Ownership(ctx context.Context, client *http.Client, output io.Writer,
 			return errors.New("--database cannot be empty")
 		}
 
-		return printOwnershipStatus(ctx, output, cfg.DatabasePath)
+		return printOwnershipStatus(ctx, output, cfg)
 	}
 
 	if cfg.FromYear < sec.EarliestPipelineYear {

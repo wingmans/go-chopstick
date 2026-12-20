@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar/polling"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -47,14 +48,15 @@ func EnsureMasterIndex(ctx context.Context, client *http.Client,
 		return fmt.Errorf("inspect master index: %w", err)
 	}
 
+	since := min(config.FromYear, ownership.AutomaticStart(time.Now().UTC()).Year())
 	logger.Info("starting missing master index bootstrap",
-		"from_year", config.FromYear, "path", config.MasterPath)
+		"from_year", since, "path", config.MasterPath)
 
 	err := sec.DownloadIndex(ctx, client, sec.Config{
 		Directory:     config.IndexDirectory,
 		ZipDirectory:  config.IndexZipDirectory,
 		MasterPath:    config.MasterPath,
-		SinceYear:     config.FromYear,
+		SinceYear:     since,
 		UserAgent:     config.UserAgent,
 		RefreshLatest: false,
 		Stitch:        true,
@@ -103,7 +105,7 @@ func ReplayDiscoveries(ctx context.Context, bus *events.NATS, store *pollingstor
 	return discover(ctx, bus, store, config, logger, true, time.Time{})
 }
 
-func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config DiscoveryConfig,
+func discover(ctx context.Context, bus events.Publisher, store *pollingstore.Store, config DiscoveryConfig,
 	logger *slog.Logger, replay bool, newsThrough time.Time,
 ) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
@@ -119,7 +121,13 @@ func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 	}
 	defer func() { _ = file.Close() }()
 
-	fromYear := config.FromYear
+	today := newsThrough
+	if today.IsZero() {
+		today = time.Now().UTC().Truncate(24 * time.Hour)
+	}
+
+	ownershipFrom := ownership.AutomaticStart(today)
+	fromYear := min(config.FromYear, ownershipFrom.Year())
 
 	var newsFrom time.Time
 
@@ -129,10 +137,10 @@ func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 	}
 
 	reader := sec.NewIndexReader(file, sec.IndexFilter{FromYear: fromYear})
-	financialFilter := sec.IndexFilter{
-		CIKs: config.CIKs, FormTypes: config.FormTypes,
-	}
-	hasDiscoveryScope := newsThrough.IsZero() || (config.SetName != "" && len(config.CIKs) > 0)
+	financialFilter := config.financialFilter()
+
+	logger.Info("master index ownership scope", "from", ownershipFrom.Format(time.DateOnly),
+		"through", today.Format(time.DateOnly))
 
 	batch := make([]events.Event, 0, 1000)
 	examined := 0
@@ -183,8 +191,7 @@ func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 			reportProgress()
 		}
 
-		inDiscoveryScope := hasDiscoveryScope && record.DateFiled.Year() >= config.FromYear &&
-			shouldDiscover(record, financialFilter)
+		inDiscoveryScope := shouldDiscover(record, financialFilter, ownershipFrom, today)
 		if !inDiscoveryScope && !matchesNewsSeed(record, newsFrom, newsThrough) {
 			continue
 		}
@@ -198,11 +205,6 @@ func discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, 
 			}
 		}
 	}
-}
-
-func shouldDiscover(record sec.EdgarIndex, financialFilter sec.IndexFilter) bool {
-	return sec.MatchesIndexFilter(record, financialFilter) ||
-		matchesAutomaticOwnershipScope(record, financialFilter.CIKs)
 }
 
 func matchesNewsSeed(record sec.EdgarIndex, from, through time.Time) bool {

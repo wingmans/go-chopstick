@@ -88,7 +88,7 @@ func selectionDecision(event events.Event, setName string,
 	ciks, forms map[string]struct{},
 ) (bool, string) {
 	form := strings.ToUpper(strings.TrimSpace(event.FormType))
-	if ownership.RecognizesForm(form) {
+	if ownership.SupportsForm(form) {
 		return true, fmt.Sprintf(
 			"form type %q is handled by the ownership pipeline", form)
 	}

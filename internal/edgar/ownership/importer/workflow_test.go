@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"wingmans/chopstick/internal/edgar/sec"
 
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
@@ -59,6 +60,14 @@ func TestRunReusesCacheDeduplicatesAndResumes(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// An unrelated failure in the same date range must not inflate this run.
+	if err := db.RecordOutcome(t.Context(), ownershipstore.Outcome{
+		Accession: "0000000002-26-000007", FormType: "4", FilingDate: "2026-02-15",
+		Family: "insider", Status: "failed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -100,8 +109,8 @@ func TestRunReusesCacheDeduplicatesAndResumes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if count != 2 {
-		t.Fatalf("ownership filing count = %d, want 2", count)
+	if count != 3 {
+		t.Fatalf("ownership filing count = %d, want 3", count)
 	}
 
 	coverage, err := store.LatestCoverage(t.Context(), "1")
@@ -111,6 +120,19 @@ func TestRunReusesCacheDeduplicatesAndResumes(t *testing.T) {
 
 	if len(coverage) != 3 {
 		t.Fatalf("coverage family count = %d, want 3", len(coverage))
+	}
+
+	for _, row := range coverage {
+		switch row.Family {
+		case "insider":
+			if row.Expected != 1 || row.Processed != 1 || row.Failed != 0 || row.Status != "complete" {
+				t.Fatalf("insider coverage %+v", row)
+			}
+		case "beneficial":
+			if row.Expected != 1 || row.Unsupported != 1 {
+				t.Fatalf("legacy coverage %+v", row)
+			}
+		}
 	}
 }
 
@@ -249,5 +271,68 @@ func writeMaster(t *testing.T, path string, rows ...string) {
 	if err := os.WriteFile(path,
 		[]byte(strings.Join(rows, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestIndexedOwnershipCoverage(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	ctx := t.Context()
+
+	db, err := ownershipstore.Initialize(ctx, filepath.Join(root, "ownership.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = db.Close() })
+
+	const (
+		included = "9|Manager|13F-HR|2026-06-30|edgar/data/9/0000000009-26-000001.txt"
+		extra    = "2|Insider|5/A|2026-11-30|edgar/data/2/0000000002-26-000002.txt"
+	)
+
+	master := filepath.Join(root, "master.tsv")
+	writeMaster(t, master, included, strings.ReplaceAll(included, "data/9", "data/1"),
+		"9|Manager|13F-HR|2026-06-29|edgar/data/9/0000000009-26-000003.txt",
+		"9|Manager|13F-HR/A|2026-09-30|edgar/data/9/0000000009-26-000004.txt",
+		"9|Owner|SCHEDULE 13G|2026-08-15|edgar/data/9/0000000009-26-000005.txt",
+		"9|Owner|SC 13G|2026-08-15|edgar/data/9/0000000009-26-000006.txt")
+
+	if err := os.Mkdir(filepath.Join(root, "daily"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	writeMaster(t, filepath.Join(root, "daily", "master.20261201.idx"),
+		"CIK|Company Name|Form Type|Date Filed|File Name", "-----", included, extra)
+
+	if err := os.WriteFile(filepath.Join(root, "0000000009-26-000001.txt"), []byte("cached"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, result := range []ownershipstore.Outcome{
+		{Accession: "0000000009-26-000004", FormType: "13F-HR/A", Family: "institutional", Status: "failed"},
+		{Accession: "0000000009-26-000005", FormType: "SCHEDULE 13G", Family: "beneficial", Status: "failed", ParserVersion: "old"},
+	} {
+		if err := db.RecordOutcome(ctx, result); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	today := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+
+	rows, err := InspectCoverage(ctx, db, master, root, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(rows) != 3 || rows[0].Expected != 2 || rows[0].Cached != 1 || rows[0].Bytes != 6 || rows[0].Failed != 1 ||
+		rows[1].Expected != 1 || rows[1].Failed != 0 || rows[2].Expected != 1 || rows[2].ThroughDate != "2026-11-30" {
+		t.Fatalf("unexpected local index coverage %+v", rows)
+	}
+
+	for _, row := range rows {
+		if row.Status != "partial" {
+			t.Errorf("coverage should be partial: %+v", row)
+		}
 	}
 }
