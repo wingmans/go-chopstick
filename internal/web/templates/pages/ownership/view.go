@@ -19,7 +19,17 @@ type DirectoryView struct {
 }
 
 func formatInteger(value int64) string {
-	return formatHoldingAmount(strconv.FormatInt(value, 10))
+	return groupDigits(strconv.FormatInt(value, 10))
+}
+
+func quantityLabel(positions []ownershipstore.InvestorPosition) string {
+	for _, position := range positions {
+		if position.AmountType != "SH" {
+			return "quantity"
+		}
+	}
+
+	return "shares"
 }
 
 func formatWeight(value, total int64) string {
@@ -71,6 +81,10 @@ func formatHoldingAmount(amount string) string {
 		return "0"
 	}
 
+	return groupDigits(rounded)
+}
+
+func groupDigits(rounded string) string {
 	digits := strings.TrimPrefix(rounded, "-")
 	if len(digits) <= 3 {
 		return rounded

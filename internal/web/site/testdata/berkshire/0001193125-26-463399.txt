@@ -1,0 +1,257 @@
+<SEC-DOCUMENT>0001193125-26-463399.txt : 20261116
+<SEC-HEADER>0001193125-26-463399.hdr.sgml : 20261116
+<ACCEPTANCE-DATETIME>20261116160004
+ACCESSION NUMBER:		0001193125-26-463399
+CONFORMED SUBMISSION TYPE:	13F-HR
+PUBLIC DOCUMENT COUNT:		2
+CONFORMED PERIOD OF REPORT:	20260930
+FILED AS OF DATE:		20261116
+CENTRAL INDEX KEY:			0001067983
+</SEC-HEADER>
+<DOCUMENT>
+<TYPE>13F-HR
+<SEQUENCE>1
+<FILENAME>primary_doc.xml
+<TEXT>
+<XML>
+<?xml version="1.0" encoding="UTF-8"?>
+<edgarSubmission xsi:schemaLocation="http://www.sec.gov/edgar/thirteenffiler eis_13F_Filer.xsd" xmlns:ns1="http://www.sec.gov/edgar/common" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.sec.gov/edgar/thirteenffiler">
+  <schemaVersion>X0202</schemaVersion>
+  <headerData>
+    <submissionType>13F-HR</submissionType>
+    <filerInfo>
+      <liveTestFlag>LIVE</liveTestFlag>
+      <flags/>
+      <filer>
+        <credentials>
+          <cik>0001067983</cik>
+          <ccc>XXXXXXXX</ccc>
+        </credentials>
+      </filer>
+      <periodOfReport>09-30-2026</periodOfReport>
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPage>
+      <reportCalendarOrQuarter>09-30-2026</reportCalendarOrQuarter>
+      <isAmendment>false</isAmendment>
+      <filingManager>
+        <name>Berkshire Hathaway Inc</name>
+      </filingManager>
+      <reportType>13F HOLDINGS REPORT</reportType>
+      <form13FFileNumber>028-04545</form13FFileNumber>
+      <provideInfoForInstruction>N</provideInfoForInstruction>
+    </coverPage>
+    <summaryPage>
+      <otherIncludedManagersCount>14</otherIncludedManagersCount>
+      <tableEntryTotal>89</tableEntryTotal>
+      <tableValueTotal>304196581325</tableValueTotal>
+      <isConfidentialOmitted>false</isConfidentialOmitted>
+      <otherManagers2Info>
+        <otherManager2>
+          <sequenceNumber>1</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-2226</form13FFileNumber>
+            <name>Berkshire Hathaway Homestate Insurance Co.</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>2</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-5678</form13FFileNumber>
+            <name>Berkshire Hathaway Life Insurance Co of Nebraska</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>3</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-14389</form13FFileNumber>
+            <name>BH Finance LLC</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>4</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-554</form13FFileNumber>
+            <name>Buffett Warren E</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>5</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-1517</form13FFileNumber>
+            <name>Columbia Insurance Co</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>6</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-06102</form13FFileNumber>
+            <name>Cypress Insurance Co</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>7</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-04922</form13FFileNumber>
+            <name>General Re Corp</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>8</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-852</form13FFileNumber>
+            <name>GEICO Corp</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>9</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-12941</form13FFileNumber>
+            <name>Medical Protective Corp</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>10</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-1066</form13FFileNumber>
+            <name>National Fire &amp; Marine Insurance Co</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>11</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-718</form13FFileNumber>
+            <name>National Indemnity Co</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>12</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-5006</form13FFileNumber>
+            <name>National Liability &amp; Fire Insurance Co</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>13</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-11222</form13FFileNumber>
+            <name>Nebraska Furniture Mart</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>14</sequenceNumber>
+          <otherManager>
+            <form13FFileNumber>28-12947</form13FFileNumber>
+            <name>U.S. Investment Corp</name>
+          </otherManager>
+        </otherManager2>
+      </otherManagers2Info>
+    </summaryPage>
+  </formData>
+</edgarSubmission>
+</XML>
+</TEXT>
+</DOCUMENT>
+<DOCUMENT>
+<TYPE>INFORMATION TABLE
+<SEQUENCE>2
+<FILENAME>60471.xml
+<DESCRIPTION>INFORMATION TABLE FOR FORM 13F
+<TEXT>
+<XML>
+<informationTable xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+  <infoTable><nameOfIssuer>ALLY FINL INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>02005N100</cusip><value>472572546</value><shrsOrPrnAmt><sshPrnamt>12561737</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALLY FINL INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>02005N100</cusip><value>105481778</value><shrsOrPrnAmt><sshPrnamt>2803875</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALLY FINL INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>02005N100</cusip><value>159064884</value><shrsOrPrnAmt><sshPrnamt>4228200</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,5</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALLY FINL INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>02005N100</cusip><value>64239160</value><shrsOrPrnAmt><sshPrnamt>1707580</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALLY FINL INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>02005N100</cusip><value>166416133</value><shrsOrPrnAmt><sshPrnamt>4423608</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,10</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALLY FINL INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>02005N100</cusip><value>47965500</value><shrsOrPrnAmt><sshPrnamt>1275000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALPHABET INC</nameOfIssuer><titleOfClass>CAP STK CL C</titleOfClass><cusip>02079K107</cusip><value>9264186660</value><shrsOrPrnAmt><sshPrnamt>27188433</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALPHABET INC</nameOfIssuer><titleOfClass>CAP STK CL A</titleOfClass><cusip>02079K305</cusip><value>5746136</value><shrsOrPrnAmt><sshPrnamt>16700</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALPHABET INC</nameOfIssuer><titleOfClass>CAP STK CL A</titleOfClass><cusip>02079K305</cusip><value>2305336000</value><shrsOrPrnAmt><sshPrnamt>6700000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,5</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALPHABET INC</nameOfIssuer><titleOfClass>CAP STK CL A</titleOfClass><cusip>02079K305</cusip><value>2150500000</value><shrsOrPrnAmt><sshPrnamt>6250000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,10</otherManager></infoTable>
+  <infoTable><nameOfIssuer>ALPHABET INC</nameOfIssuer><titleOfClass>CAP STK CL A</titleOfClass><cusip>02079K305</cusip><value>22648882605</value><shrsOrPrnAmt><sshPrnamt>65824467</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>AMERICAN EXPRESS CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>025816109</cusip><value>349697362</value><shrsOrPrnAmt><sshPrnamt>1149942</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>AMERICAN EXPRESS CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>025816109</cusip><value>45329463785</value><shrsOrPrnAmt><sshPrnamt>149061045</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>AMERICAN EXPRESS CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>025816109</cusip><value>425652723</value><shrsOrPrnAmt><sshPrnamt>1399713</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,13</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>230449840</value><shrsOrPrnAmt><sshPrnamt>692000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>1278796800</value><shrsOrPrnAmt><sshPrnamt>3840000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>1,2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>11322680</value><shrsOrPrnAmt><sshPrnamt>34000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>11563786480</value><shrsOrPrnAmt><sshPrnamt>34724000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,5</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>907146480</value><shrsOrPrnAmt><sshPrnamt>2724000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,6</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>5172466640</value><shrsOrPrnAmt><sshPrnamt>15532000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,7</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>20495045864</value><shrsOrPrnAmt><sshPrnamt>61542988</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>2399076080</value><shrsOrPrnAmt><sshPrnamt>7204000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,5,9</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>4819465440</value><shrsOrPrnAmt><sshPrnamt>14472000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,10</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>26862998356</value><shrsOrPrnAmt><sshPrnamt>80664820</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>903150240</value><shrsOrPrnAmt><sshPrnamt>2712000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,12</otherManager></infoTable>
+  <infoTable><nameOfIssuer>APPLE INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>037833100</cusip><value>1257483520</value><shrsOrPrnAmt><sshPrnamt>3776000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,14</otherManager></infoTable>
+  <infoTable><nameOfIssuer>BANK OF AMER CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>060505104</cusip><value>213365600</value><shrsOrPrnAmt><sshPrnamt>3920000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>BANK OF AMER CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>060505104</cusip><value>647717000</value><shrsOrPrnAmt><sshPrnamt>11900000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>1,2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>BANK OF AMER CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>060505104</cusip><value>7919565</value><shrsOrPrnAmt><sshPrnamt>145500</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>BANK OF AMER CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>060505104</cusip><value>114303000</value><shrsOrPrnAmt><sshPrnamt>2100000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,6</otherManager></infoTable>
+  <infoTable><nameOfIssuer>BANK OF AMER CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>060505104</cusip><value>1143030000</value><shrsOrPrnAmt><sshPrnamt>21000000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,7</otherManager></infoTable>
+  <infoTable><nameOfIssuer>BANK OF AMER CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>060505104</cusip><value>15309820457</value><shrsOrPrnAmt><sshPrnamt>281275408</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>BANK OF AMER CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>060505104</cusip><value>6842939600</value><shrsOrPrnAmt><sshPrnamt>125720000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>BANK OF AMER CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>060505104</cusip><value>533414000</value><shrsOrPrnAmt><sshPrnamt>9800000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,14</otherManager></infoTable>
+  <infoTable><nameOfIssuer>CAPITAL ONE FINL CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>14040H105</cusip><value>222030500</value><shrsOrPrnAmt><sshPrnamt>1150000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>CHEVRON CORPORATION</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>166764100</cusip><value>705394026</value><shrsOrPrnAmt><sshPrnamt>3454258</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>CHEVRON CORPORATION</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>166764100</cusip><value>1877133240</value><shrsOrPrnAmt><sshPrnamt>9192171</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,5</otherManager></infoTable>
+  <infoTable><nameOfIssuer>CHEVRON CORPORATION</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>166764100</cusip><value>2752276624</value><shrsOrPrnAmt><sshPrnamt>13477678</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>CHEVRON CORPORATION</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>166764100</cusip><value>11895589663</value><shrsOrPrnAmt><sshPrnamt>58251749</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>68864000</value><shrsOrPrnAmt><sshPrnamt>800000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>31976224</value><shrsOrPrnAmt><sshPrnamt>371471</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>1,2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>7316800</value><shrsOrPrnAmt><sshPrnamt>85000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>6910777856</value><shrsOrPrnAmt><sshPrnamt>80283200</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,5</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>157009920</value><shrsOrPrnAmt><sshPrnamt>1824000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,6</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>1240516096</value><shrsOrPrnAmt><sshPrnamt>14411200</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>1290373632</value><shrsOrPrnAmt><sshPrnamt>14990400</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,10</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>24336772512</value><shrsOrPrnAmt><sshPrnamt>282722729</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>305756160</value><shrsOrPrnAmt><sshPrnamt>3552000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,12</otherManager></infoTable>
+  <infoTable><nameOfIssuer>COCA COLA CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>191216100</cusip><value>82636800</value><shrsOrPrnAmt><sshPrnamt>960000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,13</otherManager></infoTable>
+  <infoTable><nameOfIssuer>D R HORTON INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>23331A109</cusip><value>487021</value><shrsOrPrnAmt><sshPrnamt>3564</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>DAVITA INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>23918K108</cusip><value>2619183511</value><shrsOrPrnAmt><sshPrnamt>14973608</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>DAVITA INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>23918K108</cusip><value>2400535785</value><shrsOrPrnAmt><sshPrnamt>13723621</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>DELTA AIR LINES INC</nameOfIssuer><titleOfClass>COM NEW</titleOfClass><cusip>247361702</cusip><value>5378997000</value><shrsOrPrnAmt><sshPrnamt>64450000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>JEFFERIES FINANCIAL GROUP IN</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>47233W109</cusip><value>19826607</value><shrsOrPrnAmt><sshPrnamt>433558</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,10</otherManager></infoTable>
+  <infoTable><nameOfIssuer>KRAFT HEINZ CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>500754106</cusip><value>7398423065</value><shrsOrPrnAmt><sshPrnamt>325634818</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>KROGER CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>501044101</cusip><value>94207616</value><shrsOrPrnAmt><sshPrnamt>1607090</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>KROGER CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>501044101</cusip><value>45051287</value><shrsOrPrnAmt><sshPrnamt>768531</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>1,2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>KROGER CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>501044101</cusip><value>314620516</value><shrsOrPrnAmt><sshPrnamt>5367119</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>KROGER CO</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>501044101</cusip><value>1597820581</value><shrsOrPrnAmt><sshPrnamt>27257260</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LENNAR CORP</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>526057104</cusip><value>295763750</value><shrsOrPrnAmt><sshPrnamt>3625000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LENNAR CORP</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>526057104</cusip><value>369772978</value><shrsOrPrnAmt><sshPrnamt>4532087</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,5,9</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LENNAR CORP</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>526057104</cusip><value>1458612905</value><shrsOrPrnAmt><sshPrnamt>17877349</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LENNAR CORP</nameOfIssuer><titleOfClass>CL B</titleOfClass><cusip>526057302</cusip><value>44234470</value><shrsOrPrnAmt><sshPrnamt>553000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LIBERTY LIVE HOLDINGS INC</nameOfIssuer><titleOfClass>COM SER A</titleOfClass><cusip>530909100</cusip><value>95747099</value><shrsOrPrnAmt><sshPrnamt>1011698</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LIBERTY LIVE HOLDINGS INC</nameOfIssuer><titleOfClass>COM SER A</titleOfClass><cusip>530909100</cusip><value>310871106</value><shrsOrPrnAmt><sshPrnamt>3284775</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LIBERTY LIVE HOLDINGS INC</nameOfIssuer><titleOfClass>COM SER A</titleOfClass><cusip>530909100</cusip><value>22083960</value><shrsOrPrnAmt><sshPrnamt>233347</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,10</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LIBERTY LIVE HOLDINGS INC</nameOfIssuer><titleOfClass>COM SER A</titleOfClass><cusip>530909100</cusip><value>43228524</value><shrsOrPrnAmt><sshPrnamt>456768</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LIBERTY LIVE HOLDINGS INC</nameOfIssuer><titleOfClass>COM SHS SER C</titleOfClass><cusip>530909308</cusip><value>338396060</value><shrsOrPrnAmt><sshPrnamt>3479651</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LIBERTY LIVE HOLDINGS INC</nameOfIssuer><titleOfClass>COM SHS SER C</titleOfClass><cusip>530909308</cusip><value>535612447</value><shrsOrPrnAmt><sshPrnamt>5507583</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LIBERTY LIVE HOLDINGS INC</nameOfIssuer><titleOfClass>COM SHS SER C</titleOfClass><cusip>530909308</cusip><value>15814795</value><shrsOrPrnAmt><sshPrnamt>162620</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,10</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LIBERTY LIVE HOLDINGS INC</nameOfIssuer><titleOfClass>COM SHS SER C</titleOfClass><cusip>530909308</cusip><value>139776355</value><shrsOrPrnAmt><sshPrnamt>1437289</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LOUISIANA PAC CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>546347105</cusip><value>85198512</value><shrsOrPrnAmt><sshPrnamt>1319884</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>LOUISIANA PAC CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>546347105</cusip><value>280463876</value><shrsOrPrnAmt><sshPrnamt>4344909</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>MACYS INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>55616P104</cusip><value>14462889</value><shrsOrPrnAmt><sshPrnamt>635173</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,5</otherManager></infoTable>
+  <infoTable><nameOfIssuer>MACYS INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>55616P104</cusip><value>31336666</value><shrsOrPrnAmt><sshPrnamt>1376226</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>MACYS INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>55616P104</cusip><value>125858921</value><shrsOrPrnAmt><sshPrnamt>5527401</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,12</otherManager></infoTable>
+  <infoTable><nameOfIssuer>MOODYS CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>615369105</cusip><value>32742773</value><shrsOrPrnAmt><sshPrnamt>72100</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>1,2,4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>MOODYS CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>615369105</cusip><value>5437719923</value><shrsOrPrnAmt><sshPrnamt>11973928</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>MOODYS CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>615369105</cusip><value>5732823588</value><shrsOrPrnAmt><sshPrnamt>12623750</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>NVR INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>62944T105</cusip><value>68387582</value><shrsOrPrnAmt><sshPrnamt>11112</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,5</otherManager></infoTable>
+  <infoTable><nameOfIssuer>NEW YORK TIMES CO MTN BE</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>650111107</cusip><value>89180000</value><shrsOrPrnAmt><sshPrnamt>1400000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>NEW YORK TIMES CO MTN BE</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>650111107</cusip><value>910910000</value><shrsOrPrnAmt><sshPrnamt>14300000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>NUCOR CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>670346105</cusip><value>369506390</value><shrsOrPrnAmt><sshPrnamt>1580776</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>OCCIDENTAL PETE CORP</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>674599105</cusip><value>14656559963</value><shrsOrPrnAmt><sshPrnamt>264941431</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>SIRIUSXM HOLDINGS INC</nameOfIssuer><titleOfClass>COMMON STOCK</titleOfClass><cusip>829933100</cusip><value>413688953</value><shrsOrPrnAmt><sshPrnamt>15984890</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4</otherManager></infoTable>
+  <infoTable><nameOfIssuer>SIRIUSXM HOLDINGS INC</nameOfIssuer><titleOfClass>COMMON STOCK</titleOfClass><cusip>829933100</cusip><value>2816319235</value><shrsOrPrnAmt><sshPrnamt>108822227</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>VERISIGN INC</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>92343E102</cusip><value>1670101573</value><shrsOrPrnAmt><sshPrnamt>5922136</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>CHUBB LIMITED</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>H1467J104</cusip><value>11139546771</value><shrsOrPrnAmt><sshPrnamt>34249183</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,11</otherManager></infoTable>
+  <infoTable><nameOfIssuer>BENDING SPOONS SPA</nameOfIssuer><titleOfClass>COM SHS</titleOfClass><cusip>T19377109</cusip><value>689379305</value><shrsOrPrnAmt><sshPrnamt>20689655</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion><otherManager>4,8,11</otherManager></infoTable>
+</informationTable>
+</XML>
+</TEXT>
+</DOCUMENT>
+</SEC-DOCUMENT>

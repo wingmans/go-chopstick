@@ -28,11 +28,12 @@ describes the existing parsers, import paths and automatic selection rules.
    Calculate weights from the full quarter's reported value. List positions
    no longer reported separately. Check the movement counts below before
    considering an optional allocation chart.
-3. **Expand coverage.** Validate the same table against Duquesne Family
-   Office and Berkshire Hathaway. Then verify daily index reconciliation,
-   measure OpenFIGI mapping coverage and expand acquisition market-wide
-   before publishing company reports. The first two steps require no
-   price feed, security mapping service or market-wide backfill.
+3. **Validate additional investors.** Check the same table against
+   Duquesne Family Office and Berkshire Hathaway. Reprocess existing
+   notices and verify that ambiguous links remain unresolved.
+
+Next, verify daily index reconciliation, expand market-wide acquisition
+and measure OpenFIGI coverage before publishing company reports.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -72,14 +73,60 @@ after grouping.
 Replay reused all four accessions. Forced reprocessing yielded identical
 effective rows, summaries and notices. The ownership package tests passed.
 
-**Open issue for step 2.** The notice contributed zero holdings. Its XML
-identifies Pershing Square Inc. by CIK `0002026053` and file `028-25746`.
-The September holdings report confirms the reverse relationship with
-Pershing Square Capital Management, L.P. (CIK `0001336528`). This check was
-manual. The parser retains the other manager's name and file number but
-drops its CIK. Preserve that CIK and match it to a holdings report for the
-same quarter before automatically following a notice. Leave an unverified
-link unresolved.
+### Step 2 results — investor table
+
+Search by manager name or CIK on `/ownership`. Investor pages use local
+filings independently of the company set. With the four submissions above,
+`/ownership/investors/0002026053` shows Pershing Square Inc. Opening
+`/ownership/investors/0001336528` follows the September notice from
+Pershing Square Capital Management, L.P. to the same portfolio.
+
+The parser now stores the reporting manager as a related filing party.
+Only a single verified CIK with a holdings baseline in the notice quarter
+can resolve a notice. Reprocess older notices to populate this relationship.
+The [offline acceptance test](internal/web/site/investor_test.go) uses
+abridged SEC submissions with the original holdings and summary totals.
+It checks both routes to the portfolio and the comparison counts above.
+
+The report reads all rows for the selected filings. This preserves distinct
+lines even when they share the identifiers used by the existing effective
+view. Missing baselines, partial disclosures and row count mismatches
+suppress movement labels. Comparisons use reported quantities without
+adjustment for splits or identifier changes.
+
+### Step 3 results — additional investors, Q2 to Q3 2026
+
+All 338 information table rows matched the original XML. The two new
+offline acceptance cases cover both manager consolidation and options.
+
+| Manager | June | September | New | Increased | Reduced | Unchanged | Gone¹ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Berkshire | 29 | 30 | 1 | 4 | 6 | 19 | 0 |
+| Duquesne | 95 | 65 | 18 | 16 | 17 | 14 | 48 |
+
+¹ Gone means no longer reported. Counts include separate option positions.
+
+**Berkshire Hathaway.** The [June][brk-june] and [September][brk-sept]
+reports each include 14 other managers and 89 rows. The totals reconcile
+to $299,253,556,246 and $304,196,581,325. Apple's 12 rows in each quarter
+sum to 227,917,808 shares. Its reported value changed with no share change.
+
+**Duquesne Family Office.** Amazon common stock increased by 231,000
+shares while its calls stayed at 459,300 underlying shares. DBV and YPF
+changed class descriptions. Match changed labels only for a unique CUSIP,
+amount type and option type in both periods. Display the prior label.
+
+Both Duquesne entry counts reconcile. The [June][duq-june] values sum
+to 5,210,856 against 5,210,860 on the summary. The [September][duq-sept]
+values sum to 4,470,867 against 4,470,866. For Alphabet, D.R. Horton and
+Delta in June, Berkshire's implied values per share are about 1,000 times
+Duquesne's. Preserve the source numbers without guessing a multiplier.
+Show share changes and a warning. Withhold USD values and weights for
+each affected quarter.
+
+**Notice replay.** Five cached 13F-NT filings supplied 21 manager
+references, 13 with CIKs. All five name multiple managers and remain
+unresolved. The ownership database retained 4,887 filings.
 
 ## Daily acquisition and retention
 
@@ -209,6 +256,16 @@ Measure database growth and company and manager query times before adding
 indexes or precomputed summaries. Keep all stores on v1 and reuse the
 existing Go, SQLite, sqlc and templ stack.
 
+## Before completing the ownership feature
+
+- [ ] Reassess the share-only rule for value mismatches after market-wide
+  ingestion. Measure how often totals differ, distinguish minor rounding
+  from potential unit errors and check later amendments. Use Duquesne as
+  the regression case. Decide what evidence would justify showing USD
+  values or weights again. Keep raw filings unchanged.
+- [ ] Review split and security identity changes before treating movements
+  as comparable across corporate actions.
+
 [indexes]: https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
 [mapping]: https://www.openfigi.com/api/documentation
 [figi]: https://www.openfigi.com/about/faq
@@ -216,3 +273,7 @@ existing Go, SQLite, sqlc and templ stack.
 [ps-add]: https://www.sec.gov/Archives/edgar/data/2026053/000117266126005426/0001172661-26-005426-index.htm
 [ps-sept]: https://www.sec.gov/Archives/edgar/data/2026053/000117266126005427/0001172661-26-005427-index.htm
 [ps-notice]: https://www.sec.gov/Archives/edgar/data/1336528/000117266126005462/0001172661-26-005462-index.htm
+[brk-june]: https://www.sec.gov/Archives/edgar/data/1067983/000119312526352200/xslForm13F_X02/primary_doc.xml
+[brk-sept]: https://www.sec.gov/Archives/edgar/data/1067983/000119312526463399/xslForm13F_X02/primary_doc.xml
+[duq-june]: https://www.sec.gov/Archives/edgar/data/1536411/000153641126000006/xslForm13F_X02/primary_doc.xml
+[duq-sept]: https://www.sec.gov/Archives/edgar/data/1536411/000153641126000011/xslForm13F_X02/primary_doc.xml

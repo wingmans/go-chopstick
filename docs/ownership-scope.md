@@ -23,6 +23,33 @@ These families can overlap. Keep their totals separate. A manager's CIK
 does not identify every issuer held, and a holding in an ETF does not
 describe that ETF's constituent portfolio.
 
+## Investor reports
+
+Search for a 13F manager by name or CIK under Ownership. The directory
+shows up to 25 matches from local filings across all company sets.
+Open `/ownership/investors/{cik}` for the latest reported quarter.
+The table compares quantities with the immediately preceding quarter and
+links to the local filing viewer. It keeps option types, principal amounts
+and share classes separate. Weights use all disclosed rows for the quarter.
+The [SEC's Form 13F instructions][units] changed the reporting unit from
+thousands to dollars for filings made on or after January 3, 2023.
+
+If position values disagree with a filing's summary, the report warns
+and hides USD values and weights for that quarter. Share changes remain
+available when both quarters have complete quantities. Missing baselines,
+row count mismatches, combination reports and confidential omissions
+prevent comparisons. A changed class description is shown alongside the
+prior label when the CUSIP, amount type and option type identify exactly
+one position in each quarter.
+
+A notice can point to a reporting manager's entire portfolio. Only one
+identified manager with holdings for that same quarter can resolve it.
+For notices parsed before the reporting CIK was retained, use
+`ownership backfill --reprocess` with a master index restricted to the
+affected notices. No database schema change is needed.
+
+[units]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
+
 ## Acquisition and parser support
 
 The [structured parsers](../internal/edgar/ownership/forms.go) support

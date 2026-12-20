@@ -20,7 +20,12 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 			<main class="module-content">
 				<section class="heading">
 					<h1>{ data.Manager.Name }</h1>
-					<div class="subtitle">CIK { data.Manager.CIK } · Period ending { data.Manager.LatestPeriod }</div>
+					<div class="subtitle">
+						CIK { data.Manager.CIK } · Period ending { data.Manager.LatestPeriod }
+						if data.Previous.Date != "" {
+							· Compared with { data.Previous.Date }
+						}
+					</div>
 				</section>
 				if data.Notice != nil {
 					<section class="notice">
@@ -35,21 +40,41 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 				if data.Current.Date == "" {
 					<section class="notice warning">No verified holdings baseline for this period. Changes are unavailable.</section>
 				} else {
-					if !data.Current.Complete || (data.Previous.Date != "" && !data.Previous.Complete) {
+					if !data.Current.QuantitiesComplete || (data.Previous.Date != "" && !data.Previous.QuantitiesComplete) {
 						<section class="notice warning">
-							Disclosures are partial or the rows do not match the filing summary.
-							Changes are unavailable. Totals and weights cover only the rows shown.
+							Disclosures are partial or the row count differs from the filing summary.
+							Changes are unavailable.
 						</section>
 					} else if data.Previous.Date == "" {
 						<section class="notice">No holdings baseline for the preceding quarter. Changes are unavailable.</section>
 					}
+					if data.Current.ValueMismatch || data.Previous.ValueMismatch {
+						<section class="notice warning">
+							Position values do not add up to the filing summary.
+							USD values and weights are withheld for the affected periods.
+							See the source filings below.
+						</section>
+					}
+					<p class="muted">
+						Changes compare reported quantities. Splits and changes in security identifiers can affect comparisons.
+						SH denotes shares and PRN denotes principal amounts.
+						if !data.Current.ValueMismatch {
+							Weights use the value of all disclosed rows.
+						}
+					</p>
 					<section class="panel">
 						<div class="panel-heading">
-							<h2>{ fmt.Sprint(len(data.Positions)) } positions · { data.Current.Date }</h2>
-							<strong>Reported value USD { formatInteger(data.Current.TotalUSD) }</strong>
+							<h2>{ fmt.Sprint(len(data.Positions)) } disclosed positions · { data.Current.Date }</h2>
+							if len(data.Positions) > 0 && !data.Current.ValueMismatch {
+								<strong>Reported value USD { formatInteger(data.Current.TotalUSD) }</strong>
+							}
 						</div>
 						<div class="table-wrap">
-							@partials.DataTable(partials.TableOptions{Class: "investor-positions"}, partials.TableColumns("Security", "Movement", "Prior shares", "Current shares", "Change", "Value USD", "Weight", "Filing")) {
+							{{ unit := quantityLabel(data.Positions) }}
+							@partials.DataTable(partials.TableOptions{Class: "investor-positions"}, partials.TableColumns("Security", "Movement", "Prior "+unit, "Current "+unit, "Change", "Value USD", "Weight", "Filing")) {
+								if len(data.Positions) == 0 {
+									<tr><td class="empty" colspan="8">No positions disclosed for this period.</td></tr>
+								}
 								for _, position := range data.Positions {
 									<tr>
 										@securityCell(position)
@@ -63,18 +88,19 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 										</td>
 										<td class="num">{ formatInteger(position.Amount) }</td>
 										<td class="num">{ formatChange(position) }</td>
-										<td class="num">{ formatInteger(position.ValueUSD) }</td>
-										<td class="num">{ formatWeight(position.ValueUSD, data.Current.TotalUSD) }</td>
+										if data.Current.ValueMismatch {
+											<td class="num">—</td>
+											<td class="num">—</td>
+										} else {
+											<td class="num">{ formatInteger(position.ValueUSD) }</td>
+											<td class="num">{ formatWeight(position.ValueUSD, data.Current.TotalUSD) }</td>
+										}
 										@positionLinks(data.Manager.CIK, position)
 									</tr>
 								}
 							}
 						</div>
 					</section>
-					<p class="muted">
-						Changes compare reported quantities without split adjustments. Corporate actions can affect comparisons.
-						PRN denotes principal amounts. Weights use the full reported 13F value.
-					</p>
 					if len(data.NoLongerReported) > 0 {
 						<section class="panel ownership-section">
 							<div class="panel-heading">
@@ -82,12 +108,18 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 								<span class="muted">Last reported { data.Previous.Date }</span>
 							</div>
 							<div class="table-wrap">
-								@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Security", "Prior shares", "Prior value USD", "Filing")) {
+								@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Security", "Prior "+quantityLabel(data.NoLongerReported), "Prior value USD", "Filing")) {
 									for _, position := range data.NoLongerReported {
 										<tr>
 											@securityCell(position)
 											<td class="num">{ formatInteger(position.Amount) }</td>
-											<td class="num">{ formatInteger(position.ValueUSD) }</td>
+											<td class="num">
+												if data.Previous.ValueMismatch {
+													—
+												} else {
+													{ formatInteger(position.ValueUSD) }
+												}
+											</td>
 											@positionLinks(data.Manager.CIK, position)
 										</tr>
 									}
@@ -115,7 +147,15 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 templ quarterSources(renderCtx context.Context, quarter ownershipstore.InvestorQuarter) {
 	<tr>
 		<td>{ quarter.Date }</td>
-		<td class="num">{ formatInteger(quarter.TotalUSD) }</td>
+		<td class="num">
+			if quarter.ValueMismatch {
+				<span class="status-partial">Value mismatch</span>
+			} else if !quarter.QuantitiesComplete && quarter.TotalUSD == 0 {
+				—
+			} else {
+				{ formatInteger(quarter.TotalUSD) }
+			}
+		</td>
 		<td>
 			for _, source := range quarter.Filings {
 				@ownershipFilingLink(renderCtx, source.CIK, "", source.FormType, source.Accession, source.FilingDate)
@@ -131,6 +171,9 @@ templ securityCell(position ownershipstore.InvestorPosition) {
 	<td>
 		{ position.Issuer }
 		<span class="source">{ position.CUSIP } · { position.Class } · { position.AmountType } { position.PutCall }</span>
+		if position.PriorClass != "" {
+			<span class="source">Prior class label · { position.PriorClass }</span>
+		}
 	</td>
 }
 

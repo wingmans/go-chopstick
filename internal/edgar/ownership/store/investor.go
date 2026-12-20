@@ -27,10 +27,11 @@ type InvestorReport struct {
 }
 
 type InvestorQuarter struct {
-	Date     string
-	Filings  []InvestorFiling
-	TotalUSD int64
-	Complete bool
+	Date               string
+	Filings            []InvestorFiling
+	TotalUSD           int64
+	QuantitiesComplete bool
+	ValueMismatch      bool
 }
 
 type InvestorFiling struct {
@@ -47,6 +48,7 @@ type InvestorPosition struct {
 	Issuer           string
 	Amount, ValueUSD int64
 	Prior            *int64
+	PriorClass       string
 	Movement         string
 	Accessions       []string
 }
@@ -189,7 +191,7 @@ func investorSource(f dbgen.ListInvestorFilingsRow) InvestorFiling {
 type portfolio map[InvestorSecurity]*InvestorPosition
 
 func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow) (InvestorQuarter, portfolio, error) {
-	quarter := InvestorQuarter{Complete: len(filings) > 0}
+	quarter := InvestorQuarter{QuantitiesComplete: len(filings) > 0}
 	positions := make(portfolio)
 
 	for _, f := range filings {
@@ -206,6 +208,13 @@ func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 		var total int64
 
 		for _, row := range rows {
+			// Some confidential filings use an N/A line for an empty table.
+			if f.EntryCount == "0" && row.CUSIP == "000000000" && row.Amount == "0" && row.ReportedValue == "0" {
+				quarter.QuantitiesComplete = false
+
+				continue
+			}
+
 			amount, amountErr := strconv.ParseInt(row.Amount, 10, 64)
 
 			value, valueErr := strconv.ParseInt(row.ReportedValue, 10, 64)
@@ -244,17 +253,52 @@ func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 			}
 		}
 
-		if f.Confidential != 0 || f.ReportKind == "13F COMBINATION REPORT" ||
-			f.EntryCount != strconv.Itoa(len(rows)) || f.TotalValue != strconv.FormatInt(total, 10) {
-			quarter.Complete = false
+		if f.Confidential != 0 || f.ReportKind == "13F COMBINATION REPORT" || f.EntryCount != strconv.Itoa(len(rows)) {
+			quarter.QuantitiesComplete = false
+		}
+
+		if f.TotalValue != strconv.FormatInt(total, 10) {
+			quarter.ValueMismatch = true
 		}
 	}
 
 	return quarter, positions, nil
 }
 
+// A class description can change while the CUSIP stays the same. Only
+// reconcile a one-to-one match, keeping options and principal separate.
+func (positions portfolio) uniqueByInstrument() map[InvestorSecurity]*InvestorPosition {
+	unique := make(map[InvestorSecurity]*InvestorPosition)
+
+	for key, position := range positions {
+		if len(key.CUSIP) != 9 || key.CUSIP == "000000000" {
+			continue
+		}
+
+		key.Class = ""
+		if _, seen := unique[key]; seen {
+			unique[key] = nil
+		} else {
+			unique[key] = position
+		}
+	}
+
+	return unique
+}
+
 func (report *InvestorReport) compare(current, prior portfolio) {
-	canCompare := report.Current.Complete && report.Previous.Complete
+	canCompare := report.Current.QuantitiesComplete && report.Previous.QuantitiesComplete
+	if canCompare {
+		previous := prior.uniqueByInstrument()
+		for key, position := range current.uniqueByInstrument() {
+			old := previous[key]
+			if position != nil && old != nil && old.Class != position.Class {
+				position.PriorClass = old.Class
+				delete(prior, old.InvestorSecurity)
+				prior[position.InvestorSecurity] = old
+			}
+		}
+	}
 
 	for key, position := range current {
 		previous := prior[key]
