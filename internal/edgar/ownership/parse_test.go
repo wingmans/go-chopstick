@@ -106,7 +106,8 @@ func TestParseSection16(t *testing.T) {
 func TestParse13F(t *testing.T) {
 	t.Parallel()
 
-	primary := `<edgarSubmission><headerData><submissionType>13F-HR/A</submissionType>
+	primary := `<?xml version="1.0" encoding="us-ascii"?>
+<edgarSubmission><headerData><submissionType>13F-HR/A</submissionType>
 <filerInfo><filer><credentials><cik>0000000300</cik></credentials></filer>
 <periodOfReport>12-31-2025</periodOfReport></filerInfo></headerData>
 <previousAccessionNumber>0000000001-26-000001</previousAccessionNumber>
@@ -123,7 +124,8 @@ func TestParse13F(t *testing.T) {
 <otherManagers2Info><otherManager2><otherManager><name>Included Manager</name>
 <form13FFileNumber>028-2</form13FFileNumber></otherManager></otherManager2>
 </otherManagers2Info></summaryPage></formData></edgarSubmission>`
-	information := `<informationTable><infoTable><nameOfIssuer>Example Inc</nameOfIssuer>
+	information := `<?xml version="1.0" encoding="windows-1252"?>
+<informationTable><infoTable><nameOfIssuer>O` + "\x92" + `Brien Inc</nameOfIssuer>
 <titleOfClass>COM</titleOfClass><cusip>123456789</cusip><value>2500</value>
 <shrsOrPrnAmt><sshPrnamt>100</sshPrnamt><sshPrnamtType>SH</sshPrnamtType>
 </shrsOrPrnAmt><investmentDiscretion>SOLE</investmentDiscretion>
@@ -158,7 +160,8 @@ func TestParse13F(t *testing.T) {
 	}
 
 	position := filing.InstitutionalPositions[0]
-	if position.CUSIP != "123456789" || position.Amount != "100" ||
+	if position.IssuerName != "O’Brien Inc" ||
+		position.CUSIP != "123456789" || position.Amount != "100" ||
 		position.ReportPeriod != "2025-12-31" {
 		t.Fatalf("unexpected position: %+v", position)
 	}

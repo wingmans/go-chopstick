@@ -178,7 +178,7 @@ func parse13FInformationTable(ctx context.Context, path string,
 	}
 	defer func() { _ = file.Close() }()
 
-	decoder := xml.NewDecoder(io.NewSectionReader(file, document.ContentOffset,
+	decoder := newXMLDecoder(io.NewSectionReader(file, document.ContentOffset,
 		document.ContentLength))
 
 	var positions []InstitutionalPosition

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"golang.org/x/net/html/charset"
 )
 
 const maxXMLDepth = 128
@@ -18,8 +20,15 @@ type xmlElement struct {
 	content  strings.Builder
 }
 
-func decodeXML(ctx context.Context, reader io.Reader) (*xmlElement, error) {
+func newXMLDecoder(reader io.Reader) *xml.Decoder {
 	decoder := xml.NewDecoder(reader)
+	decoder.CharsetReader = charset.NewReaderLabel
+
+	return decoder
+}
+
+func decodeXML(ctx context.Context, reader io.Reader) (*xmlElement, error) {
+	decoder := newXMLDecoder(reader)
 
 	for {
 		if err := ctx.Err(); err != nil {
