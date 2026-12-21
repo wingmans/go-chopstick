@@ -10,6 +10,103 @@ import (
 	"database/sql"
 )
 
+const insertMappedAssociation = `-- name: InsertMappedAssociation :exec
+INSERT INTO associations (id, security_id, entity_id, cik, role, status, valid_from, valid_to, verified_on, source)
+VALUES (?1, ?2, ?3, ?4, 'issuer', 'confirmed', ?5, '', ?5, ?6)
+`
+
+type InsertMappedAssociationParams struct {
+	ID         string
+	SecurityID string
+	EntityID   string
+	CIK        string
+	ValidFrom  string
+	Source     string
+}
+
+func (q *Queries) InsertMappedAssociation(ctx context.Context, arg InsertMappedAssociationParams) error {
+	_, err := q.exec(ctx, q.insertMappedAssociationStmt, insertMappedAssociation,
+		arg.ID,
+		arg.SecurityID,
+		arg.EntityID,
+		arg.CIK,
+		arg.ValidFrom,
+		arg.Source,
+	)
+	return err
+}
+
+const insertMappedEntity = `-- name: InsertMappedEntity :exec
+INSERT INTO entities (id, name, lei, source)
+VALUES (?1, ?2, '', ?3) ON CONFLICT(id) DO NOTHING
+`
+
+type InsertMappedEntityParams struct {
+	ID     string
+	Name   string
+	Source string
+}
+
+func (q *Queries) InsertMappedEntity(ctx context.Context, arg InsertMappedEntityParams) error {
+	_, err := q.exec(ctx, q.insertMappedEntityStmt, insertMappedEntity, arg.ID, arg.Name, arg.Source)
+	return err
+}
+
+const insertMappedListing = `-- name: InsertMappedListing :exec
+INSERT INTO listings (id, security_id, ticker, mic, figi, valid_from, valid_to, source)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, '', ?7)
+`
+
+type InsertMappedListingParams struct {
+	ID         string
+	SecurityID string
+	Ticker     string
+	MIC        string
+	FIGI       string
+	ValidFrom  string
+	Source     string
+}
+
+func (q *Queries) InsertMappedListing(ctx context.Context, arg InsertMappedListingParams) error {
+	_, err := q.exec(ctx, q.insertMappedListingStmt, insertMappedListing,
+		arg.ID,
+		arg.SecurityID,
+		arg.Ticker,
+		arg.MIC,
+		arg.FIGI,
+		arg.ValidFrom,
+		arg.Source,
+	)
+	return err
+}
+
+const insertMappedSecurity = `-- name: InsertMappedSecurity :exec
+INSERT INTO securities (id, cusip, figi, kind, share_class, first_seen_on, source,
+                        underlying_units, depositary_units, underlying_source)
+VALUES (?1, ?2, ?3, ?4, '', ?5, ?6, 0, 0, '')
+`
+
+type InsertMappedSecurityParams struct {
+	ID          string
+	CUSIP       string
+	FIGI        string
+	Kind        string
+	FirstSeenOn string
+	Source      string
+}
+
+func (q *Queries) InsertMappedSecurity(ctx context.Context, arg InsertMappedSecurityParams) error {
+	_, err := q.exec(ctx, q.insertMappedSecurityStmt, insertMappedSecurity,
+		arg.ID,
+		arg.CUSIP,
+		arg.FIGI,
+		arg.Kind,
+		arg.FirstSeenOn,
+		arg.Source,
+	)
+	return err
+}
+
 const listAssociationsAsOf = `-- name: ListAssociationsAsOf :many
 SELECT a.id, a.security_id, a.entity_id, a.cik, a.role, a.status, a.valid_from, a.valid_to, a.verified_on, a.source, a.end_source, e.name AS entity_name, e.lei, e.source AS entity_source
 FROM associations a JOIN entities e ON e.id = a.entity_id
@@ -158,12 +255,12 @@ func (q *Queries) ListListingsAsOf(ctx context.Context, asOf string) ([]Listing,
 const listSecuritiesAsOf = `-- name: ListSecuritiesAsOf :many
 SELECT s.id, s.isin, s.cusip, s.figi, s.kind, s.share_class, s.summary, s.first_seen_on, s.source, s.underlying_security_id, s.underlying_units, s.depositary_units, s.underlying_source, CAST(COALESCE(u.isin, '') AS TEXT) AS underlying_isin
 FROM securities s LEFT JOIN securities u ON u.id = s.underlying_security_id
-WHERE s.first_seen_on <= ?1 ORDER BY s.isin
+WHERE s.first_seen_on <= ?1 ORDER BY s.isin, s.id
 `
 
 type ListSecuritiesAsOfRow struct {
 	ID                   string
-	ISIN                 string
+	ISIN                 sql.NullString
 	CUSIP                string
 	FIGI                 string
 	Kind                 string

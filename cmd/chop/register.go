@@ -8,11 +8,12 @@ import (
 )
 
 type registerCLI struct {
-	Status    registerStatusCLI    `cmd:"" help:"Show stored SEC sources, import progress, and errors."`
-	Sync      registerSyncCLI      `cmd:"" help:"Synchronize enabled SEC sources or a selected source."`
-	Reprocess registerReprocessCLI `cmd:"" help:"Replay cached SEC snapshots, filing profiles, calendar events, and index constituents offline."`
-	Report    registerReportCLI    `cmd:"" help:"Show CIK coverage for distinct securities."`
-	Calendar  registerCalendarCLI  `cmd:"" help:"Acquire and replay EDGAR calendar filings."`
+	MapOwnership registerMapOwnershipCLI `cmd:"" help:"Match 13F identifiers against cached OpenFIGI and SEC evidence offline."`
+	Status       registerStatusCLI       `cmd:"" help:"Show stored SEC sources, import progress, and errors."`
+	Sync         registerSyncCLI         `cmd:"" help:"Synchronize enabled SEC sources or a selected source."`
+	Reprocess    registerReprocessCLI    `cmd:"" help:"Replay cached SEC snapshots, filing profiles, calendar events, and index constituents offline."`
+	Report       registerReportCLI       `cmd:"" help:"Show CIK coverage for distinct securities."`
+	Calendar     registerCalendarCLI     `cmd:"" help:"Acquire and replay EDGAR calendar filings."`
 }
 
 type (
@@ -97,4 +98,13 @@ func (c *registerReportCLI) Run(ctx context.Context, runtime *commandRuntime) er
 		result.Total, result.Confirmed, result.Candidates, result.Conflicts, result.Unresolved)
 
 	return nil
+}
+
+type registerMapOwnershipCLI struct {
+	Apply bool `help:"Save verified mappings to Register. Defaults to preview."`
+}
+
+func (c *registerMapOwnershipCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	return runtime.localRegister().MapOwnership(ctx, runtime.DataDir.Path("cache"),
+		runtime.DataDir.Path("ownership.db"), c.Apply, runtime.Verbose, os.Stdout)
 }

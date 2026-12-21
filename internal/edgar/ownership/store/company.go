@@ -196,3 +196,10 @@ func filingSourceURL(sourcePath string) string {
 
 	return "https://www.sec.gov/Archives/" + sourcePath[index:]
 }
+
+// MappingEvidence pairs a 13F identifier with any disclosed Schedule 13D/G issuer.
+type MappingEvidence = dbgen.ListMappingEvidenceRow
+
+func (store *Store) MappingEvidence(ctx context.Context, asOf string) ([]MappingEvidence, error) {
+	return store.queries.ListMappingEvidence(ctx, asOf)
+}

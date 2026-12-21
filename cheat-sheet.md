@@ -53,6 +53,23 @@ Press `Ctrl+C` to pause history alone. Rerun the command to continue.
 It exits when the download queue drains. Processing may still be running.
 See [ownership acquisition](docs/ownership-scope.md#resume-queued-history).
 
+### Offline ownership matching
+
+Preview matches in the cached OpenFIGI and SEC data. Add `--verbose` to
+inspect each 13F identifier.
+
+```bash
+./bin/chop register map-ownership
+```
+
+Before saving verified matches, check the
+[Register upgrade guide](docs/register.md#map-ownership-securities-offline).
+
+```bash
+./bin/chop register map-ownership --apply
+./bin/chop register report
+```
+
 ## 2. Import ECB forex rates
 
 For a new pair, specify the currencies. This example imports USD per EUR.

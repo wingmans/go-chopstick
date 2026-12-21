@@ -37,6 +37,8 @@ type submissionFiler struct {
 		From string `json:"from"`
 		To   string `json:"to"`
 	} `json:"formerNames"`
+	Tickers   []string `json:"tickers"`
+	Exchanges []string `json:"exchanges"`
 }
 
 type submissionAddress struct {
@@ -51,6 +53,12 @@ type submissionAddress struct {
 }
 
 func storeSubmissions(ctx context.Context, queries *dbgen.Queries, path, date string) (int, int64, error) {
+	return walkSubmissions(ctx, path, func(cik string, filer submissionFiler) error {
+		return storeSubmission(ctx, queries, filer, cik, date)
+	})
+}
+
+func walkSubmissions(ctx context.Context, path string, visit func(string, submissionFiler) error) (int, int64, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return 0, 0, err
@@ -79,7 +87,16 @@ func storeSubmissions(ctx context.Context, queries *dbgen.Queries, path, date st
 			continue
 		}
 
-		if err := storeSubmission(ctx, queries, entry, cik, date); err != nil {
+		if err := ctx.Err(); err != nil {
+			return 0, size, err
+		}
+
+		filer, err := readSubmission(entry, cik)
+		if err != nil {
+			return 0, size, fmt.Errorf("%s: %w", entry.Name, err)
+		}
+
+		if err := visit(cik, filer); err != nil {
 			return 0, size, fmt.Errorf("%s: %w", entry.Name, err)
 		}
 
@@ -93,32 +110,36 @@ func storeSubmissions(ctx context.Context, queries *dbgen.Queries, path, date st
 	return count, size, nil
 }
 
-func storeSubmission(ctx context.Context, queries *dbgen.Queries, entry *zip.File, cik, date string) error {
+func readSubmission(entry *zip.File, cik string) (submissionFiler, error) {
 	file, err := entry.Open()
 	if err != nil {
-		return err
+		return submissionFiler{}, err
 	}
 	defer func() { _ = file.Close() }()
 
 	data, err := io.ReadAll(file)
 	if err != nil {
-		return err
+		return submissionFiler{}, err
 	}
 
 	var filer submissionFiler
 	if err := json.Unmarshal(data, &filer); err != nil {
-		return err
+		return submissionFiler{}, err
 	}
 
 	reportedCIK, err := normalizeCIK(filer.CIK)
 	if err != nil {
-		return err
+		return submissionFiler{}, err
 	}
 
 	if reportedCIK != cik {
-		return fmt.Errorf("reported CIK %q differs from filename CIK %s", filer.CIK, cik)
+		return submissionFiler{}, fmt.Errorf("reported CIK %q differs from filename CIK %s", filer.CIK, cik)
 	}
 
+	return filer, nil
+}
+
+func storeSubmission(ctx context.Context, queries *dbgen.Queries, filer submissionFiler, cik, date string) error {
 	if err := queries.UpsertFiler(ctx, filer.profile(cik, date)); err != nil {
 		return err
 	}

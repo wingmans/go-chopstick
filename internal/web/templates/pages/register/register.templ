@@ -169,7 +169,13 @@ templ registerSecurityResults(ctx context.Context, data View) {
 							}
 						</td>
 						<td>{ partials.DashIfEmpty(listingNames(*result.Security)) }</td>
-						<td><a href={ templpkg.URL(data.URL(data.Page, "", result.Security.ISIN)) }>{ result.Security.ISIN }</a></td>
+						<td>
+							if result.Security.ISIN != "" {
+								<a href={ templpkg.URL(data.URL(data.Page, "", result.Security.ISIN)) }>{ result.Security.ISIN }</a>
+							} else {
+								{ partials.DashIfEmpty("") }
+							}
+						</td>
 						<td>{ partials.DashIfEmpty(strings.Join(result.SICCodes, ", ")) }</td>
 					</tr>
 				}
@@ -346,7 +352,7 @@ templ registerIssuer(ctx context.Context, data View, match register.Match) {
 templ registerReference(ctx context.Context, data View, ref register.Reference, showSource bool) {
 	{{ datesColumn := "Dates"; if showSource { datesColumn = "Evidence" } }}
 	<section class="panel">
-		<div class="panel-heading"><h2>{ ref.ISIN } · { ref.Kind } { ref.ShareClass }</h2><span>{ ref.Status() }</span></div>
+		<div class="panel-heading"><h2>{ partials.DashIfEmpty(ref.ISIN) } · { ref.Kind } { ref.ShareClass }</h2><span>{ ref.Status() }</span></div>
 		if showSource {
 			<p>
 				Security evidence ·

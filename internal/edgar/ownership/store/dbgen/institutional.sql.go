@@ -258,6 +258,60 @@ func (q *Queries) ListInvestors(ctx context.Context, search string) ([]ListInves
 	return items, nil
 }
 
+const listMappingEvidence = `-- name: ListMappingEvidence :many
+WITH identifiers AS (
+    SELECT DISTINCT p.cusip FROM institutional_positions p
+    JOIN filings f USING (accession)
+    WHERE f.status = 'processed' AND f.filing_date <> '' AND f.filing_date <= ?1
+), evidence AS (
+    SELECT DISTINCT b.cusip, p.cik, f.accession, f.filing_date
+    FROM beneficial_reports b
+    JOIN parties p ON p.id = b.issuer_party_id
+    JOIN filings f USING (accession)
+    WHERE f.status = 'processed' AND f.filing_date <> '' AND f.filing_date <= ?1 AND p.cik <> ''
+)
+SELECT i.cusip, CAST(coalesce(e.cik, '') AS TEXT) AS cik,
+       CAST(coalesce(e.accession, '') AS TEXT) AS accession,
+       CAST(coalesce(e.filing_date, '') AS TEXT) AS filing_date
+FROM identifiers i LEFT JOIN evidence e ON e.cusip = i.cusip
+ORDER BY i.cusip, e.filing_date DESC, e.accession DESC
+`
+
+type ListMappingEvidenceRow struct {
+	CUSIP      string
+	CIK        string
+	Accession  string
+	FilingDate string
+}
+
+func (q *Queries) ListMappingEvidence(ctx context.Context, asOf string) ([]ListMappingEvidenceRow, error) {
+	rows, err := q.query(ctx, q.listMappingEvidenceStmt, listMappingEvidence, asOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMappingEvidenceRow{}
+	for rows.Next() {
+		var i ListMappingEvidenceRow
+		if err := rows.Scan(
+			&i.CUSIP,
+			&i.CIK,
+			&i.Accession,
+			&i.FilingDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReportingManagers = `-- name: ListReportingManagers :many
 SELECT p.cik
 FROM filing_parties fp

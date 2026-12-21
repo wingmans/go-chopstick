@@ -87,7 +87,7 @@ func (r Register) FillIndexIdentifiers(ctx context.Context, set *constituents.Se
 
 		matches := byIdentity[identity{member.CIK, constituents.NormalizeTicker(member.Ticker)}]
 		if len(matches) == 1 && member.ISIN == "" && member.MIC == "" {
-			member.ISIN, member.MIC = matches[0].ISIN, matches[0].MIC
+			member.ISIN, member.MIC = matches[0].ISIN.String, matches[0].MIC
 		}
 	}
 

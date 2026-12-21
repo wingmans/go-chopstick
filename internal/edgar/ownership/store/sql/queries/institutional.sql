@@ -68,3 +68,21 @@ SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, report
 FROM institutional_positions
 WHERE accession = sqlc.arg(accession)
 ORDER BY row_number;
+
+-- name: ListMappingEvidence :many
+WITH identifiers AS (
+    SELECT DISTINCT p.cusip FROM institutional_positions p
+    JOIN filings f USING (accession)
+    WHERE f.status = 'processed' AND f.filing_date <> '' AND f.filing_date <= sqlc.arg(as_of)
+), evidence AS (
+    SELECT DISTINCT b.cusip, p.cik, f.accession, f.filing_date
+    FROM beneficial_reports b
+    JOIN parties p ON p.id = b.issuer_party_id
+    JOIN filings f USING (accession)
+    WHERE f.status = 'processed' AND f.filing_date <> '' AND f.filing_date <= sqlc.arg(as_of) AND p.cik <> ''
+)
+SELECT i.cusip, CAST(coalesce(e.cik, '') AS TEXT) AS cik,
+       CAST(coalesce(e.accession, '') AS TEXT) AS accession,
+       CAST(coalesce(e.filing_date, '') AS TEXT) AS filing_date
+FROM identifiers i LEFT JOIN evidence e ON e.cusip = i.cusip
+ORDER BY i.cusip, e.filing_date DESC, e.accession DESC;

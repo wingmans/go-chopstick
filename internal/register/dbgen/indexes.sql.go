@@ -108,7 +108,7 @@ type ListConfirmedIndexIdentifiersRow struct {
 	CIK    string
 	Ticker string
 	MIC    string
-	ISIN   string
+	ISIN   sql.NullString
 }
 
 func (q *Queries) ListConfirmedIndexIdentifiers(ctx context.Context, observedOn string) ([]ListConfirmedIndexIdentifiersRow, error) {

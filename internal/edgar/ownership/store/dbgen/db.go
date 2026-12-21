@@ -120,6 +120,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listLatestCoverageByFamilyStmt, err = db.PrepareContext(ctx, listLatestCoverageByFamily); err != nil {
 		return nil, fmt.Errorf("error preparing query ListLatestCoverageByFamily: %w", err)
 	}
+	if q.listMappingEvidenceStmt, err = db.PrepareContext(ctx, listMappingEvidence); err != nil {
+		return nil, fmt.Errorf("error preparing query ListMappingEvidence: %w", err)
+	}
 	if q.listReportingManagersStmt, err = db.PrepareContext(ctx, listReportingManagers); err != nil {
 		return nil, fmt.Errorf("error preparing query ListReportingManagers: %w", err)
 	}
@@ -303,6 +306,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listLatestCoverageByFamilyStmt: %w", cerr)
 		}
 	}
+	if q.listMappingEvidenceStmt != nil {
+		if cerr := q.listMappingEvidenceStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listMappingEvidenceStmt: %w", cerr)
+		}
+	}
 	if q.listReportingManagersStmt != nil {
 		if cerr := q.listReportingManagersStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listReportingManagersStmt: %w", cerr)
@@ -404,6 +412,7 @@ type Queries struct {
 	listInvestorRowsStmt                    *sql.Stmt
 	listInvestorsStmt                       *sql.Stmt
 	listLatestCoverageByFamilyStmt          *sql.Stmt
+	listMappingEvidenceStmt                 *sql.Stmt
 	listReportingManagersStmt               *sql.Stmt
 	replaceSecurityIdentifierStmt           *sql.Stmt
 	upsertCoverageStmt                      *sql.Stmt
@@ -448,6 +457,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listInvestorRowsStmt:                    q.listInvestorRowsStmt,
 		listInvestorsStmt:                       q.listInvestorsStmt,
 		listLatestCoverageByFamilyStmt:          q.listLatestCoverageByFamilyStmt,
+		listMappingEvidenceStmt:                 q.listMappingEvidenceStmt,
 		listReportingManagersStmt:               q.listReportingManagersStmt,
 		replaceSecurityIdentifierStmt:           q.replaceSecurityIdentifierStmt,
 		upsertCoverageStmt:                      q.upsertCoverageStmt,

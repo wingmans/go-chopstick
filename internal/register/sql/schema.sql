@@ -7,7 +7,7 @@ CREATE TABLE entities (
 
 CREATE TABLE securities (
     id TEXT NOT NULL PRIMARY KEY,
-    isin TEXT NOT NULL CONSTRAINT uq_securities_isin UNIQUE,
+    isin TEXT CONSTRAINT uq_securities_isin UNIQUE,
     cusip TEXT NOT NULL,
     figi TEXT NOT NULL,
     kind TEXT NOT NULL,

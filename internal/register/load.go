@@ -343,7 +343,7 @@ func loadSecurities(ctx context.Context, queries *dbgen.Queries, asOf string) ([
 
 	for _, row := range rows {
 		entry := Reference{
-			ID: row.ID, ISIN: row.ISIN, CUSIP: row.CUSIP, FIGI: row.FIGI,
+			ID: row.ID, ISIN: row.ISIN.String, CUSIP: row.CUSIP, FIGI: row.FIGI,
 			Kind: row.Kind, ShareClass: row.ShareClass, FirstSeen: row.FirstSeenOn, Source: row.Source,
 			UnderlyingISIN: row.UnderlyingISIN,
 		}

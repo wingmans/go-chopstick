@@ -69,6 +69,18 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.hasCalendarDataStmt, err = db.PrepareContext(ctx, hasCalendarData); err != nil {
 		return nil, fmt.Errorf("error preparing query HasCalendarData: %w", err)
 	}
+	if q.insertMappedAssociationStmt, err = db.PrepareContext(ctx, insertMappedAssociation); err != nil {
+		return nil, fmt.Errorf("error preparing query InsertMappedAssociation: %w", err)
+	}
+	if q.insertMappedEntityStmt, err = db.PrepareContext(ctx, insertMappedEntity); err != nil {
+		return nil, fmt.Errorf("error preparing query InsertMappedEntity: %w", err)
+	}
+	if q.insertMappedListingStmt, err = db.PrepareContext(ctx, insertMappedListing); err != nil {
+		return nil, fmt.Errorf("error preparing query InsertMappedListing: %w", err)
+	}
+	if q.insertMappedSecurityStmt, err = db.PrepareContext(ctx, insertMappedSecurity); err != nil {
+		return nil, fmt.Errorf("error preparing query InsertMappedSecurity: %w", err)
+	}
 	if q.listAssociationsAsOfStmt, err = db.PrepareContext(ctx, listAssociationsAsOf); err != nil {
 		return nil, fmt.Errorf("error preparing query ListAssociationsAsOf: %w", err)
 	}
@@ -219,6 +231,26 @@ func (q *Queries) Close() error {
 	if q.hasCalendarDataStmt != nil {
 		if cerr := q.hasCalendarDataStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing hasCalendarDataStmt: %w", cerr)
+		}
+	}
+	if q.insertMappedAssociationStmt != nil {
+		if cerr := q.insertMappedAssociationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing insertMappedAssociationStmt: %w", cerr)
+		}
+	}
+	if q.insertMappedEntityStmt != nil {
+		if cerr := q.insertMappedEntityStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing insertMappedEntityStmt: %w", cerr)
+		}
+	}
+	if q.insertMappedListingStmt != nil {
+		if cerr := q.insertMappedListingStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing insertMappedListingStmt: %w", cerr)
+		}
+	}
+	if q.insertMappedSecurityStmt != nil {
+		if cerr := q.insertMappedSecurityStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing insertMappedSecurityStmt: %w", cerr)
 		}
 	}
 	if q.listAssociationsAsOfStmt != nil {
@@ -395,6 +427,10 @@ type Queries struct {
 	getIndexSnapshotStmt              *sql.Stmt
 	getSICLabelStmt                   *sql.Stmt
 	hasCalendarDataStmt               *sql.Stmt
+	insertMappedAssociationStmt       *sql.Stmt
+	insertMappedEntityStmt            *sql.Stmt
+	insertMappedListingStmt           *sql.Stmt
+	insertMappedSecurityStmt          *sql.Stmt
 	listAssociationsAsOfStmt          *sql.Stmt
 	listConfirmedIndexIdentifiersStmt *sql.Stmt
 	listEventObservationsStmt         *sql.Stmt
@@ -440,6 +476,10 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		getIndexSnapshotStmt:              q.getIndexSnapshotStmt,
 		getSICLabelStmt:                   q.getSICLabelStmt,
 		hasCalendarDataStmt:               q.hasCalendarDataStmt,
+		insertMappedAssociationStmt:       q.insertMappedAssociationStmt,
+		insertMappedEntityStmt:            q.insertMappedEntityStmt,
+		insertMappedListingStmt:           q.insertMappedListingStmt,
+		insertMappedSecurityStmt:          q.insertMappedSecurityStmt,
 		listAssociationsAsOfStmt:          q.listAssociationsAsOfStmt,
 		listConfirmedIndexIdentifiersStmt: q.listConfirmedIndexIdentifiersStmt,
 		listEventObservationsStmt:         q.listEventObservationsStmt,

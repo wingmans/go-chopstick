@@ -43,6 +43,9 @@ describes the existing parsers, import paths and automatic selection rules.
 7. **Acquire the two-quarter sample.** Verify the investor reports on live
    filings and measure coverage. The [acquisition](step7-followup.md)
    is paused. Step 7a separates daily ingest from manual history downloads.
+8. **Identify securities.** Replay cached OpenFIGI and SEC data offline
+   (8a) and save corroborated mappings in Register (8b). Incremental
+   lookups (8c) remain deferred.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -357,6 +360,31 @@ Keep exchange-traded products (ETPs), such as funds and notes, in manager
 portfolios. A fund position contributes no direct shares to the ownership
 totals of companies in its portfolio. Keep fund and note matches separate
 from common stock even when the SEC supplies an issuer CIK.
+
+### Steps 8a and 8b — offline matching and Register, 2026-12-21
+
+The [offline command](docs/register.md#map-ownership-securities-offline)
+replayed the December 20 OpenFIGI cache and December 11 SEC directory.
+The partial ownership database contained 11,432 distinct 13F identifiers.
+
+| Decision | Identifiers |
+|---|---:|
+| Confirmed with Schedule 13D/G evidence | 326 |
+| Candidate without Schedule corroboration | 1,109 |
+| Candidate requiring name review | 16 |
+| Unresolved exchange | 13 |
+| Other unresolved, including one placeholder | 788 |
+| No cached identifier lookup | 9,180 |
+
+The 326 confirmed securities covered 325 issuer CIKs. The temporary
+Register retained both Alphabet classes and a second run added no rows.
+The mappings first appear on December 20. No live Register import ran.
+
+Of the 480 symbols with matching ticker and CIK in the December 18 S&P
+500 set, 118 passed confirmation, 361 remained candidates and one lacked
+a recognized exchange. Review additional issuer evidence and the dates
+needed for historical company reports before claiming broad coverage.
+Keep the original plan to obtain a free API key before scaling lookups.
 
 ## Reports
 

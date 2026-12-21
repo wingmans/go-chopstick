@@ -62,7 +62,7 @@ without losing earlier evidence.
 | --- | --- |
 | Filer | CIK and observation date identify a profile snapshot. |
 | Entity | Internal ID identifies a legal entity. LEI is a separate identifier. |
-| Security | Internal ID and unique ISIN identify an instrument. CUSIP, FIGI and share class describe it. |
+| Security | Internal IDs identify securities. Known ISINs are unique. |
 | Listing | Ticker and MIC identify a venue listing over a date interval. |
 | Association | Links a security, entity, CIK and role to dated evidence with candidate or confirmed status. |
 
@@ -81,6 +81,56 @@ by mapping status. Dates default to today in UTC. Candidate-only mappings
 can conflict. A snapshot member, a filer and a confirmed security mapping
 are different counts. The Register CLI has no curated security batch
 import. The `chop constituents import` command below loads index membership.
+
+## Map ownership securities offline
+
+Preview the match counts or inspect individual decisions. Both commands
+read the local caches, `ownership.db` and Register without downloading data.
+
+```sh
+./bin/chop register map-ownership
+./bin/chop register map-ownership --verbose
+```
+
+The command uses the newest dated `cache/openfigi/YYYY-MM-DD/` directory
+and the most recent SEC submissions ZIP on or before that date. Each
+`ID_CUSIP`, `ID_CINS` or `TICKER` request file pairs with its response by
+base name and array position. A missing response or unequal batch length
+stops the run. Missing lookups and cached misses are counted separately.
+
+Each distinct 13F identifier filed by the lookup date gets one decision.
+Confirmation requires all of the following.
+
+- A single share class, one exact SEC listing with a recognized exchange,
+  and matching US equity results for the identifier and ticker. The two
+  lookups must agree on the composite and share-class FIGIs, ticker,
+  security type and name.
+- A Schedule 13D/G linking the same identifier and issuer CIK by that
+  date, with no competing issuer. The first two normalized words of the
+  SEC and OpenFIGI names must match after removing a leading “The”.
+- No competing identifier for the class or conflicting Register entry.
+
+**Upgrade once before applying.** Older Register databases require ISINs.
+Follow the [Register reset and replay instructions](#securities-register)
+before writing to those databases. Keep the ownership database and the
+OpenFIGI, SEC, filing and constituent caches. Setup alone leaves an
+existing schema unchanged.
+
+```sh
+./bin/chop register map-ownership --apply
+./bin/chop register report
+```
+
+Only confirmed matches enter Register. Rerunning the command leaves
+matching rows unchanged. Run it separately after a Register replay.
+The security retains its share-class FIGI and instrument type. The listing
+retains its US composite FIGI. Source fields identify the cache files,
+one-based response rows, SEC profile and Schedule accession.
+
+Links start on the OpenFIGI observation date. They do not establish who
+issued a security in an earlier quarter. Keep ETPs separate from direct
+company shares. The preview counts identifiers, while `register report`
+counts stored securities as of the requested date.
 
 ## Browse stock indexes
 
