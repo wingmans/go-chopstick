@@ -2,8 +2,10 @@ package ingest
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar"
@@ -54,19 +56,39 @@ func (b *Backfill) Select(ctx context.Context, logger *slog.Logger) error {
 	}, logger)
 }
 
-// Download drains the shared filing download backlog.
+// Download drains both queues during explicit full backfill and rebuild.
 func (b *Backfill) Download(ctx context.Context, client *http.Client, logger *slog.Logger) error {
-	ownership, err := ownershipstore.OpenReadOnly(ctx, b.cfg.OwnershipDB)
+	if err := b.download(ctx, client, logger, false); err != nil {
+		return err
+	}
+
+	return b.download(ctx, client, logger, true)
+}
+
+// DownloadOwnershipHistory consumes only the separate historical ownership queue.
+func (b *Backfill) DownloadOwnershipHistory(ctx context.Context, client *http.Client, logger *slog.Logger) error {
+	if err := b.download(ctx, client, logger, true); err != nil {
+		return err
+	}
+
+	failures, err := b.store.WorkFailures(ctx, "download")
 	if err != nil {
 		return err
 	}
-	defer func() { _ = ownership.Close() }()
 
-	return edgar.RunSubmission(ctx, b.bus, client, edgar.SubmissionConfig{
-		Directory: b.cfg.FilingsDirectory, UserAgent: b.cfg.UserAgent,
-		BaseURL: b.cfg.BaseURL, Drain: true, MaxAttempts: b.cfg.MaxAttempts,
-		Store: b.store, Ownership: ownership, RequestGate: b.gate,
-	}, logger)
+	unresolved := 0
+
+	for _, failure := range failures {
+		if strings.HasPrefix(failure.Subject, events.OwnershipHistorySubject+".") {
+			unresolved++
+		}
+	}
+
+	if unresolved > 0 {
+		return fmt.Errorf("%d historical ownership downloads failed, inspect with chop failures list --stage download", unresolved)
+	}
+
+	return nil
 }
 
 // Failures lets processing stages record and resolve backfill failures.
@@ -84,4 +106,18 @@ func (b *Backfill) UnresolvedFailures(ctx context.Context) (int, error) {
 // Close releases the polling database used by the backfill.
 func (b *Backfill) Close() error {
 	return b.store.Close()
+}
+
+func (b *Backfill) download(ctx context.Context, client *http.Client, logger *slog.Logger, history bool) error {
+	ownership, err := ownershipstore.OpenReadOnly(ctx, b.cfg.OwnershipDB)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = ownership.Close() }()
+
+	return edgar.RunSubmission(ctx, b.bus, client, edgar.SubmissionConfig{
+		Directory: b.cfg.FilingsDirectory, UserAgent: b.cfg.UserAgent,
+		BaseURL: b.cfg.BaseURL, Drain: true, History: history, MaxAttempts: b.cfg.MaxAttempts,
+		Store: b.store, Ownership: ownership, RequestGate: b.gate,
+	}, logger)
 }

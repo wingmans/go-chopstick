@@ -19,6 +19,7 @@ const (
 	StreamSubjects           = "sec.filing.>"
 	DiscoverySubject         = "sec.filing.discovered"
 	SelectedSubject          = "sec.filing.selection.selected"
+	OwnershipHistorySubject  = "sec.filing.ownership.history"
 	OwnershipAcquiredSubject = "sec.filing.ownership.acquired"
 	DownloadedSubject        = "sec.filing.downloaded"
 	publishAckTimeout        = 10 * time.Second

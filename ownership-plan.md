@@ -40,6 +40,9 @@ describes the existing parsers, import paths and automatic selection rules.
    filings and investor fixtures offline, then measure OpenFIGI coverage
    on the original 13F sample. Repeat the investor checks on the first
    live acquisition before publishing company reports.
+7. **Acquire the two-quarter sample.** Verify the investor reports on live
+   filings and measure coverage. The [acquisition](step7-followup.md)
+   is paused. Step 7a separates daily ingest from manual history downloads.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -221,7 +224,14 @@ cache. Adding the checked-in fixtures to the isolated replay reproduced
 the Pershing, Berkshire and Duquesne results above, including the notice
 and Duquesne warnings. Replaying them left the reports unchanged.
 
-The market-wide download is still pending. Follow the
+### Steps 7 and 7a — partial acquisition and manual resume
+
+On December 21 the live reports matched the acceptance cases. At the
+pause, 15,380 of 111,263 indexed ownership filings were processed. Normal
+ingest now handles Atom and scheduled catch-up while historical ownership
+downloads wait in a separate durable queue. Run `chop ownership resume`
+in a separate terminal when ready. See the [pause snapshot and terminal
+commands](step7-followup.md). After the download completes, follow the
 [first acquisition checks](docs/ownership-scope.md#first-acquisition-checks)
 before loading older years.
 

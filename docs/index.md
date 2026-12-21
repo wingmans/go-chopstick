@@ -117,8 +117,9 @@ consumer progress.
 
 The default automatic financial scope is `10-K`, `10-K/A`, `10-Q`,
 `10-Q/A`, `8-K`, and `8-K/A` for the configured constituent set. Startup
-index reconciliation selects supported ownership forms across all
-issuers from the earlier of the last two completed quarter ends.
+index reconciliation queues historical ownership filings separately.
+Atom and scheduled reconciliation continue downloading new filings.
+Run `chop ownership resume` to drain the history queue in another terminal.
 Use `chop ownership status --verbose` to check local coverage. News also
 discovers IPO and spin-off candidates across issuers for on-demand download.
 See [ownership scope](ownership-scope.md) and [News](news.md).
@@ -144,7 +145,7 @@ go run ./cmd/chop rebuild edgar --confirm
 
 Backfill reports each sequential stage, elapsed time, quarterly-index progress,
 master-index discovery counts, and consumer backlog. It drains the shared
-download queue once, then processes the financial and ownership queues.
+download queue and ownership history, then processes both filing families.
 
 Rebuild preserves the polling catalog, downloaded filings, quarterly indexes,
 index ZIP files, constituent sets, ownership data, and market data. It clears

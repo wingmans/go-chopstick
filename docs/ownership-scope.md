@@ -52,24 +52,48 @@ affected notices. No database schema change is needed.
 
 ## Acquisition and parser support
 
-Automatic acquisition covers Forms 3, 4 and 5, structured Schedules 13D/G,
+Ownership acquisition covers Forms 3, 4 and 5, structured Schedules 13D/G,
 13F-HR holdings, 13F-NT notices and their amendments across all issuers.
 The [form registry](../internal/edgar/ownership/forms.go) defines parser
 support. Financial filings retain their own company set and start year.
 
-Startup, general backfill and rebuild use the same ownership window.
-They select filings from the earlier of the last two completed calendar
-quarter ends through today in UTC. For example, on December 20, 2026
-selection starts at June 30. This captures July and August submissions for
-June holdings and subsequent filings for September. The index contains
-filing dates. The parsed report period determines which quarters to compare.
-A late amendment may need an earlier baseline from a manual backfill.
+Normal ingest downloads Atom discoveries, scheduled daily and weekly
+index discoveries, and on-demand requests. Scheduled catch-up stays live
+even when an index publishes a filing late. The polling store deduplicates
+accessions before publishing. Amendments have separate accessions.
 
-Atom and [daily index reconciliation](news.md#discovery-and-download)
-continue to discover new filings, including late entries. The polling
-store deduplicates accessions before publishing. An owner and an issuer
-can both appear in the index for the same filing. The submission supplies
-the issuer relationships. Each amendment has a separate accession.
+Startup also queues ownership history from the master index, starting at
+the earlier of the last two completed calendar quarter ends. It leaves
+dates from the saved daily monitoring start onward to scheduled discovery.
+For example, on December 20, 2026 the two-quarter window starts June 30.
+Filing dates determine discovery. Report periods determine comparisons.
+A late amendment may need an older baseline.
+
+### Resume queued history
+
+After upgrading, use `./bin/chop doctor repair` once with NATS running to
+add the history consumer. Run `./bin/chop ingest run` and
+`./bin/chop process run` as usual in separate terminals. The first ingest
+run transfers previously selected automatic batch ownership downloads to
+`edgar-ownership-history-v1`. It acknowledges each old message only after
+JetStream accepts the transfer. Check `./bin/chop status` for the selection,
+download and history queues. Let the initial transfer finish before
+interpreting an empty history queue.
+
+When ready, run this in another terminal.
+
+```sh
+./bin/chop ownership resume
+```
+
+The command drains the history queue and exits. Press `Ctrl+C` to pause
+history alone. Run the same command to continue. Existing raw files and
+current parser outcomes are reused. The process worker can finish parsing
+after the download command exits. Check coverage separately.
+
+Full `chop backfill` and EDGAR rebuild still drain both download queues.
+The year-based `chop ownership backfill` imports from an index directly.
+Use `ownership resume` for the paused queue.
 
 ### Check coverage
 

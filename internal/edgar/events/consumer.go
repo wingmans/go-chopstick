@@ -41,6 +41,9 @@ type ConsumeConfig struct {
 
 const defaultRetryDelay = time.Minute
 
+// Deferred transfers work between queues without resolving a download failure.
+const Deferred = "deferred"
+
 func Consume(ctx context.Context, subscription *nats.Subscription,
 	logger *slog.Logger, cfg ConsumeConfig,
 	handle func(*nats.Msg, Event) (string, error),
@@ -124,6 +127,13 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 		}
 
 		outcome, workErr := handle(message, event)
+		if workErr != nil && (outcome == Deferred || ctx.Err() != nil) {
+			// An interrupted handoff must remain available on the original queue.
+			_ = message.Nak()
+
+			return workErr
+		}
+
 		if workErr != nil {
 			stats.failed++
 
@@ -164,7 +174,7 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 				stats.outcomes[outcome]++
 			}
 
-			if cfg.Failures != nil {
+			if cfg.Failures != nil && outcome != Deferred {
 				if err := cfg.Failures.ResolveWorkFailure(ctx, cfg.Stage,
 					event.AccessionNumber); err != nil {
 					return err

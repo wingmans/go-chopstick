@@ -67,7 +67,10 @@ func RunSelection(ctx context.Context, bus *events.NATS, cfg SelectionConfig,
 				return "rejected", message.Ack()
 			}
 
-			event.SelectionMode = "automatic"
+			if event.SelectionMode == "" {
+				event.SelectionMode = "automatic"
+			}
+
 			event.EventID = "filing.selection:" + event.AccessionNumber
 
 			payload, err := json.Marshal(event)
@@ -75,7 +78,12 @@ func RunSelection(ctx context.Context, bus *events.NATS, cfg SelectionConfig,
 				return "", err
 			}
 
-			subject := events.SubjectFor(events.SelectedSubject, event.FormType)
+			target := events.SelectedSubject
+			if historicalOwnership(event) {
+				target = events.OwnershipHistorySubject
+			}
+
+			subject := events.SubjectFor(target, event.FormType)
 			if err := bus.Publish(ctx, subject, event.EventID, payload); err != nil {
 				return "", err
 			}

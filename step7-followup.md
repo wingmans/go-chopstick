@@ -4,8 +4,9 @@ On December 21, 2026 at 00:20 São Paulo time, both workers stopped
 gracefully. The raw cache, processed reports and pending queue were
 retained. Resume manually from a terminal when ready.
 
-**Starting ingest also resumes historical downloads.** Atom and daily
-index reconciliation share that worker and paused with it.
+**Step 7a is implemented.** Starting ingest resumes Atom and scheduled
+index reconciliation. Historical ownership downloads stay paused until
+you run the separate command below.
 
 ## Progress at the pause
 
@@ -28,7 +29,7 @@ following reports matched the expected Q2 to Q3 2026 movements.
 - [Berkshire Hathaway](http://127.0.0.1:8083/ownership/investors/1067983)
 - [Duquesne Family Office](http://127.0.0.1:8083/ownership/investors/1536411)
 
-## Options
+## Options considered at the pause
 
 1. **Resume manually later.** Continue the existing queue in terminal
    sessions whenever convenient.
@@ -39,24 +40,22 @@ following reports matched the expected Q2 to Q3 2026 movements.
 4. **Postpone acquisition.** Use the existing sample to develop reports
    and security mapping.
 
-**Combine options 2 and 4.** Keep the bulk download paused
-and use the existing sample. Before step 8, separate historical ownership
-downloads from daily ingest and make them an explicit, resumable CLI
-operation. The current ingest command still runs both.
+We chose options 2 and 4. Use the sample while bulk downloads are paused.
 
-## Resume manually with the current implementation
+## Step 7a — independent terminal controls
 
-From the repository root, rebuild the binaries to include the ownership
-XML parser fix for Windows-1252 and US-ASCII filings.
+On a checkout upgraded from step 7, build the binaries and provision the
+new durable consumer once with NATS running. Keep the existing stream.
 
 ```sh
 make build
+./bin/chop doctor repair
 ```
 
-When ready to resume, use separate terminals. The workers need local
+Use separate terminals from the repository root. The workers need local
 NATS, and downloads need the outbound gateway.
 
-**Terminal 1 — acquisition**
+**Terminal 1 — live acquisition**
 
 ```sh
 ./bin/chop ingest run
@@ -68,15 +67,29 @@ NATS, and downloads need the outbound gateway.
 ./bin/chop process run
 ```
 
-**Terminal 3 — monitoring**
+**Terminal 3 — monitoring and optional history**
 
 ```sh
 ./bin/chop status
 ./bin/chop ownership status --verbose
 ```
 
-Use `Ctrl+C` in each worker terminal to pause again. Progress is retained.
-The ownership status command can also inspect local coverage while ingest
-is stopped. After the queue drains, repeat the
+On first startup, let ingest transfer previously selected batch ownership
+messages from `edgar-download-v2` to `edgar-ownership-history-v1`.
+This preserves the backlog without fetching those submissions. Earlier
+batch messages lack a scheduled discovery marker, so this includes
+pending daily index matches from before the upgrade.
+
+Only when ready to download history, run the following command.
+
+```sh
+./bin/chop ownership resume
+```
+
+Press `Ctrl+C` in terminal 3 to pause history alone. Run the same command
+to continue. It exits when the history queue drains. Processing can still
+be running. The live workers remain independent.
+
+Once processing catches up, repeat the
 [first acquisition checks](docs/ownership-scope.md#first-acquisition-checks)
 before loading older history.

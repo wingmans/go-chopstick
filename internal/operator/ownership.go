@@ -86,7 +86,7 @@ func printOwnershipStatus(ctx context.Context, output io.Writer, cfg OwnershipCo
 			return fmt.Errorf("inspect indexed ownership filings: %w", err)
 		}
 
-		fmt.Fprintf(writer, "\nAutomatic ownership coverage from %s (local indexes)\n",
+		fmt.Fprintf(writer, "\nTwo-quarter ownership coverage from %s (local indexes)\n",
 			ownership.AutomaticStart(today).Format(time.DateOnly))
 
 		for _, row := range rows {

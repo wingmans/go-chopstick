@@ -8,6 +8,7 @@ import (
 const (
 	SelectionDurable        = "edgar-selection-v1"
 	SubmissionDurable       = "edgar-download-v2"
+	OwnershipHistoryDurable = "edgar-ownership-history-v1"
 	ExtractionDurable       = "edgar-process-v1"
 	OwnershipProcessStage   = "ownership-process"
 	OwnershipProcessDurable = "edgar-ownership-process-v1"

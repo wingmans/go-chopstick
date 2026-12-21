@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"time"
+	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/process"
@@ -23,6 +26,48 @@ type ingestRunCLI struct {
 	UserAgent      string        `default:"${user_agent}"      help:"SEC request user agent."`
 	BaseURL        string        `default:"${base_url}"        help:"SEC Archives base URL."  name:"base-url"`
 	Interval       time.Duration `default:"1m"                 help:"Atom polling interval."`
+}
+
+type ownershipResumeCLI struct {
+	workerCLI `embed:""`
+}
+
+func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+
+	bus, err := events.Connect(ctx, c.NATSURL)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = bus.Close() }()
+
+	if err := bus.CheckResources(ctx, events.OwnershipHistoryDurable, events.OwnershipProcessDurable); err != nil {
+		return fmt.Errorf("check ownership queues (run chop setup): %w", err)
+	}
+
+	var cfg ingest.Config
+
+	cfg.PollingDB, cfg.OwnershipDB = c.PollingDB, c.OwnershipDB
+	cfg.FilingsDirectory, cfg.MaxAttempts = c.FilingsDir, c.MaxAttempts
+	cfg.UserAgent, cfg.BaseURL = runtime.UserAgent, runtime.BaseURL
+
+	acquisition, err := ingest.OpenBackfill(ctx, bus, cfg, sec.NewRequestGate())
+	if err != nil {
+		return err
+	}
+	defer func() { _ = acquisition.Close() }()
+
+	if err := acquisition.DownloadOwnershipHistory(ctx, client, runtime.Logger.With("role", "ownership-history")); err != nil {
+		return err
+	}
+
+	runtime.Logger.Info("ownership history queue drained", "processing", "chop process run")
+
+	return nil
 }
 
 func (c *ingestRunCLI) Run(ctx context.Context, runtime *commandRuntime) error {

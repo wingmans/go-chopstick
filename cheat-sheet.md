@@ -12,12 +12,46 @@ make gateway-start
 make nats-start
 ```
 
-To download SEC filings and queue them for processing, leave this running
-in a separate terminal. Skip it for forex and prices.
+### Daily SEC workers
+
+Run each worker in its own terminal. Skip both for forex and prices.
+Normal ingest keeps Atom and scheduled index checks running while
+historical ownership downloads stay paused.
+
+**Terminal 1** downloads SEC filings.
 
 ```bash
 ./bin/chop ingest run
 ```
+
+**Terminal 2** processes queued financial and ownership filings.
+
+```bash
+./bin/chop process run
+```
+
+### Optional ownership history
+
+In **terminal 3**, check the queues and local ownership coverage.
+
+```bash
+./bin/chop status
+./bin/chop ownership status --verbose
+```
+
+On the first run after upgrading, let ingest transfer the backlog from
+`edgar-download-v2` to `edgar-ownership-history-v1`. This step leaves
+historical downloads paused.
+
+When ready to download history, run this in terminal 3.
+
+```bash
+./bin/chop ownership resume
+```
+
+Press `Ctrl+C` to pause history alone. Rerun the command to continue.
+It exits when the download queue drains. Processing may still be running.
+See [ownership acquisition](docs/ownership-scope.md#resume-queued-history).
 
 ## 2. Import ECB forex rates
 
@@ -74,13 +108,9 @@ once. Resolve the conflict before running a combined sync or replay.
 
 ## 4. Process local data
 
-**SEC filings.** In a separate terminal, keep this worker running to process
-queued financial and ownership filings. It needs NATS and the retained files.
-It can continue with ingest stopped and no internet connection.
-
-```bash
-./bin/chop process run
-```
+**SEC filings.** The [processing worker](#daily-sec-workers) needs NATS and
+the retained files. It can continue with ingest stopped and no internet
+connection.
 
 **Forex and prices.** Daily syncs already write to `forex.db` and `market.db`.
 Use these commands only to replay cached ECB XML and Yahoo CSV files offline.

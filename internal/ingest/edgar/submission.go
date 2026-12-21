@@ -30,8 +30,12 @@ func RunSubmission(ctx context.Context, bus *events.NATS, client *http.Client, c
 		return err
 	}
 
-	subscription, err := events.Subscribe(bus, events.SelectedSubject+".>",
-		events.SubmissionDurable)
+	filter, durable := events.SelectedSubject, events.SubmissionDurable
+	if cfg.History {
+		filter, durable = events.OwnershipHistorySubject, events.OwnershipHistoryDurable
+	}
+
+	subscription, err := events.Subscribe(bus, filter+".>", durable)
 	if err != nil {
 		return err
 	}
@@ -43,6 +47,24 @@ func RunSubmission(ctx context.Context, bus *events.NATS, client *http.Client, c
 	}, func(message *nats.Msg,
 		event events.Event,
 	) (string, error) {
+		// Check the queued decision, including selections made before the
+		// split. Atom, scheduled catch-up and on-demand requests stay live.
+		if !cfg.History && historicalOwnership(event) {
+			target := events.SubjectFor(events.OwnershipHistorySubject, event.FormType)
+
+			metadata, err := message.Metadata()
+			if err != nil {
+				return events.Deferred, err
+			}
+
+			id := fmt.Sprintf("filing.history:%d", metadata.Sequence.Stream)
+			if err := bus.Publish(ctx, target, id, message.Data); err != nil {
+				return events.Deferred, err
+			}
+
+			return events.Deferred, message.Ack()
+		}
+
 		filing, err := cfg.Store.GetFiling(ctx, event.AccessionNumber)
 		if err != nil {
 			return "", fmt.Errorf("read filing reference: %w", err)
@@ -100,6 +122,11 @@ func RunSubmission(ctx context.Context, bus *events.NATS, client *http.Client, c
 	})
 }
 
+func historicalOwnership(event events.Event) bool {
+	return event.SourceFeed == "BATCH" && (event.SelectionMode == "" || event.SelectionMode == "automatic") &&
+		ownership.SupportsForm(event.FormType)
+}
+
 // SubmissionConfig configures the serial submission-acquisition worker.
 type SubmissionConfig struct {
 	Directory   string
@@ -107,6 +134,7 @@ type SubmissionConfig struct {
 	UserAgent   string
 	BaseURL     string
 	Drain       bool
+	History     bool
 	MaxAttempts int
 	Store       *pollingstore.Store
 	RequestGate *sec.RequestGate

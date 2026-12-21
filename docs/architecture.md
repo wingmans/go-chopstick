@@ -64,8 +64,10 @@ transaction. `polling` normalizes discoveries, publishes pending messages,
 and queues retries. The store marks outbox rows published after JetStream
 acknowledges them.
 
-One serial ingest worker saves submissions as `cache/filings/<accession>.txt`
-and records download failures in `polling.db`. Automatic ownership requests
+Ingest downloads live selections. A separate durable consumer holds
+historical ownership selections until `chop ownership resume` drains it.
+Both use the same serial downloader, save `cache/filings/<accession>.txt`
+and record download failures in `polling.db`. Automatic ownership requests
 check the existing import outcome before downloading. Ingest finalizes the raw
 file before publishing the financial or ownership completion event.
 Processing reads local submissions, writes the corresponding views, and

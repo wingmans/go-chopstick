@@ -42,7 +42,7 @@ func (c *statusCLI) Run(ctx context.Context) error {
 	}
 
 	for _, consumer := range status.Consumers {
-		fmt.Printf("  %-22sremaining=%d pending=%d in_flight=%d\n",
+		fmt.Printf("  %-27s remaining=%d pending=%d in_flight=%d\n",
 			consumer.Name, consumer.Pending+uint64(max(consumer.InFlight, 0)),
 			consumer.Pending, consumer.InFlight)
 	}

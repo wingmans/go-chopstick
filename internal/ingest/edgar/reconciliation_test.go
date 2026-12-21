@@ -1,7 +1,9 @@
 package edgar
 
 import (
+	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -144,6 +146,7 @@ func TestMarketWideMasterDiscovery(t *testing.T) {
 		"1|Member|4|2022-01-01|edgar/data/1/0000000001-22-000002.txt",
 		"9|Outside|10-K|2026-12-02|edgar/data/9/0000000009-26-000007.txt",
 		"9|Owner|SC 13G|2026-12-02|edgar/data/9/0000000009-26-000008.txt",
+		"9|Manager|13F-HR|2026-12-18|edgar/data/9/0000000009-26-000009.txt",
 	}
 	if err := os.WriteFile(cfg.MasterPath, []byte(strings.Join(rows, "\n")), 0o600); err != nil {
 		t.Fatal(err)
@@ -163,5 +166,67 @@ func TestMarketWideMasterDiscovery(t *testing.T) {
 
 	if _, err := s.store.GetFiling(ctx, "0000000001-22-000001"); err != nil {
 		t.Fatalf("financial history was lost: %v", err)
+	}
+}
+
+func TestScheduledOwnershipRemainsLive(t *testing.T) {
+	const (
+		day = "/Archives/edgar/daily-index/2026/QTR1/"
+		row = "9|Manager|13F-HR|20260115|edgar/data/9/0000000009-26-000001.txt"
+	)
+
+	s := testIndexSchedule(t, indexFixtures{day + "master.20260116.idx": dailyHeader + row})
+	ctx := t.Context()
+	friday := time.Date(2026, 1, 16, 0, 0, 0, 0, time.UTC)
+
+	if err := writeIndexState(filepath.Join(s.dailyDir, "state.json"), indexProgress{Start: friday.AddDate(0, 0, -6)}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(s.config.MasterPath, []byte(strings.Replace(row, "20260115", "2026-01-15", 1)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// A restart after a long break must use the saved schedule start.
+	cfg := DiscoveryConfig{MasterPath: s.config.MasterPath, FromYear: 2026}
+	if err := discover(ctx, nil, s.store, cfg, s.logger, false, friday.AddDate(0, 1, 0)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.importDay(ctx, s.config, friday); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := s.store.PendingOutboxMessages(ctx)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("discovery events = %d, %v", len(rows), err)
+	}
+
+	var event events.Event
+	if err := json.Unmarshal(rows[0].Payload, &event); err != nil {
+		t.Fatal(err)
+	}
+
+	if event.SourceFeed != "BATCH" || historicalOwnership(event) {
+		t.Fatalf("scheduled discovery routed to history: %+v", event)
+	}
+}
+
+func TestHistoricalOwnership(t *testing.T) {
+	for _, test := range []struct {
+		source, mode, form string
+		history            bool
+	}{
+		{"BATCH", "automatic", "13F-HR/A", true},
+		{"BATCH", "", "SCHEDULE 13D", true},
+		{"BATCH", "scheduled", "4", false},
+		{"BATCH", "on-demand", "4", false},
+		{"BATCH", "automatic", "10-K", false},
+		{"ATOM", "automatic", "4", false},
+	} {
+		event := events.Event{SourceFeed: test.source, SelectionMode: test.mode, FormType: test.form}
+		if historicalOwnership(event) != test.history {
+			t.Errorf("unexpected route for %+v", event)
+		}
 	}
 }

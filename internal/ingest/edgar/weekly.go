@@ -132,7 +132,7 @@ func (s indexSchedule) compareQuarter(ctx context.Context, path string, report *
 		if !known {
 			if previous, ok := additions[id]; ok {
 				if record.FilingPath < previous.FilingPath {
-					additions[id] = indexEvent(record)
+					additions[id] = scheduledIndexEvent(record)
 				}
 
 				continue
@@ -141,7 +141,7 @@ func (s indexSchedule) compareQuarter(ctx context.Context, path string, report *
 			// Atom may have recorded the accession outside this date range.
 			filing, err := s.store.GetFiling(ctx, id)
 			if errors.Is(err, os.ErrNotExist) {
-				additions[id] = indexEvent(record)
+				additions[id] = scheduledIndexEvent(record)
 
 				continue
 			}

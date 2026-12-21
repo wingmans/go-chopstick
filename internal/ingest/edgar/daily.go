@@ -83,28 +83,40 @@ func indexWindow(now time.Time) (time.Time, time.Time) {
 	return through, morning.AddDate(0, 0, 1)
 }
 
-func (s indexSchedule) sync(ctx context.Context, through time.Time) error {
-	path := filepath.Join(s.dailyDir, "state.json")
-
+func loadIndexProgress(path string, through time.Time) (indexProgress, error) {
 	var state indexProgress
 
 	raw, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		// Pin the initial window even if the first request fails.
 		state.Start = through.AddDate(0, 0, -6)
-		if err := writeIndexState(path, state); err != nil {
-			return err
-		}
 	case err != nil:
-		return err
+		return state, err
 	default:
 		if err := json.Unmarshal(raw, &state); err != nil {
-			return err
+			return state, err
 		}
 
 		if state.Start.IsZero() {
-			return errors.New("missing daily index start date")
+			return state, errors.New("missing daily index start date")
+		}
+	}
+
+	return state, nil
+}
+
+func (s indexSchedule) sync(ctx context.Context, through time.Time) error {
+	path := filepath.Join(s.dailyDir, "state.json")
+
+	state, err := loadIndexProgress(path, through)
+	if err != nil {
+		return err
+	}
+
+	// Pin the initial window even if the first request fails.
+	if state.Through.IsZero() {
+		if err := writeIndexState(path, state); err != nil {
+			return err
 		}
 	}
 
@@ -204,6 +216,15 @@ func (c *coverageCounts) add(source string) {
 	}
 }
 
+// Scheduled catch-up is live work even when the SEC publishes a filing late.
+// Keep BATCH as the first source for Atom coverage and path reconciliation.
+func scheduledIndexEvent(record sec.EdgarIndex) events.Event {
+	event := indexEvent(record)
+	event.SelectionMode = "scheduled"
+
+	return event
+}
+
 func (s indexSchedule) importDay(ctx context.Context, cfg sec.Config, day time.Time) error {
 	publication := day.Format(time.DateOnly)
 
@@ -222,7 +243,7 @@ func (s indexSchedule) importDay(ctx context.Context, cfg sec.Config, day time.T
 
 	batch := make([]events.Event, 0, len(records))
 	for _, record := range records {
-		event := indexEvent(record)
+		event := scheduledIndexEvent(record)
 		if i, ok := seen[event.AccessionNumber]; ok {
 			if event.FilingPath < batch[i].FilingPath {
 				batch[i] = event

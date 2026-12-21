@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/ownership"
@@ -87,9 +88,7 @@ func ReconcileMasterIndex(ctx context.Context, config DiscoveryConfig,
 	}
 	defer func() { _ = store.Close() }()
 
-	today := time.Now().UTC().Truncate(24 * time.Hour)
-
-	return discover(ctx, bus, store, config, logger, false, today)
+	return discover(ctx, bus, store, config, logger, false, time.Now().UTC())
 }
 
 func Discover(ctx context.Context, bus *events.NATS, store *pollingstore.Store, config DiscoveryConfig,
@@ -121,26 +120,43 @@ func discover(ctx context.Context, bus events.Publisher, store *pollingstore.Sto
 	}
 	defer func() { _ = file.Close() }()
 
-	today := newsThrough
+	today := newsThrough.Truncate(24 * time.Hour)
 	if today.IsZero() {
 		today = time.Now().UTC().Truncate(24 * time.Hour)
 	}
 
 	ownershipFrom := ownership.AutomaticStart(today)
+	ownershipThrough := today
 	fromYear := min(config.FromYear, ownershipFrom.Year())
 
 	var newsFrom time.Time
 
 	if !newsThrough.IsZero() {
-		newsFrom = newsThrough.AddDate(0, 0, 1-newsSeedDays)
+		newsFrom = today.AddDate(0, 0, 1-newsSeedDays)
 		fromYear = min(fromYear, newsFrom.Year())
+
+		// Master reconciliation runs first. Leave monitored days to the
+		// schedule so accession deduplication cannot turn live work into history.
+		eastern, err := time.LoadLocation("America/New_York")
+		if err != nil {
+			return err
+		}
+
+		through, _ := indexWindow(newsThrough.In(eastern))
+
+		state, err := loadIndexProgress(filepath.Join(filepath.Dir(config.MasterPath), "daily", "state.json"), through)
+		if err != nil {
+			return err
+		}
+
+		ownershipThrough = state.Start.AddDate(0, 0, -1)
 	}
 
 	reader := sec.NewIndexReader(file, sec.IndexFilter{FromYear: fromYear})
 	financialFilter := config.financialFilter()
 
-	logger.Info("master index ownership scope", "from", ownershipFrom.Format(time.DateOnly),
-		"through", today.Format(time.DateOnly))
+	logger.Info("master index ownership history", "from", ownershipFrom.Format(time.DateOnly),
+		"through", ownershipThrough.Format(time.DateOnly))
 
 	batch := make([]events.Event, 0, 1000)
 	examined := 0
@@ -191,7 +207,7 @@ func discover(ctx context.Context, bus events.Publisher, store *pollingstore.Sto
 			reportProgress()
 		}
 
-		inDiscoveryScope := shouldDiscover(record, financialFilter, ownershipFrom, today)
+		inDiscoveryScope := shouldDiscover(record, financialFilter, ownershipFrom, ownershipThrough)
 		if !inDiscoveryScope && !matchesNewsSeed(record, newsFrom, newsThrough) {
 			continue
 		}
