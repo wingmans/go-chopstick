@@ -119,7 +119,8 @@ type coverageCLI struct {
 }
 
 type ownershipCLI struct {
-	Backfill ownershipBackfillCLI `cmd:"" default:"withargs"                                help:"Import historical ownership filings."`
+	Holders  ownershipHoldersCLI  `cmd:"" help:"Rank institutional holders by issuer and reporting quarter."`
+	Backfill ownershipBackfillCLI `cmd:"" default:"withargs"                                                 help:"Import historical ownership filings."`
 	Resume   ownershipResumeCLI   `cmd:"" help:"Drain queued ownership downloads and exit."`
 	Status   ownershipStatusCLI   `cmd:"" help:"Show ownership status."`
 }

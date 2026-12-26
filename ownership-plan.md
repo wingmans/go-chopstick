@@ -46,9 +46,9 @@ describes the existing parsers, import paths and automatic selection rules.
 8. **Identify securities.** Replay cached OpenFIGI and SEC data offline
    (8a) and save corroborated mappings in Register (8b). Incremental
    lookups (8c) remain deferred.
-9. **Company institutional holders.** Validate the five securities offline
-   (9a, complete), build the report (9b), then add it to the company page
-   (9c). Ownership percentages follow separately.
+9. **Company institutional holders.** Offline validation (9a) and the
+   terminal report (9b) are complete. Add the report to the company page
+   in 9c. Ownership percentages follow separately.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -492,6 +492,25 @@ the new counts. The test skips by default. It needs the sample filings.
 CHOP_OWNERSHIP_SAMPLE="$PWD/data" go test -mod=readonly -count=1 -v \
   ./internal/edgar/ownership/store -run '^TestCompanyOwnershipSample$'
 ```
+
+### Step 9b — institutional holder report, 2026-12-26
+
+The [terminal report](docs/ownership-scope.md#institutional-holders)
+uses the investor filing selection and summary checks. It reads dated
+issuer evidence directly from Schedule 13D/G disclosures. The first
+13F mentioning an identifier can arrive after the reporting date.
+The command checks the Register calendar before displaying changes.
+
+The Step 9a sample test now compares the report with the investor
+calculation and cached submissions. All ten manager counts and share
+sums matched the table above. Amazon's September report showed six
+managers with 10,092,607 shares and excluded 439 stale rows from totals.
+Pershing reported 58,078 fewer shares. Duquesne reported 231,000 more
+and its dollar value remained hidden. The Check Capital row retained
+the reported sum with a possible amendment overlap warning.
+
+For 9c, reuse `LoadInstitutionalHolders` and the split check. Keep the
+quarter, coverage warning and separate CUSIP totals visible.
 
 ## Reports
 

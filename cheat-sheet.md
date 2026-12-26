@@ -53,6 +53,19 @@ Press `Ctrl+C` to pause history alone. Rerun the command to continue.
 It exits when the download queue drains. Processing may still be running.
 See [ownership acquisition](docs/ownership-scope.md#resume-queued-history).
 
+### Institutional holders by company
+
+Use the issuer CIK. These offline examples show Amazon and Alphabet.
+Omit `--quarter` for the last completed quarter. Add `--verbose` for
+manager and filing links.
+
+```bash
+./bin/chop ownership holders --cik 1018724 --quarter 2026-09-30
+./bin/chop ownership holders --cik 1652044 --quarter 2026-06-30 --verbose
+```
+
+See [stale holdings](docs/ownership-scope.md#institutional-holders).
+
 ### Offline ownership matching
 
 Preview matches in the cached OpenFIGI and SEC data. Add `--verbose` to

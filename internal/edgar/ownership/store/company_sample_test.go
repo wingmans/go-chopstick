@@ -129,9 +129,30 @@ func checkSampleQuarter(t *testing.T, db *Store, root string, issuers map[string
 		t.Fatalf("%s missing sample managers: %v", period, expected)
 	}
 
+	reports := make(map[string]HolderReport)
+	for _, issuer := range issuers {
+		if _, ok := reports[issuer]; ok {
+			continue
+		}
+
+		report, err := db.LoadInstitutionalHolders(ctx, issuer, period)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		reports[issuer] = report
+	}
+
 	for _, cusip := range slices.Sorted(maps.Keys(issuers)) {
 		if counts[cusip] == 0 {
 			t.Fatalf("%s %s missing sample holdings", period, cusip)
+		}
+
+		report := reports[issuers[cusip]]
+
+		i := slices.IndexFunc(report.Securities, func(s HolderSecurity) bool { return s.Evidence.CUSIP == cusip })
+		if i < 0 || report.Securities[i].Managers != counts[cusip] || report.Securities[i].Shares != totals[cusip] {
+			t.Fatalf("%s %s holder report disagrees with %d managers and %d reported shares", period, cusip, counts[cusip], totals[cusip])
 		}
 
 		t.Logf("%s %s managers=%d reported shares=%d", period, cusip, counts[cusip], totals[cusip])

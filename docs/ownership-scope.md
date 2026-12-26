@@ -50,6 +50,48 @@ affected notices. No database schema change is needed.
 
 [units]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
 
+## Institutional holders
+
+Use an issuer CIK and a calendar quarter end. Without `--quarter`, the
+command selects the last completed quarter in UTC. The report works
+offline with the local ownership database. It also reads the Register
+calendar to check for splits.
+
+```sh
+./bin/chop ownership holders --cik 1018724 --quarter 2026-09-30
+./bin/chop ownership holders --cik 1652044 --quarter 2026-06-30 --verbose
+```
+
+Each CUSIP has its own ranking, manager count and reported share sum.
+Schedule 13D/G evidence must link that CUSIP to a single issuer by the
+position date. A later 13F disclosure can still report that position.
+Conflicting issuer links are withheld. The report does not backdate
+today's ticker or combine share classes.
+
+- The table ranks each manager's latest reported shares across the two
+  quarters. A stale row comes from the preceding quarter when a complete
+  newer portfolio is unavailable. A complete portfolio omitting the
+  security removes it from the table. Counts and sums include only
+  positive share positions in the selected quarter.
+- Only share rows without puts or calls contribute. The report uses the
+  same restatements, additions and summary checks as investor reports.
+  Notices add no holdings. The filing date column shows the last filing
+  contributing to the position. Use `--verbose` for class descriptions
+  and paths to the local investor and filing pages.
+- Partial portfolios contribute disclosed shares. Shared discretion,
+  other managers and possible duplicate additions can inflate sums.
+  Matching quantities and values across amendments trigger a warning.
+  Both source rows remain visible in the underlying filings.
+- Change is the difference in shares between two comparable positions.
+  A dash means unavailable. Changes are withheld for partial portfolios,
+  possible repeated additions, conflicting explicit class labels, a
+  local split in the interval or missing calendar data. A value mismatch
+  hides reported USD while preserving valid share quantities.
+- The partial coverage warning remains unless a completed local 13F
+  run covers the period end through the following quarter with all
+  expected filings processed. Check `chop ownership status --verbose`
+  for current index coverage. Further amendments can change the results.
+
 ## Acquisition and parser support
 
 Ownership acquisition covers Forms 3, 4 and 5, structured Schedules 13D/G,

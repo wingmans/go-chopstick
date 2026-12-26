@@ -108,6 +108,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listCompanyInsiderTransactionsStmt, err = db.PrepareContext(ctx, listCompanyInsiderTransactions); err != nil {
 		return nil, fmt.Errorf("error preparing query ListCompanyInsiderTransactions: %w", err)
 	}
+	if q.listHolderEvidenceStmt, err = db.PrepareContext(ctx, listHolderEvidence); err != nil {
+		return nil, fmt.Errorf("error preparing query ListHolderEvidence: %w", err)
+	}
+	if q.listHolderManagersStmt, err = db.PrepareContext(ctx, listHolderManagers); err != nil {
+		return nil, fmt.Errorf("error preparing query ListHolderManagers: %w", err)
+	}
 	if q.listInvestorFilingsStmt, err = db.PrepareContext(ctx, listInvestorFilings); err != nil {
 		return nil, fmt.Errorf("error preparing query ListInvestorFilings: %w", err)
 	}
@@ -286,6 +292,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listCompanyInsiderTransactionsStmt: %w", cerr)
 		}
 	}
+	if q.listHolderEvidenceStmt != nil {
+		if cerr := q.listHolderEvidenceStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listHolderEvidenceStmt: %w", cerr)
+		}
+	}
+	if q.listHolderManagersStmt != nil {
+		if cerr := q.listHolderManagersStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listHolderManagersStmt: %w", cerr)
+		}
+	}
 	if q.listInvestorFilingsStmt != nil {
 		if cerr := q.listInvestorFilingsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listInvestorFilingsStmt: %w", cerr)
@@ -408,6 +424,8 @@ type Queries struct {
 	listCompanyBeneficialReportsStmt        *sql.Stmt
 	listCompanyInsiderHoldingsStmt          *sql.Stmt
 	listCompanyInsiderTransactionsStmt      *sql.Stmt
+	listHolderEvidenceStmt                  *sql.Stmt
+	listHolderManagersStmt                  *sql.Stmt
 	listInvestorFilingsStmt                 *sql.Stmt
 	listInvestorRowsStmt                    *sql.Stmt
 	listInvestorsStmt                       *sql.Stmt
@@ -453,6 +471,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listCompanyBeneficialReportsStmt:        q.listCompanyBeneficialReportsStmt,
 		listCompanyInsiderHoldingsStmt:          q.listCompanyInsiderHoldingsStmt,
 		listCompanyInsiderTransactionsStmt:      q.listCompanyInsiderTransactionsStmt,
+		listHolderEvidenceStmt:                  q.listHolderEvidenceStmt,
+		listHolderManagersStmt:                  q.listHolderManagersStmt,
 		listInvestorFilingsStmt:                 q.listInvestorFilingsStmt,
 		listInvestorRowsStmt:                    q.listInvestorRowsStmt,
 		listInvestorsStmt:                       q.listInvestorsStmt,

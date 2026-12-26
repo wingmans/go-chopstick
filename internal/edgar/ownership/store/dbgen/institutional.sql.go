@@ -103,6 +103,99 @@ func (q *Queries) DeleteInstitutionalSummaries(ctx context.Context, accession st
 	return err
 }
 
+const listHolderEvidence = `-- name: ListHolderEvidence :many
+SELECT DISTINCT b.cusip, p.cik, p.name, f.accession, f.filing_date
+FROM beneficial_reports b
+JOIN parties p ON p.id = b.issuer_party_id
+JOIN filings f USING (accession)
+WHERE b.cusip IN (SELECT i.cusip FROM beneficial_reports i WHERE i.issuer_party_id = ?1)
+  AND b.cusip <> '000000000' AND length(b.cusip) = 9
+  AND b.cusip NOT GLOB '*[^0-9A-Z]*'
+  AND f.status = 'processed' AND f.filing_date <> '' AND f.filing_date <= ?2
+  AND p.cik <> ''
+ORDER BY b.cusip, f.filing_date DESC, f.accession DESC
+`
+
+type ListHolderEvidenceParams struct {
+	IssuerID string
+	Period   string
+}
+
+type ListHolderEvidenceRow struct {
+	CUSIP      string
+	CIK        string
+	Name       string
+	Accession  string
+	FilingDate string
+}
+
+// An issuer link must predate the holding, not necessarily the 13F filing.
+// Include competing issuers so the caller can withhold ambiguous identifiers.
+func (q *Queries) ListHolderEvidence(ctx context.Context, arg ListHolderEvidenceParams) ([]ListHolderEvidenceRow, error) {
+	rows, err := q.query(ctx, q.listHolderEvidenceStmt, listHolderEvidence, arg.IssuerID, arg.Period)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHolderEvidenceRow{}
+	for rows.Next() {
+		var i ListHolderEvidenceRow
+		if err := rows.Scan(
+			&i.CUSIP,
+			&i.CIK,
+			&i.Name,
+			&i.Accession,
+			&i.FilingDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHolderManagers = `-- name: ListHolderManagers :many
+SELECT DISTINCT manager_party_id FROM institutional_positions
+WHERE cusip = ?1 AND report_period IN (?2, ?3)
+  AND amount_type = 'SH' AND put_call = ''
+ORDER BY manager_party_id
+`
+
+type ListHolderManagersParams struct {
+	CUSIP    string
+	Period   string
+	Previous string
+}
+
+func (q *Queries) ListHolderManagers(ctx context.Context, arg ListHolderManagersParams) ([]string, error) {
+	rows, err := q.query(ctx, q.listHolderManagersStmt, listHolderManagers, arg.CUSIP, arg.Period, arg.Previous)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var manager_party_id string
+		if err := rows.Scan(&manager_party_id); err != nil {
+			return nil, err
+		}
+		items = append(items, manager_party_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listInvestorFilings = `-- name: ListInvestorFilings :many
 SELECT p.cik, p.name, f.accession, f.form_type, f.filing_date, f.report_date,
        f.amendment_type, f.report_kind,
@@ -168,20 +261,23 @@ func (q *Queries) ListInvestorFilings(ctx context.Context, managerPartyID string
 }
 
 const listInvestorRows = `-- name: ListInvestorRows :many
-SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value
+SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value,
+       investment_discretion, other_managers
 FROM institutional_positions
 WHERE accession = ?1
 ORDER BY row_number
 `
 
 type ListInvestorRowsRow struct {
-	IssuerName    string
-	CUSIP         string
-	SecurityClass string
-	Amount        string
-	AmountType    string
-	PutCall       string
-	ReportedValue string
+	IssuerName           string
+	CUSIP                string
+	SecurityClass        string
+	Amount               string
+	AmountType           string
+	PutCall              string
+	ReportedValue        string
+	InvestmentDiscretion string
+	OtherManagers        string
 }
 
 func (q *Queries) ListInvestorRows(ctx context.Context, accession string) ([]ListInvestorRowsRow, error) {
@@ -201,6 +297,8 @@ func (q *Queries) ListInvestorRows(ctx context.Context, accession string) ([]Lis
 			&i.AmountType,
 			&i.PutCall,
 			&i.ReportedValue,
+			&i.InvestmentDiscretion,
+			&i.OtherManagers,
 		); err != nil {
 			return nil, err
 		}

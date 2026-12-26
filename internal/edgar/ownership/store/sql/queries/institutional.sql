@@ -64,7 +64,8 @@ JOIN parties p ON p.id = fp.party_id
 WHERE fp.accession = sqlc.arg(accession) AND fp.role = 'reporting_manager';
 
 -- name: ListInvestorRows :many
-SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value
+SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value,
+       investment_discretion, other_managers
 FROM institutional_positions
 WHERE accession = sqlc.arg(accession)
 ORDER BY row_number;
@@ -86,3 +87,23 @@ SELECT i.cusip, CAST(coalesce(e.cik, '') AS TEXT) AS cik,
        CAST(coalesce(e.filing_date, '') AS TEXT) AS filing_date
 FROM identifiers i LEFT JOIN evidence e ON e.cusip = i.cusip
 ORDER BY i.cusip, e.filing_date DESC, e.accession DESC;
+
+-- name: ListHolderEvidence :many
+-- An issuer link must predate the holding, not necessarily the 13F filing.
+-- Include competing issuers so the caller can withhold ambiguous identifiers.
+SELECT DISTINCT b.cusip, p.cik, p.name, f.accession, f.filing_date
+FROM beneficial_reports b
+JOIN parties p ON p.id = b.issuer_party_id
+JOIN filings f USING (accession)
+WHERE b.cusip IN (SELECT i.cusip FROM beneficial_reports i WHERE i.issuer_party_id = @issuer_id)
+  AND b.cusip <> '000000000' AND length(b.cusip) = 9
+  AND b.cusip NOT GLOB '*[^0-9A-Z]*'
+  AND f.status = 'processed' AND f.filing_date <> '' AND f.filing_date <= @period
+  AND p.cik <> ''
+ORDER BY b.cusip, f.filing_date DESC, f.accession DESC;
+
+-- name: ListHolderManagers :many
+SELECT DISTINCT manager_party_id FROM institutional_positions
+WHERE cusip = @cusip AND report_period IN (@period, @previous)
+  AND amount_type = 'SH' AND put_call = ''
+ORDER BY manager_party_id;
