@@ -55,6 +55,71 @@ func TestInvestorReportSelectsEffectiveFilingsAndKeepsDistinctRows(t *testing.T)
 	}
 }
 
+func TestInvestorValueMismatchRequiresReconciledRestatement(t *testing.T) {
+	const period = "2025-12-31"
+
+	s := holderStore(t)
+	a, b := position("111111111", "A"), position("222222222", "B")
+	b.Value = "200"
+
+	// The errors cancel across filings, but neither filing reconciles.
+	base := holderFiling("base", "300", period, a)
+	base.InstitutionalSummary.TotalValue = "101"
+	added := holderFiling("extra", "300", period, b)
+	added.FilingDate, added.FormType, added.AmendmentType = "2026-02-03", "13F-HR/A", "NEW HOLDINGS"
+	added.InstitutionalSummary.TotalValue = "199"
+
+	scheduleIssuer(t, s, a.CUSIP, "100", period)
+	saveHolderFiling(t, s, base)
+	saveHolderFiling(t, s, added)
+
+	check := func(mismatch bool, first string) {
+		t.Helper()
+
+		report, err := s.LoadInvestorReport(t.Context(), "300")
+		if err != nil || report.Current.ValueMismatch != mismatch || !report.Current.QuantitiesComplete ||
+			len(report.Positions) != 2 || report.Positions[0].Issuer != first {
+			t.Fatalf("investor valuation: %+v, %v", report, err)
+		}
+
+		company, err := s.LoadInstitutionalHolders(t.Context(), "100", period)
+		if err != nil || len(company.Securities) != 1 || len(company.Securities[0].Holders) != 1 {
+			t.Fatalf("company: %+v, %v", company, err)
+		}
+
+		holder := company.Securities[0].Holders[0]
+		if holder.Shares != 10 || (holder.ValueUSD == nil) != mismatch || holder.ValueUSD != nil && *holder.ValueUSD != 100 {
+			t.Fatalf("holder valuation: %+v", holder)
+		}
+	}
+	check(true, "A")
+
+	restated := holderFiling("revised", "300", period, a, b)
+	restated.FilingDate, restated.FormType, restated.AmendmentType = "2026-02-04", "13F-HR/A", "RESTATEMENT"
+	restated.InstitutionalSummary.TotalValue = "300"
+	saveHolderFiling(t, s, restated)
+	check(false, "B")
+}
+
+func TestInvestorValueUnitsFollowFilingDate(t *testing.T) {
+	const period = "2022-09-30"
+
+	s := holderStore(t)
+	base := holderFiling("base", "300", period, position("111111111", "A"))
+	base.FilingDate = "2022-11-14"
+	added := holderFiling("extra", "300", period, position("222222222", "B"))
+	added.FilingDate, added.FormType, added.AmendmentType = "2023-01-03", "13F-HR/A", "NEW HOLDINGS"
+
+	saveHolderFiling(t, s, base)
+	saveHolderFiling(t, s, added)
+
+	report, err := s.LoadInvestorReport(t.Context(), "300")
+	if err != nil || report.Current.ValueMismatch || report.Current.TotalUSD != 100_100 ||
+		len(report.Positions) != 2 || report.Positions[0].ValueUSD != 100_000 || report.Positions[1].ValueUSD != 100 {
+		t.Fatalf("mixed filing units: %+v, %v", report, err)
+	}
+}
+
 func TestInvestorReportWithholdsIncompleteComparisons(t *testing.T) {
 	t.Parallel()
 

@@ -34,6 +34,7 @@ templ institutionalHolders(data CompanyView) {
 		} else {
 			<p class="muted">
 				Ranked by latest reported shares. Totals exclude stale positions and may include overlapping reports.
+				Reported USD assumes the filer used the required units.
 				if data.ChangeWarning != "" {
 					<span class="status-partial">{ data.ChangeWarning }</span>
 				} else {

@@ -74,6 +74,7 @@ func printHolders(out io.Writer, r store.HolderReport, splits register.CalendarR
 	}
 
 	fmt.Fprintln(w, "Reported shares may overlap across managers or amendments.")
+	fmt.Fprintln(w, "Reported USD assumes the filer used the required units.")
 	fmt.Fprintf(w, "Changes compare reported shares with %s. Stale rows are excluded from totals.\n", r.Previous)
 
 	for _, s := range r.Securities {

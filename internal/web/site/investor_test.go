@@ -111,6 +111,7 @@ func TestPershingInvestorReport(t *testing.T) {
 		`href="/ownership/investors/0002026053"`, `href="/ownership/investors/0001336528"`)
 	requireResponse(t, requestServer(t, server, "/ownership/investors/1336528"),
 		"13F-NT", "30,796,550,126", "25,521,452,281", "33.48%", "27,852,064",
+		"Reported USD assumes the filer used the required units.",
 		"2,050,468,952", "-58,078", "-57,921", "No longer reported", "HERTZ",
 		"NEW HOLDINGS", "2026-08-14", "2026-11-16",
 		`href="/viewer/0002026053/0001172661-26-005426/"`)
@@ -189,6 +190,14 @@ func TestDuquesneInvestorReport(t *testing.T) {
 		t.Fatalf("expected unreconciled row sums: %+v, %+v", report.Current, report.Previous)
 	}
 
+	for _, positions := range [][]ownershipstore.InvestorPosition{report.Positions, report.NoLongerReported} {
+		for i, p := range positions {
+			if i > 0 && positions[i-1].Issuer > p.Issuer {
+				t.Errorf("withheld values affected issuer order at %s", p.Issuer)
+			}
+		}
+	}
+
 	counts := make(map[string]int)
 	for _, p := range report.Positions {
 		counts[p.Movement]++
@@ -201,6 +210,7 @@ func TestDuquesneInvestorReport(t *testing.T) {
 
 	page := requestServer(t, server, "/ownership/investors/1536411")
 	requireResponse(t, page, "65 disclosed positions", "USD values and weights are withheld",
+		"listed by issuer",
 		"541,600", "772,600", "+231,000", "459,300", "Call",
 		"Prior class label · ADS", "Prior class label · SPON ADR CL D", "-210,335", "+403,000",
 		"0001536411-26-000006", "0001536411-26-000011")

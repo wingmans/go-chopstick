@@ -41,6 +41,7 @@ func TestPrintHolders(t *testing.T) {
 
 	for _, expected := range []string{
 		"Partial coverage", "125 reported shares", "+25", "shared", "value mismatch", "2026-11-10",
+		"Reported USD assumes the filer used the required units.",
 		"% OUT", "0.2500% est.", "50000 shares outstanding as of 2026-09-26", "count-source",
 		"/ownership/investors/" + manager, "/viewer/" + manager + "/" + accession + "/",
 	} {

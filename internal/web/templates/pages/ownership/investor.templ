@@ -52,14 +52,14 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 						<section class="notice warning">
 							Position values do not add up to the filing summary.
 							USD values and weights are withheld for the affected periods.
-							See the source filings below.
+							Positions for those periods are listed by issuer. See the source filings below.
 						</section>
 					}
 					<p class="muted">
 						Changes compare reported quantities. Splits and changes in security identifiers can affect comparisons.
 						SH denotes shares and PRN denotes principal amounts.
 						if !data.Current.ValueMismatch {
-							Weights use the value of all disclosed rows.
+							Weights use the value of all disclosed rows. Reported USD assumes the filer used the required units.
 						}
 					</p>
 					<section class="panel">

@@ -276,6 +276,8 @@ func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 			quarter.QuantitiesComplete = false
 		}
 
+		// Compare each filing in its original units. Even a one-unit
+		// difference can accompany a scale error, and amendments can offset it.
 		if f.TotalValue != strconv.FormatInt(total, 10) {
 			quarter.ValueMismatch = true
 		}
@@ -349,12 +351,16 @@ func (report *InvestorReport) compare(current, prior portfolio) {
 		}
 	}
 
-	slices.SortFunc(report.Positions, compareInvestorValues)
-	slices.SortFunc(report.NoLongerReported, compareInvestorValues)
+	slices.SortFunc(report.Positions, report.Current.comparePositions)
+	slices.SortFunc(report.NoLongerReported, report.Previous.comparePositions)
 }
 
-func compareInvestorValues(a, b InvestorPosition) int {
-	return cmp.Or(cmp.Compare(b.ValueUSD, a.ValueUSD), cmp.Compare(a.Issuer, b.Issuer),
+func (q InvestorQuarter) comparePositions(a, b InvestorPosition) int {
+	if !q.ValueMismatch && a.ValueUSD != b.ValueUSD {
+		return cmp.Compare(b.ValueUSD, a.ValueUSD)
+	}
+
+	return cmp.Or(cmp.Compare(a.Issuer, b.Issuer),
 		cmp.Compare(a.CUSIP, b.CUSIP), cmp.Compare(a.Class, b.Class),
 		cmp.Compare(a.AmountType, b.AmountType), cmp.Compare(a.PutCall, b.PutCall))
 }

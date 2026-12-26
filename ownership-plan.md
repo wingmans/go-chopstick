@@ -59,8 +59,9 @@ describes the existing parsers, import paths and automatic selection rules.
     (12c) and coverage and failure checks (12d) remain open.
 13. **Evaluate market-wide reports.** Repeat the investor checks and
     measure issuer mapping and percentage coverage on the larger sample.
-14. **Review remaining quality issues.** Revisit Duquesne valuations,
-    splits and security identity before closing the feature.
+14. **Review remaining quality issues.** The Duquesne valuation review
+    (14a) is complete on the local sample. Repeat the scale check after
+    acquisition. Splits and security identity remain open.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -1093,6 +1094,60 @@ download volume.
    UTC, automatic coverage starts September 30. Retain the June 30
    baseline for Q2 to Q3 verification even after that change.
 
+### Step 14a — Duquesne and 13F values, 2026-12-26
+
+**Decision.** Keep the share-only policy for unreconciled quarters.
+Never correct a filing by guessing a multiplier. The [SEC instructions
+for Form 13F][units] specify dollar rounding starting January 3, 2023.
+Reconcile each accession in its filed units before applying the unit
+convention for its filing date. This includes amendments filed after
+the change for a period before it.
+
+| Duquesne | Rows | Row sum | Summary | Difference |
+|---|---:|---:|---:|---:|
+| [June][duq-june] | 95 | 5,210,856 | 5,210,860 | −4 |
+| [September][duq-sept] | 65 | 4,470,867 | 4,470,866 | +1 |
+
+Both counts match. No later 13F amendment for this manager appeared in
+the local indexes through December 18. The September Amazon share row
+reports 192,493 for 772,600 shares, or about 0.24915 per share. The
+median for four other managers was about 249.15. Amazon was the only
+September comparison with at least three peers. In June, all 86
+comparable share positions showed a roughly 1,000-fold gap.
+
+**Local audit.** The stored summaries matched the cached XML for all
+747 holdings filings, including 50 amendments. The quantities, values
+and normalized CUSIPs matched for all 354,207 rows. The audit excluded
+notices. In 36 filings the row sum differed from the summary. Six of
+those also had count discrepancies.
+Of the 36, 24 had a gap no larger than half the row count, consistent
+with rounding in isolation. Eight of those 24 also showed a possible
+scale error in the peer comparison below. A small tolerance would
+silently accept suspect values.
+
+**Independent check.** For June and September 2026, group positive
+share positions by accession and CUSIP, excluding options, principal
+and the placeholder CUSIP. Divide summed value by summed shares. Use
+the same quarter and CUSIP from at least three other managers whose
+original filings reconcile on count and value. Divide the peer median
+by the subject's value per share. For the sample screen, require five
+comparable CUSIPs and flag a median ratio between 900 and 1,100.
+
+Of 585 filings with matching counts and totals and enough comparisons,
+**45 also showed a possible 1,000-fold scale error**. For example,
+`0001050743-26-000010` reconciles at 8,698,596 across 1,390 rows.
+All 672 comparable CUSIPs fell in that range. The sample is heavily
+weighted toward June. Treat these results as review candidates. They
+do not establish a correction or a market-wide error rate.
+
+**Reporting.** Preserve raw inputs. Keep quantities, eligible changes
+and ownership percentages independent of valuation. Hide USD, weights
+and value ranking for a mismatched quarter. List those positions by
+issuer. A reconciled restatement can restore values only if subsequent
+additions also reconcile. Check each quarter independently. For matching
+totals, disclose the assumption that the filer used the required units.
+The peer comparison remains an offline check pending broader coverage.
+
 ## Reports
 
 **Investors.** Compare two consecutive reporting quarters by manager and
@@ -1156,15 +1211,14 @@ existing Go, SQLite, sqlc and templ stack.
 
 ## Before completing the ownership feature
 
-- [ ] Reassess the share-only rule for value mismatches after market-wide
-  ingestion. Measure how often totals differ, distinguish minor rounding
-  from potential unit errors and check later amendments. Use Duquesne as
-  the regression case. Decide what evidence would justify showing USD
-  values or weights again. Keep raw filings unchanged.
+- [ ] After 12d, repeat the 14a checks for both quarters. Review the
+  flagged accessions against effective amendments and inspect false
+  positives before deciding on automated warnings for matching totals.
 - [ ] Review split and security identity changes before treating movements
   as comparable across corporate actions.
 
 [indexes]: https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+[units]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
 [mapping]: https://www.openfigi.com/api/documentation
 [figi]: https://www.openfigi.com/about/faq
 [ps-june]: https://www.sec.gov/Archives/edgar/data/2026053/000117266126003790/0001172661-26-003790-index.htm

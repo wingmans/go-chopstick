@@ -250,6 +250,7 @@ func TestCompanyInstitutionalHolders(t *testing.T) {
 
 	page := requestServer(t, server, path+"?quarter=2026-06-30")
 	requireResponse(t, page, "13F institutional holders", "Quarter ended 2026-06-30",
+		"Reported USD assumes the filer used the required units.",
 		"% Out withheld", "No outstanding-share facts",
 		"Partial coverage", "CUSIP 000000100", "Managers 1", "Reported shares 1,234", "1 stale excluded",
 		"Manager 302", "50,000", "2026-08-01", "No local split history", "Share changes withheld",
