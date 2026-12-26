@@ -50,8 +50,9 @@ describes the existing parsers, import paths and automatic selection rules.
    terminal report (9b) and the company page (9c) are complete.
 10. **Ownership percentages.** The shares outstanding audit (10a),
     terminal percentages (10b) and company page (10c) are complete.
-11. **Financial filing coverage.** The offline audit (11a) is complete.
-    Process cached quarterly filings first, then reassess missing reports.
+11. **Financial filing coverage.** The offline audit (11a), local quarterly
+    processing (11b) and remaining gap review (11c) are complete. Targeted
+    downloads (11d) remain deferred.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -705,9 +706,8 @@ and estimated counts refer to the projected results.
 For comparison with Step 10a, dated candidates rise from 51 to 59 in
 June and 66 to 344 in September across the full set. Of those, 22 and
 85 respectively also have current holders. In September, 15 of the 85
-still fail the report checks. Eight have ambiguous classes, six lack a
-matching count for the class and MTD has conflicting counts. Keep those
-percentages withheld. More 13Fs could change both the sample and results.
+still lack a percentage for every class. Step 11c separates the reasons
+by security. More 13Fs could change both the sample and results.
 
 #### What a download would cost
 
@@ -742,7 +742,7 @@ times assume effective throughput of 1–5 MB/s plus processing. Add about
 43 seconds for each master index scan. Retries and throttling can extend
 these estimates.
 
-#### Recommended next run
+#### Commands used for the audit
 
 Use the existing finite financial workflow from the repository root.
 These read-only previews reproduced the inventory.
@@ -754,16 +754,110 @@ These read-only previews reproduced the inventory.
   --form-type 10-Q --form-type 10-Q/A --noop
 ```
 
-For 11b, run **only the first command** without `--noop` when ready.
-It skips missing raw files and reuses completed work. It writes normal
-financial outputs, including analysis views and Register profiles.
-Recheck the reports before deciding on downloads.
+Step 11b uses **only the first command** without `--noop`. It skips
+missing raw files, reuses completed work and writes parsed filings and
+analysis views. Register excludes 10-Qs from company profile updates.
 
 The second command without `--noop` would also fetch all 996 missing
 submissions. The selector uses filing year and issuer, so the 53, 66
 and 491 filing scenarios are sizing estimates. The current command
 cannot select those precise accessions. Keep the global financial set
 unchanged with its 2022 start year. Leave ownership backfill separate.
+
+### Step 11b — process cached quarterly filings, 2026-12-26
+
+The preview matched every accession in the 11a inventory. Keep that CSV
+as the pre-run snapshot. The local command finished in **5 minutes 19
+seconds**. It processed 439 quarterly filings for 438 issuers, reused 57
+filings and recorded zero failures. All 439 new analysis views were
+complete and their issuer, form, filing date and report end matched
+the inventory. All 996 missing submissions stayed outside the run.
+
+The repeat preview reused all 496 submissions and planned zero work.
+Allocated disk space grew by **5.92 GB** across parsed files, cache
+fingerprints and analysis including SQLite sidecars. The new filing
+JSON, normalized views and analysis payloads totaled 5.90 GB. Analysis
+gained 439 filing views. The 4,098 Register profiles and 23,997 ownership
+filings were unchanged. No downloads or ownership backfill ran.
+
+The persisted reports matched the 11a projections. Each issuer needs
+at least one current manager row showing a percentage to qualify. The
+partial 13F sample limits coverage to 69 and 114 issuers respectively.
+
+| Quarter | With holders | Before | After | Exact date | Estimated |
+|---|---:|---:|---:|---:|---:|
+| June | 69 | 19 | 20 | 13 | 7 |
+| September | 114 | 24 | 70 | 57 | 13 |
+
+Across the 500 issuers, the sample test found 59 June and 344 September
+count candidates, including 22 and 85 issuers with current holders.
+For a CLI spot check, Pershing's 15,412,744 Netflix shares now show
+0.3753% of 4,106,325,903 shares on September 30. The source is
+`0001065280-26-000291`.
+
+### Step 11c — remaining percentage gaps, 2026-12-26
+
+The [gap inventory](docs/ownership-11c.csv) lists each current CUSIP
+with no displayed percentage, using the same dated Schedule, financial
+filings and split checks as the reports. Symbols label issuers. Use the
+CUSIP to identify the security. The table counts **securities**.
+
+| Evidence gap | June | September |
+|---|---:|---:|
+| No eligible dated fact, missing report in window | 47 | 6 |
+| No eligible dated fact, check earlier cover page | 0 | 23 |
+| Dated fact, no matching class | 0 | 6 |
+| Ambiguous class | 2 | 8 |
+| Conflicting class descriptions | 2 | 2 |
+| Conflicting share counts | 0 | 1 |
+| **Withheld** | **51** | **46** |
+
+That leaves **49 June and 44 September issuers** without any percentage.
+Alphabet accounts for two withheld CUSIPs per quarter. Berkshire's
+Class A is covered while Class B is withheld. Counting the eight
+September ambiguities as eight entirely uncovered issuers would miss
+that distinction.
+
+#### Where more filings could help
+
+The CSV links the 47 June and six September gaps to missing period
+reports (`period`). September's six are ADI, GD, LOW, RKT, SNA and WDAY.
+The other 23 have local reports with cover dates from October 15 through
+November 2, too late for September. Their preceding reports (`cover`)
+might provide an earlier observation. Ten overlap June's list. All
+66 distinct missing accessions reconcile to the 11a inventory.
+
+Some of these gaps also require better class evidence. Eight of the 47
+June titles and seven of the 29 September titles fall outside the
+current matching rules. A download alone cannot resolve those cases.
+
+#### Evidence already on disk
+
+- **Excluded XBRL contexts.** The CSV lists financial accessions with
+  in-window share facts before class and dimension checks. Among gaps
+  without an eligible dated fact, 13 in June and seven in September
+  have `CommonStockMember` on `StatementEquityComponentsAxis`. The
+  reader accepts only undimensioned counts or the stock class axis.
+  Review these separately. ETR's subsidiary counts cannot stand in for
+  the parent. WDAY's generic count cannot establish Class A shares.
+- **Schedule titles.** Of six September class mismatches, AZO, ETN and
+  VTR have par-value text and an unclassified count. EL names Class A
+  with par-value text and has an August 12 Class A count. REGN has a
+  generic title against a Class A count. GRMN says “Registered Shares”.
+  Review title matching before treating any of these as equivalent.
+- **Ambiguities.** In both quarters STZ has competing classes and
+  Berkshire's second CUSIP has a generic Schedule title. September
+  adds HON and CPAY with multiple identifiers, plus CMCSA, LEN, SPG
+  and WTW with class members that a generic title cannot identify.
+  Retain the separate Alphabet class conflicts from Step 9a.
+- **Conflicting values.** MTD's `0001037646-26-000074` reports
+  21,683,802 in the GAAP fact and 19,890,405 on the cover page for
+  September 30. Both specify whole shares. Keep the percentage blank.
+
+**Before 11d**, test par-value wording and equity-component facts
+against the retained examples, including the conflicting cases. Keep
+the existing rules until those checks establish safe matches. Recount
+the missing accessions before choosing a download scope.
 
 ## Reports
 
