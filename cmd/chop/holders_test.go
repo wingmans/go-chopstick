@@ -22,6 +22,9 @@ func TestPrintHolders(t *testing.T) {
 		Securities: []store.HolderSecurity{{
 			Evidence: store.MappingEvidence{CUSIP: "123456789", Accession: "issuer-evidence"},
 			Managers: 1, Shares: 125,
+			Outstanding: []store.ShareCount{{
+				Period: "2026-09-30", Date: "2026-09-26", Shares: 50000, Accession: "count-source",
+			}},
 			Holders: []store.InstitutionalHolder{{
 				CIK: manager, Name: "Manager", Period: "2026-09-30", Shares: 125, Change: &change, Shared: true,
 				Filings: []store.InvestorFiling{{CIK: manager, Accession: accession, FilingDate: "2026-11-10", FormType: "13F-HR"}},
@@ -38,6 +41,7 @@ func TestPrintHolders(t *testing.T) {
 
 	for _, expected := range []string{
 		"Partial coverage", "125 reported shares", "+25", "shared", "value mismatch", "2026-11-10",
+		"% OUT", "0.2500% est.", "50000 shares outstanding as of 2026-09-26", "count-source",
 		"/ownership/investors/" + manager, "/viewer/" + manager + "/" + accession + "/",
 	} {
 		if !strings.Contains(out.String(), expected) {

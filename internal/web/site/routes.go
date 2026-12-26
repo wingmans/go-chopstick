@@ -25,7 +25,7 @@ func (s *Server) routes(cfg Config, set constituents.Set, requester news.Downloa
 
 	filingsDir := filepath.Join(cfg.DataDir, "cache", "filings")
 	filings.RegisterRaw(mux, cfg.ParsedDir, filingsDir, s.ownership, s.logger)
-	ownership.Register(mux, s.ownership, set, cfg.DataDir, s.logger)
+	ownership.Register(mux, s.ownership, s.analysis, set, cfg.DataDir, cfg.ParsedDir, s.logger)
 	charts.Register(mux, filepath.Join(cfg.DataDir, "market.db"), filepath.Join(cfg.DataDir, "forex.db"), s.logger)
 	register.Register(mux, cfg.DataDir, s.logger)
 

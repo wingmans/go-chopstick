@@ -99,6 +99,33 @@ today's ticker or combine share classes.
   expected filings processed. Check `chop ownership status --verbose`
   for current index coverage. Further amendments can change the results.
 
+### Percentage of shares outstanding
+
+**% Out** divides a manager's disclosed shares by shares outstanding for
+that class at the position's period end. Stale rows use their own quarter.
+The figure describes the reported position. Shared reporting and partial
+coverage make summing these percentages unreliable.
+
+Both reports show the share count and observation date for each period.
+Click the date on the company page to inspect the financial filing. The
+terminal prints its accession. An **est.** label marks the closest earlier
+count within 90 days. Estimates require local split history and no active
+split between the observation and period end. A later filing may report an
+earlier observation. A later observation never fills a gap.
+
+The report uses the analysis index and parsed 10-K and 10-Q filings,
+including amendments. It checks the class in the retained Schedule 13D/G.
+An unclassified common share count requires a single dated CUSIP and no
+competing class evidence. For a named class, the XBRL member must match.
+Repeated facts count once. Compatible rounded values yield to the most
+precise count.
+
+A dash means the percentage is unavailable. Look above the table for
+missing data, ambiguous classes, conflicting counts or split warnings.
+Individual rows also omit percentages for possible repeated amendments,
+class conflicts or positions exceeding the outstanding count. A dollar
+value mismatch alone leaves the percentage available.
+
 ## Acquisition and parser support
 
 Ownership acquisition covers Forms 3, 4 and 5, structured Schedules 13D/G,

@@ -12,21 +12,26 @@ import (
 	"wingmans/chopstick/internal/web/response"
 	"wingmans/chopstick/internal/web/templates/base"
 
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 
 	ownershippages "wingmans/chopstick/internal/web/templates/pages/ownership"
 )
 
 type handler struct {
-	store    *ownershipstore.Store
-	register register.Register
-	set      constituents.Set
-	logger   *slog.Logger
+	store     *ownershipstore.Store
+	analysis  *filingstore.Store
+	parsedDir string
+	register  register.Register
+	set       constituents.Set
+	logger    *slog.Logger
 }
 
 // Register mounts company pages for the selected set and all local 13F managers.
-func Register(mux *http.ServeMux, store *ownershipstore.Store, set constituents.Set, dataDir string, logger *slog.Logger) {
-	page := handler{store: store, register: register.At(dataDir), set: set, logger: logger}
+func Register(mux *http.ServeMux, store *ownershipstore.Store, analysis *filingstore.Store,
+	set constituents.Set, dataDir, parsedDir string, logger *slog.Logger,
+) {
+	page := handler{store: store, analysis: analysis, parsedDir: parsedDir, register: register.At(dataDir), set: set, logger: logger}
 	mux.HandleFunc("GET "+base.OwnershipPath, page.directory)
 	mux.HandleFunc("GET "+base.OwnershipPath+"/companies/{cik}", page.company)
 	mux.HandleFunc("GET "+base.OwnershipPath+"/investors/{cik}", page.investor)
@@ -168,11 +173,11 @@ func (s handler) holders(r *http.Request, data *ownershippages.CompanyView) erro
 		}
 
 		data.ChangeWarning = "Could not check the split calendar. Share changes withheld."
-
-		return nil
+	} else {
+		data.ChangeWarning = splits.HolderChangeWarning(report)
 	}
 
-	data.ChangeWarning = splits.HolderChangeWarning(report)
+	s.store.AddOutstanding(r.Context(), &data.Holders, s.analysis, s.parsedDir, splits.HolderSplitDates(report.CIK))
 
 	return nil
 }

@@ -23,6 +23,7 @@ type HolderReport struct {
 	Partial                           bool
 	Ambiguous                         []string
 	Securities                        []HolderSecurity
+	cusips, priorCUSIPs               int
 }
 
 type HolderSecurity struct {
@@ -32,6 +33,7 @@ type HolderSecurity struct {
 	Shares        int64
 	ClassConflict bool
 	Holders       []InstitutionalHolder
+	Outstanding   []ShareCount
 }
 
 type InstitutionalHolder struct {
@@ -149,6 +151,13 @@ func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries) error {
 			continue
 		}
 
+		// Even a second identifier without local 13F rows makes an
+		// unclassified issuer-wide share count unsafe to attribute.
+		r.cusips++
+		if security.PriorEvidence.Accession != "" {
+			r.priorCUSIPs++
+		}
+
 		if conflict {
 			r.Ambiguous = append(r.Ambiguous, cusip)
 
@@ -211,6 +220,41 @@ func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries) error {
 	}
 
 	return nil
+}
+
+func (s *HolderSecurity) Flags(h InstitutionalHolder) string {
+	var flags []string
+	if h.Stale {
+		flags = append(flags, "stale")
+	}
+
+	if h.Partial {
+		flags = append(flags, "partial portfolio")
+	}
+
+	if h.Shared {
+		flags = append(flags, "shared")
+	}
+
+	if h.AmendmentOverlap {
+		flags = append(flags, "possible amendment overlap")
+	}
+
+	if h.ClassConflict {
+		flags = append(flags, "class conflict")
+	}
+
+	if h.ValueUSD == nil {
+		flags = append(flags, "value mismatch")
+	}
+
+	for _, c := range s.Outstanding {
+		if c.Period == h.Period && c.Shares > 0 && h.Shares > c.Shares {
+			flags = append(flags, "exceeds shares outstanding")
+		}
+	}
+
+	return strings.Join(flags, ", ")
 }
 
 // Missing or incomplete portfolios cannot establish an exit. A complete
@@ -342,33 +386,4 @@ func conflictingClasses(classes []string) bool {
 	}
 
 	return false
-}
-
-func (h InstitutionalHolder) Flags() string {
-	var flags []string
-	if h.Stale {
-		flags = append(flags, "stale")
-	}
-
-	if h.Partial {
-		flags = append(flags, "partial portfolio")
-	}
-
-	if h.Shared {
-		flags = append(flags, "shared")
-	}
-
-	if h.AmendmentOverlap {
-		flags = append(flags, "possible amendment overlap")
-	}
-
-	if h.ClassConflict {
-		flags = append(flags, "class conflict")
-	}
-
-	if h.ValueUSD == nil {
-		flags = append(flags, "value mismatch")
-	}
-
-	return strings.Join(flags, ", ")
 }

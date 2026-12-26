@@ -67,7 +67,8 @@ manager and filing links.
 ./bin/chop ownership holders --cik 1652044 --quarter 2026-06-30 --verbose
 ```
 
-See [stale holdings](docs/ownership-scope.md#institutional-holders).
+See [stale holdings](docs/ownership-scope.md#institutional-holders) and
+[% Out estimates](docs/ownership-scope.md#percentage-of-shares-outstanding).
 
 ### Offline ownership matching
 

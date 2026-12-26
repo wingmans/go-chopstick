@@ -11,6 +11,8 @@ import (
 	"wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/components/artifactviewer"
+
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 )
 
 type ownershipHoldersCLI struct {
@@ -34,6 +36,15 @@ func (c *ownershipHoldersCLI) Run(ctx context.Context, runtime *commandRuntime) 
 	splits, err := runtime.localRegister().HolderSplits(ctx, report)
 	if err != nil {
 		return err
+	}
+
+	if len(report.Securities) > 0 {
+		analysis, err := filingstore.OpenReadOnly(ctx, runtime.DataDir.Path("analysis.db"))
+		if err == nil {
+			defer func() { _ = analysis.Close() }()
+		}
+
+		db.AddOutstanding(ctx, &report, analysis, runtime.DataDir.Path("parsed"), splits.HolderSplitDates(report.CIK))
 	}
 
 	return printHolders(os.Stdout, report, splits, runtime.Verbose)
@@ -74,7 +85,22 @@ func printHolders(out io.Writer, r store.HolderReport, splits register.CalendarR
 			fmt.Fprintln(w, "Conflicting class descriptions. Review the source filings.")
 		}
 
-		fmt.Fprintln(w, "MANAGER\tCIK\tSHARES\tCHANGE\tREPORTED USD\tPERIOD\tFILED\tFLAGS")
+		for _, c := range s.Outstanding {
+			if c.Reason != "" {
+				fmt.Fprintf(w, "%s %% Out withheld. %s.\n", c.Period, c.Reason)
+
+				continue
+			}
+
+			label := ""
+			if c.Estimated() {
+				label = " (estimate)"
+			}
+
+			fmt.Fprintf(w, "%s%s   %d shares outstanding as of %s   %s\n", c.Period, label, c.Shares, c.Date, c.Accession)
+		}
+
+		fmt.Fprintln(w, "MANAGER\tCIK\tSHARES\t% OUT\tCHANGE\tREPORTED USD\tPERIOD\tFILED\tFLAGS")
 
 		for _, h := range s.Holders {
 			value, change := "-", "-"
@@ -87,7 +113,8 @@ func printHolders(out io.Writer, r store.HolderReport, splits register.CalendarR
 			}
 
 			latest := h.Filings[len(h.Filings)-1]
-			fmt.Fprintf(w, "%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n", h.Name, h.CIK, h.Shares, change, value, h.Period, latest.FilingDate, h.Flags())
+			fmt.Fprintf(w, "%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				h.Name, h.CIK, h.Shares, s.PercentOut(h), change, value, h.Period, latest.FilingDate, s.Flags(h))
 
 			if verbose {
 				fmt.Fprintf(w, "  /ownership/investors/%s   %s\n", h.CIK, strings.Join(h.Classes, ", "))

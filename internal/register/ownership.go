@@ -237,13 +237,31 @@ func (r Register) HolderSplits(ctx context.Context, report store.HolderReport) (
 	}
 
 	splits, err := r.CalendarReport(ctx, CalendarFilter{
-		Company: report.CIK, Kind: calendar.StockSplit, From: report.Previous,
+		Company: report.CIK, Kind: calendar.StockSplit,
 	}, 0, math.MaxInt)
 	if errors.Is(err, os.ErrNotExist) {
 		return CalendarReport{}, nil
 	}
 
 	return splits, err
+}
+
+// HolderSplitDates includes the lookback before the older position date.
+// An unavailable calendar is distinct from a calendar with no matching splits.
+func (splits CalendarReport) HolderSplitDates(cik string) []string {
+	if !splits.HasData {
+		return nil
+	}
+
+	dates := []string{}
+
+	for _, e := range splits.Entries {
+		if e.CIK == cik && e.Status != "cancelled" && e.Status != "postponed" {
+			dates = append(dates, e.Date)
+		}
+	}
+
+	return dates
 }
 
 // HolderChangeWarning returns the reason to withhold changes, if any.

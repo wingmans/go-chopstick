@@ -280,3 +280,26 @@ func TestSharedClassIdentifiers(t *testing.T) {
 		t.Fatalf("unreviewed name change: %+v", got)
 	}
 }
+
+func TestHolderSplitDates(t *testing.T) {
+	var report CalendarReport
+	if report.HolderSplitDates("100") != nil {
+		t.Fatal("unavailable calendar treated as verified")
+	}
+
+	report.HasData = true
+
+	report.Entries = []CalendarEntry{
+		{CIK: "100", Date: "2026-06-29", Status: "cancelled"},
+		{CIK: "100", Date: "2026-06-29", Status: "postponed"},
+		{CIK: "200", Date: "2026-06-29", Status: "occurred"},
+	}
+	if dates := report.HolderSplitDates("100"); dates == nil || len(dates) != 0 {
+		t.Fatalf("expected verified empty calendar, got %#v", dates)
+	}
+
+	report.Entries = append(report.Entries, CalendarEntry{CIK: "100", Date: "2026-06-28", Status: "review"})
+	if dates := report.HolderSplitDates("100"); len(dates) != 1 || dates[0] != "2026-06-28" {
+		t.Fatalf("missing unresolved split: %v", dates)
+	}
+}

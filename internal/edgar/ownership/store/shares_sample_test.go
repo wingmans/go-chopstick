@@ -1,11 +1,9 @@
 package store
 
 import (
-	"math/big"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 	"wingmans/chopstick/internal/constituents"
@@ -41,7 +39,7 @@ func TestSharesOutstandingSample(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	byIssuer := make(map[string][]sampleCount)
+	byIssuer := make(map[string][]shareFact)
 	files := 0
 
 	for _, view := range views {
@@ -60,7 +58,7 @@ func TestSharesOutstandingSample(t *testing.T) {
 			t.Fatalf("unexpected parsed filing for %s", m.Accession)
 		}
 
-		byIssuer[m.CIK] = append(byIssuer[m.CIK], sampleCounts(f)...)
+		byIssuer[m.CIK] = append(byIssuer[m.CIK], shareFacts(f)...)
 		files++
 	}
 
@@ -79,79 +77,28 @@ func TestSharesOutstandingSample(t *testing.T) {
 	}
 }
 
-type sampleCount struct {
-	accession, instant, member, shares string
-}
-
-func sampleCounts(f *parser.ParsedFiling) []sampleCount {
-	shares := parser.QName{Namespace: "http://www.xbrl.org/2003/instance", Local: "shares"}
-
-	var counts []sampleCount
-
-	for _, x := range f.Instances {
-		for _, fact := range x.Facts {
-			q := fact.Concept
-
-			common := q.Local == "CommonStockSharesOutstanding" && strings.HasPrefix(q.Namespace, "http://fasb.org/us-gaap/")
-			cover := q.Local == "EntityCommonStockSharesOutstanding" && strings.HasPrefix(q.Namespace, "http://xbrl.sec.gov/dei/")
-
-			if fact.Nil || (!common && !cover) {
-				continue
-			}
-
-			c, ok := x.Context(fact.ContextRef)
-			if !ok || c.Entity != f.Metadata.CIK || c.Instant == "" || len(c.Dimensions) > 1 {
-				continue
-			}
-
-			member := ""
-
-			if len(c.Dimensions) == 1 {
-				d := c.Dimensions[0]
-				if d.Axis.Local != "StatementClassOfStockAxis" || d.Member == nil {
-					continue
-				}
-
-				member = d.Member.Local
-			}
-
-			unit, ok := x.Unit(fact.UnitRef)
-			if !ok || len(unit.Measures) != 1 || unit.Measures[0] != shares {
-				continue
-			}
-
-			value, ok := new(big.Rat).SetString(fact.Value)
-			if ok && value.IsInt() && value.Sign() > 0 {
-				counts = append(counts, sampleCount{f.Metadata.Accession, c.Instant, member, value.Num().String()})
-			}
-		}
-	}
-
-	return counts
-}
-
-func checkShareCounts(t *testing.T, byIssuer map[string][]sampleCount) {
+func checkShareCounts(t *testing.T, byIssuer map[string][]shareFact) {
 	t.Helper()
 
 	// Check the class facts independently of Alphabet's consolidated total.
-	for cik, expected := range map[string][]sampleCount{
+	for cik, expected := range map[string][]shareFact{
 		"0000320193": {
-			{"0000320193-26-000020", "2026-06-27", "", "14608963000"},
-			{"0000320193-26-000026", "2026-09-26", "", "14532259000"},
+			{"0000320193-26-000020", "2026-06-27", "", "-3", 14608963000},
+			{"0000320193-26-000026", "2026-09-26", "", "-3", 14532259000},
 		},
 		"0000789019": {
-			{"0001193125-26-323660", "2026-06-30", "", "7427000000"},
-			{"0001193125-26-436133", "2026-09-30", "", "7427000000"},
+			{"0001193125-26-323660", "2026-06-30", "", "-6", 7427000000},
+			{"0001193125-26-436133", "2026-09-30", "", "-6", 7427000000},
 		},
 		"0001018724": {
-			{"0001018724-26-000026", "2026-06-30", "", "10783000000"},
-			{"0001018724-26-000040", "2026-09-30", "", "10811000000"},
+			{"0001018724-26-000026", "2026-06-30", "", "-6", 10783000000},
+			{"0001018724-26-000040", "2026-09-30", "", "-6", 10811000000},
 		},
 		"0001652044": {
-			{"0001652044-26-000071", "2026-06-30", "CommonClassAMember", "5868000000"},
-			{"0001652044-26-000071", "2026-06-30", "CommonClassCMember", "5527000000"},
-			{"0001652044-26-000084", "2026-09-30", "CommonClassAMember", "5888000000"},
-			{"0001652044-26-000084", "2026-09-30", "CommonClassCMember", "5578000000"},
+			{"0001652044-26-000071", "2026-06-30", "CommonClassAMember", "-6", 5868000000},
+			{"0001652044-26-000071", "2026-06-30", "CommonClassCMember", "-6", 5527000000},
+			{"0001652044-26-000084", "2026-09-30", "CommonClassAMember", "-6", 5888000000},
+			{"0001652044-26-000084", "2026-09-30", "CommonClassCMember", "-6", 5578000000},
 		},
 	} {
 		for _, want := range expected {
@@ -162,7 +109,7 @@ func checkShareCounts(t *testing.T, byIssuer map[string][]sampleCount) {
 	}
 }
 
-func checkShareCoverage(t *testing.T, db *Store, ciks []string, byIssuer map[string][]sampleCount, period string) {
+func checkShareCoverage(t *testing.T, db *Store, ciks []string, byIssuer map[string][]shareFact, period string) {
 	t.Helper()
 
 	end, err := time.Parse(time.DateOnly, period)

@@ -58,8 +58,27 @@ templ institutionalHolders(data CompanyView) {
 			if security.ClassConflict {
 				<div class="notice warning">Conflicting class descriptions. Review the source filings.</div>
 			}
+			<div class="holder-counts">
+				for _, count := range security.Outstanding {
+					<div>
+						<strong>{ count.Period }</strong>
+						if count.Reason != "" {
+							<span class="status-partial">· % Out withheld</span>
+							<span class="source">{ count.Reason }</span>
+						} else {
+							if count.Estimated() {
+								<span class="status-partial">· Estimate</span>
+							}
+							<span class="source">
+								{ formatInteger(count.Shares) } outstanding as of
+								<a href={ templpkg.SafeURL(artifactviewer.URL(report.CIK, count.Accession)) } title={ "Open " + count.Accession }>{ count.Date }</a>
+							</span>
+						}
+					</div>
+				}
+			</div>
 			<div class="panel table-wrap holder-table">
-				@partials.DataTable(partials.TableOptions{Label: "Institutional holders of " + evidence.CUSIP}, partials.TableColumns("Manager", "Shares", "Change", "Reported USD", "Period end", "Filed", "Flags")) {
+				@partials.DataTable(partials.TableOptions{Label: "Institutional holders of " + evidence.CUSIP}, partials.TableColumns("Manager", "Shares", "% Out", "Change", "Reported USD", "Period end", "Filed", "Flags")) {
 					for _, h := range security.Holders {
 						<tr>
 							<td>
@@ -67,6 +86,7 @@ templ institutionalHolders(data CompanyView) {
 								<span class="source">CIK { h.CIK } · { strings.Join(h.Classes, ", ") }</span>
 							</td>
 							<td class="num">{ formatInteger(h.Shares) }</td>
+							<td class="num">{ security.PercentOut(h) }</td>
 							<td class="num">
 								if data.ChangeWarning == "" && h.Change != nil {
 									{ formatDelta(*h.Change) }
@@ -89,7 +109,7 @@ templ institutionalHolders(data CompanyView) {
 									</div>
 								}
 							</td>
-							<td>{ h.Flags() }</td>
+							<td>{ security.Flags(h) }</td>
 						</tr>
 					}
 				}

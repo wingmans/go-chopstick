@@ -48,9 +48,8 @@ describes the existing parsers, import paths and automatic selection rules.
    lookups (8c) remain deferred.
 9. **Company institutional holders.** Offline validation (9a), the
    terminal report (9b) and the company page (9c) are complete.
-10. **Ownership percentages.** The offline shares outstanding audit (10a)
-    is complete. Next, add supported percentages to the terminal report
-    (10b) and company page (10c).
+10. **Ownership percentages.** The shares outstanding audit (10a),
+    terminal percentages (10b) and company page (10c) are complete.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -618,6 +617,21 @@ are logged so they can change with local data.
 CHOP_OWNERSHIP_SAMPLE="$PWD/data" go test -mod=readonly -count=1 -v \
   ./internal/edgar/ownership/store -run '^TestSharesOutstandingSample$'
 ```
+
+### Steps 10b and 10c — percentage reports, 2026-12-26
+
+The [two reports](docs/ownership-scope.md#percentage-of-shares-outstanding)
+use the same calculation. Both show a count and source for each displayed
+period or explain why the percentage is unavailable. They read the original
+Schedule for the dated class title because later 13F labels may change the
+shared security record.
+
+For September, Pershing's 8,505,779 Amazon shares represented 0.0787% of
+10,811,000,000 outstanding. Duquesne showed 0.0071% with USD withheld.
+June rows in that report used 10,783,000,000. Microsoft used a same-date
+count. Berkshire's Apple position showed 1.5684% estimated from September
+26. Both Alphabet classes retained their holdings with percentages withheld
+for conflicting class evidence.
 
 ## Reports
 
