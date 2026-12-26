@@ -52,8 +52,8 @@ describes the existing parsers, import paths and automatic selection rules.
     terminal percentages (10b) and company page (10c) are complete.
 11. **Financial filing coverage.** The offline audit (11a), local quarterly
     processing (11b), gap review (11c) and share-count recognition
-    (11c.1) are complete. The accession list and dry run (11d.1 and
-    11d.2) are ready. Downloads remain manual.
+    (11c.1) are complete. The targeted batch and validation (11d.1
+    through 11d.4) are complete. The wider 13F backlog remains manual.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -906,10 +906,81 @@ selected and planned 59, reused zero, processed zero and failed zero.
 SEC metadata puts raw downloads at 775,301,347 bytes. Budget roughly
 1.46 GB including parsed output, plus database overhead.
 
-**11d.3** is the manual download and processing pass. **11d.4** compares
-the resulting issuer coverage against 23 in June and 76 in September.
-The preview verifies selection only. It cannot establish whether the
-filings contain usable same-class counts.
+### Steps 11d.3 and 11d.4 — batch results, 2026-12-26
+
+**The batch added coverage for 30 issuers in June and 20 in September.**
+Three gained coverage in both quarters. The audit compared the same 187
+security-quarter pairs with the 59 filings excluded and included. Each
+issuer counts once per quarter if at least one current manager row shows
+`% Out`. No existing percentage or selected count changed.
+
+| Quarter | With holders | Before | After | Exact date | Estimated |
+|---|---:|---:|---:|---:|---:|
+| June | 69 | 23 | 53 | 37 | 16 |
+| September | 114 | 76 | 96 | 62 | 34 |
+
+September gained 20 issuers, but only RKT had a new September 30
+denominator. The 19 new estimates use counts 36 to 87 days old. Fifteen
+were over 60 days old. Retain the estimate labels and observation dates.
+These results describe the partial local 13F sample.
+
+#### Filing and percentage checks
+
+The [batch results](docs/ownership-11d4.csv) trace 68 checks to 59
+accessions. Nine filings were candidates for both quarters. The CSV
+records the issuer, CUSIP, Schedule, XBRL count and date or the reason
+for withholding. Exact means same date. Reported values can be rounded.
+
+| Check | Exact date | Estimated | Withheld |
+|---|---:|---:|---:|
+| June reports | 24 | 6 | 13 |
+| September reports | 1 | 4 | 1 |
+| Earlier covers for September | 0 | 15 | 4 |
+
+All 59 raw hashes matched the parsed and normalized files. Filing
+identities, dates and report ends matched the inventory. All analysis
+views were complete and matched the normalized files. The repeat preview
+reused all 59 and planned zero work.
+
+Checked each new denominator against its issuer's XBRL facts, Schedule
+class, 90-day window and split history. Recalculating current manager
+percentages reproduced all 10,307 displayed values, including the 4,092
+new ones. June still excludes 26 manager rows with possible amendment
+overlap despite an available count.
+
+#### Remaining gaps
+
+Across all current securities, 18 June and 20 September percentages
+remain withheld. Berkshire has a covered Class A and an uncovered
+Class B. Alphabet has two withheld securities. The uncovered issuer
+totals are therefore 16 and 18.
+
+| Reason by security | June | September |
+|---|---:|---:|
+| No same-class count within 90 days | 10 | 6 |
+| Ambiguous share class | 3 | 9 |
+| Conflicting class descriptions | 2 | 2 |
+| Conflicting share counts | 3 | 3 |
+
+- BMY's July 22 cover count supports a September estimate only. The
+  June 30 covers for BDX and ETR are 92 days before September 30.
+- WDAY's August 25 Class A count qualifies. AON lacks a Class A count.
+  NXPI and SNA lack a supported class match.
+- CSX and SO report conflicting June values. FIS reports an equity
+  component equal to issued shares despite treasury shares. Keep the
+  existing safeguards.
+
+#### Storage and next decision
+
+The raw files total 775,301,347 bytes. Parsed JSON adds 684,629,160
+bytes, normalized views 3,884,049 and fingerprints 3,455. The 59 SQLite
+payloads add 2,292,545 bytes. Together these total **1.466 GB** of
+content, excluding database and filesystem overhead. The allocated
+files outside SQLite occupy 1.464 GB. The analysis database and its
+sidecars used the same allocated space as after 11b.
+
+Proceed to the manual two-quarter 13F run when ready. Reassess financial
+gaps against the larger holder population before another 10-Q batch.
 
 ## Reports
 
