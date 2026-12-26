@@ -46,6 +46,9 @@ describes the existing parsers, import paths and automatic selection rules.
 8. **Identify securities.** Replay cached OpenFIGI and SEC data offline
    (8a) and save corroborated mappings in Register (8b). Incremental
    lookups (8c) remain deferred.
+9. **Company institutional holders.** Validate the five securities offline
+   (9a, complete), build the report (9b), then add it to the company page
+   (9c). Ownership percentages follow separately.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -385,6 +388,110 @@ Of the 480 symbols with matching ticker and CIK in the December 18 S&P
 a recognized exchange. Review additional issuer evidence and the dates
 needed for historical company reports before claiming broad coverage.
 Keep the original plan to obtain a free API key before scaling lookups.
+
+### Step 9a — company ownership validation, 2026-12-26
+
+**The sample supports a holder table with partial coverage.** Only 937
+of 23,668 indexed 13F filings in the acquisition window were processed.
+The index runs through December 18. Filing dates determine acquisition,
+while reporting periods determine the quarters below. A lower September
+count gives no evidence of selling.
+
+The offline audit re-parsed 863 processed Q2 and Q3 filings, including
+notices. Accession, form, filing date, period and source hash matched.
+All 347,456 rows matched the investor query on issuer, class, CUSIP,
+amount, amount type, option type and value. An independent pass applied
+the filings in chronological order and reproduced the selected accessions
+and all five sets of manager quantities and raw values.
+
+#### Dated issuer evidence
+
+All five CUSIPs have a single issuer CIK in the Schedule 13D/G evidence
+available by each quarter end. The most recent supporting 13Gs below
+report March 31 events. Symbols are current labels for these checks.
+
+| Symbol | CUSIP | Issuer CIK | Schedule 13G | Filed |
+|---|---|---|---|---|
+| AAPL | 037833100 | 0000320193 | 0002100119-26-000139 | 2026-04-29 |
+| MSFT | 594918104 | 0000789019 | 0002100119-26-000820 | 2026-04-30 |
+| AMZN | 023135106 | 0001018724 | 0002100119-26-000133 | 2026-04-29 |
+| GOOGL | 02079K305 | 0001652044 | 0002100119-26-000161 | 2026-04-29 |
+| GOOG | 02079K107 | 0001652044 | 0002100119-26-000137 | 2026-04-29 |
+
+Use the dated CUSIP and issuer pair for historical attribution. Require
+evidence filed by the position date and withhold ambiguous matches.
+Keep the Register listings effective December 20. Earlier issuer evidence
+does not establish a historical ticker or exchange. For 9b, look up each
+13F CUSIP directly in dated Schedule evidence. The current mapping query
+also requires a 13F mentioning that identifier filed by the cutoff, which
+can miss a first holding disclosed after quarter end.
+
+Alphabet's 13Gs say “Common Stock” for both classes. Two 13Fs filed
+June 30 explicitly identify Class A (`0001845843-26-000001`) and Class C
+(`0001793399-26-000002`). Keep the CUSIPs separate. Flag inconsistent
+class descriptions, such as Class A against the Class C identifier in
+`0001042063-26-000009`. Never move shares based on free text alone.
+
+#### Reconciled sample
+
+Each count represents distinct reporting managers with positive shares.
+Sums include disclosed rows from partial portfolios and potential shared
+positions. These are checks on the local filings, not estimates of total
+institutional ownership. The stale column counts June holders with no
+effective September portfolio in the sample. They contribute nothing to
+September counts or sums.
+
+| Symbol | June managers | June shares | September managers | September shares | Stale June holders |
+|---|---:|---:|---:|---:|---:|
+| AAPL | 445 | 1,209,529,498 | 5 | 229,969,171 | 443 |
+| MSFT | 461 | 578,260,811 | 5 | 4,773,156 | 459 |
+| AMZN | 442 | 837,535,071 | 6 | 10,092,607 | 439 |
+| GOOGL | 438 | 593,268,489 | 4 | 80,002,614 | 435 |
+| GOOG | 401 | 407,368,850 | 3 | 27,969,982 | 400 |
+
+The investor selection rules retained 658 filings for 647 June portfolios
+and 11 filings for 11 September portfolios. Excluding options and principal
+removed 1,464 June rows and seven September rows across these securities.
+Restatements displaced another 23 June share rows. Group the remaining
+3,189 June and 37 September rows by manager, period and CUSIP, retaining
+their accessions. The existing `effective_institutional_positions` view
+loses some distinct lines. For Apple in June it returns 1,175,456,494
+shares, 34,073,004 fewer than the investor calculation.
+
+#### Cases for 9b
+
+- **Restatements.** CalSTRS corrected reversed shares and value fields
+  across all five securities. For Apple, `0001081019-26-000020` replaces
+  6,446,426,607 with 22,278,223 shares. Both filings have an August 24
+  filing date. The cached acceptance timestamps confirm their order.
+- **Possible overlap.** Eight June manager and security pairs repeat
+  identical shares and value across accessions marked NEW HOLDINGS and
+  their baselines. Check Capital's Amazon row of 206,057 shares appears
+  in `0001032814-26-000005`, `-000006` and `-000007`. The investor rules
+  sum them to 618,171. Flag these cases for review and retain the source
+  rows. Matching numbers alone cannot prove duplication. Flag shared
+  discretion and other managers separately.
+- **Stale and missing.** Duquesne reported 336,300 Class A shares in
+  June and omitted that position from its complete September share
+  table. Do not carry it forward. Pzena's September additive amendment
+  lacks a baseline. Its June positions remain stale with changes unknown.
+  A notice adds no shares to its reporting manager's portfolio.
+- **Comparisons.** Berkshire's Apple position stays at 227,917,808.
+  Pershing's Microsoft position falls from 6,206,730 to 4,064,779.
+  Duquesne's Amazon shares rise from 541,600 to 772,600. Exclude its
+  calls on 459,300 shares each quarter and keep its USD values hidden.
+  The local calendar has no dated split for the four issuers between
+  quarter ends. Recheck corporate actions as coverage grows.
+
+To repeat the manager and issuer checks from the repository root, point
+the test at the directory with `ownership.db` and `cache/filings/`.
+It opens the database read-only, re-parses selected submissions and logs
+the new counts. The test skips by default. It needs the sample filings.
+
+```sh
+CHOP_OWNERSHIP_SAMPLE="$PWD/data" go test -mod=readonly -count=1 -v \
+  ./internal/edgar/ownership/store -run '^TestCompanyOwnershipSample$'
+```
 
 ## Reports
 
