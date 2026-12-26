@@ -13,6 +13,7 @@ import (
 	"time"
 	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/prices"
@@ -143,6 +144,13 @@ func (c *filingsCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		return err
 	}
 
+	if c.AccessionsFile != nil {
+		filter.Accessions, err = readAccessions(*c.AccessionsFile)
+		if err != nil {
+			return err
+		}
+	}
+
 	userAgent := runtime.UserAgent
 	if strings.TrimSpace(userAgent) == "" {
 		return errors.New("CHOP_SEC_USER_AGENT cannot be empty")
@@ -167,6 +175,34 @@ func (c *filingsCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 			},
 			Filter: filter, SetName: c.Set, Reprocess: c.Reprocess,
 		})
+}
+
+func readAccessions(path string) (map[string]struct{}, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read --accessions-file: %w", err)
+	}
+
+	accessions := make(map[string]struct{})
+
+	for i, line := range strings.Split(string(data), "\n") {
+		number := strings.TrimSpace(line)
+		if number == "" {
+			continue
+		}
+
+		if accession, err := ownership.AccessionFromPath(number); err != nil || accession != number {
+			return nil, fmt.Errorf("%s:%d: invalid SEC accession %q", path, i+1, number)
+		}
+
+		accessions[number] = struct{}{}
+	}
+
+	if len(accessions) == 0 {
+		return nil, errors.New("--accessions-file contains no accession numbers")
+	}
+
+	return accessions, nil
 }
 
 func (c *parseCLI) Run(ctx context.Context, runtime *commandRuntime) error {

@@ -90,9 +90,10 @@ type selectionCLI struct {
 type filingsCLI struct {
 	selectionCLI `embed:""`
 
-	AnalysisDB string `default:"${analysis_db}"                                      help:"SQLite analysis database." placeholder:"path"`
-	Reprocess  bool   `help:"Rebuild parsed results without forcing a new download." short:"r"`
-	Noop       bool   `help:"Show planned work without changing files."              short:"n"`
+	AccessionsFile *string `help:"Read SEC accession numbers, one per line."              placeholder:"path"`
+	AnalysisDB     string  `default:"${analysis_db}"                                      help:"SQLite analysis database." placeholder:"path"`
+	Reprocess      bool    `help:"Rebuild parsed results without forcing a new download." short:"r"`
+	Noop           bool    `help:"Show planned work without changing files."              short:"n"`
 }
 
 type parseCLI struct {

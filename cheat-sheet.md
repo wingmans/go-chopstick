@@ -70,6 +70,21 @@ manager and filing links.
 See [stale holdings](docs/ownership-scope.md#institutional-holders) and
 [% Out estimates](docs/ownership-scope.md#percentage-of-shares-outstanding).
 
+### Targeted quarterly filings
+
+Preview the [59 ownership candidates](docs/ownership-11d.txt) locally.
+Keep the S&P 500 filter so joint filings use the intended issuer.
+
+```bash
+go run ./cmd/chop filings --accessions-file docs/ownership-11d.txt \
+  --set sp500 --year 2026 --form-type 10-Q --noop
+```
+
+For step 11d.3, start the gateway and rerun without `--noop` when ready
+to download and process the list. The command exits after the batch.
+Rerunning reuses cached submissions and current parsed results. It
+doesn't resume the ownership backlog or require NATS.
+
 ### Offline ownership matching
 
 Preview matches in the cached OpenFIGI and SEC data. Add `--verbose` to

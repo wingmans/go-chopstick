@@ -35,6 +35,23 @@ to running ingest over TCP. `index status` reports import coverage.
 Index checksum sidecars use the `-CHK.txt` suffix and record the SHA-256,
 size, source, and check time.
 
+### Select filings by accession
+
+Pass `--accessions-file` to `chop filings` with one dashed SEC accession
+per line, for example `0000092122-26-000054`. Blank lines and duplicates
+are ignored. The command rejects empty lists, file paths in the list
+and malformed numbers. The
+[ownership example](../../cheat-sheet.md#targeted-quarterly-filings)
+uses the same cache and parser as any other filing download.
+
+The command first finds every requested accession in the local master
+index, applying the form, year and issuer filters together. If any entry
+is missing or filtered out, it lists the unmatched numbers and stops
+before downloading. For a joint filing, the first matching index row
+supplies the archive path. Use `--cik` or `--set` to narrow the issuers.
+Only the matching rows are buffered. Without a list, filings stream as
+usual.
+
 ## Index records
 
 The master index is read as a stream. `IndexReader.Next` parses and returns one

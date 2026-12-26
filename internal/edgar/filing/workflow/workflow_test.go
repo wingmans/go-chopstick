@@ -83,6 +83,62 @@ func TestFilingWorkflowDownloadsFiltersAndReuses(t *testing.T) {
 	}
 }
 
+func TestFilingWorkflowAccessionList(t *testing.T) {
+	const (
+		first  = "0000000123-24-000001"
+		second = "0000000456-24-000002"
+		row    = "123|Example|10-K|2024-01-01|edgar/data/123/" + first + ".txt\n"
+	)
+
+	cofiler := "999|Co-filer|10-K|2024-01-01|edgar/data/999/" + first + ".txt\n"
+	master := writeSubmission(t, cofiler+row+row+
+		"123|Example|10-K|2024-01-01|edgar/data/123/0000000123-24-000011.txt\n"+
+		"123|Example|10-Q|2024-04-01|edgar/data/123/"+second+".txt\n")
+	download, processing := workflowConfig(t)
+	filter := IndexFilter{Accessions: map[string]struct{}{first: {}, second: {}}, CIKs: []string{"0000000123"}, Year: 2024}
+	requests := 0
+	client := &http.Client{Transport: roundTripper(func(request *http.Request) (*http.Response, error) {
+		requests++
+
+		if request.URL.Path != "/edgar/data/123/"+first+".txt" {
+			t.Fatalf("unexpected download: %s", request.URL)
+		}
+
+		return &http.Response{
+			StatusCode: http.StatusOK, Header: make(http.Header),
+			Body: io.NopCloser(strings.NewReader(submissionText(testInstance, testInstanceFilename))),
+		}, nil
+	})}
+
+	filter.FormTypes = []string{"10-K"}
+
+	summary, err := ProcessFilings(t.Context(), client, master, download, processing, filter)
+	if err == nil || !strings.Contains(err.Error(), second) || summary.Selected != 0 || requests != 0 {
+		t.Fatalf("partial list: summary=%+v requests=%d err=%v", summary, requests, err)
+	}
+
+	download.Noop, filter.FormTypes = true, nil
+
+	summary, err = ProcessFilings(t.Context(), client, master, download, processing, filter)
+	if err != nil || summary.Planned != 2 || summary.Selected != 2 || requests != 0 {
+		t.Fatalf("preview: summary=%+v requests=%d err=%v", summary, requests, err)
+	}
+
+	delete(filter.Accessions, second)
+
+	download.Noop = false
+
+	summary, err = ProcessFilings(t.Context(), client, master, download, processing, filter)
+	if err != nil || summary.Processed != 1 || requests != 1 {
+		t.Fatalf("first pass: summary=%+v requests=%d err=%v", summary, requests, err)
+	}
+
+	summary, err = ProcessFilings(t.Context(), client, master, download, processing, filter)
+	if err != nil || summary.Reused != 1 || requests != 1 {
+		t.Fatalf("repeat: summary=%+v requests=%d err=%v", summary, requests, err)
+	}
+}
+
 func TestFilingWorkflowNoopLeavesMissingAndCompressedSourcesUntouched(t *testing.T) {
 	download, processing := workflowConfig(t)
 	download.Noop = true

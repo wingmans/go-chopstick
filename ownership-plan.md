@@ -52,7 +52,8 @@ describes the existing parsers, import paths and automatic selection rules.
     terminal percentages (10b) and company page (10c) are complete.
 11. **Financial filing coverage.** The offline audit (11a), local quarterly
     processing (11b), gap review (11c) and share-count recognition
-    (11c.1) are complete. Targeted downloads (11d) remain deferred.
+    (11c.1) are complete. The accession list and dry run (11d.1 and
+    11d.2) are ready. Downloads remain manual.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -889,6 +890,26 @@ DGX and PODD. AMP's filing still serves June. That leaves 43 June
 reports, six September reports and 19 earlier cover checks with nine
 overlaps. Keep the historical acquisition paused. No new filing,
 reprocessing or database change was needed for these results.
+
+### Steps 11d.1 and 11d.2 — targeted filing preview, 2026-12-26
+
+The [accession list](docs/ownership-11d.txt) contains the 59 distinct
+10-Qs above. The [preview command](cheat-sheet.md#targeted-quarterly-filings)
+uses the existing financial filing workflow. It resolves the complete
+list against the local master before starting a download.
+
+The master contains 74 rows for these 59 accessions. Without the set
+filter, five joint filings selected a co-filer's archive path. With
+`--set sp500`, all 59 planned paths matched the accession and issuer
+CIK in the 11a inventory. No raw submission was present. The preview
+selected and planned 59, reused zero, processed zero and failed zero.
+SEC metadata puts raw downloads at 775,301,347 bytes. Budget roughly
+1.46 GB including parsed output, plus database overhead.
+
+**11d.3** is the manual download and processing pass. **11d.4** compares
+the resulting issuer coverage against 23 in June and 76 in September.
+The preview verifies selection only. It cannot establish whether the
+filings contain usable same-class counts.
 
 ## Reports
 

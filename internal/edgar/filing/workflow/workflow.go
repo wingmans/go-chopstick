@@ -3,10 +3,14 @@ package workflow
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -44,22 +48,7 @@ func ProcessFilings(ctx context.Context, client *http.Client, master string, dow
 		return summary, err
 	}
 
-	reader := sec.NewIndexReader(file, filter)
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return summary, err
-		}
-
-		record, err := reader.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-
-		if err != nil {
-			return summary, err
-		}
-
+	process := func(record sec.EdgarIndex) {
 		ctxlog.FromContext(ctx).Debug("selected EDGAR filing",
 			"cik", record.CIK,
 			"form_type", record.FormType,
@@ -71,13 +60,73 @@ func ProcessFilings(ctx context.Context, client *http.Client, master string, dow
 		recordProcessing.FormType = record.FormType
 		result, err := processIndexRecord(ctx, downloader, download.Directory, recordProcessing, record)
 		summary.record(ctx, record.FilingPath, result, err)
+	}
 
-		if err := ctx.Err(); err != nil {
+	reader := sec.NewIndexReader(file, filter)
+	if filter.Accessions != nil {
+		records, err := resolveAccessions(ctx, reader, filter.Accessions)
+		if err != nil {
 			return summary, err
+		}
+
+		for _, record := range records {
+			if err := ctx.Err(); err != nil {
+				return summary, err
+			}
+
+			process(record)
+		}
+	} else {
+		for ctx.Err() == nil {
+			record, err := reader.Next()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+
+			if err != nil {
+				return summary, err
+			}
+
+			process(record)
 		}
 	}
 
+	if err := ctx.Err(); err != nil {
+		return summary, err
+	}
+
 	return summary, summary.failure()
+}
+
+// Resolve a finite list before the first download. Only matching records
+// are buffered, and repeated index rows count once per accession.
+func resolveAccessions(ctx context.Context, reader *sec.IndexReader, requested map[string]struct{}) ([]sec.EdgarIndex, error) {
+	pending := maps.Clone(requested)
+	records := make([]sec.EdgarIndex, 0, len(pending))
+
+	for len(pending) > 0 {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+
+		record, err := reader.Next()
+		if errors.Is(err, io.EOF) {
+			return nil, fmt.Errorf("accessions not found with these filters: %s", strings.Join(slices.Sorted(maps.Keys(pending)), ", "))
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		number := record.Accession()
+		if _, ok := pending[number]; ok {
+			records = append(records, record)
+
+			delete(pending, number)
+		}
+	}
+
+	return records, nil
 }
 
 func processIndexRecord(ctx context.Context, downloader *sec.FilingDownloader, directory string,

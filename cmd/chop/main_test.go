@@ -406,6 +406,49 @@ func TestKongRejectsInvalidArguments(t *testing.T) {
 	}
 }
 
+func TestReadAccessions(t *testing.T) {
+	const number = "0000000123-26-000001"
+
+	path := filepath.Join(t.TempDir(), "accessions.txt")
+	if _, err := readAccessions(path); err == nil {
+		t.Fatal("accepted missing file")
+	}
+
+	for _, invalid := range []string{"", " \r\n", number + "\nbad", number + ".txt", "dir/" + number, "0000000123-26-00000x"} {
+		if err := os.WriteFile(path, []byte(invalid), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := readAccessions(path); err == nil {
+			t.Errorf("accepted %q", invalid)
+		}
+	}
+
+	if err := os.WriteFile(path, []byte(" "+number+"\r\n\n"+number), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var model cli
+
+	parser, err := newParser(&model, testDefaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := parser.Parse([]string{"filings", "--accessions-file", path}); err != nil {
+		t.Fatal(err)
+	}
+
+	if model.Filings.AccessionsFile == nil {
+		t.Fatal("missing --accessions-file")
+	}
+
+	got, err := readAccessions(*model.Filings.AccessionsFile)
+	if _, ok := got[number]; err != nil || len(got) != 1 || !ok {
+		t.Fatalf("accessions = %v, err = %v", got, err)
+	}
+}
+
 func TestTypedCommandsRejectInvalidCombinations(t *testing.T) {
 	t.Parallel()
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -40,15 +41,26 @@ type EdgarIndex struct {
 	IndexPath string
 }
 
-// IndexFilter limits the records returned by an IndexReader. Empty fields do
-// not filter. FormTypes is matched exactly and case-sensitively.
+// Accession returns the accession in a master index submission path.
+func (record EdgarIndex) Accession() string {
+	name, ok := strings.CutSuffix(path.Base(record.FilingPath), ".txt")
+	if !ok {
+		return ""
+	}
+
+	return name
+}
+
+// IndexFilter limits the records returned by an IndexReader. A nil Accessions
+// map leaves accessions unrestricted. FormTypes is matched case-sensitively.
 type IndexFilter struct {
-	CIK       string
-	CIKs      []string
-	FormTypes []string
-	Year      int
-	FromYear  int
-	ToYear    int
+	Accessions map[string]struct{}
+	CIK        string
+	CIKs       []string
+	FormTypes  []string
+	Year       int
+	FromYear   int
+	ToYear     int
 }
 
 // IndexReader reads EDGAR index records one row at a time.
@@ -148,6 +160,12 @@ func parseIndexLine(line string) (EdgarIndex, error) {
 }
 
 func matchesIndexFilter(record EdgarIndex, filter IndexFilter) bool {
+	if filter.Accessions != nil {
+		if _, ok := filter.Accessions[record.Accession()]; !ok {
+			return false
+		}
+	}
+
 	if filter.CIK != "" && unpaddedCIK(record.CIK) != unpaddedCIK(filter.CIK) {
 		return false
 	}
