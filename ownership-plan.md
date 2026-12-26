@@ -48,7 +48,9 @@ describes the existing parsers, import paths and automatic selection rules.
    lookups (8c) remain deferred.
 9. **Company institutional holders.** Offline validation (9a), the
    terminal report (9b) and the company page (9c) are complete.
-   Ownership percentages follow separately.
+10. **Ownership percentages.** The offline shares outstanding audit (10a)
+    is complete. Next, add supported percentages to the terminal report
+    (10b) and company page (10c).
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -520,6 +522,102 @@ in place.
 Browser checks against the local sample reproduced Amazon's June and
 September totals and both Alphabet share classes for September. The
 Amazon links opened Pershing's portfolio and the underlying 13F filing.
+
+### Step 10a — shares outstanding audit, 2026-12-26
+
+**Use the existing parsed XBRL for the first percentages.** The local
+sample supports testing the calculation. Broad coverage will require
+more quarterly financial filings as well as more 13Fs. The two-quarter
+ownership download alone cannot fill the financial data gap.
+
+#### Local S&P 500 coverage
+
+The December 18 set contains 503 symbols for 500 distinct issuer CIKs.
+Of those issuers, 101 had completed periodic filings dated April 1 or
+later in the 2026 sample. The audit read 86 annual reports, 52 quarterly
+reports and one quarterly amendment. Only 19 issuers had a 10-Q.
+
+| Quarter end | Same date | Earlier only | Either | Current 13F | Both |
+|---|---:|---:|---:|---:|---:|
+| 2026-06-30 | 24 | 27 | 51 | 69 | 21 |
+| 2026-09-30 | 25 | 41 | 66 | 114 | 28 |
+
+Each number counts issuers once. Earlier means up to 90 calendar days
+before quarter end, inclusive. Current 13F requires at least one manager
+in the selected quarter after the Step 9 report applies its filing and
+issuer rules. Both means a count candidate and a current holder at the
+same issuer. **This is an upper bound.** They may cover different classes
+and still need identity, precision and split checks. A stale row uses its
+own reporting quarter, even when displayed beside newer holdings.
+
+The audit uses the instant in the fact's context. It includes later
+filings reporting an eligible historical instant. A backtest would also
+need a publication cutoff. Adding cover-page facts to the balance sheet
+search raised candidate coverage from 36 to 51 issuers in June and from
+38 to 66 in September.
+
+#### Five acceptance securities
+
+The ten observations below match the original cached XBRL and the
+parsed facts. The dates are the shares outstanding dates in 2026.
+
+| Security | June date | Shares | September date | Shares |
+|---|---|---:|---|---:|
+| AAPL | Jun 27 | 14,608,963,000 | Sep 26 | 14,532,259,000 |
+| MSFT | Jun 30 | 7,427,000,000 | Sep 30 | 7,427,000,000 |
+| AMZN | Jun 30 | 10,783,000,000 | Sep 30 | 10,811,000,000 |
+| Alphabet A | Jun 30 | 5,868,000,000 | Sep 30 | 5,888,000,000 |
+| Alphabet C | Jun 30 | 5,527,000,000 | Sep 30 | 5,578,000,000 |
+
+- **Apple** needs an estimate label for both periods. The fiscal dates
+  precede the 13F dates by three and four days. The later July and
+  October cover-page counts are ineligible for June and September.
+- **Microsoft** repeats the June count twice in the 10-K and again in
+  the following 10-Q. Count it once. Both quarters round to millions.
+- **Amazon** distinguishes shares issued from shares outstanding. The
+  June filing reports 11,298,000,000 issued and 10,783,000,000 outstanding.
+- **Alphabet** supplies separate A, B and C facts and a combined count.
+  Never use the combined 12,230,000,000 or 12,294,000,000 for either
+  listed class. The balance sheet uses `CommonClassCMember` while the
+  cover uses `CapitalClassCMember`. The Step 9a issuer links and 13F
+  labels leave conflicting class evidence. Withhold the affected
+  percentages until a dated CUSIP-to-class match is established.
+
+#### Guidance for 10b
+
+1. Use `ListFilingSummaries` on the local analysis store to find periodic
+   filings and `parser.LoadParsedFiling` to read their `filing.json`.
+   The current financial summaries omit class dimensions. None of the
+   1,333 local periodic filing payloads in `analysis.db` contained either
+   outstanding-share concept. No new parser or feed is needed.
+2. Match `us-gaap:CommonStockSharesOutstanding` and
+   `dei:EntityCommonStockSharesOutstanding` by namespace and local name.
+   Resolve context and unit in the same instance. Require the issuer,
+   a positive whole number in shares, and a compatible class. The audit
+   counts undimensioned facts and facts with a single explicit
+   `StatementClassOfStockAxis` as candidates. Exclude unrelated dimensions,
+   equivalent shares, issued shares and weighted averages from percentages.
+3. Prefer the same date, then the closest earlier eligible observation.
+   Check splits between the count date and the position date. Keep the
+   accession, instant, class and reported precision. Negative XBRL
+   decimals indicate rounding. The values are already in shares.
+   Caterpillar's June count of 459,674,889 agrees with 459,700,000 at
+   the latter's reported precision. Prefer the more precise compatible
+   value and withhold unresolved conflicts.
+4. Show the manager's reported shares divided by same-class outstanding
+   shares as a percentage. Label estimates and show the count date. Keep
+   the coverage warning and avoid claiming market-wide institutional
+   ownership from incomplete, potentially overlapping manager reports.
+
+Run the read-only audit against the retained sample. It requires the
+S&P 500 set, `analysis.db`, `parsed/` and `ownership.db`. It checks the ten
+facts by accession, issuer, class, instant and value. The coverage counts
+are logged so they can change with local data.
+
+```sh
+CHOP_OWNERSHIP_SAMPLE="$PWD/data" go test -mod=readonly -count=1 -v \
+  ./internal/edgar/ownership/store -run '^TestSharesOutstandingSample$'
+```
 
 ## Reports
 
