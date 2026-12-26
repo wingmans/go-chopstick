@@ -115,8 +115,7 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 					<div class="subtitle">CIK { data.Member.CIK }</div>
 				</section>
 				<section class="notice">
-					Reported ownership is not real-time. Automatic processing
-					covers Form 4 and structured Schedule 13D/G filings for this company set.
+					Filings describe past holdings. The selected quarter applies only to 13F institutional holders.
 				</section>
 				if !data.Available {
 					<section class="notice warning">
@@ -125,6 +124,7 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 						<code>--ownership-db</code> to use another dataui.
 					</section>
 				} else {
+					@institutionalHolders(data)
 					<section class="ownership-section">
 						<div class="panel-heading">
 							<h2>Schedule 13D/G beneficial ownership</h2><span class="muted">latest reported state</span>

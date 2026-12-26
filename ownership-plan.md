@@ -46,9 +46,9 @@ describes the existing parsers, import paths and automatic selection rules.
 8. **Identify securities.** Replay cached OpenFIGI and SEC data offline
    (8a) and save corroborated mappings in Register (8b). Incremental
    lookups (8c) remain deferred.
-9. **Company institutional holders.** Offline validation (9a) and the
-   terminal report (9b) are complete. Add the report to the company page
-   in 9c. Ownership percentages follow separately.
+9. **Company institutional holders.** Offline validation (9a), the
+   terminal report (9b) and the company page (9c) are complete.
+   Ownership percentages follow separately.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -509,8 +509,17 @@ Pershing reported 58,078 fewer shares. Duquesne reported 231,000 more
 and its dollar value remained hidden. The Check Capital row retained
 the reported sum with a possible amendment overlap warning.
 
-For 9c, reuse `LoadInstitutionalHolders` and the split check. Keep the
-quarter, coverage warning and separate CUSIP totals visible.
+### Step 9c — company ownership page, 2026-12-26
+
+The company page shares the terminal report's quarter selection, holder
+ranking, warnings and split check. Each CUSIP has its own table. Manager
+names open portfolio reports. Filing dates open the contributing filings.
+Changing the quarter leaves the latest beneficial and insider reports
+in place.
+
+Browser checks against the local sample reproduced Amazon's June and
+September totals and both Alphabet share classes for September. The
+Amazon links opened Pershing's portfolio and the underlying 13F filing.
 
 ## Reports
 

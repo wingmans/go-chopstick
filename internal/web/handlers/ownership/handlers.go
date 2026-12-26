@@ -8,6 +8,7 @@ import (
 	"strings"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/response"
 	"wingmans/chopstick/internal/web/templates/base"
 
@@ -17,14 +18,15 @@ import (
 )
 
 type handler struct {
-	store  *ownershipstore.Store
-	set    constituents.Set
-	logger *slog.Logger
+	store    *ownershipstore.Store
+	register register.Register
+	set      constituents.Set
+	logger   *slog.Logger
 }
 
 // Register mounts company pages for the selected set and all local 13F managers.
-func Register(mux *http.ServeMux, store *ownershipstore.Store, set constituents.Set, logger *slog.Logger) {
-	page := handler{store: store, set: set, logger: logger}
+func Register(mux *http.ServeMux, store *ownershipstore.Store, set constituents.Set, dataDir string, logger *slog.Logger) {
+	page := handler{store: store, register: register.At(dataDir), set: set, logger: logger}
 	mux.HandleFunc("GET "+base.OwnershipPath, page.directory)
 	mux.HandleFunc("GET "+base.OwnershipPath+"/companies/{cik}", page.company)
 	mux.HandleFunc("GET "+base.OwnershipPath+"/investors/{cik}", page.investor)
@@ -119,6 +121,19 @@ func (s handler) company(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.store != nil {
+		err = s.holders(r, &data)
+		if errors.Is(err, ownershipstore.ErrQuarterEnd) {
+			http.Error(w, ownershipstore.ErrQuarterEnd.Error(), http.StatusBadRequest)
+
+			return
+		}
+
+		if err != nil {
+			response.Error(w, r, s.logger, http.StatusInternalServerError, "internal server error", err)
+
+			return
+		}
+
 		data.Data, err = s.store.LoadCompanyOwnership(r.Context(), cik)
 		if err != nil {
 			response.Error(w, r, s.logger, http.StatusInternalServerError, "internal server error", err)
@@ -136,4 +151,28 @@ func (s handler) company(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.HTML(w, r, s.logger, http.StatusOK, ownershippages.CompanyPage(r.Context(), data))
+}
+
+func (s handler) holders(r *http.Request, data *ownershippages.CompanyView) error {
+	report, err := s.store.LoadInstitutionalHolders(r.Context(), data.Member.CIK, r.URL.Query().Get("quarter"))
+	if err != nil {
+		return err
+	}
+
+	data.Holders = report
+
+	splits, err := s.register.HolderSplits(r.Context(), report)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.ErrorContext(r.Context(), "check holder stock splits", "error", err)
+		}
+
+		data.ChangeWarning = "Could not check the split calendar. Share changes withheld."
+
+		return nil
+	}
+
+	data.ChangeWarning = splits.HolderChangeWarning(report)
+
+	return nil
 }

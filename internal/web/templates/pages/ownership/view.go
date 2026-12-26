@@ -45,7 +45,10 @@ func formatChange(position ownershipstore.InvestorPosition) string {
 		return "—"
 	}
 
-	change := position.Amount - *position.Prior
+	return formatDelta(position.Amount - *position.Prior)
+}
+
+func formatDelta(change int64) string {
 	if change > 0 {
 		return "+" + formatInteger(change)
 	}
@@ -60,10 +63,12 @@ type Member struct {
 }
 
 type CompanyView struct {
-	Member    Member
-	Data      ownershipstore.CompanyOwnership
-	Coverage  []ownershipstore.Coverage
-	Available bool
+	Member        Member
+	Holders       ownershipstore.HolderReport
+	ChangeWarning string
+	Data          ownershipstore.CompanyOwnership
+	Coverage      []ownershipstore.Coverage
+	Available     bool
 }
 
 func formatHoldingAmount(amount string) string {

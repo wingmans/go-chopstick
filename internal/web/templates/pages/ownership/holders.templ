@@ -1,0 +1,99 @@
+package ownership
+
+import (
+	"fmt"
+	templpkg "github.com/a-h/templ"
+	"strings"
+	"wingmans/chopstick/internal/web/components/artifactviewer"
+	"wingmans/chopstick/internal/web/templates/partials"
+)
+
+templ institutionalHolders(data CompanyView) {
+	{{ report := data.Holders }}
+	<section class="ownership-section">
+		<div class="panel-heading">
+			<h2>13F institutional holders</h2>
+			<nav aria-label="13F reporting quarter">
+				<a href={ templpkg.SafeURL("?quarter=" + report.Previous) }>← Previous</a>
+				<strong>· Quarter ended { report.Period } · </strong>
+				if report.Next != "" {
+					<a href={ templpkg.SafeURL("?quarter=" + report.Next) }>Next →</a>
+				} else {
+					<a href={ templpkg.SafeURL("/ownership/companies/" + report.CIK) }>Latest</a>
+				}
+			</nav>
+		</div>
+		if report.Partial {
+			<div class="notice warning">Partial coverage. Counts and shares include only locally available 13F filings.</div>
+		}
+		if len(report.Ambiguous) > 0 {
+			<div class="notice warning">Conflicting issuer evidence. Withheld CUSIPs { strings.Join(report.Ambiguous, ", ") }.</div>
+		}
+		if len(report.Securities) == 0 {
+			<p class="empty">No eligible holdings with dated issuer evidence for { report.Period } or { report.Previous }.</p>
+		} else {
+			<p class="muted">
+				Ranked by latest reported shares. Totals exclude stale positions and may include overlapping reports.
+				if data.ChangeWarning != "" {
+					<span class="status-partial">{ data.ChangeWarning }</span>
+				} else {
+					Share changes compare with { report.Previous }. A dash means unavailable.
+				}
+			</p>
+		}
+		for _, security := range report.Securities {
+			{{ evidence := security.Evidence }}
+			<div class="panel-heading">
+				<div>
+					<strong>CUSIP { evidence.CUSIP }</strong>
+					<span class="source">
+						<a href={ templpkg.SafeURL(artifactviewer.URL(evidence.CIK, evidence.Accession)) }>Issuer evidence · { evidence.FilingDate }</a>
+					</span>
+				</div>
+				<div>
+					<strong>Managers { fmt.Sprint(security.Managers) } · Reported shares { formatInteger(security.Shares) }</strong>
+					<span class="source">{ report.Period } · { fmt.Sprint(len(security.Holders) - security.Managers) } stale excluded</span>
+				</div>
+			</div>
+			if security.ClassConflict {
+				<div class="notice warning">Conflicting class descriptions. Review the source filings.</div>
+			}
+			<div class="panel table-wrap holder-table">
+				@partials.DataTable(partials.TableOptions{Label: "Institutional holders of " + evidence.CUSIP}, partials.TableColumns("Manager", "Shares", "Change", "Reported USD", "Period end", "Filed", "Flags")) {
+					for _, h := range security.Holders {
+						<tr>
+							<td>
+								<a href={ templpkg.SafeURL("/ownership/investors/" + h.CIK) }>{ h.Name }</a>
+								<span class="source">CIK { h.CIK } · { strings.Join(h.Classes, ", ") }</span>
+							</td>
+							<td class="num">{ formatInteger(h.Shares) }</td>
+							<td class="num">
+								if data.ChangeWarning == "" && h.Change != nil {
+									{ formatDelta(*h.Change) }
+								} else {
+									—
+								}
+							</td>
+							<td class="num">
+								if h.ValueUSD != nil {
+									{ formatInteger(*h.ValueUSD) }
+								} else {
+									—
+								}
+							</td>
+							<td class={ templpkg.KV("status-partial", h.Stale) }>{ h.Period }</td>
+							<td>
+								for _, f := range h.Filings {
+									<div>
+										<a href={ templpkg.SafeURL(artifactviewer.URL(f.CIK, f.Accession)) } title={ strings.TrimSpace(f.FormType + " " + f.AmendmentType + " " + f.Accession) }>{ f.FilingDate }</a>
+									</div>
+								}
+							</td>
+							<td>{ h.Flags() }</td>
+						</tr>
+					}
+				}
+			</div>
+		}
+	</section>
+}

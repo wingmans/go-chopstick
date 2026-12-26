@@ -13,7 +13,9 @@ import (
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
-func TestOwnershipViewerUsesSelectedCompanySet(t *testing.T) {
+func ownershipViewer(t *testing.T, filings ...ownership.Filing) *Server {
+	t.Helper()
+
 	root := t.TempDir()
 
 	setDir := filepath.Join(root, "sets")
@@ -52,17 +54,26 @@ func TestOwnershipViewerUsesSelectedCompanySet(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	for _, f := range filings {
+		if err := ownershipDB.Save(t.Context(), f); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	if err := ownershipDB.Close(); err != nil {
 		t.Fatal(err)
 	}
 
 	initializeAnalysis(t, root)
 
-	server := openFixtureServer(t, Config{
+	return openFixtureServer(t, Config{
 		DataDir: root, ParsedDir: filepath.Join(root, "parsed"),
 		OwnershipDB: ownershipPath, SetDir: setDir, SetName: "test",
 	})
+}
 
+func TestOwnershipViewerUsesSelectedCompanySet(t *testing.T) {
+	server := ownershipViewer(t)
 	directory := requestServer(t, server, "/ownership?q=acme")
 	requireResponse(t, directory, "Acme Corporation")
 
@@ -213,4 +224,47 @@ end
 	}
 
 	return path
+}
+
+func TestCompanyInstitutionalHolders(t *testing.T) {
+	const path = "/ownership/companies/0000000100"
+
+	position := func(manager, accession, period, date, amount string) ownership.Filing {
+		return ownership.Filing{
+			Accession: accession, FormType: "13F-HR", Family: ownership.FamilyInstitutional,
+			FilingDate: date, ReportDate: period, ParserVersion: ownership.ParserVersion,
+			Parties:              []ownership.Party{{Key: "manager", Role: "manager", CIK: manager, Name: "Manager " + manager}},
+			Securities:           []ownership.Security{{Key: "cusip:000000100", CUSIP: "000000100", Class: "COM", Kind: "reported"}},
+			InstitutionalSummary: &ownership.InstitutionalSummary{EntryCount: "1", TotalValue: "50000"},
+			InstitutionalPositions: []ownership.InstitutionalPosition{{
+				Row: 1, ManagerKey: "manager", ReportPeriod: period, IssuerName: "Acme Corporation",
+				CUSIP: "000000100", Class: "COM", Value: "50000", Amount: amount, AmountType: "SH",
+			}},
+		}
+	}
+	server := ownershipViewer(t,
+		position("301", "0000000301-26-000001", "2026-03-31", "2026-05-01", "1000"),
+		position("302", "0000000302-26-000001", "2026-03-31", "2026-05-02", "800"),
+		position("301", "0000000301-26-000002", "2026-06-30", "2026-08-01", "1234"),
+	)
+
+	page := requestServer(t, server, path+"?quarter=2026-06-30")
+	requireResponse(t, page, "13F institutional holders", "Quarter ended 2026-06-30",
+		"Partial coverage", "CUSIP 000000100", "Managers 1", "Reported shares 1,234", "1 stale excluded",
+		"Manager 302", "50,000", "2026-08-01", "No local split history", "Share changes withheld",
+		`href="?quarter=2026-03-31"`, `href="/ownership/investors/0000000301"`,
+		`href="/viewer/0000000301/0000000301-26-000002/"`, "Alice Owner", "Insider holdings")
+
+	if strings.Contains(page.Body.String(), "+234") {
+		t.Error("change shown without a split calendar")
+	}
+
+	requireResponse(t, requestServer(t, server, path+"?quarter=2026-03-31"),
+		"Managers 2", "Reported shares 1,800", "0 stale excluded")
+	requireResponse(t, requestServer(t, server, path+"?quarter=2025-12-31"),
+		"No eligible holdings", "Alice Owner")
+
+	if got := requestServer(t, server, path+"?quarter=2026-06-29").Code; got != http.StatusBadRequest {
+		t.Errorf("invalid quarter status = %d", got)
+	}
 }

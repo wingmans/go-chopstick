@@ -2,12 +2,16 @@ package register
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
+	"math"
+	"os"
 	"slices"
 	"strings"
 	"unicode"
+	"wingmans/chopstick/internal/edgar/calendar"
 	"wingmans/chopstick/internal/edgar/ownership/store"
 )
 
@@ -224,4 +228,35 @@ func issuerNamesAgree(a, b string) bool {
 	left, right := first(a), first(b)
 
 	return left != "" && left == right
+}
+
+// HolderSplits reads local split evidence for the two quarters being compared.
+func (r Register) HolderSplits(ctx context.Context, report store.HolderReport) (CalendarReport, error) {
+	if len(report.Securities) == 0 {
+		return CalendarReport{}, nil
+	}
+
+	splits, err := r.CalendarReport(ctx, CalendarFilter{
+		Company: report.CIK, Kind: calendar.StockSplit, From: report.Previous,
+	}, 0, math.MaxInt)
+	if errors.Is(err, os.ErrNotExist) {
+		return CalendarReport{}, nil
+	}
+
+	return splits, err
+}
+
+// HolderChangeWarning returns the reason to withhold changes, if any.
+func (splits CalendarReport) HolderChangeWarning(r store.HolderReport) string {
+	if !splits.HasData {
+		return "No local split history. Share changes withheld."
+	}
+
+	for _, e := range splits.Entries {
+		if e.CIK == r.CIK && e.Date > r.Previous && e.Date <= r.Period && e.Status != "cancelled" && e.Status != "postponed" {
+			return fmt.Sprintf("Split requires review (%s). Share changes withheld.", e.Accession)
+		}
+	}
+
+	return ""
 }

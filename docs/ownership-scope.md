@@ -52,6 +52,13 @@ affected notices. No database schema change is needed.
 
 ## Institutional holders
 
+In **Ownership**, select a company ticker to see its 13F holders. Use
+Previous and Next to change the quarter. Each manager name opens the
+latest portfolio report. The dates under Filed open the source filings
+for the displayed position. The issuer evidence link opens the Schedule
+13D/G filing that supports the CUSIP match. The quarter selection leaves
+the separate beneficial ownership and insider sections unchanged.
+
 Use an issuer CIK and a calendar quarter end. Without `--quarter`, the
 command selects the last completed quarter in UTC. The report works
 offline with the local ownership database. It also reads the Register

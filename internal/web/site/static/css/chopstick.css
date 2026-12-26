@@ -496,6 +496,15 @@ table.data-table {
 .ownership-section, .company-history .section { margin-top: var(--space-4); }
 .investor-directory { max-height: 16rem; margin-bottom: var(--space-4); }
 .investor-positions th:nth-child(n+3):nth-child(-n+7) { text-align: right; }
+.holder-table { max-height: 32rem; }
+.holder-table th { position: sticky; top: 0; }
+.holder-table th:nth-child(n+2):nth-child(-n+4) { text-align: right; }
+.holder-table td:is(:first-child, :last-child) {
+  min-width: 9rem;
+  max-width: 20rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .company-history .section-label { margin-bottom: var(--space-2); }
 .company-history .table-wrap {
   background: var(--color-surface);

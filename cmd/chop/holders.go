@@ -2,16 +2,12 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"strconv"
 	"strings"
 	"text/tabwriter"
-	"time"
-	"wingmans/chopstick/internal/edgar/calendar"
 	"wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/components/artifactviewer"
@@ -30,21 +26,13 @@ func (c *ownershipHoldersCLI) Run(ctx context.Context, runtime *commandRuntime) 
 	}
 	defer func() { _ = db.Close() }()
 
-	period := c.Quarter
-	if period == "" {
-		now := time.Now().UTC()
-		period = time.Date(now.Year(), (now.Month()-1)/3*3+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
-	}
-
-	report, err := db.LoadInstitutionalHolders(ctx, c.CIK, period)
+	report, err := db.LoadInstitutionalHolders(ctx, c.CIK, c.Quarter)
 	if err != nil {
 		return err
 	}
 
-	splits, err := runtime.localRegister().CalendarReport(ctx, register.CalendarFilter{
-		Company: report.CIK, Kind: calendar.StockSplit, From: report.Previous,
-	}, 0, math.MaxInt)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	splits, err := runtime.localRegister().HolderSplits(ctx, report)
+	if err != nil {
 		return err
 	}
 
@@ -69,19 +57,9 @@ func printHolders(out io.Writer, r store.HolderReport, splits register.CalendarR
 		return w.Flush()
 	}
 
-	withhold := !splits.HasData
-	if withhold {
-		fmt.Fprintln(w, "No local split history. Share changes withheld.")
-	}
-
-	for _, e := range splits.Entries {
-		if e.CIK == r.CIK && e.Date > r.Previous && e.Date <= r.Period && e.Status != "cancelled" && e.Status != "postponed" {
-			fmt.Fprintf(w, "Split requires review (%s). Share changes withheld.\n", e.Accession)
-
-			withhold = true
-
-			break
-		}
+	warning := splits.HolderChangeWarning(r)
+	if warning != "" {
+		fmt.Fprintln(w, warning)
 	}
 
 	fmt.Fprintln(w, "Reported shares may overlap across managers or amendments.")
@@ -104,12 +82,12 @@ func printHolders(out io.Writer, r store.HolderReport, splits register.CalendarR
 				value = strconv.FormatInt(*h.ValueUSD, 10)
 			}
 
-			if h.Change != nil && !withhold {
+			if h.Change != nil && warning == "" {
 				change = fmt.Sprintf("%+d", *h.Change)
 			}
 
 			latest := h.Filings[len(h.Filings)-1]
-			fmt.Fprintf(w, "%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n", h.Name, h.CIK, h.Shares, change, value, h.Period, latest.FilingDate, holderFlags(h))
+			fmt.Fprintf(w, "%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n", h.Name, h.CIK, h.Shares, change, value, h.Period, latest.FilingDate, h.Flags())
 
 			if verbose {
 				fmt.Fprintf(w, "  /ownership/investors/%s   %s\n", h.CIK, strings.Join(h.Classes, ", "))
@@ -122,33 +100,4 @@ func printHolders(out io.Writer, r store.HolderReport, splits register.CalendarR
 	}
 
 	return w.Flush()
-}
-
-func holderFlags(h store.InstitutionalHolder) string {
-	var flags []string
-	if h.Stale {
-		flags = append(flags, "stale")
-	}
-
-	if h.Partial {
-		flags = append(flags, "partial portfolio")
-	}
-
-	if h.Shared {
-		flags = append(flags, "shared")
-	}
-
-	if h.AmendmentOverlap {
-		flags = append(flags, "possible amendment overlap")
-	}
-
-	if h.ClassConflict {
-		flags = append(flags, "class conflict")
-	}
-
-	if h.ValueUSD == nil {
-		flags = append(flags, "value mismatch")
-	}
-
-	return strings.Join(flags, ", ")
 }

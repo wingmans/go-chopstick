@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -18,10 +19,10 @@ import (
 // HolderReport compares reported quantities, never inferred transactions.
 // Each CUSIP has its own totals. Coverage refers to local filing acquisition.
 type HolderReport struct {
-	CIK, Name, Period, Previous string
-	Partial                     bool
-	Ambiguous                   []string
-	Securities                  []HolderSecurity
+	CIK, Name, Period, Previous, Next string
+	Partial                           bool
+	Ambiguous                         []string
+	Securities                        []HolderSecurity
 }
 
 type HolderSecurity struct {
@@ -43,6 +44,14 @@ type InstitutionalHolder struct {
 	Filings                         []InvestorFiling
 }
 
+var ErrQuarterEnd = errors.New("expected a calendar quarter end in YYYY-MM-DD format")
+
+func lastCompletedQuarter() string {
+	now := time.Now().UTC()
+
+	return time.Date(now.Year(), (now.Month()-1)/3*3+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+}
+
 // LoadInstitutionalHolders ranks the most recent observation per reporting
 // manager in the selected and preceding quarters, including late amendments.
 func (store *Store) LoadInstitutionalHolders(ctx context.Context, cik, period string) (HolderReport, error) {
@@ -51,9 +60,14 @@ func (store *Store) LoadInstitutionalHolders(ctx context.Context, cik, period st
 		return HolderReport{}, err
 	}
 
+	latest := lastCompletedQuarter()
+	if period == "" {
+		period = latest
+	}
+
 	end, err := time.Parse(time.DateOnly, period)
 	if err != nil || end.Year() == 0 || end.Month()%3 != 0 || end.AddDate(0, 0, 1).Day() != 1 {
-		return HolderReport{}, fmt.Errorf("expected a calendar quarter end in YYYY-MM-DD format, got %q", period)
+		return HolderReport{}, fmt.Errorf("%w, got %q", ErrQuarterEnd, period)
 	}
 
 	tx, err := store.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
@@ -65,13 +79,18 @@ func (store *Store) LoadInstitutionalHolders(ctx context.Context, cik, period st
 	q := store.queries.WithTx(tx)
 	report := HolderReport{CIK: issuer, Period: period, Previous: previousQuarter(end), Partial: true}
 
+	through := time.Date(end.Year(), end.Month()+4, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	if through <= latest {
+		report.Next = through
+	}
+
 	coverage, err := q.ListLatestCoverageByFamily(ctx, ownership.ParserVersion)
 	if err != nil {
 		return HolderReport{}, err
 	}
+
 	// Require a complete local filing interval through the following
 	// quarter. Later amendments and shared reporting can still change sums.
-	through := time.Date(end.Year(), end.Month()+4, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
 	for _, row := range coverage {
 		if row.FormFamily == ownership.FamilyInstitutional && row.CoverageStatus == "complete" && row.FromDate <= period &&
 			row.ThroughDate >= through && row.ExpectedCount > 0 && row.ProcessedCount == row.ExpectedCount {
@@ -323,4 +342,33 @@ func conflictingClasses(classes []string) bool {
 	}
 
 	return false
+}
+
+func (h InstitutionalHolder) Flags() string {
+	var flags []string
+	if h.Stale {
+		flags = append(flags, "stale")
+	}
+
+	if h.Partial {
+		flags = append(flags, "partial portfolio")
+	}
+
+	if h.Shared {
+		flags = append(flags, "shared")
+	}
+
+	if h.AmendmentOverlap {
+		flags = append(flags, "possible amendment overlap")
+	}
+
+	if h.ClassConflict {
+		flags = append(flags, "class conflict")
+	}
+
+	if h.ValueUSD == nil {
+		flags = append(flags, "value mismatch")
+	}
+
+	return strings.Join(flags, ", ")
 }

@@ -55,6 +55,9 @@ See [ownership acquisition](docs/ownership-scope.md#resume-queued-history).
 
 ### Institutional holders by company
 
+In **Ownership**, select the ticker or open a quarter directly, for
+example `/ownership/companies/0001018724?quarter=2026-09-30` for Amazon.
+
 Use the issuer CIK. These offline examples show Amazon and Alphabet.
 Omit `--quarter` for the last completed quarter. Add `--verbose` for
 manager and filing links.
