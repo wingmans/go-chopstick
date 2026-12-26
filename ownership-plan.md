@@ -50,6 +50,8 @@ describes the existing parsers, import paths and automatic selection rules.
    terminal report (9b) and the company page (9c) are complete.
 10. **Ownership percentages.** The shares outstanding audit (10a),
     terminal percentages (10b) and company page (10c) are complete.
+11. **Financial filing coverage.** The offline audit (11a) is complete.
+    Process cached quarterly filings first, then reassess missing reports.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -632,6 +634,136 @@ June rows in that report used 10,783,000,000. Microsoft used a same-date
 count. Berkshire's Apple position showed 1.5684% estimated from September
 26. Both Alphabet classes retained their holdings with percentages withheld
 for conflicting class evidence.
+
+### Step 11a — financial filing coverage, 2026-12-26
+
+**Start with the 439 cached 10-Qs.** Both financial commands ran with
+`--noop`. A separate offline pass parsed and normalized all 439 in memory
+successfully. No filings were downloaded or imported. The ownership
+backlog remains paused.
+
+#### Why quarterly coverage is thin
+
+The local financial ingest selects the 19-CIK `us-gaap` set. It already
+accepts 10-Q and 10-Q/A. Only 18 CIKs match the December 18 S&P 500 set.
+All 55 quarterly filings for those 18 were processed. Oracle adds one
+outside that intersection. Discovery covers many more companies than
+financial processing. No indexed quarterly filing below had an unresolved
+work failure.
+
+The [filing inventory](docs/ownership-11a.csv) covers the 500 issuer CIKs
+in that S&P set and the local master index through December 18. Filter by
+symbol or index CIK to see each accession. Dates and byte sizes come from
+local submissions and the December 9 and 11 SEC metadata snapshots. Five
+uncached December filings lack report dates and sizes.
+
+| 2026 filing year | 10-Q | 10-Q/A | Total |
+|---|---:|---:|---:|
+| Reuse | 55 | 1 | 56 |
+| Reuse under earlier CIK | 1 | 0 | 1 |
+| Cached, awaiting processing | 439 | 0 | 439 |
+| Missing locally | 995 | 1 | 996 |
+| Indexed | 1,490 | 2 | 1,492 |
+
+Exxon's June accession `0000034088-26-000093` is indexed under
+`0002115436`. The parser reuses the submission under `0000034088`.
+Keep those identities separate when checking percentage coverage.
+
+#### Quarter coverage
+
+Group by known report end within 90 days through quarter end, inclusive.
+Include annual reports for fiscal year ends. All 66 annual filings in
+these windows were already processed. Each cell counts filings.
+
+| Report end in 2026 | Reuse | Parse locally | Missing | Missing raw GB |
+|---|---:|---:|---:|---:|
+| April 1 – June 30 | 53 | 0 | 448 | 6.75 |
+| July 2 – September 30 | 48 | 406 | 43 | 0.45 |
+
+Only RKT and SN lack a download among known September 30 reports.
+These windows help size acquisition. The calculation uses the fact date.
+Comparative values and cover pages can help even when a filing's report
+end falls outside the window.
+
+#### Projected effect on the holder reports
+
+The offline comparison supplied the extra share facts in memory to the
+existing holder calculation, keeping 13Fs, class evidence and splits
+fixed. Run from the repository root so relative Schedule paths resolve.
+Count each issuer once if at least one current manager row shows
+`% Out`. Exclude stale rows from this comparison.
+
+| Quarter | With holders | Showing % now | Projected | Exact | Estimated |
+|---|---:|---:|---:|---:|---:|
+| June | 69 | 19 | 20 | 13 | 7 |
+| September | 114 | 24 | 70 | 57 | 13 |
+
+OXY is the only June addition. September gains 46 issuers, including
+MCD, NFLX and OXY. No issuer loses coverage in the simulation. Exact
+and estimated counts refer to the projected results.
+
+For comparison with Step 10a, dated candidates rise from 51 to 59 in
+June and 66 to 344 in September across the full set. Of those, 22 and
+85 respectively also have current holders. In September, 15 of the 85
+still fail the report checks. Eight have ambiguous classes, six lack a
+matching count for the class and MTD has conflicting counts. Keep those
+percentages withheld. More 13Fs could change both the sample and results.
+
+#### What a download would cost
+
+The inventory flags 53 missing reports for 50 issuers with a current
+holder and no dated count candidate after local processing. Filter
+`check_period` for June (47) or September (6). For 23 other September
+gaps, a prior report filed during the window might supply a cover-page
+count. Filter `check_cover` for these. Ten overlap the June list, giving
+66 distinct filings to investigate. These are leads, not confirmed counts.
+
+Each download option below is an alternative **after** the local pass.
+Disk includes new raw data, parsed and normalized JSON and the filing
+view payload. Sizes use decimal GB.
+
+| Scope | Filings | Download GB | Extra disk GB | Minutes |
+|---|---:|---:|---:|---:|
+| Process local cache | 439 | 0 | 5.90 | 5–10 |
+| Missing reports for current holders | 53 | 0.70 | 1.32 | 3–13 |
+| Include prior cover checks | 66 | 0.84 | 1.59 | 4–15 |
+| Full filing year for the 50 issuers | 104 | 1.30 | 2.46 | 6–24 |
+| Both report windows across the set | 491 | 7.20 | 13.60 | 31–127 |
+| Full filing year across the set | 996 | 13.71 | 25.89 | 59–242 |
+
+The 439 submissions already occupy 6.64 GB. Their measured serialized
+output was 89% of raw size. Apply that ratio to downloads and substitute
+the median 10-Q size for the five unknowns. Allow extra space for SQLite
+indexes, WAL, dividends and Register. The full year including local
+processing would add about 32 GB of financial data, separate from 13Fs.
+
+Budget 0.8 seconds per filing from 55 logged processing times. Download
+times assume effective throughput of 1–5 MB/s plus processing. Add about
+43 seconds for each master index scan. Retries and throttling can extend
+these estimates.
+
+#### Recommended next run
+
+Use the existing finite financial workflow from the repository root.
+These read-only previews reproduced the inventory.
+
+```sh
+./bin/chop parse --set sp500 --year 2026 \
+  --form-type 10-Q --form-type 10-Q/A --noop
+./bin/chop filings --set sp500 --year 2026 \
+  --form-type 10-Q --form-type 10-Q/A --noop
+```
+
+For 11b, run **only the first command** without `--noop` when ready.
+It skips missing raw files and reuses completed work. It writes normal
+financial outputs, including analysis views and Register profiles.
+Recheck the reports before deciding on downloads.
+
+The second command without `--noop` would also fetch all 996 missing
+submissions. The selector uses filing year and issuer, so the 53, 66
+and 491 filing scenarios are sizing estimates. The current command
+cannot select those precise accessions. Keep the global financial set
+unchanged with its 2022 start year. Leave ownership backfill separate.
 
 ## Reports
 
