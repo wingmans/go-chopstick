@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/big"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,21 +23,26 @@ type shareFact struct {
 func shareFacts(f *parser.ParsedFiling) []shareFact {
 	shares := parser.QName{Namespace: "http://www.xbrl.org/2003/instance", Local: "shares"}
 
-	var counts []shareFact
+	var counts, components []shareFact
+
+	issued := make(map[string][]shareFact)
+	treasury := make(map[string][]shareFact)
 
 	for _, x := range f.Instances {
 		for _, fact := range x.Facts {
 			q := fact.Concept
 
-			common := q.Local == "CommonStockSharesOutstanding" && strings.HasPrefix(q.Namespace, "http://fasb.org/us-gaap/")
+			gaap := strings.HasPrefix(q.Namespace, "http://fasb.org/us-gaap/")
+			common := gaap && q.Local == "CommonStockSharesOutstanding"
+			balance := gaap && (q.Local == "CommonStockSharesIssued" || q.Local == "TreasuryStockCommonShares")
 			cover := q.Local == "EntityCommonStockSharesOutstanding" && strings.HasPrefix(q.Namespace, "http://xbrl.sec.gov/dei/")
 
-			if fact.Nil || (!common && !cover) {
+			if fact.Nil || (!common && !cover && !balance) {
 				continue
 			}
 
 			c, ok := x.Context(fact.ContextRef)
-			if !ok || c.Entity != f.Metadata.CIK || c.Instant == "" || len(c.Dimensions) > 1 {
+			if !ok || c.Entity != f.Metadata.CIK || c.Instant == "" {
 				continue
 			}
 
@@ -44,20 +50,9 @@ func shareFacts(f *parser.ParsedFiling) []shareFact {
 				continue
 			}
 
-			member := ""
-
-			if len(c.Dimensions) == 1 {
-				d := c.Dimensions[0]
-				if d.Axis.Local != "StatementClassOfStockAxis" || !strings.HasPrefix(d.Axis.Namespace, "http://fasb.org/us-gaap/") || d.Member == nil {
-					continue
-				}
-
-				member = d.Member.Local
-				if !strings.HasPrefix(d.Member.Namespace, "http://fasb.org/us-gaap/") {
-					// Preserve the evidence for multiple classes without
-					// treating an extension name as a standard member.
-					member = d.Member.Namespace + "#" + member
-				}
+			member, ok := shareMember(c.Dimensions, common)
+			if !ok || (balance && member != "") {
+				continue
 			}
 
 			unit, ok := x.Unit(fact.UnitRef)
@@ -66,13 +61,113 @@ func shareFacts(f *parser.ParsedFiling) []shareFact {
 			}
 
 			value, ok := new(big.Rat).SetString(fact.Value)
-			if ok && value.IsInt() && value.Sign() > 0 && value.Num().IsInt64() {
-				counts = append(counts, shareFact{f.Metadata.Accession, c.Instant, member, fact.Decimals, value.Num().Int64()})
+			if !ok || !value.IsInt() || value.Sign() <= 0 || !value.Num().IsInt64() {
+				continue
+			}
+
+			count := shareFact{f.Metadata.Accession, c.Instant, member, fact.Decimals, value.Num().Int64()}
+
+			switch {
+			case q.Local == "CommonStockSharesIssued":
+				issued[c.Instant] = append(issued[c.Instant], count)
+			case q.Local == "TreasuryStockCommonShares":
+				treasury[c.Instant] = append(treasury[c.Instant], count)
+			case len(c.Dimensions) == 1 && c.Dimensions[0].Axis.Local == equityComponent:
+				components = append(components, count)
+			default:
+				counts = append(counts, count)
 			}
 		}
 	}
 
-	return counts
+	return append(counts, verifiedComponents(components, counts, issued, treasury)...)
+}
+
+// Some equity tables tag issued shares as outstanding. When treasury shares
+// are reported, use the balance only to check an independently reported fact.
+func verifiedComponents(components, counts []shareFact, issued, treasury map[string][]shareFact) []shareFact {
+	if len(treasury) > 0 {
+		return slices.DeleteFunc(components, func(c shareFact) bool {
+			total, issuedOK := consistentCount(issued[c.instant])
+			held, treasuryOK := consistentCount(treasury[c.instant])
+
+			if !issuedOK || !treasuryOK || total.shares <= held.shares {
+				return true
+			}
+
+			net := shareFact{shares: total.shares - held.shares}
+			_, agrees := consistentCount([]shareFact{net, c})
+
+			return !agrees
+		})
+	}
+
+	// Keep disagreements for the normal conflict check, but do not extend
+	// a discrepant series to dates where it is the only source.
+	direct := make(map[string][]shareFact)
+
+	for _, f := range counts {
+		if f.member == "" {
+			direct[f.instant] = append(direct[f.instant], f)
+		}
+	}
+
+	for _, c := range components {
+		if _, ok := consistentCount(append(direct[c.instant], c)); !ok {
+			return slices.DeleteFunc(components, func(f shareFact) bool { return len(direct[f.instant]) == 0 })
+		}
+	}
+
+	return components
+}
+
+const equityComponent = "StatementEquityComponentsAxis"
+
+func shareMember(dimensions []parser.FactDimension, common bool) (string, bool) {
+	const gaap = "http://fasb.org/us-gaap/"
+
+	var (
+		member string
+		equity bool
+	)
+
+	for _, d := range dimensions {
+		if !strings.HasPrefix(d.Axis.Namespace, gaap) || d.Member == nil {
+			return "", false
+		}
+
+		switch d.Axis.Local {
+		case equityComponent:
+			if equity || !common || d.Member.Local != "CommonStockMember" || !strings.HasPrefix(d.Member.Namespace, gaap) {
+				return "", false
+			}
+
+			equity = true
+		case "StatementClassOfStockAxis":
+			if member != "" || d.Member.Local == "" {
+				return "", false
+			}
+
+			member = d.Member.Local
+			if !strings.HasPrefix(d.Member.Namespace, gaap) {
+				member = d.Member.Namespace + "#" + member
+			}
+		default:
+			return "", false
+		}
+	}
+
+	if !equity {
+		return member, true
+	}
+
+	if member != "" {
+		// A class breakdown beside the total rules out a generic count.
+		// Keep it as evidence only, never as a single-axis class match.
+		return "StatementEquityComponentsAxis#" + member, true
+	}
+
+	return "CommonStockMember", true
 }
 
 // ShareCount describes the denominator for one security and position period.
@@ -217,12 +312,37 @@ func (s *Store) scheduleClass(ctx context.Context, evidence MappingEvidence) str
 		return ""
 	}
 
-	title, suffix, _ := strings.Cut(strings.ToUpper(security.Title), ",")
+	return scheduleTitle(security.Title)
+}
+
+const parAmount = `\$(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?: [0-9]+/[0-9]+)?`
+
+var parValue = regexp.MustCompile(`^(?:PAR VALUE ` + parAmount + `|` + parAmount + ` PAR VALUE)(?: PER SHARE)?$`)
+
+func scheduleTitle(raw string) string {
+	title, suffix, _ := strings.Cut(strings.ToUpper(raw), ",")
 	if strings.Contains(suffix, "CLASS") {
 		return ""
 	}
 
-	return strings.TrimSpace(title)
+	title = strings.Join(strings.Fields(title), " ")
+	for _, end := range []string{" STOCK", " SHARES"} {
+		base, tail, found := strings.Cut(title, end+" ")
+		if !found {
+			continue
+		}
+
+		tail = strings.TrimPrefix(tail, "- ")
+		if strings.HasPrefix(tail, "(") && strings.HasSuffix(tail, ")") {
+			tail = tail[1 : len(tail)-1]
+		}
+
+		if parValue.MatchString(tail) {
+			return base + end
+		}
+	}
+
+	return title
 }
 
 func selectShareCount(facts []shareFact, period, title string, identifiers int, splits []string) ShareCount {
@@ -322,6 +442,10 @@ func (f shareFact) roundingUnit() int64 {
 }
 
 func consistentCount(facts []shareFact) (shareFact, bool) {
+	if len(facts) == 0 {
+		return shareFact{}, false
+	}
+
 	best := facts[0]
 	for _, f := range facts[1:] {
 		if f.roundingUnit() < best.roundingUnit() {

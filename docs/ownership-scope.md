@@ -115,10 +115,20 @@ earlier observation. A later observation never fills a gap.
 
 The report uses the analysis index and parsed 10-K and 10-Q filings,
 including amendments. It checks the class in the retained Schedule 13D/G.
+It strips recognized dollar par-value wording while preserving the class.
 An unclassified common share count requires a single dated CUSIP and no
 competing class evidence. For a named class, the XBRL member must match.
 Repeated facts count once. Compatible rounded values yield to the most
 precise count.
+
+The GAAP common-stock equity component can support a generic share count.
+Subsidiary counts are excluded. A separate class breakdown within that
+component blocks a generic match. If the filing reports positive treasury
+shares, the component must agree with same-date issued shares less
+treasury shares at the reported precision. This check never supplies a
+missing count. Without treasury evidence, a component series that conflicts
+with a direct count cannot fill dates lacking a direct observation in
+that filing. Conflicting counts on the same date remain subject to review.
 
 A dash means the percentage is unavailable. Look above the table for
 missing data, ambiguous classes, conflicting counts or split warnings.

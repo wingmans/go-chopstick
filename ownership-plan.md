@@ -51,8 +51,8 @@ describes the existing parsers, import paths and automatic selection rules.
 10. **Ownership percentages.** The shares outstanding audit (10a),
     terminal percentages (10b) and company page (10c) are complete.
 11. **Financial filing coverage.** The offline audit (11a), local quarterly
-    processing (11b) and remaining gap review (11c) are complete. Targeted
-    downloads (11d) remain deferred.
+    processing (11b), gap review (11c) and share-count recognition
+    (11c.1) are complete. Targeted downloads (11d) remain deferred.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -854,10 +854,41 @@ current matching rules. A download alone cannot resolve those cases.
   21,683,802 in the GAAP fact and 19,890,405 on the cover page for
   September 30. Both specify whole shares. Keep the percentage blank.
 
-**Before 11d**, test par-value wording and equity-component facts
-against the retained examples, including the conflicting cases. Keep
-the existing rules until those checks establish safe matches. Recount
-the missing accessions before choosing a download scope.
+### Step 11c.1 — share-count recognition, 2026-12-26
+
+Compared the original and revised holder reports for the same 187
+security-quarter pairs. The [11c inventory](docs/ownership-11c.csv)
+remains the baseline. The counts below include each issuer once when
+at least one current manager has a supported percentage.
+
+| Quarter | With holders | Before | After | Exact date | Estimated |
+|---|---:|---:|---:|---:|---:|
+| June | 69 | 20 | 23 | 13 | 10 |
+| September | 114 | 70 | 76 | 61 | 15 |
+
+- June adds DPZ, FSLR, HSIC and ROST. HON is now withheld.
+- September adds AMP, AZO, CSGP, DGX, EL, ETN, PODD and VTR. CSX and
+  SO are now withheld. All three newly withheld cases have conflicting
+  counts for the same date beyond the reported rounding precision.
+- EL uses 247,291,223 Class A shares on August 12 as an estimate.
+  The September Class B count cannot replace it. REGN remains ambiguous
+  and MTD still has conflicting counts.
+
+The [selection rules](docs/ownership-scope.md#percentage-of-shares-outstanding)
+now handle dollar par values and common-stock equity components.
+Testing exposed equity tables that report issued shares under the
+outstanding-share tag. ZBH's September component matches the 319.6
+million shares issued despite 129.5 million treasury shares. Reject it.
+AMP's 86,983,652 outstanding shares reconcile to 338,609,083 issued
+less 251,625,431 in treasury. Use the reported count.
+
+**For 11d**, 59 distinct download candidates remain for 56 issuers
+(775 MB raw). In the baseline inventory, exclude the June checks for
+DPZ, FSLR, HSIC and ROST and the September cover checks for AMP, CSGP,
+DGX and PODD. AMP's filing still serves June. That leaves 43 June
+reports, six September reports and 19 earlier cover checks with nine
+overlaps. Keep the historical acquisition paused. No new filing,
+reprocessing or database change was needed for these results.
 
 ## Reports
 
