@@ -54,6 +54,13 @@ describes the existing parsers, import paths and automatic selection rules.
     processing (11b), gap review (11c) and share-count recognition
     (11c.1) are complete. The targeted batch and validation (11d.1
     through 11d.4) are complete. The wider 13F backlog remains manual.
+12. **Finish the two-quarter acquisition.** Sizing and readiness (12a)
+    and the priority assessment (12b) are complete. The manual run
+    (12c) and coverage and failure checks (12d) remain open.
+13. **Evaluate market-wide reports.** Repeat the investor checks and
+    measure issuer mapping and percentage coverage on the larger sample.
+14. **Review remaining quality issues.** Revisit Duquesne valuations,
+    splits and security identity before closing the feature.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -981,6 +988,110 @@ sidecars used the same allocated space as after 11b.
 
 Proceed to the manual two-quarter 13F run when ready. Reassess financial
 gaps against the larger holder population before another 10-Q batch.
+
+### Step 12a — acquisition size and readiness, 2026-12-26
+
+The local master and daily indexes cover **111,263 unique ownership
+accessions** filed from June 30 through December 18, 2026. All were
+present in the polling catalog. Of 17,639 cached submissions, 15,380
+had current processed outcomes. No parse failures or unsupported forms
+were recorded in this window.
+
+| Family | Missing raw | Cached to parse | Pending total | Extra raw GB |
+|---|---:|---:|---:|---:|
+| 13F | 22,692 | 39 | 22,731 | 4.05 |
+| Schedules 13D/G | 12,847 | 123 | 12,970 | 0.59 |
+| Forms 3/4/5 | 58,085 | 2,097 | 60,182 | 1.00 |
+| **Total** | **93,624** | **2,259** | **95,883** | **5.64** |
+
+**Storage.** The December 9 and 11 SEC submissions snapshots supplied
+sizes for 91,655 missing files (5.591 GB). For the other 1,969, use the
+mean missing file size for each exact form, separating amendments and
+notices. The existing 564 MB of raw filings is already on disk.
+
+Allow roughly **3.6 GB more for ownership SQLite including indexes**.
+Of 246 MB in use, institutional tables and their estimated share of
+security identifiers account for 152 MB against 188 MB of processed
+13F inputs. Scaling by remaining 13F bytes gives about 3.3 GB. Scaling
+the remaining tables by pending non-13F filing count adds about 0.3 GB.
+The identifier estimate uses row counts. Large managers and differences
+in disclosures can change both ratios. Measure again after the run.
+
+Reserve **12–15 GB free** for this remaining window, including room for
+JetStream, SQLite write-ahead logs and filesystem overhead. The volume
+had 430 GiB free. These estimates exclude other feeds and future filings.
+
+**Queue readiness.** The gateway was healthy. NATS and the ingest and
+process workers were stopped. The persisted history consumer exists,
+but live pending and unacknowledged counts still need checking. The
+polling outbox had no unpublished messages and no dead letters.
+
+Of the pending accessions, 95,820 came from batch discovery and 63 from
+Atom. All 63 Atom cases and five batch cases had unresolved download
+failures (65 HTTP 504 and three HTTP 502). These 68 are already included
+in missing raw files, comprising 66 insider filings and two 13D/G filings.
+Check them separately even if history drains successfully.
+
+### Step 12b — acquisition order, 2026-12-26
+
+**Recommendation.** Use the existing manual resume for an overnight run.
+For a short session focused on investor reports, a bounded 13F import
+can deliver the first useful results sooner. Defer queue changes.
+
+| Scope | Downloads | Extra raw GB | Active hours | With stalls |
+|---|---:|---:|---:|---:|
+| 13F including notices and amendments | 22,692 | 4.05 | 1.9 | 2.8 h |
+| 13F plus 13D/G | 35,539 | 4.64 | 2.9 | 4.2 h |
+| All ownership families | 93,624 | 5.64 | 6.7 | 9.6 h |
+
+These are download scenarios. The December 20–21 step 7 ingest log
+recorded 11,483 ready submissions in about 67 minutes. Excluding one
+20.6-minute gap during request failures, mean intervals between ready
+events were 0.307 seconds for 13F, 0.274 for 13D/G and 0.233 for insiders,
+grouped by the arriving form. The slower column applies the same share
+of downtime to each scenario. Allow additional time for queue transfer,
+new daily work, parsing and retries. Direct imports parse serially.
+
+**Full resume.** One durable consumer handles all historical forms.
+`ownership resume` has no family filter. It can be paused and restarted.
+Stopping after two hours gives no assurance of a complete 13F quarter.
+
+**Priority option.** The existing `ownership backfill` accepts a separate
+`--master` and repeated `--form-type` flags. An offline `--noop` check
+using a temporary index of pending accessions confirmed 22,731 unique
+13F candidates and 35,701 with 13D/G. Both include cached work. No
+submissions were acquired. The temporary index was discarded.
+
+If choosing this route, regenerate a separate index from the polling
+catalog for the exact filing dates above, matching the local indexes
+and excluding current outcomes. Include 13F-HR, 13F-NT and both
+amendments. Add Schedules 13D/G and amendments for beneficial ownership
+and issuer identification. Keep those disclosures separate from 13F
+totals. Forms 3/4/5 can wait for insider reporting.
+
+Preview the restricted file with `--noop` and explicit 2026 year bounds
+and form filters. Year bounds on the normal master would also select
+filings before June 30.
+Keep the normal master intact and history paused during a direct import.
+The import leaves queued messages in place. A later resume can reuse
+current outcomes. Prioritizing changes time to the first report and
+adds preparation work. Completing all families still costs the full
+download volume.
+
+#### Next steps — manual run and verification
+
+1. **12c, operator terminal.** Follow the [terminal steps](step7-followup.md).
+   Start NATS and the workers, verify the gateway and check
+   `./bin/chop status`. Let ingest transfer older batch selections before
+   judging the history queue. Record `./bin/chop ownership status --verbose`
+   again. For the full run use `./bin/chop ownership resume`. Only the
+   operator starts history. Press Ctrl+C to pause.
+2. **12d, reconcile.** Let processing catch up, then run the
+   [acquisition checks](docs/ownership-scope.md#first-acquisition-checks).
+   Compare missing files, cached work and failures by accession against
+   this window. Track later publications separately. On January 1, 2027
+   UTC, automatic coverage starts September 30. Retain the June 30
+   baseline for Q2 to Q3 verification even after that change.
 
 ## Reports
 
