@@ -24,6 +24,7 @@ type Config struct {
 	MasterPath   string
 	DatabasePath string
 	Download     sec.FilingDownloadConfig
+	FromDate     time.Time
 	FromYear     int
 	ToYear       int
 	FormTypes    []string
@@ -114,7 +115,7 @@ func Run(ctx context.Context, client *http.Client,
 	defer func() { _ = file.Close() }()
 
 	reader := sec.NewIndexReader(file, sec.IndexFilter{
-		CIK: config.CIK, FromYear: config.FromYear, ToYear: config.ToYear,
+		CIK: config.CIK, FromDate: config.FromDate, FromYear: config.FromYear, ToYear: config.ToYear,
 	})
 	if config.Noop {
 		return plan(ctx, reader, config)

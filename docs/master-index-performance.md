@@ -196,7 +196,7 @@ pipeline.
 Any optimization must produce the same durable discovery set:
 
 - configured financial forms only for the selected constituent set;
-- supported ownership forms in the rolling two-quarter filing window;
+- supported ownership forms from the requested date when configured;
 - one durable event per accession;
 - unchanged event JSON and NATS subjects;
 - unchanged outbox acknowledgement and retry behavior;

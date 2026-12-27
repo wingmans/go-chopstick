@@ -19,7 +19,7 @@ func shouldDiscover(record sec.EdgarIndex, financialFilter sec.IndexFilter, from
 	// An ownership CIK can identify a reporting manager or insider.
 	// The submission identifies the underlying issuers.
 	if ownership.SupportsForm(record.FormType) {
-		return !record.DateFiled.Before(from) && !record.DateFiled.After(through)
+		return !from.IsZero() && !record.DateFiled.Before(from) && !record.DateFiled.After(through)
 	}
 
 	return len(financialFilter.CIKs) > 0 && len(financialFilter.FormTypes) > 0 &&

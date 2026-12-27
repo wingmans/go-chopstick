@@ -59,6 +59,7 @@ type IndexFilter struct {
 	CIKs       []string
 	FormTypes  []string
 	Year       int
+	FromDate   time.Time
 	FromYear   int
 	ToYear     int
 }
@@ -187,6 +188,10 @@ func matchesIndexFilter(record EdgarIndex, filter IndexFilter) bool {
 	}
 
 	if filter.Year != 0 && record.DateFiled.Year() != filter.Year {
+		return false
+	}
+
+	if !filter.FromDate.IsZero() && record.DateFiled.Before(filter.FromDate) {
 		return false
 	}
 

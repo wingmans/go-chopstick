@@ -54,6 +54,7 @@ func TestProcessingSkipsIngestSettings(t *testing.T) {
 func TestIngestRunFlags(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
 	t.Setenv("CHOP_EDGAR_FROM_YEAR", "2023")
+	t.Setenv("CHOP_OWNERSHIP_FROM_DATE", "invalid")
 	t.Setenv("CHOP_EDGAR_SET", "")
 	t.Setenv("CHOP_EDGAR_FORM_TYPES", "8-K")
 	t.Setenv("CHOP_INGEST_COMMAND_ADDRESS", "127.0.0.1:1234")
@@ -68,7 +69,7 @@ func TestIngestRunFlags(t *testing.T) {
 	}
 
 	args := []string{
-		"ingest", "run", "--nats-url", "nats://local:4222", "--max-attempts", "3",
+		"ingest", "run", "--from-date", "2024-06-15", "--nats-url", "nats://local:4222", "--max-attempts", "3",
 		"--user-agent", "agent", "--interval", "2m", "--filings-dir", "raw", "--ownership-db", "own.db",
 		"--polling-db", "poll.db", "--base-url", "https://example.test",
 	}
@@ -81,7 +82,8 @@ func TestIngestRunFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if cfg.FromYear != 2023 || cfg.CommandAddress != "127.0.0.1:1234" || cfg.UserAgent != "agent" ||
+	if cfg.OwnershipFrom.Format(time.DateOnly) != "2024-06-15" ||
+		cfg.FromYear != 2023 || cfg.CommandAddress != "127.0.0.1:1234" || cfg.UserAgent != "agent" ||
 		cfg.NATSURL != "nats://local:4222" || cfg.Interval != 2*time.Minute || cfg.MaxAttempts != 3 ||
 		cfg.FilingsDirectory != "raw" || cfg.PollingDB != "poll.db" || cfg.OwnershipDB != "own.db" ||
 		cfg.BaseURL != "https://example.test" {

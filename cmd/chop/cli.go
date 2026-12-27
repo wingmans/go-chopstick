@@ -35,7 +35,13 @@ type loggingCLI struct {
 	Log *string `enum:"critical,error,warn,info,debug,trace,off" group:"diag" help:"Log level (default: info)." placeholder:"level"`
 }
 
+type ownershipDateCLI struct {
+	FromDate *string `help:"First ownership filing date (CHOP_OWNERSHIP_FROM_DATE)" placeholder:"YYYY-MM-DD"`
+}
+
 type backfillCLI struct {
+	ownershipDateCLI `embed:""`
+
 	Set      string `default:"${set}"       help:"Constituent set to discover."  placeholder:"name"`
 	FromYear string `default:"${from_year}" help:"First filing year to include." placeholder:"year"`
 	NATSURL  string `default:"${nats_url}"  help:"NATS server URL."              name:"nats-url"    placeholder:"url"`
@@ -46,6 +52,8 @@ type rebuildCLI struct {
 }
 
 type rebuildEdgarCLI struct {
+	ownershipDateCLI `embed:""`
+
 	Set      string `default:"${set}"                                   help:"Constituent set to rebuild."   placeholder:"name"`
 	FromYear string `default:"${from_year}"                             help:"First filing year to restore." placeholder:"year"`
 	NATSURL  string `default:"${nats_url}"                              help:"NATS server URL."              name:"nats-url"    placeholder:"url"`
@@ -127,18 +135,21 @@ type ownershipCLI struct {
 }
 
 type ownershipBackfillCLI struct {
+	FromDate  *string  `help:"First ownership filing date (CHOP_OWNERSHIP_FROM_DATE)" placeholder:"YYYY-MM-DD"           xor:"ownership-start"`
 	CIK       *string  `help:"Limit to one master-index CIK."             placeholder:"cik"`
 	Master    string   `default:"${master}"                               help:"Local master.tsv path."      placeholder:"path"`
 	Database  string   `default:"${ownership_db}"                         help:"Ownership SQLite database."  placeholder:"path"`
 	CacheDir  string   `default:"${filings_dir}"                          help:"Raw filing cache directory." placeholder:"path"`
 	FormTypes []string `help:"Select a form type; repeatable."            name:"form-type"                   placeholder:"type" short:"f"`
-	FromYear  int      `default:"2022"                                    help:"First filing year."          placeholder:"year"`
+	FromYear  *int     `help:"First filing year (default 2022 without a date)"        placeholder:"year"                 xor:"ownership-start"`
 	ToYear    int      `help:"Last filing year; default is present."      placeholder:"year"`
 	Reprocess bool     `help:"Reparse already terminal accessions."       short:"r"`
 	Noop      bool     `help:"Count selected accessions without writing." short:"n"`
 }
 
 type ownershipStatusCLI struct {
+	ownershipDateCLI `embed:""`
+
 	Database string `default:"${ownership_db}" help:"Ownership SQLite database." placeholder:"path"`
 }
 

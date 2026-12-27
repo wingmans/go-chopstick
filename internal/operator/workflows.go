@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"time"
 	"wingmans/chopstick/internal/edgar/filing/workflow"
-	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -15,7 +14,6 @@ import (
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingreport "wingmans/chopstick/internal/edgar/filing/report"
 	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
-	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
 // ParseConfig selects local filing submissions for parsing.
@@ -155,28 +153,4 @@ func ImportOwnership(
 	config ownershipimporter.Config,
 ) (ownershipimporter.Summary, error) {
 	return ownershipimporter.Run(ctx, client, config)
-}
-
-// OwnershipStatus loads durable ownership coverage and outcome counts.
-func OwnershipStatus(
-	ctx context.Context,
-	databasePath string,
-) ([]ownershipstore.Coverage, []ownershipstore.Count, error) {
-	store, err := ownershipstore.OpenReadOnly(ctx, databasePath)
-	if err != nil {
-		return nil, nil, ownershipstore.SetupError(databasePath, err)
-	}
-	defer func() { _ = store.Close() }()
-
-	coverage, err := store.LatestCoverage(ctx, ownership.ParserVersion)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	counts, err := store.Counts(ctx, "", "")
-	if err != nil {
-		return nil, nil, err
-	}
-
-	return coverage, counts, nil
 }

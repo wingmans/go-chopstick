@@ -12,7 +12,9 @@ import (
 
 const countOutcomesByFamilyAndStatus = `-- name: CountOutcomesByFamilyAndStatus :many
 SELECT
-        form_family, status, COUNT(*) AS filing_count
+        form_family, status, COUNT(*) AS filing_count,
+        CAST(coalesce(min(nullif(filing_date, '')), '') AS TEXT) AS first_filed,
+        CAST(max(filing_date) AS TEXT) AS last_filed
         FROM filings
         WHERE (filing_date >= ?1 OR ?1 = '')
           AND (filing_date <= ?2 OR ?2 = '')
@@ -29,6 +31,8 @@ type CountOutcomesByFamilyAndStatusRow struct {
 	FormFamily  string
 	Status      string
 	FilingCount int64
+	FirstFiled  string
+	LastFiled   string
 }
 
 func (q *Queries) CountOutcomesByFamilyAndStatus(ctx context.Context, arg CountOutcomesByFamilyAndStatusParams) ([]CountOutcomesByFamilyAndStatusRow, error) {
@@ -40,7 +44,13 @@ func (q *Queries) CountOutcomesByFamilyAndStatus(ctx context.Context, arg CountO
 	items := []CountOutcomesByFamilyAndStatusRow{}
 	for rows.Next() {
 		var i CountOutcomesByFamilyAndStatusRow
-		if err := rows.Scan(&i.FormFamily, &i.Status, &i.FilingCount); err != nil {
+		if err := rows.Scan(
+			&i.FormFamily,
+			&i.Status,
+			&i.FilingCount,
+			&i.FirstFiled,
+			&i.LastFiled,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -25,6 +25,7 @@ rows pending for the next run.
 
 ## Guides
 
+- [CLI commands and parameters](cli-reference.md)
 - [Development, reset and replay](development.md) and
   [Templ diagnostics](templ-vscode.md)
 - [EDGAR ingestion, parsing and validation](edgar/index.md)
@@ -138,7 +139,8 @@ consumer progress.
 
 The default automatic financial scope is `10-K`, `10-K/A`, `10-Q`,
 `10-Q/A`, `8-K`, and `8-K/A` for the configured constituent set. Startup
-index reconciliation queues historical ownership filings separately.
+index reconciliation queues historical ownership filings only when
+`--from-date` or `CHOP_OWNERSHIP_FROM_DATE` supplies a start date.
 Atom and scheduled reconciliation continue downloading new filings.
 Run `chop ownership resume` to drain the history queue in another terminal.
 Use `chop ownership status --verbose` to check local coverage. News also

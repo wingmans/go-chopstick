@@ -40,7 +40,13 @@ func (c coverageByFamily) count(ctx context.Context, db *store.Store, directory 
 	family, _ := ownership.Family(record.FormType)
 	row := c[family]
 	row.Expected++
-	row.ThroughDate = max(row.ThroughDate, record.DateFiled.Format(time.DateOnly))
+
+	date := record.DateFiled.Format(time.DateOnly)
+	if row.FromDate == "" || date < row.FromDate {
+		row.FromDate = date
+	}
+
+	row.ThroughDate = max(row.ThroughDate, date)
 
 	size, err := sec.RawFilingSize(directory, record.FilingPath)
 	if err != nil {
@@ -80,8 +86,14 @@ func (c coverageByFamily) save(ctx context.Context, db *store.Store, cfg Config,
 	now := time.Now().UTC()
 	for _, row := range c {
 		row.StartedAt, row.CompletedAt = started, now
-		if cfg.FromYear != 0 {
+
+		switch {
+		case !cfg.FromDate.IsZero():
+			row.FromDate = cfg.FromDate.Format(time.DateOnly)
+		case cfg.FromYear != 0:
 			row.FromDate = fmt.Sprintf("%04d-01-01", cfg.FromYear)
+		default:
+			row.FromDate = ""
 		}
 
 		row.ThroughDate = now.Format(time.DateOnly)
@@ -97,10 +109,9 @@ func (c coverageByFamily) save(ctx context.Context, db *store.Store, cfg Config,
 	return nil
 }
 
-// InspectCoverage reads the same automatic window across the master and
-// retained daily publications. No downloads or coverage writes are made.
-func InspectCoverage(ctx context.Context, db *store.Store, master, directory string, today time.Time) ([]FamilyCoverage, error) {
-	from := ownership.AutomaticStart(today)
+// InspectCoverage reads local master and daily indexes by filing date.
+// A zero start includes all available dates. No downloads or writes are made.
+func InspectCoverage(ctx context.Context, db *store.Store, master, directory string, from, today time.Time) ([]FamilyCoverage, error) {
 	counts := newCoverage()
 	seen := make(map[string]struct{})
 	visit := func(record sec.EdgarIndex) error {
@@ -128,7 +139,7 @@ func InspectCoverage(ctx context.Context, db *store.Store, master, directory str
 	}
 	defer func() { _ = file.Close() }()
 
-	reader := sec.NewIndexReader(file, sec.IndexFilter{FromYear: from.Year()})
+	reader := sec.NewIndexReader(file, sec.IndexFilter{FromDate: from})
 
 	for {
 		if err := ctx.Err(); err != nil {

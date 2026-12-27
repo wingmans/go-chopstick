@@ -48,7 +48,7 @@ func TestDiscoveryScopeSeparatesFinancialAndOwnershipForms(t *testing.T) {
 			t.Parallel()
 
 			today := test.record.DateFiled
-			if got := shouldDiscover(test.record, filter, ownership.AutomaticStart(today), today); got != test.want {
+			if got := shouldDiscover(test.record, filter, today, today); got != test.want {
 				t.Fatalf("shouldDiscover() = %t, want %t", got, test.want)
 			}
 		})
@@ -85,42 +85,31 @@ func TestNewsSeedUsesRecentFilingDates(t *testing.T) {
 	}
 }
 
-func TestAutomaticOwnershipWindow(t *testing.T) {
+func TestOwnershipHistoryRequiresDate(t *testing.T) {
 	t.Parallel()
 
-	for _, test := range []struct{ today, start string }{
-		{"2026-12-19", "2026-06-30"},
-		{"2026-12-31", "2026-06-30"},
-		{"2027-01-01", "2026-09-30"},
-		{"2027-04-01", "2026-12-31"},
-		{"2027-07-01", "2027-03-31"},
-	} {
-		today, err := time.Parse(time.DateOnly, test.today)
-		if err != nil {
-			t.Fatal(err)
+	today := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	from := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
+
+	for _, form := range ownership.SupportedFormTypes() {
+		record := sec.EdgarIndex{FormType: form, DateFiled: from, CIK: "900"}
+		if shouldDiscover(record, sec.IndexFilter{}, time.Time{}, today) {
+			t.Errorf("queued %s without an ownership date", form)
 		}
 
-		from := ownership.AutomaticStart(today)
-		if from.Format(time.DateOnly) != test.start {
-			t.Fatalf("window on %s starts at %s", test.today, from)
+		if !shouldDiscover(record, sec.IndexFilter{}, from, today) {
+			t.Errorf("missed %s on the requested date", form)
 		}
 
-		for _, form := range ownership.SupportedFormTypes() {
-			record := sec.EdgarIndex{FormType: form, DateFiled: from, CIK: "900"}
-			if !shouldDiscover(record, sec.IndexFilter{}, from, today) {
-				t.Errorf("missed %s without a constituent set", form)
-			}
+		selected, _ := selectionDecision(events.Event{FormType: form, CIK: "900"}, "", nil, nil)
+		if !selected {
+			t.Errorf("selection rejected %s", form)
+		}
 
-			selected, _ := selectionDecision(events.Event{FormType: form, CIK: "900"}, "", nil, nil)
-			if !selected {
-				t.Errorf("selection rejected %s", form)
-			}
-
-			for _, outside := range []time.Time{from.AddDate(0, 0, -1), today.AddDate(0, 0, 1)} {
-				record.DateFiled = outside
-				if shouldDiscover(record, sec.IndexFilter{}, from, today) {
-					t.Errorf("selected %s outside window at %s", form, outside)
-				}
+		for _, outside := range []time.Time{from.AddDate(0, 0, -1), today.AddDate(0, 0, 1)} {
+			record.DateFiled = outside
+			if shouldDiscover(record, sec.IndexFilter{}, from, today) {
+				t.Errorf("selected %s outside window at %s", form, outside)
 			}
 		}
 	}
@@ -131,7 +120,8 @@ func TestMarketWideMasterDiscovery(t *testing.T) {
 	s := testIndexSchedule(t, nil)
 	cfg := DiscoveryConfig{
 		MasterPath: s.config.MasterPath, FromYear: 2022, SetName: "test",
-		CIKs: []string{"0000000001"}, FormTypes: []string{"10-K"},
+		OwnershipFrom: time.Date(2026, 6, 30, 0, 0, 0, 0, time.UTC),
+		CIKs:          []string{"0000000001"}, FormTypes: []string{"10-K"},
 	}
 
 	rows := []string{
@@ -153,8 +143,20 @@ func TestMarketWideMasterDiscovery(t *testing.T) {
 	}
 
 	ctx := t.Context()
+	today := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	liveOnly := cfg
+	liveOnly.OwnershipFrom = time.Time{}
+
+	if err := discover(ctx, nil, s.store, liveOnly, s.logger, false, today); err != nil {
+		t.Fatal(err)
+	}
+
+	if stats, err := s.store.Stats(ctx); err != nil || stats.Accessions != 1 {
+		t.Fatalf("expected only the financial filing without a date: %+v, %v", stats, err)
+	}
+
 	for range 2 {
-		if err := discover(ctx, nil, s.store, cfg, s.logger, false, time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)); err != nil {
+		if err := discover(ctx, nil, s.store, cfg, s.logger, false, today); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
-	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar/polling"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -38,6 +37,16 @@ type DiscoveryConfig struct {
 	CIKs              []string
 	FormTypes         []string
 	FromYear          int
+	OwnershipFrom     time.Time // Zero leaves historical ownership discovery disabled.
+}
+
+// IndexStartYear covers both the financial scope and any requested ownership history.
+func (config DiscoveryConfig) IndexStartYear() int {
+	if config.OwnershipFrom.IsZero() {
+		return config.FromYear
+	}
+
+	return min(config.FromYear, config.OwnershipFrom.Year())
 }
 
 func EnsureMasterIndex(ctx context.Context, client *http.Client,
@@ -49,7 +58,7 @@ func EnsureMasterIndex(ctx context.Context, client *http.Client,
 		return fmt.Errorf("inspect master index: %w", err)
 	}
 
-	since := min(config.FromYear, ownership.AutomaticStart(time.Now().UTC()).Year())
+	since := config.IndexStartYear()
 	logger.Info("starting missing master index bootstrap",
 		"from_year", since, "path", config.MasterPath)
 
@@ -125,9 +134,9 @@ func discover(ctx context.Context, bus events.Publisher, store *pollingstore.Sto
 		today = time.Now().UTC().Truncate(24 * time.Hour)
 	}
 
-	ownershipFrom := ownership.AutomaticStart(today)
+	ownershipFrom := config.OwnershipFrom
 	ownershipThrough := today
-	fromYear := min(config.FromYear, ownershipFrom.Year())
+	fromYear := config.IndexStartYear()
 
 	var newsFrom time.Time
 
@@ -155,8 +164,10 @@ func discover(ctx context.Context, bus events.Publisher, store *pollingstore.Sto
 	reader := sec.NewIndexReader(file, sec.IndexFilter{FromYear: fromYear})
 	financialFilter := config.financialFilter()
 
-	logger.Info("master index ownership history", "from", ownershipFrom.Format(time.DateOnly),
-		"through", ownershipThrough.Format(time.DateOnly))
+	if !ownershipFrom.IsZero() && !ownershipFrom.After(ownershipThrough) {
+		logger.Info("master index ownership history", "from", ownershipFrom.Format(time.DateOnly),
+			"through", ownershipThrough.Format(time.DateOnly))
+	}
 
 	batch := make([]events.Event, 0, 1000)
 	examined := 0

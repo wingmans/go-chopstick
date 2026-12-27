@@ -20,7 +20,8 @@ type workerCLI struct {
 }
 
 type ingestRunCLI struct {
-	workerCLI `embed:""`
+	ownershipDateCLI `embed:""`
+	workerCLI        `embed:""`
 
 	CommandAddress string        `default:"${command_address}" help:"Local command address."`
 	UserAgent      string        `default:"${user_agent}"      help:"SEC request user agent."`
@@ -91,6 +92,11 @@ func (c *ingestRunCLI) config(defaults commandDefaults) (ingest.Config, error) {
 	}
 
 	cfg := settings.Ingest()
+
+	cfg.OwnershipFrom, err = defaults.ownershipFrom(c.FromDate)
+	if err != nil {
+		return ingest.Config{}, err
+	}
 
 	cfg.NATSURL = c.NATSURL
 	cfg.CommandAddress = c.CommandAddress

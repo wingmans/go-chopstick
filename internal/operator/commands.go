@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/ownership"
@@ -66,6 +67,8 @@ func Artifacts(ctx context.Context, output io.Writer, cfg ArtifactsConfig) error
 
 // OwnershipConfig selects an ownership backfill or status operation.
 type OwnershipConfig struct {
+	FromDate     time.Time
+	Verbose      bool
 	Operation    string
 	CIK          *string
 	MasterPath   string
@@ -132,7 +135,7 @@ func Ownership(ctx context.Context, client *http.Client, output io.Writer,
 			Directory: cfg.CacheDir, UserAgent: cfg.UserAgent,
 			BaseURL: cfg.BaseURL, Noop: cfg.Noop,
 		},
-		formTypes: forms, fromYear: cfg.FromYear, toYear: cfg.ToYear,
+		formTypes: forms, fromDate: cfg.FromDate, fromYear: cfg.FromYear, toYear: cfg.ToYear,
 		reprocess: cfg.Reprocess, noop: cfg.Noop,
 	})
 }

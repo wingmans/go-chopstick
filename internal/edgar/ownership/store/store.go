@@ -66,9 +66,10 @@ type Coverage struct {
 
 // Count summarizes durable filing outcomes.
 type Count struct {
-	Family string
-	Status string
-	Count  int64
+	FirstFiled, LastFiled string
+	Family                string
+	Status                string
+	Count                 int64
 }
 
 // Initialize prepares the ownership database for use by setup.
@@ -708,7 +709,10 @@ func (store *Store) Counts(ctx context.Context, fromDate,
 
 	var counts []Count
 	for _, row := range rows {
-		counts = append(counts, Count{Family: row.FormFamily, Status: row.Status, Count: row.FilingCount})
+		counts = append(counts, Count{
+			Family: row.FormFamily, Status: row.Status, Count: row.FilingCount,
+			FirstFiled: row.FirstFiled, LastFiled: row.LastFiled,
+		})
 	}
 
 	return counts, nil

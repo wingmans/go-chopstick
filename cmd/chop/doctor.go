@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/operator/maintenance"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/platform/xerr"
@@ -151,7 +152,7 @@ func checkConstituentSet(report *doctorReport, name string) {
 func printInfrastructureSettings(cfg appconfig.Config, level string) {
 	fmt.Println()
 	fmt.Printf("  NATS              %s\n", maintenance.NATSAddress(cfg.NATSURL))
-	fmt.Printf("  web URL           %s (served by chop-web)\n", httpURL(cfg.HTTPAddress))
+	fmt.Printf("  web URL           %s (served by chop-web)\n", operator.WebURL(cfg.HTTPAddress))
 	fmt.Printf("  log level         %s\n", level)
 }
 
@@ -263,13 +264,4 @@ func formatBytes(bytes int64) string {
 
 	return fmt.Sprintf("%.1f %ciB", float64(bytes)/float64(divisor),
 		"KMGTPE"[exponent])
-}
-
-func httpURL(address string) string {
-	if strings.HasPrefix(address, "http://") ||
-		strings.HasPrefix(address, "https://") {
-		return address
-	}
-
-	return "http://" + address
 }

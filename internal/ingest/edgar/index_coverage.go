@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
-	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 )
 
@@ -32,7 +31,7 @@ type IndexedFiling struct {
 }
 
 // InspectIndexCoverage compares the master index with the local filing cache
-// using the same filing selection as startup reconciliation.
+// for the current quarter, including live ownership forms.
 func InspectIndexCoverage(ctx context.Context, config DiscoveryConfig, now time.Time, includeFilings bool) (IndexCoverage, error) {
 	inventory, err := InspectIndex(config.IndexDirectory, config.MasterPath)
 	if err != nil {
@@ -63,7 +62,6 @@ func InspectIndexCoverage(ctx context.Context, config DiscoveryConfig, now time.
 	result.QuarterCached = slices.Contains(inventory.AvailablePeriods, result.Quarter)
 	reader := sec.NewIndexReader(file, sec.IndexFilter{})
 	filter := config.financialFilter()
-	ownershipFrom := ownership.AutomaticStart(now)
 	seen := make(map[string]struct{})
 
 	for {
@@ -85,7 +83,7 @@ func InspectIndexCoverage(ctx context.Context, config DiscoveryConfig, now time.
 		}
 
 		if record.DateFiled.Before(start) ||
-			!record.DateFiled.Before(end) || !shouldDiscover(record, filter, ownershipFrom, now) {
+			!record.DateFiled.Before(end) || !shouldDiscover(record, filter, start, now) {
 			continue
 		}
 

@@ -22,6 +22,7 @@ type ownershipCommandConfig struct {
 	databasePath string
 	download     sec.FilingDownloadConfig
 	formTypes    []string
+	fromDate     time.Time
 	fromYear     int
 	toYear       int
 	reprocess    bool
@@ -32,7 +33,7 @@ func runOwnership(ctx context.Context, client *http.Client, cfg ownershipCommand
 	summary, err := ImportOwnership(ctx, client,
 		ownershipimporter.Config{
 			MasterPath: cfg.masterPath, DatabasePath: cfg.databasePath, CIK: cfg.cik,
-			Download: cfg.download, FromYear: cfg.fromYear,
+			Download: cfg.download, FromYear: cfg.fromYear, FromDate: cfg.fromDate,
 			ToYear: cfg.toYear, FormTypes: cfg.formTypes,
 			Reprocess: cfg.reprocess, Noop: cfg.noop,
 		})
@@ -45,62 +46,115 @@ func runOwnership(ctx context.Context, client *http.Client, cfg ownershipCommand
 }
 
 func printOwnershipStatus(ctx context.Context, output io.Writer, cfg OwnershipConfig) error {
-	coverage, counts, err := OwnershipStatus(ctx, cfg.DatabasePath)
+	db, err := ownershipstore.OpenReadOnly(ctx, cfg.DatabasePath)
 	if err != nil {
-		return fmt.Errorf("inspect ownership database: %w", err)
+		return ownershipstore.SetupError(cfg.DatabasePath, err)
+	}
+	defer func() { _ = db.Close() }()
+
+	w := bufio.NewWriter(output)
+	today := time.Now().UTC()
+	from := ""
+
+	if !cfg.FromDate.IsZero() {
+		from = cfg.FromDate.Format(time.DateOnly)
 	}
 
-	writer := bufio.NewWriter(output)
-	if len(coverage) == 0 {
-		fmt.Fprintln(writer, "No ownership completion runs recorded.")
-	} else {
-		for _, row := range coverage {
-			fmt.Fprintf(writer,
-				"%-13s %-8s %s through %s: %d expected, %d processed, "+
-					"%d failed, %d unsupported\n",
-				ownershipFamilyLabel(row.Family), row.Status,
-				row.FromDate, row.ThroughDate, row.Expected, row.Processed,
-				row.Failed, row.Unsupported)
-		}
-	}
-
-	if len(counts) > 0 {
-		fmt.Fprintln(writer, "\nDurable filing outcomes:")
-
-		for _, count := range counts {
-			fmt.Fprintf(writer, "%-13s %-11s %d\n",
-				ownershipFamilyLabel(count.Family), count.Status, count.Count)
-		}
-	}
-
-	if cfg.MasterPath != "" {
-		db, err := ownershipstore.OpenReadOnly(ctx, cfg.DatabasePath)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = db.Close() }()
-
-		today := time.Now().UTC()
-
-		rows, err := ownershipimporter.InspectCoverage(ctx, db, cfg.MasterPath, cfg.CacheDir, today)
+	if cfg.Verbose {
+		rows, err := ownershipimporter.InspectCoverage(ctx, db, cfg.MasterPath, cfg.CacheDir, cfg.FromDate, today)
 		if err != nil {
 			return fmt.Errorf("inspect indexed ownership filings: %w", err)
 		}
 
-		fmt.Fprintf(writer, "\nTwo-quarter ownership coverage from %s (local indexes)\n",
-			ownership.AutomaticStart(today).Format(time.DateOnly))
+		printIndexedCoverage(w, rows, from)
+	}
 
-		for _, row := range rows {
-			fmt.Fprintf(writer, "%-13s %-8s %d expected, latest indexed filing %s\n",
-				ownershipFamilyLabel(row.Family), row.Status, row.Expected, cmp.Or(row.ThroughDate, "none"))
-			fmt.Fprintf(writer, "  Raw files    %d cached (%.2f MB), %d missing\n",
-				row.Cached, float64(row.Bytes)/1e6, row.Expected-row.Cached)
-			fmt.Fprintf(writer, "  Processing   %d processed, %d failed, %d unsupported, %d pending\n",
-				row.Processed, row.Failed, row.Unsupported, row.Expected-row.Processed-row.Failed-row.Unsupported)
+	counts, err := db.Counts(ctx, from, today.Format(time.DateOnly))
+	if err != nil {
+		return err
+	}
+
+	if !cfg.Verbose {
+		var first, last string
+
+		for _, row := range counts {
+			if row.FirstFiled != "" && (first == "" || row.FirstFiled < first) {
+				first = row.FirstFiled
+			}
+
+			last = max(last, row.LastFiled)
+		}
+
+		printOwnershipRange(w, cmp.Or(from, first), last)
+	}
+
+	if len(counts) == 0 {
+		fmt.Fprintln(w, "\nNo stored ownership filings in this range.")
+	} else {
+		fmt.Fprintf(w, "\n  %-15s %-12s %9s\n", "All sources", "Outcome", "Count")
+
+		for _, row := range counts {
+			fmt.Fprintf(w, "  %-15s %-12s %9d\n", ownershipFamilyLabel(row.Family), row.Status, row.Count)
 		}
 	}
 
-	return writer.Flush()
+	if cfg.Verbose && from == "" {
+		coverage, err := db.LatestCoverage(ctx, ownership.ParserVersion)
+		if err != nil {
+			return err
+		}
+
+		if len(coverage) > 0 {
+			fmt.Fprintln(w, "\nLast full backfill by family")
+		}
+
+		for _, row := range coverage {
+			fmt.Fprintf(w, "  %-13s %s to %s   %-8s  %d of %d processed\n",
+				ownershipFamilyLabel(row.Family), row.FromDate, row.ThroughDate, row.Status, row.Processed, row.Expected)
+		}
+	}
+
+	return w.Flush()
+}
+
+func printOwnershipRange(w io.Writer, first, last string) {
+	fmt.Fprintln(w, "Ownership coverage")
+	fmt.Fprintf(w, "  From       %s\n  Through    %s\n", cmp.Or(first, "none"), cmp.Or(last, "none"))
+}
+
+func printIndexedCoverage(w io.Writer, rows []ownershipimporter.FamilyCoverage, from string) {
+	var first, last string
+
+	for _, row := range rows {
+		if row.FromDate != "" && (first == "" || row.FromDate < first) {
+			first = row.FromDate
+		}
+
+		last = max(last, row.ThroughDate)
+	}
+
+	printOwnershipRange(w, cmp.Or(from, first), last)
+
+	if last == "" {
+		fmt.Fprintln(w, "\nNo matching filings in local indexes.")
+
+		return
+	}
+
+	fmt.Fprintf(w, "\n  %-12s %9s %9s %10s %9s %9s\n", "Indexed", "Expected", "Cached", "Processed", "Pending", "Status")
+
+	for _, r := range rows {
+		pending := r.Expected - r.Processed - r.Failed - r.Unsupported
+		fmt.Fprintf(w, "  %-12s %9d %9d %10d %9d %9s\n",
+			ownershipFamilyLabel(r.Family), r.Expected, r.Cached, r.Processed, pending, r.Status)
+	}
+
+	fmt.Fprintf(w, "\n  %-12s %10s %9s %8s %12s %10s\n", "Indexed", "Latest", "Missing", "Failed", "Unsupported", "Raw MB")
+
+	for _, r := range rows {
+		fmt.Fprintf(w, "  %-12s %10s %9d %8d %12d %10.2f\n", ownershipFamilyLabel(r.Family),
+			cmp.Or(r.ThroughDate, "none"), r.Expected-r.Cached, r.Failed, r.Unsupported, float64(r.Bytes)/1e6)
+	}
 }
 
 func ownershipFamilyLabel(family string) string {

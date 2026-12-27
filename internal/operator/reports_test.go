@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"wingmans/chopstick/internal/edgar/parser"
 
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
@@ -71,7 +72,7 @@ func TestOwnershipStatusWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if out.String() != "No ownership completion runs recorded.\n" {
+	if !strings.Contains(out.String(), "No stored ownership filings") {
 		t.Fatalf("ownership report = %q", out.String())
 	}
 }
@@ -127,4 +128,70 @@ type failedWriter struct{}
 
 func (failedWriter) Write([]byte) (int, error) {
 	return 0, io.ErrClosedPipe
+}
+
+func TestOwnershipStatusDates(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	cfg := OwnershipConfig{
+		Operation: "status", DatabasePath: filepath.Join(root, "ownership.db"),
+		CacheDir: root, MasterPath: filepath.Join(root, "master.tsv"),
+	}
+
+	ctx := t.Context()
+
+	db, err := ownershipstore.Initialize(ctx, cfg.DatabasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = db.Close() })
+
+	for accession, date := range map[string]string{
+		"0000000001-23-000001": "2023-05-08",
+		"0000000001-24-000002": "2024-05-12",
+	} {
+		if err := db.RecordOutcome(ctx, ownershipstore.Outcome{
+			Accession: accession, FilingDate: date, FormType: "4", Family: "insider", Status: "failed",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var out bytes.Buffer
+	if err := Ownership(ctx, nil, &out, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(out.String(), "From       2023-05-08") || !strings.Contains(out.String(), "Through    2024-05-12") ||
+		!strings.Contains(strings.Join(strings.Fields(out.String()), " "), "Forms 3/4/5 failed 2") {
+		t.Fatalf("all stored filings: %s", out.String())
+	}
+
+	const master = "1|Owner|4|2023-05-08|edgar/data/1/0000000001-23-000001.txt\n" +
+		"1|Owner|4|2024-05-12|edgar/data/1/0000000001-24-000002.txt\n" +
+		"1|Owner|4|2024-05-13|edgar/data/1/0000000001-24-000003.txt\n"
+	if err := os.WriteFile(cfg.MasterPath, []byte(master), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg.FromDate = time.Date(2024, 5, 12, 0, 0, 0, 0, time.UTC)
+	cfg.Verbose = true
+
+	out.Reset()
+
+	if err := Ownership(ctx, nil, &out, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	report := strings.Join(strings.Fields(out.String()), " ")
+	for _, want := range []string{
+		"From 2024-05-12 Through 2024-05-13", "Forms 3/4/5 2 0 0 1 partial",
+		"Forms 3/4/5 2024-05-13 2 1 0", "Forms 3/4/5 failed 1",
+	} {
+		if !strings.Contains(report, want) {
+			t.Errorf("missing %q in %s", want, out.String())
+		}
+	}
 }

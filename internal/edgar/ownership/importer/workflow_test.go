@@ -383,7 +383,9 @@ func TestIndexedOwnershipCoverage(t *testing.T) {
 
 	today := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
 
-	rows, err := InspectCoverage(ctx, db, master, root, today)
+	from := time.Date(2026, 6, 30, 0, 0, 0, 0, time.UTC)
+
+	rows, err := InspectCoverage(ctx, db, master, root, from, today)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,9 +395,71 @@ func TestIndexedOwnershipCoverage(t *testing.T) {
 		t.Fatalf("unexpected local index coverage %+v", rows)
 	}
 
+	all, err := InspectCoverage(ctx, db, master, root, time.Time{}, today)
+	if err != nil || all[0].FromDate != "2026-06-29" || all[0].Expected != 3 {
+		t.Fatalf("unfiltered coverage: %+v, %v", all, err)
+	}
+
 	for _, row := range rows {
 		if row.Status != "partial" {
 			t.Errorf("coverage should be partial: %+v", row)
+		}
+	}
+}
+
+func TestOwnershipBackfillFromDate(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	cfg := Config{
+		MasterPath: filepath.Join(root, "master.tsv"), DatabasePath: filepath.Join(root, "ownership.db"),
+		FromDate: time.Date(2026, 2, 15, 0, 0, 0, 0, time.UTC),
+		Download: sec.FilingDownloadConfig{Directory: root, UserAgent: "test test@example.org"},
+		Noop:     true,
+	}
+
+	const (
+		accession = "0000000001-26-000001"
+		relative  = "edgar/data/100/" + accession + ".txt"
+	)
+
+	writeCachedSubmission(t, root, relative, accession)
+	writeMaster(t, cfg.MasterPath,
+		"100|Issuer|4|2026-02-14|edgar/data/100/0000000001-26-000002.txt",
+		"100|Issuer|4|2026-02-15|"+relative)
+
+	ctx := t.Context()
+
+	db, err := ownershipstore.Initialize(ctx, cfg.DatabasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = db.Close() })
+
+	transport := &rejectingTransport{}
+	client := &http.Client{Transport: transport}
+
+	plan, err := Run(ctx, client, cfg)
+	if err != nil || plan.Selected != 1 || plan.Planned != 1 {
+		t.Fatalf("preview: %+v, %v", plan, err)
+	}
+
+	cfg.Noop = false
+
+	result, err := Run(ctx, client, cfg)
+	if err != nil || result.Selected != 1 || result.Processed != 1 || transport.called {
+		t.Fatalf("import: %+v, %v, network called: %t", result, err, transport.called)
+	}
+
+	rows, err := db.LatestCoverage(ctx, ownership.ParserVersion)
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("coverage: %+v, %v", rows, err)
+	}
+
+	for _, row := range rows {
+		if row.FromDate != "2026-02-15" {
+			t.Errorf("wrong coverage start: %+v", row)
 		}
 	}
 }

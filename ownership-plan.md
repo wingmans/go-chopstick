@@ -33,16 +33,16 @@ describes the existing parsers, import paths and automatic selection rules.
    notices and verify that ambiguous links remain unresolved.
 4. **Reconcile discovery.** Keep Atom running, catch up from daily indexes
    and compare the catalog with refreshed quarterly indexes each week.
-5. **Acquire ownership market-wide.** Start with filings since the earlier
-   of the last two completed quarter ends. Measure coverage and validate
-   reports before explicitly importing older history.
+5. **Acquire ownership market-wide.** For this sample use
+   `--from-date 2026-06-30`. Measure coverage and validate reports before
+   explicitly importing older history.
 6. **Validate reporting and pilot security matching.** Replay the cached
    filings and investor fixtures offline, then measure OpenFIGI coverage
    on the original 13F sample. Repeat the investor checks on the first
    live acquisition before publishing company reports.
 7. **Acquire the two-quarter sample.** Verify the investor reports on live
-   filings and measure coverage. The [acquisition](step7-followup.md)
-   is paused. Step 7a separates daily ingest from manual history downloads.
+   filings and measure coverage. Step 7a separates daily ingest from
+   [manual history downloads](docs/ownership-scope.md#resume-queued-history).
 8. **Identify securities.** Replay cached OpenFIGI and SEC data offline
    (8a) and save corroborated mappings in Register (8b). Incremental
    lookups (8c) remain deferred.
@@ -188,15 +188,16 @@ measurement starts when ingest runs with these changes.
 
 ### Step 5 results — market-wide ownership acquisition
 
-Automatic master discovery covers all issuers for supported ownership
-forms, including notices and amendments. The financial start year and
-constituent set still apply to financial filings. Older ownership history
-requires an explicit `chop ownership backfill`. Moving the start date does
-not remove stored history. The index supplies filing dates. The report
+Master discovery covers all issuers for supported ownership forms,
+including notices and amendments. Use `--from-date` or set
+`CHOP_OWNERSHIP_FROM_DATE` to queue ownership history. Without a date,
+daily ingest continues and status shows all local dates. Changing the
+start date preserves queued work and stored history. The financial start
+year and constituent set still apply to financial filings. The report
 period comes from the submission, so a late amendment can still require
 an older baseline.
 
-On December 20, 2026, the automatic window starts June 30. The local
+The December 20, 2026 sample started June 30. The local
 master runs through December 14. A read-only check with
 `chop ownership status --verbose` found the following unique accessions.
 
@@ -251,8 +252,9 @@ On December 21 the live reports matched the acceptance cases. At the
 pause, 15,380 of 111,263 indexed ownership filings were processed. Normal
 ingest now handles Atom and scheduled catch-up while historical ownership
 downloads wait in a separate durable queue. Run `chop ownership resume`
-in a separate terminal when ready. See the [pause snapshot and terminal
-commands](step7-followup.md). After the download completes, follow the
+in a separate terminal when ready. See the
+[terminal commands](docs/ownership-scope.md#resume-queued-history).
+After the download completes, follow the
 [first acquisition checks](docs/ownership-scope.md#first-acquisition-checks)
 before loading older years.
 
@@ -1083,18 +1085,19 @@ download volume.
 
 #### Next steps — manual run and verification
 
-1. **12c, operator terminal.** Follow the [terminal steps](step7-followup.md).
+1. **12c, operator terminal.** Follow the
+   [terminal steps](docs/ownership-scope.md#resume-queued-history).
    Start NATS and the workers, verify the gateway and check
    `./bin/chop status`. Let ingest transfer older batch selections before
-   judging the history queue. Record `./bin/chop ownership status --verbose`
-   again. For the full run use `./bin/chop ownership resume`. Only the
+   judging the history queue. Record the output of
+   `./bin/chop ownership status --from-date 2026-06-30 --verbose`.
+   For the full run use `./bin/chop ownership resume`. Only the
    operator starts history. Press Ctrl+C to pause.
 2. **12d, reconcile.** Let processing catch up, then run the
    [acquisition checks](docs/ownership-scope.md#first-acquisition-checks).
    Compare missing files, cached work and failures by accession against
-   this window. Track later publications separately. On January 1, 2027
-   UTC, automatic coverage starts September 30. Retain the June 30
-   baseline for Q2 to Q3 verification even after that change.
+   this window. Track later publications separately. Keep the same June 30
+   start for Q2 to Q3 verification across quarter boundaries.
 
 ### Step 13b — offline company coverage, 2026-12-26
 

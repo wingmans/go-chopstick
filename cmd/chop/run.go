@@ -101,6 +101,28 @@ func (d commandDefaults) vars(version string) map[string]string {
 	}
 }
 
+func (d commandDefaults) ownershipFrom(flag *string) (time.Time, error) {
+	name := "CHOP_OWNERSHIP_FROM_DATE"
+	raw := d.Env.Value(name, "")
+
+	if flag != nil {
+		name, raw = "--from-date", *flag
+	} else if raw == "" {
+		return time.Time{}, nil
+	}
+
+	date, err := parseCalendarDate(name, raw)
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	if date.Year() < sec.EarliestPipelineYear || date.After(time.Now().UTC()) {
+		return time.Time{}, fmt.Errorf("ownership start must be between %d-01-01 and today", sec.EarliestPipelineYear)
+	}
+
+	return date, nil
+}
+
 func parseCalendarDate(name, value string) (time.Time, error) {
 	parsed, err := time.Parse(time.DateOnly, strings.TrimSpace(value))
 	if err != nil {
@@ -252,6 +274,23 @@ func (c *coverageCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 }
 
 func (c *ownershipBackfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	var from time.Time
+
+	year := 2022
+
+	if c.FromYear != nil {
+		year = *c.FromYear
+	} else {
+		date, err := runtime.ownershipFrom(c.FromDate)
+		if err != nil {
+			return err
+		}
+
+		if !date.IsZero() {
+			from, year = date, date.Year()
+		}
+	}
+
 	client, err := runtime.secClient()
 	if err != nil {
 		return err
@@ -264,16 +303,21 @@ func (c *ownershipBackfillCLI) Run(ctx context.Context, runtime *commandRuntime)
 			DatabasePath: c.Database, CacheDir: c.CacheDir,
 			UserAgent: runtime.UserAgent,
 			BaseURL:   runtime.BaseURL,
-			FormTypes: c.FormTypes, FromYear: c.FromYear,
+			FormTypes: c.FormTypes, FromYear: year, FromDate: from,
 			ToYear: c.ToYear, Reprocess: c.Reprocess, Noop: c.Noop,
 		})
 }
 
 func (c *ownershipStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	cfg := operator.OwnershipConfig{Operation: "status", DatabasePath: c.Database}
-	if runtime.Verbose {
-		cfg.MasterPath = runtime.DataDir.Path("cache", "indexes", "master.tsv")
-		cfg.CacheDir = runtime.DataDir.Path("cache", "filings")
+	from, err := runtime.ownershipFrom(c.FromDate)
+	if err != nil {
+		return err
+	}
+
+	cfg := operator.OwnershipConfig{
+		Operation: "status", DatabasePath: c.Database, FromDate: from, Verbose: runtime.Verbose,
+		MasterPath: runtime.DataDir.Path("cache", "indexes", "master.tsv"),
+		CacheDir:   runtime.DataDir.Path("cache", "filings"),
 	}
 
 	return operator.Ownership(ctx, nil, os.Stdout, cfg)

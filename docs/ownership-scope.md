@@ -194,12 +194,23 @@ index discoveries, and on-demand requests. Scheduled catch-up stays live
 even when an index publishes a filing late. The polling store deduplicates
 accessions before publishing. Amendments have separate accessions.
 
-Startup also queues ownership history from the master index, starting at
-the earlier of the last two completed calendar quarter ends. It leaves
-dates from the saved daily monitoring start onward to scheduled discovery.
-For example, on December 20, 2026 the two-quarter window starts June 30.
-Filing dates determine discovery. Report periods determine comparisons.
-A late amendment may need an older baseline.
+By default, startup queues no new ownership history. To select history
+from the local master index, give ingest an inclusive SEC filing date.
+
+```sh
+./bin/chop ingest run --from-date 2026-06-30
+```
+
+Use `CHOP_OWNERSHIP_FROM_DATE` to share the start date across invocations.
+The flag takes precedence over the process environment and then `.env`.
+Leave the setting unset for daily ingest only. The financial start year
+has no effect on ownership selection. Dates from the saved monitoring
+start onward remain with scheduled discovery.
+
+The date stays fixed across quarter boundaries. It selects filings by
+publication date. Reports use the period in each submission. A late
+amendment may need an older baseline. Changing the date leaves already
+queued downloads and stored filings intact.
 
 ### Resume queued history
 
@@ -223,18 +234,31 @@ history alone. Run the same command to continue. Existing raw files and
 current parser outcomes are reused. The process worker can finish parsing
 after the download command exits. Check coverage separately.
 
-Full `chop backfill` and EDGAR rebuild still drain both download queues.
-The year-based `chop ownership backfill` imports from an index directly.
-Use `ownership resume` for the paused queue.
+Full `chop backfill` and `chop rebuild edgar` use the same ownership date
+setting for discovery and drain both download queues. The separate
+`chop ownership backfill` imports from an index directly. Use
+`ownership resume` for the paused queue. It takes no date filter.
 
 ### Check coverage
 
-`chop ownership status --verbose` compares the local master and daily
-indexes with raw submissions and the current parser's outcomes. Each
+`chop ownership status` reads stored outcomes. Without a start date it
+covers the whole local database. With `--from-date` or the environment
+setting it starts on that filing date. Through shows the latest stored
+filing date. The command runs independently of the workers.
+
+```sh
+./bin/chop ownership status
+./bin/chop ownership status --from-date 2026-06-30 --verbose
+```
+
+Verbose mode compares the local master and daily indexes with cached
+files and current parser outcomes. Its date range runs from the requested
+start (or first indexed match) through the latest indexed match. Each
 family shows the latest indexed filing date, expected unique accessions,
 cached files and bytes, missing files, processed, failed, unsupported
 and pending counts. The report reads local data without downloading.
-Atom discoveries can appear in durable totals before the indexes arrive.
+The all-sources table includes stored filings discovered by Atom before
+the indexes arrive. Counts can change during a scan when workers run.
 
 A missing or empty file, failed parse or absent current outcome makes the
 family partial. Pending includes filings whose download has yet to finish.
@@ -249,7 +273,7 @@ requesting any older history. Keep ingest running for the failure lists.
 Increase the limit if a list reaches 100 rows.
 
 ```sh
-./bin/chop ownership status --verbose
+./bin/chop ownership status --from-date 2026-06-30 --verbose
 ./bin/chop failures list --stage download --limit 100
 ./bin/chop failures list --stage ownership --limit 100
 ```
@@ -283,8 +307,10 @@ go test -mod=readonly -count=1 ./internal/web/site \
 
 ### Load older history explicitly
 
-The separate ownership backfill defaults to 2022 onward. Preview the
-requested years and forms with `--noop` before downloading. To include
+Use either `--from-year` or `--from-date` for a direct ownership backfill.
+Both override the environment date. Without either flag or a configured
+date, the direct import retains its 2022 default. Preview the requested
+range and forms with `--noop` before downloading. To include
 amendments, select those forms as well. Legacy `SC 13D/G` entries are
 recognized by the manual importer and recorded as unsupported.
 

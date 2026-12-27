@@ -32,11 +32,17 @@ historical ownership downloads stay paused.
 
 ### Optional ownership history
 
+For new history, start terminal 1 with a filing date, for example
+`./bin/chop ingest run --from-date 2026-06-30`. Existing queued work
+survives a restart. Leave the date unset for daily ingest only.
+
 In **terminal 3**, check the queues and local ownership coverage.
+Use the same date for both commands that accept it, or set
+`CHOP_OWNERSHIP_FROM_DATE` in `.env`.
 
 ```bash
 ./bin/chop status
-./bin/chop ownership status --verbose
+./bin/chop ownership status --from-date 2026-06-30 --verbose
 ```
 
 On the first run after upgrading, let ingest transfer the backlog from

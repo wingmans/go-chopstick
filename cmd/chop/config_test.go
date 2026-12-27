@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/platform/appdata"
 
@@ -91,7 +92,7 @@ func TestHistoricalFlagsOverrideInvalidEnvironment(t *testing.T) {
 
 	c := model.Backfill
 
-	cfg, err := environmentDefaults().historicalConfig(c.Set, c.FromYear, c.NATSURL)
+	cfg, err := environmentDefaults().historicalConfig(c.Set, c.FromYear, c.NATSURL, c.FromDate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,6 +114,93 @@ func unsetSettings(t *testing.T, keys ...string) {
 
 		if err := os.Unsetenv(key); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestOwnershipFilingDate(t *testing.T) {
+	const key = "CHOP_OWNERSHIP_FROM_DATE"
+
+	unsetSettings(t, key)
+	t.Setenv("CHOP_EDGAR_FROM_YEAR", "2022")
+
+	defaults := environmentDefaults()
+	if date, err := defaults.ownershipFrom(nil); err != nil || !date.IsZero() {
+		t.Fatalf("financial year enabled ownership history: %v, %v", date, err)
+	}
+
+	path := filepath.Join(t.TempDir(), ".env")
+	writeIngestFixture(t, path, key+"=2024-04-11\n")
+
+	env, err := startup.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defaults = commandDefaultsFromEnvironment(env)
+	if date, err := defaults.ownershipFrom(nil); err != nil || date.Format(time.DateOnly) != "2024-04-11" {
+		t.Fatalf("project date = %v, %v", date, err)
+	}
+
+	t.Setenv(key, "2025-05-16")
+
+	if date, err := defaults.ownershipFrom(nil); err != nil || date.Format(time.DateOnly) != "2025-05-16" {
+		t.Fatalf("environment date = %v, %v", date, err)
+	}
+
+	t.Setenv(key, "invalid")
+
+	if _, err := defaults.ownershipFrom(nil); err == nil {
+		t.Fatal("accepted malformed environment date")
+	}
+
+	for _, raw := range []string{"", "2024-02-30", "2015-12-31", "9999-12-31"} {
+		if _, err := defaults.ownershipFrom(&raw); err == nil {
+			t.Errorf("accepted invalid date %q", raw)
+		}
+	}
+
+	date, err := defaults.ownershipFrom(new("2024-02-29"))
+	if err != nil || date.Format(time.DateOnly) != "2024-02-29" {
+		t.Fatalf("explicit date = %v, %v", date, err)
+	}
+}
+
+func TestOwnershipDateFlags(t *testing.T) {
+	t.Parallel()
+
+	for _, args := range [][]string{
+		{"ownership", "status", "--from-date", "2024-05-12", "--verbose"},
+		{"ownership", "backfill", "--from-date", "2024-05-12", "--noop"},
+		{"ownership", "backfill", "--from-date", "2024-05-12", "--from-year", "2024"},
+	} {
+		var model cli
+
+		parser, err := newParser(&model, testDefaults())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = parser.Parse(args)
+		if slices.Contains(args, "--from-year") {
+			if err == nil {
+				t.Error("accepted conflicting date and year flags")
+			}
+
+			continue
+		}
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		from := model.Ownership.Backfill.FromDate
+		if args[1] == "status" {
+			from = model.Ownership.Status.FromDate
+		}
+
+		if valueOrEmpty(from) != "2024-05-12" {
+			t.Fatalf("missing date for %v", args)
 		}
 	}
 }

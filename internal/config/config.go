@@ -42,6 +42,7 @@ type Config struct {
 	CIKs              []string
 	FormTypes         []string
 	FromYear          int
+	OwnershipFrom     time.Time
 	MaxAttempts       int
 }
 
@@ -118,7 +119,7 @@ func (c *Config) Ingest() ingest.Config {
 	return ingest.Config{
 		NATSURL: c.NATSURL, PollingDB: c.PollingDB, FilingsDirectory: c.FilingsDirectory,
 		MasterPath: c.MasterPath, IndexDirectory: c.IndexDirectory, IndexZipDirectory: c.IndexZipDirectory,
-		UserAgent: c.UserAgent, BaseURL: c.BaseURL, FromYear: c.FromYear,
+		UserAgent: c.UserAgent, BaseURL: c.BaseURL, FromYear: c.FromYear, OwnershipFrom: c.OwnershipFrom,
 		SetName: c.SetName, CIKs: c.CIKs, FormTypes: c.FormTypes,
 		DataDir: c.DataDir, CommandAddress: c.CommandAddress, HTTPAddress: c.HTTPAddress,
 		OwnershipDB: c.OwnershipDB, Interval: c.Interval, MaxAttempts: c.MaxAttempts,

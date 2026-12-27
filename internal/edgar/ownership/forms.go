@@ -4,7 +4,6 @@ package ownership
 import (
 	"sort"
 	"strings"
-	"time"
 )
 
 const (
@@ -85,12 +84,4 @@ func SupportedFormTypes() []string {
 // IsAmendment reports whether the normalized form is an amendment.
 func IsAmendment(form string) bool {
 	return strings.HasSuffix(NormalizeFormType(form), "/A")
-}
-
-// AutomaticStart includes filings from the earlier of the last two completed
-// calendar quarter ends. The index lists filing dates, not report periods.
-func AutomaticStart(today time.Time) time.Time {
-	month := (today.Month()-1)/3*3 + 1
-
-	return time.Date(today.Year(), month-3, 0, 0, 0, 0, 0, time.UTC)
 }

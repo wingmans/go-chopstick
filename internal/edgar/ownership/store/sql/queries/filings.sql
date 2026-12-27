@@ -177,7 +177,9 @@ DELETE FROM filing_parties WHERE accession = sqlc.arg(accession);
 
 -- name: CountOutcomesByFamilyAndStatus :many
 SELECT
-        form_family, status, COUNT(*) AS filing_count
+        form_family, status, COUNT(*) AS filing_count,
+        CAST(coalesce(min(nullif(filing_date, '')), '') AS TEXT) AS first_filed,
+        CAST(max(filing_date) AS TEXT) AS last_filed
         FROM filings
         WHERE (filing_date >= sqlc.arg(from_date) OR sqlc.arg(from_date) = '')
           AND (filing_date <= sqlc.arg(through_date) OR sqlc.arg(through_date) = '')

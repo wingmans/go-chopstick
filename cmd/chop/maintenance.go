@@ -12,7 +12,7 @@ import (
 )
 
 func (c *backfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	config, err := runtime.historicalConfig(c.Set, c.FromYear, c.NATSURL)
+	config, err := runtime.historicalConfig(c.Set, c.FromYear, c.NATSURL, c.FromDate)
 	if err != nil {
 		return err
 	}
@@ -31,7 +31,7 @@ func (c *rebuildEdgarCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 		return errors.New("--confirm is required")
 	}
 
-	config, err := runtime.historicalConfig(c.Set, c.FromYear, c.NATSURL)
+	config, err := runtime.historicalConfig(c.Set, c.FromYear, c.NATSURL, c.FromDate)
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func (c *rebuildEdgarCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 	return maintenance.Rebuild(ctx, config, client, runtime.Logger)
 }
 
-func (defaults commandDefaults) historicalConfig(setName, fromYear, natsURL string) (appconfig.Config, error) {
+func (defaults commandDefaults) historicalConfig(setName, fromYear, natsURL string, fromDate *string) (appconfig.Config, error) {
 	if strings.TrimSpace(setName) == "" {
 		return appconfig.Config{}, errors.New("--set is required")
 	}
@@ -55,6 +55,11 @@ func (defaults commandDefaults) historicalConfig(setName, fromYear, natsURL stri
 	defaults.NATSURL = natsURL
 
 	cfg, err := defaults.edgarConfig()
+	if err != nil {
+		return cfg, err
+	}
+
+	cfg.OwnershipFrom, err = defaults.ownershipFrom(fromDate)
 	if err != nil {
 		return cfg, err
 	}
