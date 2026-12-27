@@ -46,3 +46,7 @@ Use the simplest shell syntax in Bash scripts and Make recipes. Do not use
 `if ... fi` blocks. Use `&&` or `||` for conditional execution.
 
 do not add //nolint to suppress linting warnigs unless given permission
+
+
+## CLI Rules
+When modifying or reviewing anything under `cmd/`, read and follow `docs/cli-rules.md`
