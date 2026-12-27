@@ -57,8 +57,9 @@ describes the existing parsers, import paths and automatic selection rules.
 12. **Finish the two-quarter acquisition.** Sizing and readiness (12a)
     and the priority assessment (12b) are complete. The manual run
     (12c) and coverage and failure checks (12d) remain open.
-13. **Evaluate market-wide reports.** Repeat the investor checks and
-    measure issuer mapping and percentage coverage on the larger sample.
+13. **Evaluate market-wide reports.** The offline company audit (13b)
+    establishes a baseline. After 12d, run the investor checks (13a)
+    and repeat 13b on the larger sample.
 14. **Review remaining quality issues.** The Duquesne review (14a) and
     reporting unit checks (14a.1) are complete on the local sample.
     Repeat the scale check after acquisition. The investor page now
@@ -1094,6 +1095,101 @@ download volume.
    this window. Track later publications separately. On January 1, 2027
    UTC, automatic coverage starts September 30. Retain the June 30
    baseline for Q2 to Q3 verification even after that change.
+
+### Step 13b — offline company coverage, 2026-12-26
+
+**Dated issuer links are the largest gap.** Of the 500 issuer CIKs in
+the December 18 S&P 500 snapshot, only 69 had a usable Schedule 13D/G
+link by June 30 and 127 by September 30. The 326 Register listings start
+December 20. Keep their dates intact. This audit used the existing cache
+through December 18 with acquisition paused and 13a deferred.
+
+| Issuers out of 500 | June 30 | September 30 |
+|---|---:|---:|
+| No unique dated issuer link | 431 | 373 |
+| Linked, no current or stale holder | 0 | 9 |
+| Linked, stale holders only | 0 | 4 |
+| Current holders, all percentages withheld | 16 | 18 |
+| Current % Out using an earlier count only | 16 | 34 |
+| Current % Out using a quarter-end count | 37 | 62 |
+
+Each issuer appears once per column. Require at least one displayed
+manager percentage for any class to count an issuer as covered. Prefer
+the exact-date category if both apply. That gives **53 of 500 (10.6%)**
+in June and **96 of 500 (19.2%)** in September. Only 49 qualified in
+both quarters. A quarter-end count can still be rounded.
+
+The [security audit](docs/ownership-13b.csv) lists all 203 linked
+security-quarter pairs, including 16 without current holders. The
+symbols label the issuer in the December set. Use the CUSIP to identify
+the security. For example, Berkshire qualifies via Class A even though
+the index symbol is BRK-B and Class B percentages remain withheld.
+
+#### How much evidence supports the reports?
+
+| Local sample | June | September |
+|---|---:|---:|
+| Effective 13F manager portfolios across all issuers | 647 | 11 |
+| S&P 500 issuers with current holders | 69 | 114 |
+| S&P 500 securities with current holders | 71 | 116 |
+| Current manager and security pairs | 13,479 | 200 |
+| Current pairs showing % Out | 10,141 | 166 |
+| Stale pairs excluded from current counts | 32 | 13,444 |
+
+September has just one current manager for 60 of its 114 issuers.
+DOC, DPZ, FIS and SBAC have only stale rows. Apple has five current
+managers beside 443 stale ones. These differences reflect incomplete
+filing coverage and cannot establish buying or selling.
+
+Of the 38 security-quarter pairs with all current percentages withheld,
+16 lacked a matching count within 90 days, 12 had ambiguous classes,
+six had conflicting counts and four had conflicting class descriptions.
+Possible amendment overlap suppressed another 26 June manager percentages
+on securities with a usable count. Of 34 September estimates, 17 use
+counts older than 60 days. Keep the estimate label and observation date.
+
+#### Beyond the index
+
+Count distinct nine-character alphanumeric identifiers on effective
+positive share positions, excluding options, principal and the all-zero
+placeholder. Require a single issuer CIK supported by the position date.
+Later 13F filings may report those holdings. Later Schedules cannot
+establish an earlier link.
+
+| All local 13F identifiers | June | September |
+|---|---:|---:|
+| Eligible identifiers | 11,050 | 2,058 |
+| Unique link by quarter end | 211 | 353 |
+| First evidence after quarter end | 1,091 | 8 |
+| No local Schedule evidence | 9,748 | 1,697 |
+
+No held identifier had competing dated CIKs. Outside the December set,
+140 issuers in June and 217 in September had linked current holders.
+Only one had a displayed percentage, Exxon Mobil under its earlier CIK
+`0000034088` in June. Keep it separate from `0002115436` in the set.
+The other 139 June and all 237 September securities outside the set
+lacked local outstanding-share facts.
+
+#### Verification and follow-up
+
+An independent SQL selection of baselines, restatements and additions
+matched manager counts and share totals for every held identifier.
+Recomputed current percentages matched the holder logic using the
+Register split calendar and parsed financial filings. All 68 checks
+from [11d.4](docs/ownership-11d4.csv) agreed. Direct company reports
+also matched for Apple, Berkshire, Alphabet, Exxon Mobil and FIS.
+
+The paused window starts June 30. All 19 indexed Schedules filed that
+day are already processed. More 13Fs can add June managers, but the
+queue cannot supply earlier issuer evidence. For July through September,
+6,083 of 7,844 indexed Schedules remain unprocessed. Schedules filed
+after September cannot establish links for either quarter.
+
+After 12d, repeat these checks with the same December issuer set and
+quarter ends. Compare by CIK and CUSIP, separating new links, new
+holders and new denominators. If June remains sparse, assess targeted
+pre-July Schedule coverage before requesting more financial filings.
+Keep older acquisitions manual.
 
 ### Step 14a — Duquesne and 13F values, 2026-12-26
 

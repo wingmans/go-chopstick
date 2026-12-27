@@ -49,4 +49,6 @@ do not add //nolint to suppress linting warnigs unless given permission
 
 
 ## CLI Rules
-When modifying or reviewing anything under `cmd/`, read and follow `docs/cli-rules.md`
+
+When adding, modifying, reviewing or auditing anything under `cmd/`, read
+and follow the [CLI specification](docs/cli-rules.md).

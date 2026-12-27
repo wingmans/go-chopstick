@@ -1,32 +1,41 @@
-You are a senior Go engineer auditing the `chopstick` CLI (`alecthomas/kong`).
+Audit the Chopstick CLI as a senior Go engineer.
 
-Read `AGENTS.md` in the repository root as the **single source of truth** for all rules and conventions. Do **not** repeat or rewrite the rules in your output—only evaluate the codebase against them.
+Read [AGENTS.md](AGENTS.md) and use the [CLI specification](docs/cli-rules.md)
+as the authority for CLI behavior. Cite the applicable sections in findings.
+Do not repeat the rules in the report.
 
 ### Scope
-Inspect `cmd/<name>/` and every package it directly invokes to check for:
-1. **Boundary & Layering:** Any business logic, storage queries, transport payloads, retries, or hidden `os.Exit` calls leaking into `cmd/<name>/`; any DI containers, reflection wiring, or dynamic module loading.
-2. **Kong Idioms & Naming:** Struct tags (`cmd`, `arg`, `name`, `short`, `help`, `default`, `enum`, `xor`, `and`), duplicate flags across leaf commands, colliding shorthands, `CHOPSTICK_*` env prefix consistency, and opportunities to remerge overlapping subcommands.
-3. **Signals, I/O & Exit Codes:** `SIGINT`/`SIGTERM` cancellation wiring, `stdout` vs. `stderr` separation, error wrapping, and exit-code mapping.
-4. **Sane, Overridable Defaults:** Hardcoded timeouts, paths, URLs, or limits buried inside `internal/` that cannot be overridden from `cmd/<name>/`, or required flags that should have a sane default.
+
+Inspect all executables and shared helpers under `cmd/` and every package
+they directly invoke. Check each section of the CLI specification. Verify
+compatibility claims against tests and callers. Distinguish violations
+from optional cleanup ideas and deferred changes.
 
 ### Output Format (Strict)
-Output **only** the following three tables and nothing else (no intro prose, no rule summaries, no closing fluff). If a section has no issues, write `No findings.`
+
+Output only the following three tables. If a section has no issues, write
+`No findings.`
 
 #### 1. Actionable Findings
-Sort by severity: `Critical`, `High`, `Medium`, `Low`.
+
+Sort findings by severity from `Critical` through `High`, `Medium` and `Low`.
 
 | ID | Severity | Rule Ref | Location (`file:line` / symbol) | Issue | Exact Action / Fix |
 |----|----------|----------|---------------------------------|-------|--------------------|
-| F1 | Critical | `AGENTS.md §1` | `cmd/chopstick/foo.go:42` (`FooCmd.Run`) | ... | ... |
+| F1 | Critical | `docs/cli-rules.md §1` | `cmd/chop/foo.go:42` (`FooCmd.Run`) | ... | ... |
 
 #### 2. Subcommand Remerge / Cleanup Plan
-Include only commands that should be renamed, merged, demoted to a flag, or regrouped.
+
+Include only justified cleanup proposals. Identify affected callers and
+compatibility risks in the reason column.
 
 | Current Command | Action (`Keep`/`Rename`/`Merge`/`Demote`) | Target Command / Flag | Reason |
 |-----------------|-------------------------------------------|-----------------------|--------|
 
 #### 3. Hardcoded Values Missing Overrides
-List values buried in `internal/` that should be surfaced as Kong flags / `CHOPSTICK_*` env vars with defaults.
+
+List only values in `internal/` where a concrete operator need justifies
+an override under the CLI specification. Use its naming conventions.
 
 | Location (`file:line`) | Current Hardcoded Value | Proposed Flag & Env Var | Proposed Default |
 |------------------------|-------------------------|-------------------------|------------------|

@@ -36,19 +36,40 @@ rows pending for the next run.
 ## Configuration
 
 Both executables read an optional `.env` in the working directory.
-An explicit flag wins over the process environment, then `.env`, then
-the compiled default. Gateway credentials have an additional fallback
-under the selected data directory. See [gateway setup](outbound-gateway.md).
+See the [CLI specification](cli-rules.md#5-settings-and-defaults) for
+settings precedence and [gateway setup](outbound-gateway.md) for
+credential configuration.
 
-Use the names in [`.env.example`](../.env.example). Both executables and
-the development scripts ignore
-[retired names](../cleanup-cli-plan.md#environment-names).
-When upgrading, rename settings in your shell, service definitions and
-local `.env`, then restart the workers and viewer.
+Use [`.env.example`](../.env.example) as a starting point for local settings.
 
 For a custom root, export `CHOP_DATA_DIR` before using Make or development
 scripts. Those scripts read the shell environment and default to `data/`.
 Check the target directory with `bash reset-dev.sh --noop` before a reset.
+
+### Retired environment variables
+
+Both executables and the development scripts ignore retired names.
+When upgrading, replace them in your shell, service definitions and local
+`.env`, then restart the workers and viewer. If only a retired name is set,
+the application silently uses the next available source or compiled default.
+
+| Current name | Retired names (ignored) |
+| --- | --- |
+| `CHOP_DATA_DIR` | `CHOPSTICK_DATA_DIR` |
+| `CHOP_LOG_LEVEL` | `LOG_LEVEL`, `LOGLEVEL` |
+| `CHOP_NATS_URL` | `EDGAR_NATS_URL` |
+| `CHOP_INGEST_COMMAND_ADDRESS` | `CHOP_COMMAND_ADDRESS` |
+| `CHOP_WEB_ADDRESS` | `EDGAR_HTTP_ADDRESS`, `EDGAR_FILINGS_ADDRESS`, `EDGAR_NEWS_ADDRESS` |
+| `CHOP_EDGAR_SET` | `EDGAR_SET` |
+| `CHOP_EDGAR_FROM_YEAR` | `EDGAR_FROM_YEAR` |
+| `CHOP_EDGAR_FORM_TYPES` | `EDGAR_FORM_TYPES` |
+| `CHOP_SEC_USER_AGENT` | `EDGAR_USER_AGENT` |
+| `CHOP_SEC_BASE_URL` | `EDGAR_BASE_URL` |
+| `CHOP_FOREX_CURRENCY` | `ECB_CURRENCY` |
+| `CHOP_FOREX_CURRENCY_DENOM` | `ECB_CURRENCY_DENOM` |
+| `CHOP_FOREX_START_PERIOD` | `ECB_START_PERIOD` |
+| `CHOP_FOREX_END_PERIOD` | `ECB_END_PERIOD` |
+| `CHOP_FOREX_OUTPUT` | `ECB_OUTPUT` |
 
 ## Development
 

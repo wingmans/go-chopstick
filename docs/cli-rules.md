@@ -1,37 +1,105 @@
 # Chopstick CLI Rules (Go + Kong)
 
-When adding, modifying, or reviewing any subcommand in `chopstick`:
+This document is the authoritative CLI specification for implementation,
+review and audits. It covers all of `cmd/`, including `cmd/chop`,
+`cmd/chop-web` and `cmd/internal/`, and the application interfaces they
+call. When a CLI convention changes, update it here.
 
 ## 1. Thin CLI Boundary (`cmd/<name>`)
-- The CLI entrypoint and Kong wiring live in `cmd/<name>/` (e.g., `cmd/chopstick/`).
-- `cmd/<name>` is **strictly responsible for**:
-  1. Parsing and validating flags/args via `alecthomas/kong` and binding shared dependencies (`kong.Bind(...)`).
-  2. Signal/cancellation lifecycle (`SIGINT`/`SIGTERM` -> `context.Context` cancellation, graceful shutdown bounds).
-  3. Invoking application/service packages and mapping returned errors to OS exit codes (`os.Exit`).
-- **No implementation logic in `cmd/<name>`:** Do not put business logic, SQL/storage queries, network/RPC payloads, formatting engines, or state mutations inside `cmd/` files or `Run(...)` bodies beyond thin delegation.
 
-## 2. Structure, Layering & No DI Frameworks
-- Organize by convention and explicit layering—good enough until proven otherwise.
-- **No** dependency-injection containers/frameworks, reflection-based service locators, or dynamic plugin/module loading.
-- Wire dependencies explicitly in `cmd/<name>` and pass them into constructors/functions or via `kong.Bind(...)`.
-- Avoid package-level mutable globals for clients, DB handles, or loggers.
+- Each executable owns argument parsing, environment resolution, startup
+  validation, logging, signal registration and exit status. Keep related
+  commands in adjacent files and share startup helpers in `cmd/internal/`.
+- Construct only the dependencies the selected operation needs. Startup
+  may open stores, acquire existing locks, check JetStream resources and
+  construct clients, listeners and servers. The returning startup function
+  owns cleanup of process-lifetime resources.
+- Keep `chop ingest run` and `chop process run` independent. Processing and
+  local viewing must work without the gateway. Help, version and offline
+  commands must work without network access or gateway credentials.
+- Keep command handlers thin. Delegate business decisions, storage queries,
+  data changes, retries, protocol payloads and report rendering to
+  application packages. Workers own reconnections and supervision.
+  Transactions and request-scoped resources stay with their owners.
 
-## 3. Kong Idioms & "Chopstick Style"
-- Use `alecthomas/kong` struct tags as the single source of truth for flags, args, help text, and validation (`enum`, `xor`, `and`, `required`). Do not mix in a second flag parser.
-- Embed shared options (e.g., `--config`, `--verbose`, `--json`, `--dry-run`) on the root `CLI` struct or shared structs rather than duplicating them across leaf subcommands.
-- Keep naming predictable (kebab-case commands/flags, consistent `CHOPSTICK_` env prefix, no colliding shorthands). Before adding a new subcommand, check whether it should be remerged as a flag or action under an existing group.
+## 2. Structure and wiring
 
-## 4. I/O, Signals & Exit Codes
-- Primary output (especially `--json` / structured data) goes to `stdout`; diagnostics, progress, and errors go to `stderr`.
-- Wrap errors with context (`fmt.Errorf("...: %w", err)`) in lower layers; map sentinel/domain errors to explicit exit codes in `cmd/<name>`.
-- Every `cmd`, `flag`, and `arg` needs a concise `help` tag (sentence case, no trailing period). Destructive actions require explicit confirmation or `--force` / `--yes`.
+- Use explicit constructors and ordinary Go functions. Limit Kong bindings
+  to command dispatch. Keep parser types, process environment access,
+  `os.Args`, signal registration, `os.Exit` and fatal logging out of the
+  repository's top-level `internal/` tree.
+- Application entrypoints take `context.Context` first and return an error.
+  Finite operations may also return typed results. Pass plain typed options
+  separately from open stores, clients, loggers and output writers.
+  Keep settings and service dependencies out of the context.
+- Reuse existing types and package boundaries. Avoid mutable global clients,
+  database handles and loggers. Do not use dependency injection containers,
+  reflection-based configuration loaders, service locators or plugins.
 
-## 5. Sane, Overridable Defaults
-- **Works out of the box:** Every command should run sensibly with minimal or zero flags wherever possible (e.g., sensible default timeouts, host/port, output format, config path).
-- **Clear override precedence:** Support overriding defaults in standard Kong order:
-  1. CLI flags (highest priority)
-  2. Environment variables (`CHOPSTICK_*`)
-  3. Config file (when applicable)
-  4. Hardcoded sane defaults in Kong `default:"..."` tags (lowest priority)
-- **No magic/hidden overrides:** Do not hardcode values deep inside `internal/` packages that cannot be changed from `cmd/<name>`. Define defaults once at the CLI/config boundary and pass the resolved values down explicitly.
-- **Zero-value safety:** If a config struct is constructed directly in tests without Kong parsing, document or apply the same defaults explicitly so behavior stays predictable.
+## 3. Kong and command compatibility
+
+- Use `alecthomas/kong` in both binaries. Declare commands, arguments, flags,
+  help and simple constraints in tags. Use `enum`, `xor`, `and` and
+  `required` where they express the constraint. Validate remaining
+  combinations after resolving settings. Do not add a second parser.
+- Embed shared options where their meaning and defaults match. Use
+  kebab-case names and unique shorthands within each command. Give each
+  command, argument and flag concise sentence-case help without a trailing
+  period. Require explicit confirmation for destructive actions.
+- Consider an existing group or flag before adding a command. Preserve
+  default subcommands, repeated flags, aliases, supported single-dash
+  service flags and `-v` for version. Service `--verbose` selects debug
+  logging even with `--log`. Operator `--verbose` expands reports.
+- Before changing commands, flags, launch conventions or output streams,
+  check callers in the Makefile, Air configuration, `setup-dev.sh` and
+  `scripts/`. Cover affected invocations with compatibility tests and
+  document any required deployment changes.
+
+## 4. I/O, signals and exit codes
+
+- Send operator results to stdout or the requested file. Keep diagnostics,
+  errors and progress on stderr and out of structured output. Preserve
+  worker and web logs on stdout and the `starting processing` readiness
+  message used by `setup-dev.sh`.
+- Use `signal.NotifyContext` for SIGINT and SIGTERM. Stop accepting work,
+  cancel workers and wait for handlers and imports before closing stores.
+  Give HTTP servers five seconds to shut down, then force close on timeout.
+- Wrap errors with context and preserve causes and cleanup failures, even
+  during cancellation. Capture Kong's exit callback for in-process tests.
+  Only the outermost `main` calls `os.Exit` after deferred cleanup runs.
+- Map errors to exit status at the executable boundary. Preserve the
+  existing 0/1 contract, including zero for graceful daemon shutdown.
+  [Exit code changes](../TODO.md#in-the-future) remain deferred pending a
+  separate compatibility review.
+
+## 5. Settings and defaults
+
+- Use `CHOP_*` names. Share `CHOP_DATA_DIR` and `CHOP_NATS_URL` across
+  callers. Use a subsystem prefix for settings with one owner, such as
+  `CHOP_INGEST_COMMAND_ADDRESS`. Ignore retired names. Resolve only the
+  selected command's settings without mutating the process environment.
+- For each setting, take the first supplied value in this order.
+
+  1. Explicit CLI flag
+  2. Process environment
+  3. Local `.env`
+  4. `<data>/run/outbound-gateway.env` for gateway keys only
+  5. Compiled default
+
+- Distinguish omission from explicit empty, zero and false values. Validate
+  the winning value. A valid `--from-year` must override a malformed
+  `CHOP_EDGAR_FROM_YEAR`. Resolve typed or sensitive settings explicitly at
+  startup. Use Kong environment tags only for non-secret settings with
+  tested precedence. Keep actions and one-off selections such as
+  `--confirm`, `--dry-run` and `--ticker` explicit on the command line.
+- Define defaults once in typed package defaults or Kong tags. Reuse typed
+  defaults when constructing the parser. Document or test zero-value
+  behavior for callers that bypass Kong. Provide sensible defaults where
+  possible. Expose overrides for operator needs. Internal constants alone
+  do not justify new flags or environment variables.
+- Resolve the data root before loading gateway credentials. Require both
+  username and password when using authentication. Keep secrets out of
+  flags, help, configuration dumps and diagnostics. Redact credentials
+  in URLs, logs and errors. Use the same `outbound.Config` for
+  gateway checks and clients. Route all external HTTP requests through
+  the [gateway](outbound-gateway.md) with no direct fallback.
