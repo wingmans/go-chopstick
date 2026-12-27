@@ -52,10 +52,11 @@ the peer comparison indicates a unit error. Values stay withheld.
 Share changes require complete quantities in both quarters. The investor
 page [adjusts for supported splits](ownership-corporate-actions.md) and
 flags uncertain comparisons for review.
-Missing baselines, row count mismatches, combination reports
-and confidential omissions prevent comparisons. A changed class
-description is shown alongside the prior label when the CUSIP, amount
-type and option type identify exactly one position in each quarter.
+Missing baselines, row count mismatches, combination reports,
+confidential omissions and blank placeholder rows in zero-entry filings
+prevent comparisons. A changed class description is shown alongside the
+prior label when the CUSIP, amount type and option type identify exactly
+one position in each quarter.
 
 A notice can point to a reporting manager's entire portfolio. Only one
 identified manager with holdings for that same quarter can resolve it.

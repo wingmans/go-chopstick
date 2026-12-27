@@ -231,7 +231,7 @@ func (q *Queries) ListHolderRows(ctx context.Context, arg ListHolderRowsParams) 
 
 const listInvestorFilings = `-- name: ListInvestorFilings :many
 SELECT p.cik, p.name, f.accession, f.form_type, f.filing_date, f.report_date,
-       f.amendment_type, f.report_kind,
+       f.amendment_type, f.report_kind, f.diagnostic,
        coalesce(s.entry_count, '') AS entry_count,
        coalesce(s.total_value, '') AS total_value,
        coalesce(s.has_confidential_omissions, 0) AS confidential
@@ -253,6 +253,7 @@ type ListInvestorFilingsRow struct {
 	ReportDate    string
 	AmendmentType string
 	ReportKind    string
+	Diagnostic    string
 	EntryCount    string
 	TotalValue    string
 	Confidential  int64
@@ -276,6 +277,7 @@ func (q *Queries) ListInvestorFilings(ctx context.Context, managerPartyID string
 			&i.ReportDate,
 			&i.AmendmentType,
 			&i.ReportKind,
+			&i.Diagnostic,
 			&i.EntryCount,
 			&i.TotalValue,
 			&i.Confidential,

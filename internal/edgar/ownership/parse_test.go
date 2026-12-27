@@ -167,6 +167,56 @@ func TestParse13F(t *testing.T) {
 	}
 }
 
+func TestParse13FZeroEntryPlaceholder(t *testing.T) {
+	t.Parallel()
+
+	const primary = `<edgarSubmission><headerData><submissionType>13F-HR</submissionType>
+</headerData><formData><coverPage><filingManager><name>Manager</name></filingManager>
+</coverPage><summaryPage><tableEntryTotal>%s</tableEntryTotal>
+<tableValueTotal>%s</tableValueTotal></summaryPage></formData></edgarSubmission>`
+
+	const row = `<infoTable><nameOfIssuer> </nameOfIssuer><cusip>%s</cusip>
+<value>%s</value><shrsOrPrnAmt><sshPrnamt>%s</sshPrnamt></shrsOrPrnAmt></infoTable>`
+
+	for _, tc := range []struct {
+		name, entries, total, cusip, value, amount string
+		rows                                       int
+		wantError                                  bool
+	}{
+		{"Handelsbanken June", "0", "0", "M46528101", "0", "0", 1, false},
+		{"Handelsbanken September", "0", "0", "000000000", "0", "0", 1, false},
+		{"missing CUSIP", "0", "0", "", "0", "0", 1, true},
+		{"nonzero amount", "0", "0", "M46528101", "0", "1", 1, true},
+		{"nonzero value", "0", "0", "M46528101", "1", "0", 1, true},
+		{"reported entry", "1", "0", "M46528101", "0", "0", 1, true},
+		{"reported value", "0", "1", "M46528101", "0", "0", 1, true},
+		{"multiple rows", "0", "0", "M46528101", "0", "0", 2, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			rows := strings.Repeat(fmt.Sprintf(row, tc.cusip, tc.value, tc.amount), tc.rows)
+			path := writeOwnershipSubmission(t, "13F-HR", "0000000001-26-000001",
+				testDocument{"13F-HR", "primary.xml", fmt.Sprintf(primary, tc.entries, tc.total)},
+				testDocument{"INFORMATION TABLE", "table.xml", "<informationTable>" + rows + "</informationTable>"})
+
+			filing, err := Parse(t.Context(), path)
+			if tc.wantError {
+				if err == nil || !strings.Contains(err.Error(), "table.xml row 1: position is missing issuer name or CUSIP") {
+					t.Fatalf("unexpected error: %v", err)
+				}
+
+				return
+			}
+
+			if err != nil || filing.Diagnostic == "" || len(filing.InstitutionalPositions) != 0 ||
+				len(filing.Securities) != 0 || filing.InstitutionalSummary.ConfidentialOmitted {
+				t.Fatalf("placeholder: %+v, %v", filing, err)
+			}
+		})
+	}
+}
+
 func TestParse13FNoticeWithoutPositions(t *testing.T) {
 	t.Parallel()
 

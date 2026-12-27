@@ -133,13 +133,28 @@ func parse13F(ctx context.Context, path string, documents []parser.SubmissionDoc
 			})
 	}
 
-	for _, informationDocument := range documentsOfType(documents,
-		"INFORMATION TABLE") {
+	tables := documentsOfType(documents, "INFORMATION TABLE")
+	for _, informationDocument := range tables {
 		positions, err := parse13FInformationTable(ctx, path,
 			informationDocument, len(filing.InstitutionalPositions),
 			reportPeriod)
 		if err != nil {
 			return err
+		}
+
+		// A zero-entry filing can contain one blank placeholder, even
+		// with a real CUSIP. It cannot establish that the manager exited.
+		if len(tables) == 1 && len(positions) == 1 && is13FPlaceholder(filing.InstitutionalSummary, positions[0]) {
+			filing.Diagnostic = "incomplete 13F information table: blank issuer placeholder in zero-entry filing"
+
+			continue
+		}
+
+		for i := range positions {
+			if positions[i].IssuerName == "" || positions[i].CUSIP == "" {
+				return fmt.Errorf("decode %s row %d: position is missing issuer name or CUSIP",
+					informationDocument.Filename, positions[i].Row)
+			}
 		}
 
 		filing.InstitutionalPositions = append(
@@ -167,6 +182,11 @@ func parse13F(ctx context.Context, path string, documents []parser.SubmissionDoc
 	}
 
 	return nil
+}
+
+func is13FPlaceholder(summary *InstitutionalSummary, p InstitutionalPosition) bool {
+	return summary != nil && summary.EntryCount == "0" && summary.TotalValue == "0" &&
+		p.IssuerName == "" && p.CUSIP != "" && p.Amount == "0" && p.Value == "0"
 }
 
 func parse13FInformationTable(ctx context.Context, path string,
@@ -222,13 +242,8 @@ func parse13FInformationTable(ctx context.Context, path string,
 					document.Filename, err)
 			}
 
-			position, err := read13FPosition(element,
+			position := read13FPosition(element,
 				rowOffset+len(positions)+1, reportPeriod)
-			if err != nil {
-				return nil, fmt.Errorf("decode %s row %d: %w",
-					document.Filename, rowOffset+len(positions)+1, err)
-			}
-
 			positions = append(positions, position)
 		case xml.Directive:
 			return nil, errors.New("XML directives are not supported")
@@ -242,10 +257,8 @@ func parse13FInformationTable(ctx context.Context, path string,
 	return positions, nil
 }
 
-func read13FPosition(element *xmlElement, row int,
-	reportPeriod string,
-) (InstitutionalPosition, error) {
-	position := InstitutionalPosition{
+func read13FPosition(element *xmlElement, row int, reportPeriod string) InstitutionalPosition {
+	return InstitutionalPosition{
 		Row: row, ManagerKey: "manager", ReportPeriod: reportPeriod,
 		IssuerName:           element.value("nameOfIssuer"),
 		Class:                element.value("titleOfClass"),
@@ -261,12 +274,6 @@ func read13FPosition(element *xmlElement, row int,
 		VotingShared:         element.value("votingAuthority", "Shared"),
 		VotingNone:           element.value("votingAuthority", "None"),
 	}
-	if position.IssuerName == "" || position.CUSIP == "" {
-		return InstitutionalPosition{},
-			errors.New("position is missing issuer name or CUSIP")
-	}
-
-	return position, nil
 }
 
 func firstDescendantText(root *xmlElement, name string) string {

@@ -187,6 +187,42 @@ func TestInvestorReportWithholdsIncompleteComparisons(t *testing.T) {
 	}
 }
 
+func TestZeroEntryPlaceholderDoesNotEstablishExit(t *testing.T) {
+	s := holderStore(t)
+	stock := position("M46528101", "Prior issuer")
+	scheduleIssuer(t, s, stock.CUSIP, "100", "2026-03-31")
+	saveHolderFiling(t, s, holderFiling("prior", "300", "2026-03-31", stock))
+
+	current := holderFiling("current", "300", "2026-06-30")
+	current.Diagnostic = "incomplete 13F information table"
+	saveHolderFiling(t, s, current)
+
+	report, err := s.LoadInvestorReport(t.Context(), "300")
+	if err != nil || report.Current.Date != current.ReportDate || report.Current.QuantitiesComplete ||
+		!report.Previous.QuantitiesComplete || len(report.Positions) != 0 || len(report.NoLongerReported) != 0 {
+		t.Fatalf("placeholder implied a change: %+v, %v", report, err)
+	}
+
+	company, err := s.LoadInstitutionalHolders(t.Context(), "100", current.ReportDate)
+	if err != nil || len(company.Securities) != 1 || len(company.Securities[0].Holders) != 1 {
+		t.Fatalf("missing prior holder: %+v, %v", company, err)
+	}
+
+	security := company.Securities[0]
+	if !security.Holders[0].Stale || security.Holders[0].Change != nil || security.Managers != 0 || security.Shares != 0 {
+		t.Fatalf("unexpected current holding: %+v", security)
+	}
+
+	// Reprocessing a genuinely empty table clears the diagnostic.
+	current.Diagnostic = ""
+	saveHolderFiling(t, s, current)
+
+	report, err = s.LoadInvestorReport(t.Context(), "300")
+	if err != nil || !report.Current.QuantitiesComplete || len(report.NoLongerReported) != 1 {
+		t.Fatalf("empty portfolio: %+v, %v", report, err)
+	}
+}
+
 func TestInvestorReportDoesNotMergeAmbiguousClassLabels(t *testing.T) {
 	t.Parallel()
 

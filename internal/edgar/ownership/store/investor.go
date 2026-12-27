@@ -256,6 +256,11 @@ func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 }
 
 func quantitiesComplete(f dbgen.ListInvestorFilingsRow, rows int64) bool {
+	// A discarded placeholder leaves zero rows matching a zero summary.
+	if rows == 0 && f.Diagnostic != "" {
+		return false
+	}
+
 	return f.Confidential == 0 && f.ReportKind != "13F COMBINATION REPORT" && f.EntryCount == strconv.FormatInt(rows, 10)
 }
 

@@ -61,14 +61,15 @@ describes the existing parsers, import paths and automatic selection rules.
     (11c.1) are complete. The targeted batch and validation (11d.1
     through 11d.4) are complete.
 12. **Finish the two-quarter acquisition.** The manual run and retry
-    checks are complete. Two Handelsbanken filings still fail parsing.
+    checks are complete. See 14c for the two Handelsbanken exceptions.
 13. **Evaluate market-wide reports.** The investor checks (13a) and
     company coverage comparison (13b) are complete. See the December 27
     results below.
 14. **Review remaining quality issues.** The Duquesne review (14a) and
-    reporting unit checks (14a.1) are complete on the local sample.
-    Repeat the scale check after acquisition. The investor page now
+    post-acquisition unit checks (14a.1) are complete. The investor page
     [checks corporate actions](docs/ownership-corporate-actions.md) (14b).
+    The parser recognises [empty placeholders](#handelsbanken-parsing-errors)
+    in zero-entry filings (14c).
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -1124,20 +1125,21 @@ The raw byte count above covers only the indexed window.
 
 #### Handelsbanken parsing errors
 
-Both Svenska Handelsbanken AB (publ) 13F-HR submissions are cached.
-Each summary reports zero entries and zero value, but the XML contains
-one row with a blank issuer, zero shares and zero value. Row 1 fails with
-`position is missing issuer name or CUSIP` in both filings.
+**Step 14c — verified offline, 2026-12-27.** Both Svenska Handelsbanken
+AB (publ) 13F-HR submissions report zero entries and zero value. Each
+has a single row with a blank issuer, zero shares and zero value.
 
 | Report date | Filed | Accession | Row CUSIP |
 |---|---|---|---|
 | 2026-06-30 | 2026-08-04 | 0001643792-26-000009 | M46528101 |
 | 2026-09-30 | 2026-10-19 | 0001643792-26-000012 | 000000000 |
 
-Keep both as parser test cases. The existing empty-table check runs
-after parsing and only recognises an all-zero CUSIP. Review how to flag
-these placeholders as incomplete without creating a holding or inferring
-an exit. Both cached files are available for offline testing.
+Both cached submissions processed successfully in a temporary database.
+The parser drops the placeholder before creating securities or positions
+and records a diagnostic. The filed summary remains unchanged. Both
+reports treat the quarter as incomplete. An earlier holding can appear
+as stale but contributes nothing to current totals. The original audit
+counts below predate this fix.
 
 ### Step 13a — investor reports, 2026-12-27
 

@@ -196,7 +196,7 @@ func (store *Store) Save(ctx context.Context, filing ownership.Filing) error {
 	queries := store.queries.WithTx(tx)
 
 	now := time.Now().UTC().Format(sqlite.TimestampLayout)
-	if err := upsertFiling(ctx, queries, filing, "processed", "", now); err != nil {
+	if err := upsertFiling(ctx, queries, filing, "processed", now); err != nil {
 		return err
 	}
 
@@ -393,6 +393,7 @@ func (store *Store) RecordOutcome(ctx context.Context, outcome Outcome) error {
 		SourceSHA256:  outcome.SourceSHA256,
 		ParserVersion: outcome.ParserVersion,
 		Amendment:     ownership.IsAmendment(outcome.FormType),
+		Diagnostic:    outcome.Diagnostic,
 	}
 	if filing.ParserVersion == "" {
 		filing.ParserVersion = ownership.ParserVersion
@@ -406,7 +407,6 @@ func (store *Store) RecordOutcome(ctx context.Context, outcome Outcome) error {
 
 	queries := store.queries.WithTx(tx)
 	if err := upsertFiling(ctx, queries, filing, outcome.Status,
-		truncateDiagnostic(outcome.Diagnostic),
 		time.Now().UTC().Format(sqlite.TimestampLayout)); err != nil {
 		return err
 	}
@@ -419,7 +419,7 @@ func (store *Store) RecordOutcome(ctx context.Context, outcome Outcome) error {
 }
 
 func upsertFiling(ctx context.Context, queries *dbgen.Queries, filing ownership.Filing,
-	status, diagnostic, now string,
+	status, now string,
 ) error {
 	err := queries.UpsertFiling(ctx, dbgen.UpsertFilingParams{
 		Accession:              filing.Accession,
@@ -437,7 +437,7 @@ func upsertFiling(ctx context.Context, queries *dbgen.Queries, filing ownership.
 		PreviousAccession:      filing.PreviousAccession,
 		ReportKind:             filing.ReportKind,
 		Status:                 status,
-		Diagnostic:             diagnostic,
+		Diagnostic:             truncateDiagnostic(filing.Diagnostic),
 		UpdatedAt:              now,
 	})
 	if err != nil {

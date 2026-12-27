@@ -13,6 +13,7 @@ type Filing struct {
 	SourcePath             string
 	SourceSHA256           string
 	ParserVersion          string
+	Diagnostic             string
 	Amendment              bool
 	AmendmentType          string
 	AmendmentNumber        string
