@@ -61,7 +61,8 @@ func checkSampleQuarter(t *testing.T, db *Store, root string, issuers map[string
 		"cik:0001067983": {"02079K107": 27_188_433, "02079K305": 78_791_167, "037833100": 227_917_808},
 	}
 	if period == "2026-06-30" {
-		expected["cik:0001081019"] = map[string]int64{"037833100": 22_278_223}
+		// CalSTRS restated June again on November 13 (0001081019-26-000022).
+		expected["cik:0001081019"] = map[string]int64{"037833100": 22_338_787}
 		expected["cik:0002026053"] = map[string]int64{"594918104": 6_206_730}
 	} else {
 		expected["cik:0001536411"] = map[string]int64{"023135106": 772_600}

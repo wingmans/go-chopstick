@@ -58,8 +58,9 @@ Wait for processing to catch up. If failures remain, check them with
       [architecture](docs/architecture.md) and [CLI rules](docs/cli-rules.md).
       Check holder reports, history downloads and corporate action logic.
 - [ ] Clean up duplicate guides, broken links to `step7-followup.md` and
-      the old ownership plan link in `TODO.md`. Update the Duquesne notes
-      and ownership plan to record that the SEC inquiry was sent.
+      the old ownership plan link in `TODO.md`.
+- [x] Record in the Duquesne notes and ownership plan that the SEC
+      inquiry was sent.
 
 ## After processing
 
@@ -68,4 +69,5 @@ Wait for processing to catch up. If failures remain, check them with
       with the [offline baseline](docs/ownership-13b.csv).
 - [ ] Review the two Handelsbanken
       [parsing errors](ownership-plan.md#handelsbanken-parsing-errors).
-- [ ] 14a.1 — Recheck suspected 1,000× value errors and amendments.
+- [x] 14a.1 — Recheck suspected 1,000× value errors and amendments.
+      See the [valuation audit](docs/ownership-14a1.csv).

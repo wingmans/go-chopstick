@@ -8,6 +8,12 @@ supported ownership filings market-wide and filter at report time. Keep
 each filing once, including unchanged positions in successive quarters.
 Use the latest two quarters for institutional comparisons.
 
+**Decision.** [Portfolio validation belongs in processing][validation].
+The CLI and web reports must read the same cleaned, validated holdings
+from the ownership store. Preserve the original disclosures for audit.
+
+[validation]: #follow-up-c--portfolio-validation-during-processing
+
 Use EDGAR for disclosures and OpenFIGI for security identification. Keep
 daily prices outside this workflow. Defer N-PORT, commercial feeds, long
 historical charts and position-level storage optimizations.
@@ -1385,6 +1391,39 @@ afterwards and 0.6 seconds on repeat. The other four companies took
 0.3 to 1.6 seconds each in the same process. First requests and separate
 CLI runs still pay for the portfolio and peer checks.
 
+#### Follow-up C — portfolio validation during processing
+
+**Current behaviour.** Both entry points share the holder report code.
+The web server keeps the ownership store open, so a second company can
+reuse checks for managers it shares with the first. Each invocation of
+`chop ownership holders` opens a fresh store and repeats that work,
+even for the same company. Losing the web cache on restart is acceptable.
+
+**Memory check, 2026-12-27.** With all 17,888 effective June and September
+manager portfolios checked, clearing the cache reduced the live Go heap
+from 53.8 to 2.7 MiB after garbage collection. Peer quotes accounted for
+45 MiB of the 51 MiB retained. Cloning the maps temporarily added 7.5 MiB.
+The cache retains one reporting window and has no fixed byte limit.
+These measurements exclude SQLite and temporary report allocations.
+
+**Required change.** Processing must produce one consistent portfolio
+per manager and quarter. Investor and company reports must read those
+results without scanning portfolios or validating peer prices on demand.
+
+- [ ] During processing, resolve amendments, reconcile row counts and
+      filing totals, normalize units and run the peer checks. Store the
+      effective positions, validation results and source accessions.
+      Keep estimates distinguishable from filed values. Withhold
+      unreliable values and record why. Preserve valid share quantities.
+- [ ] When a filing arrives late or changes, revalidate the affected
+      portfolios, including managers whose peer evidence changed.
+      Verify that replaying the same filings in a different order gives
+      the same results.
+- [ ] Remove the report-time validation cache once both readers use
+      processed results. Compare a fresh CLI run with the first and
+      repeated web requests for the same company and quarter. Verify
+      identical values and warnings after a correction and a restart.
+
 ### Step 14a — Duquesne and 13F values, 2026-12-26
 
 **Decision.** Keep the share-only policy for unreconciled quarters.
@@ -1482,6 +1521,125 @@ CHOP_OWNERSHIP_SAMPLE="$PWD/data" go test -count=1 -v \
   ./internal/edgar/ownership/store -run '^TestCompanyOwnershipSample$'
 ```
 
+### Step 14a.1 — post-acquisition valuation audit, 2026-12-27
+
+**Keep the existing thresholds.** The two quarters produced 587 suspected
+scale errors across 327 managers. Of those managers, 260 were flagged
+in both quarters. A check using all eligible peers reproduced every
+flag and estimate decision. This tests sensitivity to peer selection.
+It cannot establish the true dollar amounts or a false-positive rate.
+
+| Effective manager portfolios | June | September | Total |
+|---|---:|---:|---:|
+| Portfolios | 8,972 | 8,916 | 17,888 |
+| Suspected 1,000× understatement | 314 | 273 | 587 |
+| Of those, shown as estimates | 173 | 158 | 331 |
+| Of those, USD withheld | 141 | 115 | 256 |
+| Value mismatch in a selected filing | 248 | 220 | 468 |
+| Both value mismatch and scale flag | 38 | 30 | 68 |
+| Possible rounding | 106 | 87 | 193 |
+| Row count mismatch | 148 | 142 | 290 |
+| USD withheld for any reason | 351 | 305 | 656 |
+| USD shown as filed | 8,448 | 8,453 | 16,901 |
+
+The 656 withheld portfolios comprise 256 flagged for scale and 400
+with only a valuation mismatch. Count discrepancies affect quantity
+comparisons separately. Even a one-unit summary difference coincided
+with a scale flag in ten portfolios. Duquesne still differs by −4 in
+June and +1 in September. All 86 and 60 comparable CUSIPs respectively
+support the scale warning. Neither quarter qualifies for an estimate.
+
+#### Scope and checks
+
+The local sample includes filings through December 23. An independent
+read of all 18,274 processed 13F-HR and 13F-HR/A submissions confirmed
+the cached file hashes and XML summaries. All 7,392,830 rows matched
+the database on CUSIP, amount, amount type, put/call and filed value.
+The two [Handelsbanken failures](#handelsbanken-parsing-errors) remain
+outside these figures. Notices supply no positions.
+
+The effective selection retained 7,035,397 rows from 17,971 accessions.
+The company sample also checked Apple, Amazon, Microsoft and both
+Alphabet CUSIPs against the cached submissions and holder reports.
+
+For the wider check, use all reconciled, complete standalone baselines
+or restatements for the same quarter. Exclude the subject manager.
+Use one implied price per manager and CUSIP, with positive share
+quantities and no options. Apply the existing median agreement and
+portfolio thresholds. The comparison counts changed for 75 flagged
+portfolios. In 1,175 portfolios even the wider check found fewer than
+five comparable CUSIPs. An unflagged result offers little assurance
+in these cases.
+
+#### Amendment review
+
+Evaluate each step against the same final peer population to isolate
+the effect of the filing. This does not reconstruct what was known
+on each filing date.
+
+- Of 283 restatements, 38 cleared a value mismatch. Of these, 37
+  restored filed USD and one qualified for an estimate. Two
+  restatements introduced a mismatch. Of 90 NEW HOLDINGS amendments,
+  three introduced a mismatch and none cleared one.
+- AR Asset Management's June restatement changed the Apple value
+  from 73,345 to 73,344,658 for the same 253,472 shares. See
+  `0001080166-26-000003` and `0001080166-26-000020`. The original
+  summary balanced. The restatement removed the scale flag.
+- CalSTRS restated June again on November 13. The Apple check now
+  expects 22,338,787 shares from `0001081019-26-000022`, superseding
+  the August restatement's 22,278,223.
+- Two September filing sequences have same-day accession order that
+  differs from acceptance order. Review Winslow (`0001286534`) and
+  StoryOne (`0002079652`) before moving selection into processing.
+  Winslow's restatement reconciles while its later accepted original
+  does not. Retain both timestamps and the amendment evidence.
+
+#### Cases to carry into processing
+
+- **Reverse direction.** PeakShares' June filing `0001398344-26-013991`
+  balanced at 134,381,603,000. Its implied prices were about 1,000
+  times *higher* than peers in 122 of 122 comparisons. All 133 September
+  comparisons were near parity. The current screen displays June as
+  filed. Add a reverse-direction review case before considering any
+  correction.
+- **Mixed values.** Banque Cantonale Vaudoise's June filing
+  `0001793755-26-000006` balanced. Of 816 comparisons, 604 supported
+  the multiplier and 195 were near parity. A portfolio median alone
+  would suggest multiplying even those 195. Keep the agreement rule.
+- **Instruments outside the screen.** Of 331 estimates, 31 include
+  options or principal amounts. For Alken Asset Management, the share
+  comparisons supported the multiplier in both quarters, but all 55
+  comparable principal positions were near parity on value per unit.
+  Scaling both principal and value can leave that ratio unchanged.
+  Review the scope of estimates before applying a share-based inference
+  to other instruments.
+- **Insufficient evidence.** In 15 portfolios all available comparisons
+  supported the multiplier but only one to four were available. Another
+  25 had five or more matches below the 80% agreement threshold in the
+  wider check. Neither group qualifies for a displayed estimate.
+
+#### Reading the [audit CSV](docs/ownership-14a1.csv)
+
+The CSV contains 1,920 review rows, including all 373 amendments. It
+keeps filing sequences, scale flags, count and value mismatches, the
+additional review cases above and selected controls. It omits routine
+single filings. Filter `is_current=yes` for the 1,537 current review rows.
+The table above uses the entire population.
+
+- Group by quarter and manager CIK. Read CIKs as text. Stage follows
+  filing date then accession. The accepted timestamp comes from the
+  submission header. Selected accessions are space separated.
+- Difference means the row sum less the filed summary, in filed units.
+  Each accession must reconcile separately. USD treatment describes
+  the report at that stage. Only flagged rows have sample counts.
+- The `all_` columns use the wider peer group. Ratios divide the peer
+  median by the subject price. Near parity means within 10% of one.
+  Reverse matches use the reciprocal of the 900 to 1,100 range.
+- The `extra_` counts are diagnostic only. For current estimates with
+  options or principal, group by CUSIP, amount type and put/call.
+  Compare like instruments using the wider peer rules. Other means
+  outside both ranges. Unverified means no reliable comparison.
+
 ### Duquesne evidence review — 2026-12-26
 
 The [evidence and draft letter](docs/duquesne-13f/README.md) cover
@@ -1494,7 +1652,7 @@ the proxy and reused two. It left the market-wide history queue paused.
 All 819 stored rows matched the original submissions. The evidence
 compares three named managers using a fixed sample for review. Their
 36 comparison filings were read separately through the proxy and were
-not added to the ownership database. The letter remains unsent.
+not added to the ownership database. The SEC inquiry has been sent.
 
 ## Reports
 
@@ -1563,13 +1721,14 @@ existing Go, SQLite, sqlc and templ stack.
   import share the same index filter. Targeted runs leave market-wide
   coverage unchanged. Both `1536411` and `0001536411` selected the same
   12 filings in the [Duquesne preview](docs/duquesne-13f/README.md).
-- [ ] After 12d, repeat the 14a.1 checks for both quarters. Review
-  flagged portfolios, amendments and false positives before changing
+- [x] Repeat the [14a.1 valuation audit][audit14] for both quarters.
+  Review flags, amendments and possible false positives before changing
   thresholds or extending estimates to other cases.
 - [x] Review split and security identity changes in investor comparisons.
   Show the prior quantity alongside its split-adjusted equivalent and
   withhold changes for unresolved events and identifier changes.
 
+[audit14]: #step-14a1--post-acquisition-valuation-audit-2026-12-27
 [indexes]: https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
 [units]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
 [mapping]: https://www.openfigi.com/api/documentation

@@ -9,9 +9,8 @@ finding of wrongdoing or official determination is asserted.
 
 ## Review materials
 
-- [Email draft](letter.md) for the SEC's Division of Investment Management.
-  Replace the signature and attach [the two-page review](evidence.pdf).
-  No inquiry has been sent.
+- The SEC inquiry was sent. The [email draft](letter.md) and
+  [two-page review](evidence.pdf) are retained for reference.
 - [Quarterly results](quarters.csv) for all 12 filings. The difference
   column subtracts the summary value from the sum of the filed rows.
 - [Filing sources](filings.csv) for all 48 submissions. Each row includes
@@ -24,8 +23,8 @@ finding of wrongdoing or official determination is asserted.
 The [SEC contacts page][contact] lists IMOCC@sec.gov for interpretive
 questions. The [Form 13F update][update] also gives that address. Use
 the [official TCR channel][tcr] for a formal tip about a possible
-violation. The draft is an informal request for guidance. Check the
-[latest filings][history] for amendments before sending.
+violation. The inquiry requested guidance. Check the
+[latest filings][history] for amendments when reviewing the evidence.
 
 ## Results
 
