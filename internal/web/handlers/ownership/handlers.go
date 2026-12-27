@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/ownership"
@@ -22,6 +23,7 @@ type handler struct {
 	store     *ownershipstore.Store
 	analysis  *filingstore.Store
 	parsedDir string
+	marketDB  string
 	register  register.Register
 	set       constituents.Set
 	logger    *slog.Logger
@@ -32,6 +34,7 @@ func Register(mux *http.ServeMux, store *ownershipstore.Store, analysis *filings
 	set constituents.Set, dataDir, parsedDir string, logger *slog.Logger,
 ) {
 	page := handler{store: store, analysis: analysis, parsedDir: parsedDir, register: register.At(dataDir), set: set, logger: logger}
+	page.marketDB = filepath.Join(dataDir, "market.db")
 	mux.HandleFunc("GET "+base.OwnershipPath, page.directory)
 	mux.HandleFunc("GET "+base.OwnershipPath+"/companies/{cik}", page.company)
 	mux.HandleFunc("GET "+base.OwnershipPath+"/investors/{cik}", page.investor)
@@ -91,6 +94,10 @@ func (s handler) investor(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, s.logger, http.StatusInternalServerError, "internal server error", err)
 
 		return
+	}
+
+	if report.Current.QuantitiesComplete && report.Previous.QuantitiesComplete {
+		s.investorActions(r.Context(), &report)
 	}
 
 	response.HTML(w, r, s.logger, http.StatusOK, ownershippages.InvestorPage(r.Context(), report))

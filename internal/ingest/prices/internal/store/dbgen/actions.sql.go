@@ -120,6 +120,62 @@ func (q *Queries) ListChartActions(ctx context.Context, arg ListChartActionsPara
 	return items, nil
 }
 
+const listStockSplits = `-- name: ListStockSplits :many
+SELECT s.cik, a.symbol, a.action_date, a.numerator, a.denominator,
+       (SELECT count(*) FROM securities other
+        WHERE other.provider = s.provider AND other.cik = s.cik) AS symbols
+FROM corporate_actions a
+JOIN securities s USING (provider, symbol)
+WHERE a.provider = ?1 AND a.action_type = 'split' AND s.cik <> ''
+  AND a.action_date > ?2 AND a.action_date <= ?3
+ORDER BY s.cik, a.action_date, a.symbol
+`
+
+type ListStockSplitsParams struct {
+	Provider string
+	Previous string
+	Period   string
+}
+
+type ListStockSplitsRow struct {
+	CIK         string
+	Symbol      string
+	ActionDate  string
+	Numerator   sql.NullFloat64
+	Denominator sql.NullFloat64
+	Symbols     int64
+}
+
+func (q *Queries) ListStockSplits(ctx context.Context, arg ListStockSplitsParams) ([]ListStockSplitsRow, error) {
+	rows, err := q.query(ctx, q.listStockSplitsStmt, listStockSplits, arg.Provider, arg.Previous, arg.Period)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStockSplitsRow{}
+	for rows.Next() {
+		var i ListStockSplitsRow
+		if err := rows.Scan(
+			&i.CIK,
+			&i.Symbol,
+			&i.ActionDate,
+			&i.Numerator,
+			&i.Denominator,
+			&i.Symbols,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertAction = `-- name: UpsertAction :exec
 INSERT INTO corporate_actions (
     provider,

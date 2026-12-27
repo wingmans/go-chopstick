@@ -57,8 +57,12 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 					}
 					@unitWarning(data.Current)
 					@unitWarning(data.Previous)
+					if data.ActionWarning != "" {
+						<section class="notice warning">{ data.ActionWarning }</section>
+					}
 					<p class="muted">
-						Changes compare reported quantities. Splits and changes in security identifiers can affect comparisons.
+						Changes compare filed quantities unless a split adjustment is shown.
+						Local corporate action coverage is partial. Changes alone cannot establish trades.
 						SH denotes shares and PRN denotes principal amounts.
 						if !data.Current.ValuesWithheld() {
 							Weights use the value of all disclosed rows.
@@ -91,10 +95,18 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 								for _, position := range data.Positions {
 									<tr>
 										@securityCell(position)
-										<td>{ position.Movement }</td>
+										<td>
+											{ position.Movement }
+											if position.ActionNote == "" && position.Prior != nil {
+												<span class="source">As filed</span>
+											}
+										</td>
 										<td class="num">
 											if position.Prior != nil {
 												{ formatInteger(*position.Prior) }
+												if position.AdjustedPrior != nil {
+													<span class="source">Split-adjusted · { formatInteger(*position.AdjustedPrior) }</span>
+												}
 											} else {
 												—
 											}
@@ -210,6 +222,14 @@ templ securityCell(position ownershipstore.InvestorPosition) {
 		<span class="source">{ position.CUSIP } · { position.Class } · { position.AmountType } { position.PutCall }</span>
 		if position.PriorClass != "" {
 			<span class="source">Prior class label · { position.PriorClass }</span>
+		}
+		if position.ActionNote != "" {
+			<span class="source">
+				if position.Movement == "Unresolved" {
+					Review ·
+				}
+				{ position.ActionNote }
+			</span>
 		}
 	</td>
 }

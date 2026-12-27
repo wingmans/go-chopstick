@@ -39,6 +39,14 @@ type HistoryReader struct {
 	provider string
 }
 
+type StockSplit = store.StockSplit
+
+// StockSplits returns issuer-linked actions after the previous close through
+// the current close, including the number of symbols for each issuer.
+func (reader *HistoryReader) StockSplits(ctx context.Context, previous, period string) ([]StockSplit, error) {
+	return reader.store.StockSplits(ctx, reader.provider, previous, period)
+}
+
 // OpenHistory opens the provisioned market database read-only.
 func OpenHistory(ctx context.Context, database, provider string) (*HistoryReader, error) {
 	db, err := store.OpenReadOnly(ctx, database)

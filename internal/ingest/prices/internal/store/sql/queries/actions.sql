@@ -1,3 +1,13 @@
+-- name: ListStockSplits :many
+SELECT s.cik, a.symbol, a.action_date, a.numerator, a.denominator,
+       (SELECT count(*) FROM securities other
+        WHERE other.provider = s.provider AND other.cik = s.cik) AS symbols
+FROM corporate_actions a
+JOIN securities s USING (provider, symbol)
+WHERE a.provider = @provider AND a.action_type = 'split' AND s.cik <> ''
+  AND a.action_date > @previous AND a.action_date <= @period
+ORDER BY s.cik, a.action_date, a.symbol;
+
 -- name: ListChartActions :many
 SELECT action_date, action_type, amount, numerator, denominator
 FROM corporate_actions

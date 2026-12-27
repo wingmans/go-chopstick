@@ -29,6 +29,14 @@ type DatedAction struct {
 	Denominator float64
 }
 
+type StockSplit = dbgen.ListStockSplitsRow
+
+func (store *Store) StockSplits(ctx context.Context, provider, previous, period string) ([]StockSplit, error) {
+	return store.queries.ListStockSplits(ctx, dbgen.ListStockSplitsParams{
+		Provider: provider, Previous: previous, Period: period,
+	})
+}
+
 // SearchSecurities returns up to 20 symbol or company-name matches.
 func (store *Store) SearchSecurities(ctx context.Context, provider, term string) ([]Security, error) {
 	rows, err := store.queries.SearchSecurities(ctx, dbgen.SearchSecuritiesParams{

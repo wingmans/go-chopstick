@@ -21,6 +21,7 @@ type Investor struct {
 
 type InvestorReport struct {
 	Manager                     Investor
+	ActionWarning               string
 	Notice                      *InvestorFiling
 	Current, Previous           InvestorQuarter
 	Positions, NoLongerReported []InvestorPosition
@@ -57,6 +58,10 @@ type InvestorPosition struct {
 	Issuer           string
 	Amount, ValueUSD int64
 	Prior            *int64
+	AdjustedPrior    *int64
+	ActionNote       string
+	issuerCIK        string
+	splitEligible    bool
 	PriorClass       string
 	Movement         string
 	Accessions       []string
@@ -163,6 +168,15 @@ func investorReport(ctx context.Context, queries *dbgen.Queries, cik string) (In
 	}
 
 	report.compare(positions, prior)
+
+	if report.Current.QuantitiesComplete && report.Previous.QuantitiesComplete {
+		links, err := queries.ListInvestorIssuers(ctx, date)
+		if err != nil {
+			return report, err
+		}
+
+		report.checkIdentities(links)
+	}
 
 	return report, nil
 }
@@ -369,14 +383,7 @@ func (report *InvestorReport) compare(current, prior portfolio) {
 			position.Movement = "New"
 		default:
 			position.Prior = &previous.Amount
-			switch {
-			case position.Amount > previous.Amount:
-				position.Movement = "Increased"
-			case position.Amount < previous.Amount:
-				position.Movement = "Reduced"
-			default:
-				position.Movement = "Unchanged"
-			}
+			position.compareAmount(previous.Amount)
 		}
 
 		report.Positions = append(report.Positions, *position)
@@ -392,6 +399,17 @@ func (report *InvestorReport) compare(current, prior portfolio) {
 
 	slices.SortFunc(report.Positions, report.Current.comparePositions)
 	slices.SortFunc(report.NoLongerReported, report.Previous.comparePositions)
+}
+
+func (p *InvestorPosition) compareAmount(prior int64) {
+	switch {
+	case p.Amount > prior:
+		p.Movement = "Increased"
+	case p.Amount < prior:
+		p.Movement = "Reduced"
+	default:
+		p.Movement = "Unchanged"
+	}
 }
 
 func (q InvestorQuarter) comparePositions(a, b InvestorPosition) int {

@@ -260,6 +260,58 @@ func (q *Queries) ListInvestorFilings(ctx context.Context, managerPartyID string
 	return items, nil
 }
 
+const listInvestorIssuers = `-- name: ListInvestorIssuers :many
+WITH links AS (
+    SELECT b.cusip, p.cik, CAST(min(f.filing_date) AS TEXT) AS first_filed
+    FROM beneficial_reports b
+    JOIN parties p ON p.id = b.issuer_party_id
+    JOIN filings f USING (accession)
+    WHERE f.status = 'processed' AND f.filing_date <> '' AND f.filing_date <= ?1
+      AND p.cik <> '' AND length(b.cusip) = 9 AND b.cusip <> '000000000'
+      AND b.cusip NOT GLOB '*[^0-9A-Z]*'
+    GROUP BY b.cusip, p.cik
+)
+SELECT cusip, cik, first_filed, count(*) OVER (PARTITION BY cik) AS identifiers
+FROM links
+`
+
+type ListInvestorIssuersRow struct {
+	CUSIP       string
+	CIK         string
+	FirstFiled  string
+	Identifiers int64
+}
+
+// Preserve competing CIKs and classes. A later filing cannot establish
+// the original identity of a holding at the previous quarter end.
+func (q *Queries) ListInvestorIssuers(ctx context.Context, period string) ([]ListInvestorIssuersRow, error) {
+	rows, err := q.query(ctx, q.listInvestorIssuersStmt, listInvestorIssuers, period)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInvestorIssuersRow{}
+	for rows.Next() {
+		var i ListInvestorIssuersRow
+		if err := rows.Scan(
+			&i.CUSIP,
+			&i.CIK,
+			&i.FirstFiled,
+			&i.Identifiers,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listInvestorRows = `-- name: ListInvestorRows :many
 SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value,
        investment_discretion, other_managers

@@ -41,11 +41,12 @@ func formatWeight(value, total int64) string {
 }
 
 func formatChange(position ownershipstore.InvestorPosition) string {
-	if position.Prior == nil {
+	change := position.Change()
+	if change == nil {
 		return "—"
 	}
 
-	return formatDelta(position.Amount - *position.Prior)
+	return formatDelta(*change)
 }
 
 func formatDelta(change int64) string {

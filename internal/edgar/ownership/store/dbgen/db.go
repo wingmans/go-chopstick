@@ -117,6 +117,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listInvestorFilingsStmt, err = db.PrepareContext(ctx, listInvestorFilings); err != nil {
 		return nil, fmt.Errorf("error preparing query ListInvestorFilings: %w", err)
 	}
+	if q.listInvestorIssuersStmt, err = db.PrepareContext(ctx, listInvestorIssuers); err != nil {
+		return nil, fmt.Errorf("error preparing query ListInvestorIssuers: %w", err)
+	}
 	if q.listInvestorRowsStmt, err = db.PrepareContext(ctx, listInvestorRows); err != nil {
 		return nil, fmt.Errorf("error preparing query ListInvestorRows: %w", err)
 	}
@@ -313,6 +316,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listInvestorFilingsStmt: %w", cerr)
 		}
 	}
+	if q.listInvestorIssuersStmt != nil {
+		if cerr := q.listInvestorIssuersStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listInvestorIssuersStmt: %w", cerr)
+		}
+	}
 	if q.listInvestorRowsStmt != nil {
 		if cerr := q.listInvestorRowsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listInvestorRowsStmt: %w", cerr)
@@ -443,6 +451,7 @@ type Queries struct {
 	listHolderEvidenceStmt                  *sql.Stmt
 	listHolderManagersStmt                  *sql.Stmt
 	listInvestorFilingsStmt                 *sql.Stmt
+	listInvestorIssuersStmt                 *sql.Stmt
 	listInvestorRowsStmt                    *sql.Stmt
 	listInvestorsStmt                       *sql.Stmt
 	listLatestCoverageByFamilyStmt          *sql.Stmt
@@ -492,6 +501,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listHolderEvidenceStmt:                  q.listHolderEvidenceStmt,
 		listHolderManagersStmt:                  q.listHolderManagersStmt,
 		listInvestorFilingsStmt:                 q.listInvestorFilingsStmt,
+		listInvestorIssuersStmt:                 q.listInvestorIssuersStmt,
 		listInvestorRowsStmt:                    q.listInvestorRowsStmt,
 		listInvestorsStmt:                       q.listInvestorsStmt,
 		listLatestCoverageByFamilyStmt:          q.listLatestCoverageByFamilyStmt,

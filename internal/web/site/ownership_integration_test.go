@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"database/sql"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/ingest/prices"
 
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
@@ -16,7 +18,11 @@ import (
 func ownershipViewer(t *testing.T, filings ...ownership.Filing) *Server {
 	t.Helper()
 
-	root := t.TempDir()
+	return ownershipViewerAt(t, t.TempDir(), filings...)
+}
+
+func ownershipViewerAt(t *testing.T, root string, filings ...ownership.Filing) *Server {
+	t.Helper()
 
 	setDir := filepath.Join(root, "sets")
 	if err := os.MkdirAll(setDir, 0o750); err != nil {
@@ -226,26 +232,27 @@ end
 	return path
 }
 
+func acmePosition(manager, accession, period, date, amount string) ownership.Filing {
+	return ownership.Filing{
+		Accession: accession, FormType: "13F-HR", Family: ownership.FamilyInstitutional,
+		FilingDate: date, ReportDate: period, ParserVersion: ownership.ParserVersion,
+		Parties:              []ownership.Party{{Key: "manager", Role: "manager", CIK: manager, Name: "Manager " + manager}},
+		Securities:           []ownership.Security{{Key: "cusip:000000100", CUSIP: "000000100", Class: "COM", Kind: "reported"}},
+		InstitutionalSummary: &ownership.InstitutionalSummary{EntryCount: "1", TotalValue: "50000"},
+		InstitutionalPositions: []ownership.InstitutionalPosition{{
+			Row: 1, ManagerKey: "manager", ReportPeriod: period, IssuerName: "Acme Corporation",
+			CUSIP: "000000100", Class: "COM", Value: "50000", Amount: amount, AmountType: "SH",
+		}},
+	}
+}
+
 func TestCompanyInstitutionalHolders(t *testing.T) {
 	const path = "/ownership/companies/0000000100"
 
-	position := func(manager, accession, period, date, amount string) ownership.Filing {
-		return ownership.Filing{
-			Accession: accession, FormType: "13F-HR", Family: ownership.FamilyInstitutional,
-			FilingDate: date, ReportDate: period, ParserVersion: ownership.ParserVersion,
-			Parties:              []ownership.Party{{Key: "manager", Role: "manager", CIK: manager, Name: "Manager " + manager}},
-			Securities:           []ownership.Security{{Key: "cusip:000000100", CUSIP: "000000100", Class: "COM", Kind: "reported"}},
-			InstitutionalSummary: &ownership.InstitutionalSummary{EntryCount: "1", TotalValue: "50000"},
-			InstitutionalPositions: []ownership.InstitutionalPosition{{
-				Row: 1, ManagerKey: "manager", ReportPeriod: period, IssuerName: "Acme Corporation",
-				CUSIP: "000000100", Class: "COM", Value: "50000", Amount: amount, AmountType: "SH",
-			}},
-		}
-	}
 	server := ownershipViewer(t,
-		position("301", "0000000301-26-000001", "2026-03-31", "2026-05-01", "1000"),
-		position("302", "0000000302-26-000001", "2026-03-31", "2026-05-02", "800"),
-		position("301", "0000000301-26-000002", "2026-06-30", "2026-08-01", "1234"),
+		acmePosition("301", "0000000301-26-000001", "2026-03-31", "2026-05-01", "1000"),
+		acmePosition("302", "0000000302-26-000001", "2026-03-31", "2026-05-02", "800"),
+		acmePosition("301", "0000000301-26-000002", "2026-06-30", "2026-08-01", "1234"),
 	)
 
 	page := requestServer(t, server, path+"?quarter=2026-06-30")
@@ -268,5 +275,55 @@ func TestCompanyInstitutionalHolders(t *testing.T) {
 
 	if got := requestServer(t, server, path+"?quarter=2026-06-29").Code; got != http.StatusBadRequest {
 		t.Errorf("invalid quarter status = %d", got)
+	}
+}
+
+func TestInvestorPageAdjustsOnlyVerifiedSplits(t *testing.T) {
+	root := t.TempDir()
+
+	path := filepath.Join(root, "market.db")
+	if err := prices.Setup(t.Context(), path, filepath.Join(root, "batches")); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO securities (provider, symbol, cik, name, updated_at)
+		VALUES ('yahoo', 'ACME', '0000000100', 'Acme', '');
+		INSERT INTO corporate_actions (provider, symbol, source_id, action_date, action_type, numerator, denominator, updated_at)
+		VALUES ('yahoo', 'ACME', 'split:1', '2026-03-31', 'split', 2, 1, ''),
+		       ('yahoo', 'ACME', 'split:2', '2026-06-30', 'split', 10, 1, ''),
+		       ('yahoo', 'ACME', 'split:3', '2026-07-01', 'split', 5, 1, '');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	server := ownershipViewerAt(t, root,
+		acmePosition("301", "0000000301-26-000001", "2026-03-31", "2026-05-01", "100000"),
+		acmePosition("301", "0000000301-26-000002", "2026-06-30", "2026-08-01", "800000"),
+	)
+
+	const link = "/ownership/investors/301"
+
+	page := requestServer(t, server, link)
+	requireResponse(t, page, "Reduced", "ACME 10-for-1 split · 2026-06-30", "100,000",
+		"Split-adjusted · 1,000,000", "800,000", "-200,000", "50,000")
+
+	_, err = db.ExecContext(t.Context(), `INSERT INTO securities (provider, symbol, cik, name, updated_at)
+		VALUES ('yahoo', 'ACME.B', '0000000100', 'Acme B', '')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	page = requestServer(t, server, link)
+	requireResponse(t, page, "Unresolved", "multiple symbols", "100,000", "800,000")
+
+	if strings.Contains(page.Body.String(), "-200,000") || strings.Contains(page.Body.String(), "+700,000") {
+		t.Error("ambiguous split exposed a quantity change")
 	}
 }

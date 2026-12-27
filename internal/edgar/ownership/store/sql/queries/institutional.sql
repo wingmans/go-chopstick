@@ -43,6 +43,22 @@ GROUP BY p.id
 ORDER BY latest_period DESC, p.name COLLATE NOCASE, p.cik
 LIMIT 25;
 
+-- name: ListInvestorIssuers :many
+-- Preserve competing CIKs and classes. A later filing cannot establish
+-- the original identity of a holding at the previous quarter end.
+WITH links AS (
+    SELECT b.cusip, p.cik, CAST(min(f.filing_date) AS TEXT) AS first_filed
+    FROM beneficial_reports b
+    JOIN parties p ON p.id = b.issuer_party_id
+    JOIN filings f USING (accession)
+    WHERE f.status = 'processed' AND f.filing_date <> '' AND f.filing_date <= @period
+      AND p.cik <> '' AND length(b.cusip) = 9 AND b.cusip <> '000000000'
+      AND b.cusip NOT GLOB '*[^0-9A-Z]*'
+    GROUP BY b.cusip, p.cik
+)
+SELECT cusip, cik, first_filed, count(*) OVER (PARTITION BY cik) AS identifiers
+FROM links;
+
 -- name: ListInvestorFilings :many
 SELECT p.cik, p.name, f.accession, f.form_type, f.filing_date, f.report_date,
        f.amendment_type, f.report_kind,
