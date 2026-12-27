@@ -118,11 +118,32 @@ WHERE b.cusip IN (SELECT i.cusip FROM beneficial_reports i WHERE i.issuer_party_
   AND p.cik <> ''
 ORDER BY b.cusip, f.filing_date DESC, f.accession DESC;
 
--- name: ListHolderManagers :many
-SELECT DISTINCT manager_party_id FROM institutional_positions
+-- name: ListHolderRows :many
+SELECT manager_party_id, accession, cusip, security_class, amount, reported_value,
+       investment_discretion, other_managers
+FROM institutional_positions
 WHERE cusip = @cusip AND report_period IN (@period, @previous)
   AND amount_type = 'SH' AND put_call = ''
-ORDER BY manager_party_id;
+ORDER BY accession, row_number;
+
+-- name: CountInvestorRows :one
+SELECT count(*) FROM institutional_positions WHERE accession = @accession;
+
+-- name: ListValuationRows :many
+-- All rows contribute to the filing total. Only ordinary shares have
+-- a comparable unit price. Avoid reading descriptive fields here.
+SELECT CAST(CASE WHEN amount_type = 'SH' AND put_call = '' THEN cusip ELSE '' END AS TEXT) AS cusip,
+       amount, reported_value
+FROM institutional_positions
+WHERE accession = @accession
+ORDER BY row_number;
+
+-- name: ListQuarterRevisions :many
+-- Any manager can be a peer, even if it does not hold the requested stock.
+SELECT accession, updated_at FROM filings
+WHERE form_family = 'institutional' AND status = 'processed'
+  AND report_date IN (@period, @previous)
+ORDER BY accession;
 
 -- name: ListUnitPeers :many
 -- Use only a manager's latest standalone baseline. A notice or an addition

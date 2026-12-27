@@ -13,19 +13,19 @@ const dollarFilingDate = "2023-01-03"
 // before dividing so each manager contributes once per security.
 type sharePrices map[string]struct{ shares, value float64 }
 
-func (p sharePrices) add(row dbgen.ListInvestorRowsRow, amount, value int64) {
-	if row.AmountType != "SH" || row.PutCall != "" || len(row.CUSIP) != 9 || row.CUSIP == "000000000" || amount == 0 {
+func (p sharePrices) add(cusip string, amount, value int64) {
+	if len(cusip) != 9 || cusip == "000000000" || amount == 0 {
 		return
 	}
 
-	entry := p[row.CUSIP]
+	entry := p[cusip]
 	entry.shares += float64(amount)
 	entry.value += float64(value)
-	p[row.CUSIP] = entry
+	p[cusip] = entry
 }
 
-// Reuse peer filings only within this report's read transaction. Never feed
-// an estimated value back into a comparison.
+// Reuse quotes only for the same filing revisions. Published slices are
+// immutable. Never feed an estimated value back into a comparison.
 type unitPeers struct {
 	quotes map[dbgen.ListUnitPeersParams][]dbgen.ListUnitPeersRow
 	valid  map[string]bool

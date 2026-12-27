@@ -102,7 +102,7 @@ func (store *Store) LoadInstitutionalHolders(ctx context.Context, cik, period st
 		}
 	}
 
-	if err := report.load(ctx, q); err != nil {
+	if err := report.load(ctx, q, store); err != nil {
 		return HolderReport{}, fmt.Errorf("read institutional holders: %w", err)
 	}
 
@@ -113,7 +113,7 @@ func previousQuarter(end time.Time) string {
 	return time.Date(end.Year(), end.Month()-2, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
 }
 
-func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries) error {
+func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries, store *Store) error {
 	evidence, err := q.ListHolderEvidence(ctx, dbgen.ListHolderEvidenceParams{IssuerID: "cik:" + r.CIK, Period: r.Period})
 	if err != nil {
 		return err
@@ -121,6 +121,7 @@ func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries) error {
 
 	securities := make(map[string]*HolderSecurity)
 	managers := make(map[string]bool)
+	rows := make(map[string][]dbgen.ListHolderRowsRow)
 
 	for len(evidence) > 0 {
 		cusip := evidence[0].CUSIP
@@ -166,43 +167,44 @@ func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries) error {
 			continue
 		}
 
-		ids, err := q.ListHolderManagers(ctx, dbgen.ListHolderManagersParams{CUSIP: cusip, Period: r.Period, Previous: r.Previous})
+		lines, err := q.ListHolderRows(ctx, dbgen.ListHolderRowsParams{CUSIP: cusip, Period: r.Period, Previous: r.Previous})
 		if err != nil {
 			return err
 		}
 
-		for _, id := range ids {
-			if strings.HasPrefix(id, "cik:") {
-				managers[id] = true
+		for _, line := range lines {
+			if strings.HasPrefix(line.ManagerPartyID, "cik:") {
+				managers[line.ManagerPartyID] = true
+				rows[line.Accession] = append(rows[line.Accession], line)
 			}
 		}
 
 		securities[cusip] = security
 	}
 
-	var peers unitPeers
+	if len(managers) == 0 {
+		return nil
+	}
+
+	revisions, err := q.ListQuarterRevisions(ctx, dbgen.ListQuarterRevisionsParams{Period: r.Period, Previous: r.Previous})
+	if err != nil {
+		return err
+	}
+
+	checks := &holderChecks{revisions: revisions, validated: make(map[string]InvestorQuarter)}
+	if prev := store.checks.Load(); prev != nil && slices.Equal(revisions, prev.revisions) {
+		checks.validated = maps.Clone(prev.validated)
+		checks.peers.quotes = maps.Clone(prev.peers.quotes)
+		checks.peers.valid = maps.Clone(prev.peers.valid)
+	}
+
 	for id := range managers {
-		filings, err := q.ListInvestorFilings(ctx, id)
-		if err != nil {
+		if err := checks.addManager(ctx, q, id, r, rows, securities); err != nil {
 			return err
-		}
-
-		current, positions, err := holderQuarter(ctx, q, quarterFilings(filings, r.Period), securities, &peers)
-		if err != nil {
-			return err
-		}
-
-		_, previous, err := holderQuarter(ctx, q, quarterFilings(filings, r.Previous), securities, &peers)
-		if err != nil {
-			return err
-		}
-
-		for cusip, security := range securities {
-			if err := security.add(positions[cusip], previous[cusip], current.QuantitiesComplete); err != nil {
-				return err
-			}
 		}
 	}
+
+	store.checks.Store(checks)
 
 	for _, cusip := range slices.Sorted(maps.Keys(securities)) {
 		s := securities[cusip]
@@ -210,12 +212,7 @@ func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries) error {
 			continue
 		}
 
-		var classes []string
-		for _, h := range s.Holders {
-			classes = append(classes, h.Classes...)
-		}
-
-		s.ClassConflict = conflictingClasses(classes)
+		s.ClassConflict = s.competingClasses(r.Period) || s.competingClasses(r.Previous)
 		slices.SortFunc(s.Holders, func(a, b InstitutionalHolder) int {
 			return cmp.Or(cmp.Compare(b.Shares, a.Shares), cmp.Compare(a.Name, b.Name), cmp.Compare(a.CIK, b.CIK))
 		})
@@ -307,8 +304,90 @@ func (s *HolderSecurity) add(h, prior *InstitutionalHolder, complete bool) error
 	return nil
 }
 
-func holderQuarter(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow,
-	securities map[string]*HolderSecurity, peers *unitPeers,
+// Keep only checks for one reporting window. Publish an immutable
+// snapshot so concurrent readers never share a mutable map. A new or
+// reprocessed filing can change any manager's peer comparison.
+type holderChecks struct {
+	revisions []dbgen.ListQuarterRevisionsRow
+	validated map[string]InvestorQuarter
+	peers     unitPeers
+}
+
+func (c *holderChecks) addManager(ctx context.Context, q *dbgen.Queries, id string, r *HolderReport,
+	rows map[string][]dbgen.ListHolderRowsRow, securities map[string]*HolderSecurity,
+) error {
+	filings, err := q.ListInvestorFilings(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	current, positions, err := c.holderQuarter(ctx, q, quarterFilings(filings, r.Period), rows, true)
+	if err != nil {
+		return err
+	}
+
+	// A complete current portfolio supersedes prior values. Only a
+	// stale holding can display the previous quarter's dollar value.
+	var stalePossible bool
+
+	if !current.QuantitiesComplete {
+		for cusip, s := range securities {
+			if positions[cusip] == nil && s.PriorEvidence.Accession != "" {
+				stalePossible = true
+
+				break
+			}
+		}
+	}
+
+	_, previous, err := c.holderQuarter(ctx, q, quarterFilings(filings, r.Previous), rows, stalePossible)
+	if err != nil {
+		return err
+	}
+
+	for cusip, security := range securities {
+		if err := security.add(positions[cusip], previous[cusip], current.QuantitiesComplete); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (c *holderChecks) check(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow, values bool) (InvestorQuarter, error) {
+	if len(filings) == 0 {
+		return InvestorQuarter{}, nil
+	}
+
+	latest := filings[len(filings)-1].Accession
+	if checked, ok := c.validated[latest]; ok {
+		return checked, nil
+	}
+
+	// For a comparison, the covering index can verify row counts
+	// without loading unrelated positions or pricing a superseded book.
+	if !values {
+		for _, f := range filings {
+			count, err := q.CountInvestorRows(ctx, f.Accession)
+			if err != nil || !quantitiesComplete(f, count) {
+				return InvestorQuarter{}, err
+			}
+		}
+
+		return InvestorQuarter{QuantitiesComplete: true}, nil
+	}
+
+	quarter, err := scanQuarter(ctx, q, filings, &c.peers, nil)
+	if err == nil {
+		quarter.Filings = nil
+		c.validated[latest] = quarter
+	}
+
+	return quarter, err
+}
+
+func (c *holderChecks) holderQuarter(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow,
+	rows map[string][]dbgen.ListHolderRowsRow, values bool,
 ) (InvestorQuarter, map[string]*InstitutionalHolder, error) {
 	positions := make(map[string]*InstitutionalHolder)
 
@@ -319,45 +398,49 @@ func holderQuarter(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListIn
 
 	seen := make(map[line]string)
 
-	quarter, err := scanQuarter(ctx, q, filings, peers, func(source InvestorFiling, row dbgen.ListInvestorRowsRow, amount, value int64) error {
-		if securities[row.CUSIP] == nil || row.AmountType != "SH" || row.PutCall != "" {
-			return nil
+	for _, f := range filings {
+		source := investorSource(f)
+		for _, row := range rows[f.Accession] {
+			amount, _, value, err := positionAmounts(f, row.CUSIP, row.Amount, row.ReportedValue)
+			if err != nil {
+				return InvestorQuarter{}, nil, err
+			}
+
+			h := positions[row.CUSIP]
+			if h == nil {
+				h = &InstitutionalHolder{CIK: source.CIK, Name: source.Name, Period: filings[0].ReportDate, ValueUSD: new(int64)}
+				positions[row.CUSIP] = h
+			}
+
+			if amount > math.MaxInt64-h.Shares || value > math.MaxInt64-*h.ValueUSD {
+				return InvestorQuarter{}, nil, fmt.Errorf("13F total overflow in %s", source.Accession)
+			}
+
+			h.Shares += amount
+
+			*h.ValueUSD += value
+			if !slices.Contains(h.Classes, row.SecurityClass) {
+				h.Classes = append(h.Classes, row.SecurityClass)
+			}
+
+			if !slices.Contains(h.Filings, source) {
+				h.Filings = append(h.Filings, source)
+			}
+
+			if row.OtherManagers != "" && row.OtherManagers != "0" || row.InvestmentDiscretion != "" && row.InvestmentDiscretion != "SOLE" {
+				h.Shared = true
+			}
+
+			key := line{row.CUSIP, amount, value}
+			if prev := seen[key]; prev != "" && prev != source.Accession {
+				h.AmendmentOverlap = true
+			}
+
+			seen[key] = source.Accession
 		}
+	}
 
-		h := positions[row.CUSIP]
-		if h == nil {
-			h = &InstitutionalHolder{CIK: source.CIK, Name: source.Name, Period: filings[0].ReportDate, ValueUSD: new(int64)}
-			positions[row.CUSIP] = h
-		}
-
-		if amount > math.MaxInt64-h.Shares {
-			return fmt.Errorf("13F share overflow in %s", source.Accession)
-		}
-
-		h.Shares += amount
-
-		*h.ValueUSD += value
-		if !slices.Contains(h.Classes, row.SecurityClass) {
-			h.Classes = append(h.Classes, row.SecurityClass)
-		}
-
-		if !slices.Contains(h.Filings, source) {
-			h.Filings = append(h.Filings, source)
-		}
-
-		if row.OtherManagers != "" && row.OtherManagers != "0" || row.InvestmentDiscretion != "" && row.InvestmentDiscretion != "SOLE" {
-			h.Shared = true
-		}
-
-		key := line{row.CUSIP, amount, value}
-		if prev := seen[key]; prev != "" && prev != source.Accession {
-			h.AmendmentOverlap = true
-		}
-
-		seen[key] = source.Accession
-
-		return nil
-	})
+	quarter, err := c.check(ctx, q, filings, values && len(positions) > 0)
 	if err != nil {
 		return quarter, nil, err
 	}
@@ -380,29 +463,45 @@ func holderQuarter(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListIn
 	return quarter, positions, nil
 }
 
-// Free text may disagree even for the same CUSIP. Flag explicit class
-// differences for review without reassigning the filing to another security.
+func (s *HolderSecurity) competingClasses(period string) bool {
+	var labels []string
+
+	for _, h := range s.Holders {
+		if h.Period == period {
+			labels = append(labels, h.Classes...)
+		}
+	}
+
+	return conflictingClasses(labels)
+}
+
+// Keep explicit class letters even when the filer adds a suffix such
+// as "CL B NEW" or "CLASS A COMMON STOCK".
+func stockClass(label string) string {
+	words := strings.Fields(strings.ToUpper(label))
+	for i := 1; i < len(words); i++ {
+		if len(words[i]) == 1 && (words[i-1] == "CL" || words[i-1] == "CLASS" || words[i-1] == "STK") {
+			return words[i]
+		}
+	}
+
+	return ""
+}
+
 func conflictingClasses(classes []string) bool {
 	var class string
 
 	for _, label := range classes {
-		words := strings.Fields(strings.ToUpper(label))
-		if len(words) < 2 {
+		next := stockClass(label)
+		if next == "" {
 			continue
 		}
 
-		last := words[len(words)-1]
-
-		prefix := words[len(words)-2]
-		if len(last) != 1 || (prefix != "CL" && prefix != "CLASS" && prefix != "STK") {
-			continue
-		}
-
-		if class != "" && class != last {
+		if class != "" && class != next {
 			return true
 		}
 
-		class = last
+		class = next
 	}
 
 	return false

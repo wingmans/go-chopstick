@@ -255,6 +255,59 @@ func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 	return quarter, positions, nil
 }
 
+func quantitiesComplete(f dbgen.ListInvestorFilingsRow, rows int64) bool {
+	return f.Confidential == 0 && f.ReportKind != "13F COMBINATION REPORT" && f.EntryCount == strconv.FormatInt(rows, 10)
+}
+
+// The SEC switched from thousands to whole dollars by filing date.
+// Keep the original units for the filing's summary check.
+func positionAmounts(f dbgen.ListInvestorFilingsRow, cusip, shares, reported string) (int64, int64, int64, error) {
+	amount, amountErr := strconv.ParseInt(shares, 10, 64)
+
+	raw, valueErr := strconv.ParseInt(reported, 10, 64)
+	if amountErr != nil || valueErr != nil || amount < 0 || raw < 0 {
+		return 0, 0, 0, fmt.Errorf("invalid 13F quantity or value in %s for %s", f.Accession, cusip)
+	}
+
+	usd := raw
+	if f.FilingDate < dollarFilingDate {
+		if raw > math.MaxInt64/1000 {
+			return 0, 0, 0, fmt.Errorf("13F value overflow in %s", f.Accession)
+		}
+
+		usd *= 1000
+	}
+
+	return amount, raw, usd, nil
+}
+
+// A company report already has the requested share rows. For validation
+// it only needs amounts and values for the rest of each manager's book.
+func valuationRows(ctx context.Context, queries *dbgen.Queries, accession string, details bool) (
+	[]dbgen.ListValuationRowsRow, []dbgen.ListInvestorRowsRow, error,
+) {
+	if !details {
+		values, err := queries.ListValuationRows(ctx, accession)
+
+		return values, nil, err
+	}
+
+	rows, err := queries.ListInvestorRows(ctx, accession)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	values := make([]dbgen.ListValuationRowsRow, len(rows))
+	for i, row := range rows {
+		values[i] = dbgen.ListValuationRowsRow{Amount: row.Amount, ReportedValue: row.ReportedValue}
+		if row.AmountType == "SH" && row.PutCall == "" {
+			values[i].CUSIP = row.CUSIP
+		}
+	}
+
+	return values, rows, nil
+}
+
 // Both report directions must validate the full submission, including rows
 // that do not contribute to the displayed security.
 func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow, peers *unitPeers,
@@ -271,14 +324,14 @@ func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 
 		// Read every source row from the selected accessions. Separate lines
 		// for investment discretion can share all security identifiers.
-		rows, err := queries.ListInvestorRows(ctx, f.Accession)
+		rows, details, err := valuationRows(ctx, queries, f.Accession, visit != nil)
 		if err != nil {
 			return quarter, err
 		}
 
 		var total int64
 
-		for _, row := range rows {
+		for i, row := range rows {
 			// Some confidential filings use an N/A line for an empty table.
 			if f.EntryCount == "0" && row.CUSIP == "000000000" && row.Amount == "0" && row.ReportedValue == "0" {
 				quarter.QuantitiesComplete = false
@@ -286,35 +339,27 @@ func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 				continue
 			}
 
-			amount, amountErr := strconv.ParseInt(row.Amount, 10, 64)
-
-			value, valueErr := strconv.ParseInt(row.ReportedValue, 10, 64)
-			if amountErr != nil || valueErr != nil || amount < 0 || value < 0 || value > math.MaxInt64-total {
-				return quarter, fmt.Errorf("invalid 13F quantity or value in %s for %s", f.Accession, row.CUSIP)
-			}
-
-			total += value
-			// The SEC switched from thousands to whole dollars by filing date.
-			if f.FilingDate < dollarFilingDate {
-				if value > math.MaxInt64/1000 {
-					return quarter, fmt.Errorf("13F value overflow in %s", f.Accession)
-				}
-
-				value *= 1000
+			amount, raw, value, err := positionAmounts(f, row.CUSIP, row.Amount, row.ReportedValue)
+			if err != nil {
+				return quarter, err
 			}
 
 			if value > math.MaxInt64-quarter.TotalUSD {
 				return quarter, fmt.Errorf("13F total overflow in %s", f.Accession)
 			}
 
+			total += raw
 			quarter.TotalUSD += value
-			prices.add(row, amount, value)
-			if err := visit(source, row, amount, value); err != nil {
-				return quarter, err
+			prices.add(row.CUSIP, amount, value)
+
+			if visit != nil {
+				if err := visit(source, details[i], amount, value); err != nil {
+					return quarter, err
+				}
 			}
 		}
 
-		if f.Confidential != 0 || f.ReportKind == "13F COMBINATION REPORT" || f.EntryCount != strconv.Itoa(len(rows)) {
+		if !quantitiesComplete(f, int64(len(rows))) {
 			quarter.QuantitiesComplete = false
 		}
 

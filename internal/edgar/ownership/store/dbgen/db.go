@@ -24,6 +24,9 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.countInvestorRowsStmt, err = db.PrepareContext(ctx, countInvestorRows); err != nil {
+		return nil, fmt.Errorf("error preparing query CountInvestorRows: %w", err)
+	}
 	if q.countOutcomesByFamilyAndStatusStmt, err = db.PrepareContext(ctx, countOutcomesByFamilyAndStatus); err != nil {
 		return nil, fmt.Errorf("error preparing query CountOutcomesByFamilyAndStatus: %w", err)
 	}
@@ -111,8 +114,8 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listHolderEvidenceStmt, err = db.PrepareContext(ctx, listHolderEvidence); err != nil {
 		return nil, fmt.Errorf("error preparing query ListHolderEvidence: %w", err)
 	}
-	if q.listHolderManagersStmt, err = db.PrepareContext(ctx, listHolderManagers); err != nil {
-		return nil, fmt.Errorf("error preparing query ListHolderManagers: %w", err)
+	if q.listHolderRowsStmt, err = db.PrepareContext(ctx, listHolderRows); err != nil {
+		return nil, fmt.Errorf("error preparing query ListHolderRows: %w", err)
 	}
 	if q.listInvestorFilingsStmt, err = db.PrepareContext(ctx, listInvestorFilings); err != nil {
 		return nil, fmt.Errorf("error preparing query ListInvestorFilings: %w", err)
@@ -132,11 +135,17 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listMappingEvidenceStmt, err = db.PrepareContext(ctx, listMappingEvidence); err != nil {
 		return nil, fmt.Errorf("error preparing query ListMappingEvidence: %w", err)
 	}
+	if q.listQuarterRevisionsStmt, err = db.PrepareContext(ctx, listQuarterRevisions); err != nil {
+		return nil, fmt.Errorf("error preparing query ListQuarterRevisions: %w", err)
+	}
 	if q.listReportingManagersStmt, err = db.PrepareContext(ctx, listReportingManagers); err != nil {
 		return nil, fmt.Errorf("error preparing query ListReportingManagers: %w", err)
 	}
 	if q.listUnitPeersStmt, err = db.PrepareContext(ctx, listUnitPeers); err != nil {
 		return nil, fmt.Errorf("error preparing query ListUnitPeers: %w", err)
+	}
+	if q.listValuationRowsStmt, err = db.PrepareContext(ctx, listValuationRows); err != nil {
+		return nil, fmt.Errorf("error preparing query ListValuationRows: %w", err)
 	}
 	if q.replaceSecurityIdentifierStmt, err = db.PrepareContext(ctx, replaceSecurityIdentifier); err != nil {
 		return nil, fmt.Errorf("error preparing query ReplaceSecurityIdentifier: %w", err)
@@ -161,6 +170,11 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
+	if q.countInvestorRowsStmt != nil {
+		if cerr := q.countInvestorRowsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing countInvestorRowsStmt: %w", cerr)
+		}
+	}
 	if q.countOutcomesByFamilyAndStatusStmt != nil {
 		if cerr := q.countOutcomesByFamilyAndStatusStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing countOutcomesByFamilyAndStatusStmt: %w", cerr)
@@ -306,9 +320,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listHolderEvidenceStmt: %w", cerr)
 		}
 	}
-	if q.listHolderManagersStmt != nil {
-		if cerr := q.listHolderManagersStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listHolderManagersStmt: %w", cerr)
+	if q.listHolderRowsStmt != nil {
+		if cerr := q.listHolderRowsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listHolderRowsStmt: %w", cerr)
 		}
 	}
 	if q.listInvestorFilingsStmt != nil {
@@ -341,6 +355,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listMappingEvidenceStmt: %w", cerr)
 		}
 	}
+	if q.listQuarterRevisionsStmt != nil {
+		if cerr := q.listQuarterRevisionsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listQuarterRevisionsStmt: %w", cerr)
+		}
+	}
 	if q.listReportingManagersStmt != nil {
 		if cerr := q.listReportingManagersStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listReportingManagersStmt: %w", cerr)
@@ -349,6 +368,11 @@ func (q *Queries) Close() error {
 	if q.listUnitPeersStmt != nil {
 		if cerr := q.listUnitPeersStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listUnitPeersStmt: %w", cerr)
+		}
+	}
+	if q.listValuationRowsStmt != nil {
+		if cerr := q.listValuationRowsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listValuationRowsStmt: %w", cerr)
 		}
 	}
 	if q.replaceSecurityIdentifierStmt != nil {
@@ -420,6 +444,7 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                                      DBTX
 	tx                                      *sql.Tx
+	countInvestorRowsStmt                   *sql.Stmt
 	countOutcomesByFamilyAndStatusStmt      *sql.Stmt
 	countRowsByTableStmt                    *sql.Stmt
 	createBeneficialNarrativeStmt           *sql.Stmt
@@ -449,15 +474,17 @@ type Queries struct {
 	listCompanyInsiderHoldingsStmt          *sql.Stmt
 	listCompanyInsiderTransactionsStmt      *sql.Stmt
 	listHolderEvidenceStmt                  *sql.Stmt
-	listHolderManagersStmt                  *sql.Stmt
+	listHolderRowsStmt                      *sql.Stmt
 	listInvestorFilingsStmt                 *sql.Stmt
 	listInvestorIssuersStmt                 *sql.Stmt
 	listInvestorRowsStmt                    *sql.Stmt
 	listInvestorsStmt                       *sql.Stmt
 	listLatestCoverageByFamilyStmt          *sql.Stmt
 	listMappingEvidenceStmt                 *sql.Stmt
+	listQuarterRevisionsStmt                *sql.Stmt
 	listReportingManagersStmt               *sql.Stmt
 	listUnitPeersStmt                       *sql.Stmt
+	listValuationRowsStmt                   *sql.Stmt
 	replaceSecurityIdentifierStmt           *sql.Stmt
 	unitPeerReconcilesStmt                  *sql.Stmt
 	upsertCoverageStmt                      *sql.Stmt
@@ -470,6 +497,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                                      tx,
 		tx:                                      tx,
+		countInvestorRowsStmt:                   q.countInvestorRowsStmt,
 		countOutcomesByFamilyAndStatusStmt:      q.countOutcomesByFamilyAndStatusStmt,
 		countRowsByTableStmt:                    q.countRowsByTableStmt,
 		createBeneficialNarrativeStmt:           q.createBeneficialNarrativeStmt,
@@ -499,15 +527,17 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listCompanyInsiderHoldingsStmt:          q.listCompanyInsiderHoldingsStmt,
 		listCompanyInsiderTransactionsStmt:      q.listCompanyInsiderTransactionsStmt,
 		listHolderEvidenceStmt:                  q.listHolderEvidenceStmt,
-		listHolderManagersStmt:                  q.listHolderManagersStmt,
+		listHolderRowsStmt:                      q.listHolderRowsStmt,
 		listInvestorFilingsStmt:                 q.listInvestorFilingsStmt,
 		listInvestorIssuersStmt:                 q.listInvestorIssuersStmt,
 		listInvestorRowsStmt:                    q.listInvestorRowsStmt,
 		listInvestorsStmt:                       q.listInvestorsStmt,
 		listLatestCoverageByFamilyStmt:          q.listLatestCoverageByFamilyStmt,
 		listMappingEvidenceStmt:                 q.listMappingEvidenceStmt,
+		listQuarterRevisionsStmt:                q.listQuarterRevisionsStmt,
 		listReportingManagersStmt:               q.listReportingManagersStmt,
 		listUnitPeersStmt:                       q.listUnitPeersStmt,
+		listValuationRowsStmt:                   q.listValuationRowsStmt,
 		replaceSecurityIdentifierStmt:           q.replaceSecurityIdentifierStmt,
 		unitPeerReconcilesStmt:                  q.unitPeerReconcilesStmt,
 		upsertCoverageStmt:                      q.upsertCoverageStmt,

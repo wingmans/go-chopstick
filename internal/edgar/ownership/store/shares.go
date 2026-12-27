@@ -228,19 +228,14 @@ func (s *Store) AddOutstanding(ctx context.Context, r *HolderReport, analysis *f
 				evidence, identifiers = security.PriorEvidence, r.priorCUSIPs
 			}
 
+			title := s.scheduleClass(ctx, evidence)
+
 			count := ShareCount{Period: period, Reason: warning}
-			switch {
-			case security.ClassConflict:
-				count.Reason = "Conflicting class descriptions"
-			case warning == "":
-				title := s.scheduleClass(ctx, evidence)
-				if security.scheduleConflict(period, title) {
-					count.Reason = "Schedule and 13F classes disagree"
-				} else {
-					count = selectShareCount(facts, period, title, identifiers, splits)
-				}
+			if warning == "" {
+				count = selectShareCount(facts, period, title, identifiers, splits)
 			}
 
+			security.flagClassConflicts(count, title)
 			security.Outstanding = append(security.Outstanding, count)
 		}
 	}
@@ -400,20 +395,32 @@ func selectShareCount(facts []shareFact, period, title string, identifiers int, 
 	return out
 }
 
-func (s *HolderSecurity) scheduleConflict(period, title string) bool {
-	if !strings.HasPrefix(title, "CLASS ") {
-		return false
+// A 13F label can disqualify that manager, never establish a class
+// for other managers. With a generic Schedule and competing letters,
+// neither letter wins. The usual single-CUSIP and XBRL checks still apply.
+func (s *HolderSecurity) flagClassConflicts(count ShareCount, title string) {
+	expected := stockClass(title)
+	if expected == "" && (count.Shares == 0 || !s.competingClasses(count.Period)) {
+		return
 	}
 
-	label := strings.TrimSuffix(strings.TrimSuffix(title, " COMMON STOCK"), " CAPITAL STOCK")
+	for i := range s.Holders {
+		h := &s.Holders[i]
+		if h.Period != count.Period {
+			continue
+		}
 
-	for _, h := range s.Holders {
-		if h.Period == period && conflictingClasses(append([]string{label}, h.Classes...)) {
-			return true
+		for _, label := range h.Classes {
+			class := stockClass(label)
+			if class != "" && class != expected {
+				s.ClassConflict = true
+				h.ClassConflict = true
+				h.Change = nil
+
+				break
+			}
 		}
 	}
-
-	return false
 }
 
 func matchesStockClass(title, member string) bool {

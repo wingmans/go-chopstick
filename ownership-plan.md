@@ -1355,6 +1355,36 @@ can also name the reporting investor. Confirm the issuer and security in
 the filing before accepting a link. These are candidates only. No older
 history was downloaded.
 
+#### Holder report follow-up, 2026-12-27
+
+The [post-acquisition CSV](docs/ownership-13b-post.csv) records the
+original audit. The [revised class checks][holder-classes] restored
+percentages for these current manager positions.
+
+[holder-classes]: docs/ownership-scope.md#percentage-of-shares-outstanding
+
+| Security | June | September |
+|---|---:|---:|
+| Amazon | 6,198 of 6,208 | 6,212 of 6,220 |
+| Berkshire Class A | 1,428 of 1,433 | 1,401 of 1,406 |
+
+The September Berkshire Class A CUSIP also includes 144,772 shares
+labelled `CL B NEW` in `0001504492-26-000006`. Keep that row visible
+and flagged. Do not interpret the reported share sum as verified Class A
+ownership. Berkshire B and both Alphabet classes still lack an
+unambiguous denominator. GoDaddy lacks a matching count within 90 days.
+
+Compared 31,066 September report rows for Apple, Amazon, Berkshire,
+Alphabet and GoDaddy. Holdings, values, source filings and stale status
+matched the earlier reports. Four additional share changes were withheld
+for class conflicts. June and September manager counts matched the CSV.
+
+In a local run including split and share-count lookups, September Apple
+took 24.3 seconds before the change, 14.0 seconds on the first request
+afterwards and 0.6 seconds on repeat. The other four companies took
+0.3 to 1.6 seconds each in the same process. First requests and separate
+CLI runs still pay for the portfolio and peer checks.
+
 ### Step 14a — Duquesne and 13F values, 2026-12-26
 
 **Decision.** Keep the share-only policy for unreconciled quarters.

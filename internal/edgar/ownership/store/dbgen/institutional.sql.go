@@ -9,6 +9,17 @@ import (
 	"context"
 )
 
+const countInvestorRows = `-- name: CountInvestorRows :one
+SELECT count(*) FROM institutional_positions WHERE accession = ?1
+`
+
+func (q *Queries) CountInvestorRows(ctx context.Context, accession string) (int64, error) {
+	row := q.queryRow(ctx, q.countInvestorRowsStmt, countInvestorRows, accession)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createInstitutionalNotice = `-- name: CreateInstitutionalNotice :exec
 INSERT INTO institutional_notices (
             accession, row_number, manager_party_id, report_period,
@@ -160,32 +171,54 @@ func (q *Queries) ListHolderEvidence(ctx context.Context, arg ListHolderEvidence
 	return items, nil
 }
 
-const listHolderManagers = `-- name: ListHolderManagers :many
-SELECT DISTINCT manager_party_id FROM institutional_positions
+const listHolderRows = `-- name: ListHolderRows :many
+SELECT manager_party_id, accession, cusip, security_class, amount, reported_value,
+       investment_discretion, other_managers
+FROM institutional_positions
 WHERE cusip = ?1 AND report_period IN (?2, ?3)
   AND amount_type = 'SH' AND put_call = ''
-ORDER BY manager_party_id
+ORDER BY accession, row_number
 `
 
-type ListHolderManagersParams struct {
+type ListHolderRowsParams struct {
 	CUSIP    string
 	Period   string
 	Previous string
 }
 
-func (q *Queries) ListHolderManagers(ctx context.Context, arg ListHolderManagersParams) ([]string, error) {
-	rows, err := q.query(ctx, q.listHolderManagersStmt, listHolderManagers, arg.CUSIP, arg.Period, arg.Previous)
+type ListHolderRowsRow struct {
+	ManagerPartyID       string
+	Accession            string
+	CUSIP                string
+	SecurityClass        string
+	Amount               string
+	ReportedValue        string
+	InvestmentDiscretion string
+	OtherManagers        string
+}
+
+func (q *Queries) ListHolderRows(ctx context.Context, arg ListHolderRowsParams) ([]ListHolderRowsRow, error) {
+	rows, err := q.query(ctx, q.listHolderRowsStmt, listHolderRows, arg.CUSIP, arg.Period, arg.Previous)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []ListHolderRowsRow{}
 	for rows.Next() {
-		var manager_party_id string
-		if err := rows.Scan(&manager_party_id); err != nil {
+		var i ListHolderRowsRow
+		if err := rows.Scan(
+			&i.ManagerPartyID,
+			&i.Accession,
+			&i.CUSIP,
+			&i.SecurityClass,
+			&i.Amount,
+			&i.ReportedValue,
+			&i.InvestmentDiscretion,
+			&i.OtherManagers,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, manager_party_id)
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -462,6 +495,47 @@ func (q *Queries) ListMappingEvidence(ctx context.Context, asOf string) ([]ListM
 	return items, nil
 }
 
+const listQuarterRevisions = `-- name: ListQuarterRevisions :many
+SELECT accession, updated_at FROM filings
+WHERE form_family = 'institutional' AND status = 'processed'
+  AND report_date IN (?1, ?2)
+ORDER BY accession
+`
+
+type ListQuarterRevisionsParams struct {
+	Period   string
+	Previous string
+}
+
+type ListQuarterRevisionsRow struct {
+	Accession string
+	UpdatedAt string
+}
+
+// Any manager can be a peer, even if it does not hold the requested stock.
+func (q *Queries) ListQuarterRevisions(ctx context.Context, arg ListQuarterRevisionsParams) ([]ListQuarterRevisionsRow, error) {
+	rows, err := q.query(ctx, q.listQuarterRevisionsStmt, listQuarterRevisions, arg.Period, arg.Previous)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListQuarterRevisionsRow{}
+	for rows.Next() {
+		var i ListQuarterRevisionsRow
+		if err := rows.Scan(&i.Accession, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReportingManagers = `-- name: ListReportingManagers :many
 SELECT p.cik
 FROM filing_parties fp
@@ -544,6 +618,45 @@ func (q *Queries) ListUnitPeers(ctx context.Context, arg ListUnitPeersParams) ([
 			&i.FilingDate,
 			&i.Price,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listValuationRows = `-- name: ListValuationRows :many
+SELECT CAST(CASE WHEN amount_type = 'SH' AND put_call = '' THEN cusip ELSE '' END AS TEXT) AS cusip,
+       amount, reported_value
+FROM institutional_positions
+WHERE accession = ?1
+ORDER BY row_number
+`
+
+type ListValuationRowsRow struct {
+	CUSIP         string
+	Amount        string
+	ReportedValue string
+}
+
+// All rows contribute to the filing total. Only ordinary shares have
+// a comparable unit price. Avoid reading descriptive fields here.
+func (q *Queries) ListValuationRows(ctx context.Context, accession string) ([]ListValuationRowsRow, error) {
+	rows, err := q.query(ctx, q.listValuationRowsStmt, listValuationRows, accession)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListValuationRowsRow{}
+	for rows.Next() {
+		var i ListValuationRowsRow
+		if err := rows.Scan(&i.CUSIP, &i.Amount, &i.ReportedValue); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

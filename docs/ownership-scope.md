@@ -145,6 +145,15 @@ today's ticker or combine share classes.
   expected filings processed. Check `chop ownership status --verbose`
   for current index coverage. Further amendments can change the results.
 
+The first company report checks the portfolios behind the displayed
+values. Comparing a previous holding needs the filed row count and the
+position itself. A stale row still gets the full valuation check.
+The web process reuses portfolio checks and peer prices for the last
+reporting window. It checks the list of processed 13F accessions and
+their update times on each request. New filings and corrections in
+either quarter invalidate those results. A new CLI invocation starts
+with an empty cache.
+
 ### Percentage of shares outstanding
 
 **% Out** divides a manager's disclosed shares by shares outstanding for
@@ -166,6 +175,18 @@ An unclassified common share count requires a single dated CUSIP and no
 competing class evidence. For a named class, the XBRL member must match.
 Repeated facts count once. Compatible rounded values yield to the most
 precise count.
+
+Class warnings apply to each quarter separately. When the Schedule names
+a class, a manager reporting another class for that CUSIP loses its
+percentage and share change. For a verified single-class count with a
+generic Schedule, competing 13F letters disqualify rows claiming either
+letter. Other managers can still show percentages. A generic Schedule
+for multiple classes leaves all percentages unavailable. A majority
+of managers cannot establish a class.
+
+Flagged positions retain their filed CUSIP, shares and source links.
+The reported totals still include those current positions. Review the
+flags before interpreting a total as shares of one class.
 
 The GAAP common-stock equity component can support a generic share count.
 Subsidiary counts are excluded. A separate class breakdown within that

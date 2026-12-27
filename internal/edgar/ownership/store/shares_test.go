@@ -73,10 +73,62 @@ func TestShareCountSelection(t *testing.T) {
 	if c := selectShareCount([]shareFact{exact}, period, "COMMON STOCK", 2, nil); c.Reason == "" {
 		t.Fatal("accepted unclassified shares for multiple identifiers")
 	}
+}
 
-	s := HolderSecurity{Holders: []InstitutionalHolder{{Period: period, Classes: []string{"CAP STK CL A"}}}}
-	if !s.scheduleConflict(period, "CLASS C CAPITAL STOCK") || s.scheduleConflict(period, "CLASS A COMMON STOCK") {
-		t.Error("explicit class conflict did not match the dated Schedule")
+func TestClassConflictsAreLocalToHolderAndPeriod(t *testing.T) {
+	const current, previous = "2026-09-30", "2026-06-30"
+
+	for _, tc := range []struct {
+		title string
+		want  []string
+	}{
+		{"CLASS A COMMON STOCK", []string{"1.0000%", "1.0000%", "—", "2.0000%"}},
+		{"COMMON STOCK", []string{"1.0000%", "—", "—", "2.0000%"}},
+	} {
+		s := HolderSecurity{
+			Outstanding: []ShareCount{
+				{Period: current, Date: current, Shares: 1000},
+				{Period: previous, Date: previous, Shares: 500},
+			},
+			Holders: []InstitutionalHolder{
+				{Period: current, Classes: []string{"COM"}},
+				{Period: current, Classes: []string{"CAP STK CL A"}},
+				{Period: current, Classes: []string{"CL B NEW"}},
+				{Period: previous, Classes: []string{"Class B Common Stock"}, Stale: true},
+			},
+		}
+		for i := range s.Holders {
+			s.Holders[i].Shares = 10
+			s.Holders[i].Change = new(int64)
+		}
+
+		s.flagClassConflicts(s.Outstanding[0], tc.title)
+		s.flagClassConflicts(s.Outstanding[1], "COMMON STOCK")
+
+		for i, h := range s.Holders {
+			conflict := tc.want[i] == "—"
+			if s.PercentOut(h) != tc.want[i] || h.ClassConflict != conflict || (h.Change == nil) != conflict || !s.ClassConflict {
+				t.Errorf("%s row %d: %s, %+v", tc.title, i, s.PercentOut(h), h)
+			}
+		}
+	}
+}
+
+func TestGenericScheduleDoesNotInvalidateMultiClassComparisons(t *testing.T) {
+	const period = "2026-09-30"
+
+	s := HolderSecurity{Holders: []InstitutionalHolder{
+		{Period: period, Classes: []string{"CAP STK CL A"}, Change: new(int64)},
+		{Period: period, Classes: []string{"CAP STK CL C"}, Change: new(int64)},
+	}}
+	count := ShareCount{Period: period, Reason: "Ambiguous share class"}
+	s.Outstanding = []ShareCount{count}
+	s.flagClassConflicts(count, "COMMON STOCK")
+
+	for _, h := range s.Holders {
+		if h.ClassConflict || h.Change == nil || s.PercentOut(h) != "—" {
+			t.Errorf("ambiguous denominator changed the comparison: %+v", h)
+		}
 	}
 }
 

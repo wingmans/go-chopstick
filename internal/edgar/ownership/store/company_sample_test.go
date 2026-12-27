@@ -147,6 +147,7 @@ func checkSampleQuarter(t *testing.T, db *Store, root string, issuers map[string
 	}
 
 	t.Logf("%s suspected scale errors=%d including estimates=%d, possible rounding=%d", period, suspected, estimates, rounding)
+
 	reports := make(map[string]HolderReport)
 	for _, issuer := range issuers {
 		if _, ok := reports[issuer]; ok {

@@ -177,3 +177,69 @@ func TestHolderEvidenceAndWarnings(t *testing.T) {
 		t.Fatal("accepted non-quarter-end")
 	}
 }
+
+func TestHolderChecksAcrossCompanies(t *testing.T) {
+	const now, prior = "2025-12-31", "2025-09-30"
+
+	s := holderStore(t)
+	a, b := position("111111111", "A"), position("222222222", "B")
+	scheduleIssuer(t, s, a.CUSIP, "100", prior)
+	scheduleIssuer(t, s, b.CUSIP, "101", prior)
+
+	old := holderFiling("old", "300", prior, a, b)
+	old.InstitutionalSummary.TotalValue = "201"
+	current := holderFiling("current", "300", now, a)
+	current.ReportKind = "13F COMBINATION REPORT"
+
+	saveHolderFiling(t, s, old)
+	saveHolderFiling(t, s, current)
+
+	load := func(cik string) InstitutionalHolder {
+		t.Helper()
+
+		r, err := s.LoadInstitutionalHolders(t.Context(), cik, now)
+		if err != nil || len(r.Securities) != 1 || len(r.Securities[0].Holders) != 1 {
+			t.Fatalf("report for %s: %+v, %v", cik, r, err)
+		}
+
+		return r.Securities[0].Holders[0]
+	}
+
+	// A only needs the prior quantity. B must validate the entire old
+	// filing before displaying a stale position, including A's value.
+	if h := load("100"); h.Stale || !h.Partial || h.ValueUSD == nil || h.Change != nil {
+		t.Fatalf("current A: %+v", h)
+	}
+
+	if h := load("101"); !h.Stale || h.ValueUSD != nil {
+		t.Fatalf("stale B: %+v", h)
+	}
+
+	// Reprocessing can change an unrelated line without changing the
+	// accession, row count or filed summary.
+	old.InstitutionalPositions[0].Value = "101"
+	saveHolderFiling(t, s, old)
+
+	for range 2 {
+		if h := load("101"); !h.Stale || h.ValueUSD == nil || *h.ValueUSD != 100 {
+			t.Fatalf("corrected B: %+v", h)
+		}
+	}
+}
+
+func TestHolderComparisonRequiresCompletePriorRows(t *testing.T) {
+	const now, prior = "2025-12-31", "2025-09-30"
+
+	s := holderStore(t)
+	a := position("111111111", "A")
+	scheduleIssuer(t, s, a.CUSIP, "100", prior)
+	old := holderFiling("old", "300", prior, a)
+	old.InstitutionalSummary.EntryCount = "2"
+	saveHolderFiling(t, s, old)
+	saveHolderFiling(t, s, holderFiling("current", "300", now, a))
+
+	r, err := s.LoadInstitutionalHolders(t.Context(), "100", now)
+	if err != nil || len(r.Securities) != 1 || len(r.Securities[0].Holders) != 1 || r.Securities[0].Holders[0].Change != nil {
+		t.Fatalf("comparison with missing prior row: %+v, %v", r, err)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/ownership/store/dbgen"
@@ -22,6 +23,7 @@ const institutionalPositionBatchSize = 50
 type Store struct {
 	db      *sql.DB
 	queries *dbgen.Queries
+	checks  atomic.Pointer[holderChecks]
 }
 
 // Outcome records a filing that did not produce normalized rows.
