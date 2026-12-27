@@ -107,3 +107,38 @@ SELECT DISTINCT manager_party_id FROM institutional_positions
 WHERE cusip = @cusip AND report_period IN (@period, @previous)
   AND amount_type = 'SH' AND put_call = ''
 ORDER BY manager_party_id;
+
+-- name: ListUnitPeers :many
+-- Use only a manager's latest standalone baseline. A notice or an addition
+-- makes that manager ineligible as a reference. Limit the indexed scan.
+SELECT p.manager_party_id, p.accession, f.filing_date,
+       CAST(total(p.reported_value) / total(p.amount) AS REAL) AS price
+FROM institutional_positions p
+JOIN filings f USING (accession)
+JOIN institutional_summaries s USING (accession)
+WHERE p.cusip = @cusip AND p.report_period = @period
+  AND p.amount_type = 'SH' AND p.put_call = ''
+  AND p.manager_party_id LIKE 'cik:%' AND f.amendment_type <> 'NEW HOLDINGS'
+  AND f.report_kind <> '13F COMBINATION REPORT' AND s.has_confidential_omissions = 0
+  AND p.accession = (
+      SELECT latest.accession FROM filing_parties fp
+      JOIN filings latest USING (accession)
+      WHERE fp.party_id = p.manager_party_id AND fp.role = 'manager'
+        AND latest.report_date = p.report_period AND latest.status = 'processed'
+        AND latest.form_family = 'institutional'
+      ORDER BY latest.filing_date DESC, latest.accession DESC LIMIT 1
+  )
+GROUP BY p.manager_party_id
+HAVING total(p.amount) > 0 AND total(p.reported_value) > 0
+ORDER BY p.manager_party_id LIMIT 16;
+
+-- name: UnitPeerReconciles :one
+-- Keep malformed or oversized values out of the reference set.
+SELECT CAST(CAST(count(*) AS TEXT) = s.entry_count AND
+       CAST(CAST(total(p.reported_value) AS INTEGER) AS TEXT) = s.total_value AND
+       total(p.reported_value) < 9007199254740992 AND
+       min(p.reported_value <> '' AND p.reported_value NOT GLOB '*[^0-9]*'
+           AND p.amount <> '' AND p.amount NOT GLOB '*[^0-9]*') AS INTEGER) AS valid
+FROM institutional_positions p
+JOIN institutional_summaries s USING (accession)
+WHERE p.accession = @accession;

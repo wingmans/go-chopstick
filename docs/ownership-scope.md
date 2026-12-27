@@ -45,9 +45,9 @@ values for the affected quarter.
 A restatement replaces earlier filings for the quarter. Values return
 when the effective baseline and all subsequent additions reconcile
 individually. An addition cannot cancel an earlier discrepancy.
-Matching totals do not verify the units. Reports assume the required
-units for each filing date. Chopstick never infers a multiplier from
-other managers. See the [Duquesne review][valuation].
+If a complete disclosure has only small differences (at most half the
+number of rows per filing), the report notes possible rounding unless
+the peer comparison indicates a unit error. Values stay withheld.
 
 Share changes remain available when both quarters have complete
 quantities. Missing baselines, row count mismatches, combination reports
@@ -60,6 +60,36 @@ identified manager with holdings for that same quarter can resolve it.
 For notices parsed before the reporting CIK was retained, use
 `ownership backfill --reprocess` with a master index restricted to the
 affected notices. No database schema change is needed.
+
+### Estimated 13F values
+
+Even a filing that balances can use the wrong units. The investor,
+company and terminal reports check for values about 1,000 times too low
+using other managers' local disclosures for the same quarter.
+
+1. For each CUSIP, sum share values and quantities before dividing.
+   Exclude options, principal amounts and placeholder CUSIPs. Apply the
+   unit convention for each filing date.
+2. Look at up to 16 managers in CIK order per CUSIP. Exclude the subject
+   manager. Use only complete, reconciled standalone baselines or
+   restatements. A later notice or additive amendment excludes that
+   manager as a reference. Each manager contributes one price.
+3. Require at least three peers and at least two thirds of the reference
+   group within 10% of the median. Flag a portfolio when the peer median
+   is 900 to 1,100 times its implied price for at least five CUSIPs and
+   at least 80% of all comparable CUSIPs.
+4. Show an **estimate** only when every comparison agrees and a single
+   complete filing under the dollar convention balances exactly. Multiply
+   its filed values by 1,000 for display. Weights use the same multiplier
+   in numerator and denominator. Other flagged portfolios show a warning
+   with USD and weights withheld.
+
+These thresholds are Chopstick's judgement. Sparse data can leave a unit
+error undetected. Unflagged values follow the filing convention. The
+check runs when reading the report, so additional peers and amendments
+can change the result. Estimates never enter the source data or peer
+comparisons. Shares, changes and % Out are independent of the estimate.
+See the [Duquesne review][valuation].
 
 [units]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
 [valuation]: ../ownership-plan.md#step-14a--duquesne-and-13f-values-2026-12-26

@@ -62,4 +62,18 @@ func TestPrintHolders(t *testing.T) {
 			t.Fatalf("unverified change: %s", out.String())
 		}
 	}
+
+	out.Reset()
+
+	estimate := int64(1_250_000)
+	holder := &report.Securities[0].Holders[0]
+	holder.ValueUSD, holder.EstimatedUSD, holder.ScaleSuspect = &estimate, true, true
+
+	if err := printHolders(&out, report, calendar, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(out.String(), "1250000 est.") || !strings.Contains(out.String(), "estimated USD (×1,000)") {
+		t.Fatalf("missing USD estimate labels: %s", out.String())
+	}
 }

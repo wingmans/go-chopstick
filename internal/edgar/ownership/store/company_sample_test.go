@@ -71,6 +71,11 @@ func checkSampleQuarter(t *testing.T, db *Store, root string, issuers map[string
 	counts := make(map[string]int)
 	totals := make(map[string]int64)
 
+	var (
+		peers                          unitPeers
+		suspected, estimates, rounding int
+	)
+
 	for managers.Next() {
 		var manager string
 		if err := managers.Scan(&manager); err != nil {
@@ -87,9 +92,21 @@ func checkSampleQuarter(t *testing.T, db *Store, root string, issuers map[string
 			continue
 		}
 
-		quarter, positions, err := readQuarter(ctx, db.queries, selected)
+		quarter, positions, err := readQuarter(ctx, db.queries, selected, &peers)
 		if err != nil {
 			t.Fatal(err)
+		}
+
+		if quarter.ScaleSuspect {
+			suspected++
+		}
+
+		if quarter.EstimatedUSD {
+			estimates++
+		}
+
+		if quarter.PossibleRounding {
+			rounding++
 		}
 
 		got := make(map[string]int64)
@@ -129,6 +146,7 @@ func checkSampleQuarter(t *testing.T, db *Store, root string, issuers map[string
 		t.Fatalf("%s missing sample managers: %v", period, expected)
 	}
 
+	t.Logf("%s suspected scale errors=%d including estimates=%d, possible rounding=%d", period, suspected, estimates, rounding)
 	reports := make(map[string]HolderReport)
 	for _, issuer := range issuers {
 		if _, ok := reports[issuer]; ok {

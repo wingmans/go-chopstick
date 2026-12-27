@@ -1,0 +1,130 @@
+<SEC-DOCUMENT>0001536411-22-000009.txt : 20221114
+<SEC-HEADER>0001536411-22-000009.hdr.sgml : 20221114
+<ACCEPTANCE-DATETIME>20221114151424
+ACCESSION NUMBER:		0001536411-22-000009
+CONFORMED SUBMISSION TYPE:	13F-HR
+PUBLIC DOCUMENT COUNT:		2
+CONFORMED PERIOD OF REPORT:	20220930
+FILED AS OF DATE:		20221114
+CENTRAL INDEX KEY:			0001536411
+</SEC-HEADER>
+<DOCUMENT>
+<TYPE>13F-HR
+<SEQUENCE>1
+<FILENAME>primary_doc.xml
+<TEXT>
+<XML>
+<?xml version="1.0" encoding="UTF-8"?>
+<edgarSubmission xsi:schemaLocation="http://www.sec.gov/edgar/thirteenffiler eis_13F_Filer.xsd" xmlns="http://www.sec.gov/edgar/thirteenffiler" xmlns:ns1="http://www.sec.gov/edgar/common" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <headerData>
+    <submissionType>13F-HR</submissionType>
+    <filerInfo>
+      <liveTestFlag>LIVE</liveTestFlag>
+      <filer>
+        <credentials>
+          <cik>0001536411</cik>
+          <ccc>XXXXXXXX</ccc>
+        </credentials>
+      </filer>
+      <periodOfReport>09-30-2022</periodOfReport>
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPage>
+      <reportCalendarOrQuarter>09-30-2022</reportCalendarOrQuarter>
+      <isAmendment>false</isAmendment>
+      <filingManager>
+        <name>Duquesne Family Office LLC</name>
+      </filingManager>
+      <reportType>13F HOLDINGS REPORT</reportType>
+      <form13FFileNumber>028-14660</form13FFileNumber>
+      <provideInfoForInstruction5>N</provideInfoForInstruction5>
+    </coverPage>
+    <summaryPage>
+      <otherIncludedManagersCount>0</otherIncludedManagersCount>
+      <tableEntryTotal>65</tableEntryTotal>
+      <tableValueTotal>1763330</tableValueTotal>
+    </summaryPage>
+  </formData>
+</edgarSubmission>
+</XML>
+</TEXT>
+</DOCUMENT>
+<DOCUMENT>
+<TYPE>INFORMATION TABLE
+<SEQUENCE>2
+<FILENAME>form13f_20220930.xml
+<TEXT>
+<XML>
+<?xml version="1.0" encoding="UTF-8"?>
+<informationTable xsi:schemaLocation="http://www.sec.gov/edgar/document/thirteenf/informationtable eis_13FDocument.xsd" xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable" xmlns:n1="http://www.sec.gov/edgar/document/thirteenf/informationtable" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<infoTable><nameOfIssuer>10X Genomics Inc</nameOfIssuer><titleOfClass>CL A COM</titleOfClass><cusip>88025U109</cusip><value>3324</value><shrsOrPrnAmt><sshPrnamt>116715</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Abcellera Biologics Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>00288U106</cusip><value>6525</value><shrsOrPrnAmt><sshPrnamt>659750</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Acadia Pharmaceuticals Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>004225108</cusip><value>1217</value><shrsOrPrnAmt><sshPrnamt>74400</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Alnylam Pharmaceuticals Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>02043Q107</cusip><value>17796</value><shrsOrPrnAmt><sshPrnamt>88910</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Alpha Metallurgical Resour I</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>020764106</cusip><value>18709</value><shrsOrPrnAmt><sshPrnamt>136720</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Amazon Com Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>023135106</cusip><value>102406</value><shrsOrPrnAmt><sshPrnamt>906250</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Antero Resources Corp</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>03674X106</cusip><value>8598</value><shrsOrPrnAmt><sshPrnamt>281640</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Arch Resources Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>03940R107</cusip><value>17545</value><shrsOrPrnAmt><sshPrnamt>147935</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Avantor Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>05352A100</cusip><value>3718</value><shrsOrPrnAmt><sshPrnamt>189695</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Builders Firstsource Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>12008R107</cusip><value>9994</value><shrsOrPrnAmt><sshPrnamt>169620</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Caribou Biosciences Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>142038108</cusip><value>2864</value><shrsOrPrnAmt><sshPrnamt>271430</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Carrier Global Corporation</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>14448C104</cusip><value>8164</value><shrsOrPrnAmt><sshPrnamt>229590</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Cazoo Group Ltd</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>G2007L105</cusip><value>64</value><shrsOrPrnAmt><sshPrnamt>140100</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Ccc Intelligent Solutions Hl</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>12510Q100</cusip><value>2565</value><shrsOrPrnAmt><sshPrnamt>281879</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Cenovus Energy Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>15135U109</cusip><value>12875</value><shrsOrPrnAmt><sshPrnamt>837845</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Chevron Corp New</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>166764100</cusip><value>99175</value><shrsOrPrnAmt><sshPrnamt>690295</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Cloudflare Inc</nameOfIssuer><titleOfClass>CL A COM</titleOfClass><cusip>18915M107</cusip><value>13789</value><shrsOrPrnAmt><sshPrnamt>249305</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Compass Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>20464U100</cusip><value>926</value><shrsOrPrnAmt><sshPrnamt>399100</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Constellation Energy Corp</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>21037T109</cusip><value>7389</value><shrsOrPrnAmt><sshPrnamt>88825</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Coterra Energy Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>127097103</cusip><value>29095</value><shrsOrPrnAmt><sshPrnamt>1113900</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Coupang Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>22266T109</cusip><value>323970</value><shrsOrPrnAmt><sshPrnamt>19434307</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Crowdstrike Hldgs Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>22788C105</cusip><value>25302</value><shrsOrPrnAmt><sshPrnamt>153524</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Datadog Inc</nameOfIssuer><titleOfClass>CL A COM</titleOfClass><cusip>23804L103</cusip><value>70063</value><shrsOrPrnAmt><sshPrnamt>789175</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Dish Network Corporation</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>25470M109</cusip><value>1554</value><shrsOrPrnAmt><sshPrnamt>112400</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Edison Intl</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>281020107</cusip><value>16272</value><shrsOrPrnAmt><sshPrnamt>287600</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Enovix Corporation</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>293594107</cusip><value>8515</value><shrsOrPrnAmt><sshPrnamt>464400</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Eqt Corp</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>26884L109</cusip><value>9783</value><shrsOrPrnAmt><sshPrnamt>240080</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Freeport-Mcmoran Inc</nameOfIssuer><titleOfClass>CL B</titleOfClass><cusip>35671D857</cusip><value>31970</value><shrsOrPrnAmt><sshPrnamt>1169777</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Gamestop Corp New</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>36467W109</cusip><value>13972</value><shrsOrPrnAmt><sshPrnamt>556000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><putCall>Put</putCall><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Ihs Holding Limited</nameOfIssuer><titleOfClass>ORD SHS</titleOfClass><cusip>G4701H109</cusip><value>3442</value><shrsOrPrnAmt><sshPrnamt>771096</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Joby Aviation Inc</nameOfIssuer><titleOfClass>COMMON STOCK</titleOfClass><cusip>G65163100</cusip><value>49</value><shrsOrPrnAmt><sshPrnamt>11246</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Kbr Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>48242W106</cusip><value>78495</value><shrsOrPrnAmt><sshPrnamt>1816183</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Lamb Weston Hldgs Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>513272104</cusip><value>73263</value><shrsOrPrnAmt><sshPrnamt>946800</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Las Vegas Sands Corp</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>517834107</cusip><value>8630</value><shrsOrPrnAmt><sshPrnamt>230000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><putCall>Call</putCall><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Liberty Media Corp Del</nameOfIssuer><titleOfClass>COM SER C FRMLA</titleOfClass><cusip>531229854</cusip><value>4996</value><shrsOrPrnAmt><sshPrnamt>85400</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Lilly Eli &amp; Co</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>532457108</cusip><value>156791</value><shrsOrPrnAmt><sshPrnamt>484895</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Meta Platforms Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>30303M102</cusip><value>21758</value><shrsOrPrnAmt><sshPrnamt>160360</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Microsoft Corp</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>594918104</cusip><value>45074</value><shrsOrPrnAmt><sshPrnamt>193535</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Moderna Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>60770K107</cusip><value>2620</value><shrsOrPrnAmt><sshPrnamt>22154</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Natera Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>632307104</cusip><value>18183</value><shrsOrPrnAmt><sshPrnamt>414955</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>New Fortress Energy Inc</nameOfIssuer><titleOfClass>COM CL A</titleOfClass><cusip>644393100</cusip><value>16930</value><shrsOrPrnAmt><sshPrnamt>387325</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Nextera Energy Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>65339F101</cusip><value>7323</value><shrsOrPrnAmt><sshPrnamt>93400</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Opendoor Technologies Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>683712103</cusip><value>4783</value><shrsOrPrnAmt><sshPrnamt>1538085</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Option Care Health Inc</nameOfIssuer><titleOfClass>COM NEW</titleOfClass><cusip>68404L201</cusip><value>9822</value><shrsOrPrnAmt><sshPrnamt>312100</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Oscar Health Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>687793109</cusip><value>4962</value><shrsOrPrnAmt><sshPrnamt>994289</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Ovintiv Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>69047Q102</cusip><value>8930</value><shrsOrPrnAmt><sshPrnamt>194120</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Palantir Technologies Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>69608A108</cusip><value>19685</value><shrsOrPrnAmt><sshPrnamt>2421282</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Palo Alto Networks Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>697435105</cusip><value>25363</value><shrsOrPrnAmt><sshPrnamt>154848</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Peabody Energy Corp</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>704551100</cusip><value>536</value><shrsOrPrnAmt><sshPrnamt>21587</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Pioneer Nat Res Co</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>723787107</cusip><value>19819</value><shrsOrPrnAmt><sshPrnamt>91530</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Ppg Inds Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>693506107</cusip><value>23571</value><shrsOrPrnAmt><sshPrnamt>212945</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Reata Pharmaceuticals Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>75615P103</cusip><value>1483</value><shrsOrPrnAmt><sshPrnamt>58997</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Recursion Pharmaceuticals In</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>75629V104</cusip><value>14747</value><shrsOrPrnAmt><sshPrnamt>1385950</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Sea Ltd</nameOfIssuer><titleOfClass>SPONSORD ADS</titleOfClass><cusip>81141R100</cusip><value>30252</value><shrsOrPrnAmt><sshPrnamt>539740</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Sensei Biotherapeutics Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>81728A108</cusip><value>155</value><shrsOrPrnAmt><sshPrnamt>100000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Shopify Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>82509L107</cusip><value>13207</value><shrsOrPrnAmt><sshPrnamt>490250</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Smartsheet Inc</nameOfIssuer><titleOfClass>COM CL A</titleOfClass><cusip>83200N103</cusip><value>5206</value><shrsOrPrnAmt><sshPrnamt>151500</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Solaredge Technologies Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>83417M104</cusip><value>3102</value><shrsOrPrnAmt><sshPrnamt>13400</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Sunrun Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>86771W105</cusip><value>3835</value><shrsOrPrnAmt><sshPrnamt>139000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Taiwan Semiconductor Mfg Ltd</nameOfIssuer><titleOfClass>SPONSORED ADS</titleOfClass><cusip>874039100</cusip><value>6026</value><shrsOrPrnAmt><sshPrnamt>87900</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Teck Resources Ltd</nameOfIssuer><titleOfClass>CL B</titleOfClass><cusip>878742204</cusip><value>41698</value><shrsOrPrnAmt><sshPrnamt>1371195</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>T-Mobile Us Inc</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>872590104</cusip><value>96471</value><shrsOrPrnAmt><sshPrnamt>719017</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Vertiv Holdings Co</nameOfIssuer><titleOfClass>COM CL A</titleOfClass><cusip>92537N108</cusip><value>47881</value><shrsOrPrnAmt><sshPrnamt>4926070</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Willscot Mobil Mini Hldng Co</nameOfIssuer><titleOfClass>COM CL A</titleOfClass><cusip>971378104</cusip><value>39428</value><shrsOrPrnAmt><sshPrnamt>977631</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+<infoTable><nameOfIssuer>Workday Inc</nameOfIssuer><titleOfClass>CL A</titleOfClass><cusip>98138H101</cusip><value>36674</value><shrsOrPrnAmt><sshPrnamt>240925</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt><investmentDiscretion>DFND</investmentDiscretion></infoTable>
+</informationTable>
+</XML>
+</TEXT>
+</DOCUMENT>
+</SEC-DOCUMENT>

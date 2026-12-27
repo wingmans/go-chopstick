@@ -132,8 +132,14 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listReportingManagersStmt, err = db.PrepareContext(ctx, listReportingManagers); err != nil {
 		return nil, fmt.Errorf("error preparing query ListReportingManagers: %w", err)
 	}
+	if q.listUnitPeersStmt, err = db.PrepareContext(ctx, listUnitPeers); err != nil {
+		return nil, fmt.Errorf("error preparing query ListUnitPeers: %w", err)
+	}
 	if q.replaceSecurityIdentifierStmt, err = db.PrepareContext(ctx, replaceSecurityIdentifier); err != nil {
 		return nil, fmt.Errorf("error preparing query ReplaceSecurityIdentifier: %w", err)
+	}
+	if q.unitPeerReconcilesStmt, err = db.PrepareContext(ctx, unitPeerReconciles); err != nil {
+		return nil, fmt.Errorf("error preparing query UnitPeerReconciles: %w", err)
 	}
 	if q.upsertCoverageStmt, err = db.PrepareContext(ctx, upsertCoverage); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertCoverage: %w", err)
@@ -332,9 +338,19 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listReportingManagersStmt: %w", cerr)
 		}
 	}
+	if q.listUnitPeersStmt != nil {
+		if cerr := q.listUnitPeersStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listUnitPeersStmt: %w", cerr)
+		}
+	}
 	if q.replaceSecurityIdentifierStmt != nil {
 		if cerr := q.replaceSecurityIdentifierStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing replaceSecurityIdentifierStmt: %w", cerr)
+		}
+	}
+	if q.unitPeerReconcilesStmt != nil {
+		if cerr := q.unitPeerReconcilesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing unitPeerReconcilesStmt: %w", cerr)
 		}
 	}
 	if q.upsertCoverageStmt != nil {
@@ -432,7 +448,9 @@ type Queries struct {
 	listLatestCoverageByFamilyStmt          *sql.Stmt
 	listMappingEvidenceStmt                 *sql.Stmt
 	listReportingManagersStmt               *sql.Stmt
+	listUnitPeersStmt                       *sql.Stmt
 	replaceSecurityIdentifierStmt           *sql.Stmt
+	unitPeerReconcilesStmt                  *sql.Stmt
 	upsertCoverageStmt                      *sql.Stmt
 	upsertFilingStmt                        *sql.Stmt
 	upsertPartyStmt                         *sql.Stmt
@@ -479,7 +497,9 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listLatestCoverageByFamilyStmt:          q.listLatestCoverageByFamilyStmt,
 		listMappingEvidenceStmt:                 q.listMappingEvidenceStmt,
 		listReportingManagersStmt:               q.listReportingManagersStmt,
+		listUnitPeersStmt:                       q.listUnitPeersStmt,
 		replaceSecurityIdentifierStmt:           q.replaceSecurityIdentifierStmt,
+		unitPeerReconcilesStmt:                  q.unitPeerReconcilesStmt,
 		upsertCoverageStmt:                      q.upsertCoverageStmt,
 		upsertFilingStmt:                        q.upsertFilingStmt,
 		upsertPartyStmt:                         q.upsertPartyStmt,

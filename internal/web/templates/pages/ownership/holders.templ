@@ -79,7 +79,7 @@ templ institutionalHolders(data CompanyView) {
 				}
 			</div>
 			<div class="panel table-wrap holder-table">
-				@partials.DataTable(partials.TableOptions{Label: "Institutional holders of " + evidence.CUSIP}, partials.TableColumns("Manager", "Shares", "% Out", "Change", "Reported USD", "Period end", "Filed", "Flags")) {
+				@partials.DataTable(partials.TableOptions{Label: "Institutional holders of " + evidence.CUSIP}, partials.TableColumns("Manager", "Shares", "% Out", "Change", "Value USD", "Period end", "Filed", "Flags")) {
 					for _, h := range security.Holders {
 						<tr>
 							<td>
@@ -98,6 +98,9 @@ templ institutionalHolders(data CompanyView) {
 							<td class="num">
 								if h.ValueUSD != nil {
 									{ formatInteger(*h.ValueUSD) }
+									if h.EstimatedUSD {
+										<span class="source">Estimate</span>
+									}
 								} else {
 									—
 								}

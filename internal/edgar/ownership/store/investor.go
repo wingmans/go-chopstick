@@ -32,6 +32,15 @@ type InvestorQuarter struct {
 	TotalUSD           int64
 	QuantitiesComplete bool
 	ValueMismatch      bool
+	PossibleRounding   bool
+	ScaleSuspect       bool
+	ScaleMatches       int
+	ScaleComparisons   int
+	EstimatedUSD       bool
+}
+
+func (q InvestorQuarter) ValuesWithheld() bool {
+	return q.ValueMismatch || q.ScaleSuspect && !q.EstimatedUSD
 }
 
 type InvestorFiling struct {
@@ -131,9 +140,12 @@ func investorReport(ctx context.Context, queries *dbgen.Queries, cik string) (In
 
 	report.Manager = Investor{CIK: current[0].CIK, Name: current[0].Name, LatestPeriod: date}
 
-	var positions, prior portfolio
+	var (
+		positions, prior portfolio
+		peers            unitPeers
+	)
 
-	report.Current, positions, err = readQuarter(ctx, queries, current)
+	report.Current, positions, err = readQuarter(ctx, queries, current, &peers)
 	if err != nil {
 		return report, err
 	}
@@ -145,7 +157,7 @@ func investorReport(ctx context.Context, queries *dbgen.Queries, cik string) (In
 
 	previous := quarterFilings(filings, previousQuarter(period))
 
-	report.Previous, prior, err = readQuarter(ctx, queries, previous)
+	report.Previous, prior, err = readQuarter(ctx, queries, previous, &peers)
 	if err != nil {
 		return report, err
 	}
@@ -189,9 +201,12 @@ func investorSource(f dbgen.ListInvestorFilingsRow) InvestorFiling {
 
 type portfolio map[InvestorSecurity]*InvestorPosition
 
-func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow) (InvestorQuarter, portfolio, error) {
+func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow,
+	peers *unitPeers,
+) (InvestorQuarter, portfolio, error) {
 	positions := make(portfolio)
-	quarter, err := scanQuarter(ctx, queries, filings, func(source InvestorFiling, row dbgen.ListInvestorRowsRow, amount, value int64) error {
+
+	quarter, err := scanQuarter(ctx, queries, filings, peers, func(source InvestorFiling, row dbgen.ListInvestorRowsRow, amount, value int64) error {
 		key := InvestorSecurity{CUSIP: row.CUSIP, Class: row.SecurityClass, AmountType: row.AmountType, PutCall: row.PutCall}
 
 		position := positions[key]
@@ -213,16 +228,28 @@ func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 
 		return nil
 	})
+	if err != nil {
+		return quarter, nil, err
+	}
 
-	return quarter, positions, err
+	if quarter.EstimatedUSD {
+		for _, position := range positions {
+			position.ValueUSD *= 1000
+		}
+	}
+
+	return quarter, positions, nil
 }
 
 // Both report directions must validate the full submission, including rows
 // that do not contribute to the displayed security.
-func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow,
+func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow, peers *unitPeers,
 	visit func(InvestorFiling, dbgen.ListInvestorRowsRow, int64, int64) error,
 ) (InvestorQuarter, error) {
 	quarter := InvestorQuarter{QuantitiesComplete: len(filings) > 0}
+	prices := make(sharePrices)
+	rounding := true
+
 	for _, f := range filings {
 		quarter.Date = f.ReportDate
 		source := investorSource(f)
@@ -254,7 +281,7 @@ func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 
 			total += value
 			// The SEC switched from thousands to whole dollars by filing date.
-			if f.FilingDate < "2023-01-03" {
+			if f.FilingDate < dollarFilingDate {
 				if value > math.MaxInt64/1000 {
 					return quarter, fmt.Errorf("13F value overflow in %s", f.Accession)
 				}
@@ -267,6 +294,7 @@ func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 			}
 
 			quarter.TotalUSD += value
+			prices.add(row, amount, value)
 			if err := visit(source, row, amount, value); err != nil {
 				return quarter, err
 			}
@@ -280,8 +308,19 @@ func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.Li
 		// difference can accompany a scale error, and amendments can offset it.
 		if f.TotalValue != strconv.FormatInt(total, 10) {
 			quarter.ValueMismatch = true
+
+			summary, err := strconv.ParseInt(f.TotalValue, 10, 64)
+			if err != nil || summary < 0 || summary-total > int64(len(rows)/2) || total-summary > int64(len(rows)/2) {
+				rounding = false
+			}
 		}
 	}
+
+	if err := peers.check(ctx, queries, &quarter, prices); err != nil {
+		return quarter, err
+	}
+
+	quarter.PossibleRounding = quarter.ValueMismatch && quarter.QuantitiesComplete && rounding && !quarter.ScaleSuspect
 
 	return quarter, nil
 }
@@ -356,7 +395,7 @@ func (report *InvestorReport) compare(current, prior portfolio) {
 }
 
 func (q InvestorQuarter) comparePositions(a, b InvestorPosition) int {
-	if !q.ValueMismatch && a.ValueUSD != b.ValueUSD {
+	if !q.ValuesWithheld() && a.ValueUSD != b.ValueUSD {
 		return cmp.Compare(b.ValueUSD, a.ValueUSD)
 	}
 

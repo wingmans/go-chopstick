@@ -42,6 +42,8 @@ type InstitutionalHolder struct {
 	ValueUSD, Change                *int64
 	Stale, Partial, Shared          bool
 	AmendmentOverlap, ClassConflict bool
+	ScaleSuspect, EstimatedUSD      bool
+	PossibleRounding                bool
 	Classes                         []string
 	Filings                         []InvestorFiling
 }
@@ -178,18 +180,19 @@ func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries) error {
 		securities[cusip] = security
 	}
 
+	var peers unitPeers
 	for id := range managers {
 		filings, err := q.ListInvestorFilings(ctx, id)
 		if err != nil {
 			return err
 		}
 
-		current, positions, err := holderQuarter(ctx, q, quarterFilings(filings, r.Period), securities)
+		current, positions, err := holderQuarter(ctx, q, quarterFilings(filings, r.Period), securities, &peers)
 		if err != nil {
 			return err
 		}
 
-		_, previous, err := holderQuarter(ctx, q, quarterFilings(filings, r.Previous), securities)
+		_, previous, err := holderQuarter(ctx, q, quarterFilings(filings, r.Previous), securities, &peers)
 		if err != nil {
 			return err
 		}
@@ -244,7 +247,14 @@ func (s *HolderSecurity) Flags(h InstitutionalHolder) string {
 		flags = append(flags, "class conflict")
 	}
 
-	if h.ValueUSD == nil {
+	switch {
+	case h.EstimatedUSD:
+		flags = append(flags, "estimated USD (×1,000)")
+	case h.ScaleSuspect:
+		flags = append(flags, "suspected 1,000× unit error")
+	case h.PossibleRounding:
+		flags = append(flags, "value mismatch (possible rounding)")
+	case h.ValueUSD == nil:
 		flags = append(flags, "value mismatch")
 	}
 
@@ -298,7 +308,7 @@ func (s *HolderSecurity) add(h, prior *InstitutionalHolder, complete bool) error
 }
 
 func holderQuarter(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow,
-	securities map[string]*HolderSecurity,
+	securities map[string]*HolderSecurity, peers *unitPeers,
 ) (InvestorQuarter, map[string]*InstitutionalHolder, error) {
 	positions := make(map[string]*InstitutionalHolder)
 
@@ -309,7 +319,7 @@ func holderQuarter(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListIn
 
 	seen := make(map[line]string)
 
-	quarter, err := scanQuarter(ctx, q, filings, func(source InvestorFiling, row dbgen.ListInvestorRowsRow, amount, value int64) error {
+	quarter, err := scanQuarter(ctx, q, filings, peers, func(source InvestorFiling, row dbgen.ListInvestorRowsRow, amount, value int64) error {
 		if securities[row.CUSIP] == nil || row.AmountType != "SH" || row.PutCall != "" {
 			return nil
 		}
@@ -348,16 +358,26 @@ func holderQuarter(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListIn
 
 		return nil
 	})
+	if err != nil {
+		return quarter, nil, err
+	}
+
 	for _, h := range positions {
 		h.Partial = !quarter.QuantitiesComplete
 
 		h.ClassConflict = conflictingClasses(h.Classes)
-		if quarter.ValueMismatch {
+		h.EstimatedUSD = quarter.EstimatedUSD
+		h.ScaleSuspect = quarter.ScaleSuspect
+
+		h.PossibleRounding = quarter.PossibleRounding
+		if quarter.ValuesWithheld() {
 			h.ValueUSD = nil
+		} else if quarter.EstimatedUSD {
+			*h.ValueUSD *= 1000
 		}
 	}
 
-	return quarter, positions, err
+	return quarter, positions, nil
 }
 
 // Free text may disagree even for the same CUSIP. Flag explicit class

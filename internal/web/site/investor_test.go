@@ -221,3 +221,71 @@ func TestDuquesneInvestorReport(t *testing.T) {
 		}
 	}
 }
+
+func TestDuquesneHistoricalUnits(t *testing.T) {
+	t.Parallel()
+
+	store, server := investorFixtures(t, "duquesne")
+	for _, tc := range []struct {
+		accession string
+		rows      int
+		total     int64
+		rounding  bool
+	}{
+		{"0001536411-22-000009", 65, 1_763_329_000, true},
+		{"0001536411-23-000003", 58, 2_020_266_796, false},
+		{"0001536411-23-000005", 48, 2_307_780, true},
+		{"0001536411-24-000005", 73, 4_387_664, false},
+	} {
+		f := loadInvestorFiling(t, store, "duquesne", tc.accession)
+
+		report, err := store.LoadInvestorReport(t.Context(), "1536411")
+		if err != nil || len(f.InstitutionalPositions) != tc.rows || report.Current.TotalUSD != tc.total ||
+			report.Current.PossibleRounding != tc.rounding || report.Current.EstimatedUSD {
+			t.Fatalf("%s without peer evidence: %+v, %v", tc.accession, report.Current, err)
+		}
+	}
+
+	// Synthetic peers quote five of the actual March 2024 CUSIPs. The
+	// original table balances exactly even though its scale is suspect.
+	for _, id := range []string{"301", "302", "303"} {
+		saveUnitPeer(t, store, id)
+	}
+
+	path := "/ownership/investors/1536411"
+	requireResponse(t, requestServer(t, server, path), "5 of 5 comparable securities", "Estimated value USD 4,387,664,000",
+		"Estimated USD", "Estimated weight", "19,669,000", "0.45%", "0001536411-24-000005")
+
+	// Reloading the same raw submission must not compound the multiplier.
+	f := loadInvestorFiling(t, store, "duquesne", "0001536411-24-000005")
+	if f.InstitutionalSummary.TotalValue != "4387664" || f.InstitutionalPositions[1].Value != "19669" {
+		t.Fatal("filed values changed")
+	}
+
+	requireResponse(t, requestServer(t, server, path), "Estimated value USD 4,387,664,000")
+}
+
+func saveUnitPeer(t *testing.T, store *ownershipstore.Store, id string) {
+	t.Helper()
+
+	f := ownership.Filing{
+		Accession: "peer-" + id, FormType: "13F-HR", Family: ownership.FamilyInstitutional,
+		FilingDate: "2024-05-10", ReportDate: "2024-03-31", ParserVersion: ownership.ParserVersion,
+		Parties:              []ownership.Party{{Key: "manager", Role: "manager", CIK: id, Name: "Peer"}},
+		InstitutionalSummary: &ownership.InstitutionalSummary{EntryCount: "5", TotalValue: "59712"},
+	}
+
+	for i, row := range []struct{ cusip, value string }{
+		{"00130H105", "1793"}, {"037833100", "17148"}, {"03940C100", "6955"}, {"040413106", "28998"}, {"05961W105", "4818"},
+	} {
+		f.Securities = append(f.Securities, ownership.Security{Key: "cusip:" + row.cusip, CUSIP: row.cusip})
+		f.InstitutionalPositions = append(f.InstitutionalPositions, ownership.InstitutionalPosition{
+			Row: i + 1, ManagerKey: "manager", ReportPeriod: f.ReportDate, CUSIP: row.cusip,
+			Amount: "100", AmountType: "SH", Value: row.value,
+		})
+	}
+
+	if err := store.Save(t.Context(), f); err != nil {
+		t.Fatal(err)
+	}
+}

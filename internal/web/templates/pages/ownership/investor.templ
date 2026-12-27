@@ -55,23 +55,36 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 							Positions for those periods are listed by issuer. See the source filings below.
 						</section>
 					}
+					@unitWarning(data.Current)
+					@unitWarning(data.Previous)
 					<p class="muted">
 						Changes compare reported quantities. Splits and changes in security identifiers can affect comparisons.
 						SH denotes shares and PRN denotes principal amounts.
-						if !data.Current.ValueMismatch {
-							Weights use the value of all disclosed rows. Reported USD assumes the filer used the required units.
+						if !data.Current.ValuesWithheld() {
+							Weights use the value of all disclosed rows.
+							if !data.Current.EstimatedUSD {
+								Reported USD assumes the filer used the required units.
+							}
 						}
 					</p>
 					<section class="panel">
 						<div class="panel-heading">
 							<h2>{ fmt.Sprint(len(data.Positions)) } disclosed positions · { data.Current.Date }</h2>
-							if len(data.Positions) > 0 && !data.Current.ValueMismatch {
-								<strong>Reported value USD { formatInteger(data.Current.TotalUSD) }</strong>
+							if len(data.Positions) > 0 && !data.Current.ValuesWithheld() {
+								if data.Current.EstimatedUSD {
+									<strong>Estimated value USD { formatInteger(data.Current.TotalUSD) }</strong>
+								} else {
+									<strong>Reported value USD { formatInteger(data.Current.TotalUSD) }</strong>
+								}
 							}
 						</div>
 						<div class="table-wrap">
 							{{ unit := quantityLabel(data.Positions) }}
-							@partials.DataTable(partials.TableOptions{Class: "investor-positions"}, partials.TableColumns("Security", "Movement", "Prior "+unit, "Current "+unit, "Change", "Value USD", "Weight", "Filing")) {
+							{{ value, weight := "Value USD", "Weight" }}
+							if data.Current.EstimatedUSD {
+								{{ value, weight = "Estimated USD", "Estimated weight" }}
+							}
+							@partials.DataTable(partials.TableOptions{Class: "investor-positions"}, partials.TableColumns("Security", "Movement", "Prior "+unit, "Current "+unit, "Change", value, weight, "Filing")) {
 								if len(data.Positions) == 0 {
 									<tr><td class="empty" colspan="8">No positions disclosed for this period.</td></tr>
 								}
@@ -88,7 +101,7 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 										</td>
 										<td class="num">{ formatInteger(position.Amount) }</td>
 										<td class="num">{ formatChange(position) }</td>
-										if data.Current.ValueMismatch {
+										if data.Current.ValuesWithheld() {
 											<td class="num">—</td>
 											<td class="num">—</td>
 										} else {
@@ -114,10 +127,13 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 											@securityCell(position)
 											<td class="num">{ formatInteger(position.Amount) }</td>
 											<td class="num">
-												if data.Previous.ValueMismatch {
+												if data.Previous.ValuesWithheld() {
 													—
 												} else {
 													{ formatInteger(position.ValueUSD) }
+													if data.Previous.EstimatedUSD {
+														<span class="source">Estimate</span>
+													}
 												}
 											</td>
 											@positionLinks(data.Manager.CIK, position)
@@ -130,7 +146,7 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 					<section class="panel ownership-section">
 						<div class="panel-heading"><h2>Source filings</h2></div>
 						<div class="table-wrap">
-							@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Period", "Reported USD", "Filing")) {
+							@partials.DataTable(partials.TableOptions{}, partials.TableColumns("Period", "Value USD", "Filing")) {
 								@quarterSources(renderCtx, data.Current)
 								if data.Previous.Date != "" {
 									@quarterSources(renderCtx, data.Previous)
@@ -144,11 +160,32 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 	}
 }
 
+templ unitWarning(quarter ownershipstore.InvestorQuarter) {
+	if quarter.ScaleSuspect {
+		<section class="notice warning">
+			{ quarter.Date } · Suspected 1,000× unit error.
+			{ fmt.Sprintf("%d of %d comparable securities", quarter.ScaleMatches, quarter.ScaleComparisons) } imply values about 1,000 times below other managers’ filings.
+			if quarter.EstimatedUSD {
+				Estimated USD uses the filed values multiplied by 1,000. Weights use the same estimates.
+			} else {
+				USD values and weights are withheld for this quarter.
+			}
+		</section>
+	}
+}
+
 templ quarterSources(renderCtx context.Context, quarter ownershipstore.InvestorQuarter) {
 	<tr>
 		<td>{ quarter.Date }</td>
 		<td class="num">
-			if quarter.ValueMismatch {
+			if quarter.EstimatedUSD {
+				{ formatInteger(quarter.TotalUSD) }
+				<span class="source">Estimate · ×1,000</span>
+			} else if quarter.ScaleSuspect {
+				<span class="status-partial">Suspected unit error</span>
+			} else if quarter.PossibleRounding {
+				<span class="status-partial">Value mismatch · possible rounding</span>
+			} else if quarter.ValueMismatch {
 				<span class="status-partial">Value mismatch</span>
 			} else if !quarter.QuantitiesComplete && quarter.TotalUSD == 0 {
 				—

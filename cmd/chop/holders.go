@@ -101,12 +101,15 @@ func printHolders(out io.Writer, r store.HolderReport, splits register.CalendarR
 			fmt.Fprintf(w, "%s%s   %d shares outstanding as of %s   %s\n", c.Period, label, c.Shares, c.Date, c.Accession)
 		}
 
-		fmt.Fprintln(w, "MANAGER\tCIK\tSHARES\t% OUT\tCHANGE\tREPORTED USD\tPERIOD\tFILED\tFLAGS")
+		fmt.Fprintln(w, "MANAGER\tCIK\tSHARES\t% OUT\tCHANGE\tVALUE USD\tPERIOD\tFILED\tFLAGS")
 
 		for _, h := range s.Holders {
 			value, change := "-", "-"
 			if h.ValueUSD != nil {
 				value = strconv.FormatInt(*h.ValueUSD, 10)
+				if h.EstimatedUSD {
+					value += " est."
+				}
 			}
 
 			if h.Change != nil && warning == "" {

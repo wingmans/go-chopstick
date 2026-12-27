@@ -59,9 +59,10 @@ describes the existing parsers, import paths and automatic selection rules.
     (12c) and coverage and failure checks (12d) remain open.
 13. **Evaluate market-wide reports.** Repeat the investor checks and
     measure issuer mapping and percentage coverage on the larger sample.
-14. **Review remaining quality issues.** The Duquesne valuation review
-    (14a) is complete on the local sample. Repeat the scale check after
-    acquisition. Splits and security identity remain open.
+14. **Review remaining quality issues.** The Duquesne review (14a) and
+    reporting unit checks (14a.1) are complete on the local sample.
+    Repeat the scale check after acquisition. Splits and security
+    identity remain open.
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -1146,7 +1147,64 @@ and value ranking for a mismatched quarter. List those positions by
 issuer. A reconciled restatement can restore values only if subsequent
 additions also reconcile. Check each quarter independently. For matching
 totals, disclose the assumption that the filer used the required units.
-The peer comparison remains an offline check pending broader coverage.
+Step 14a.1 extends the original offline comparison to the reports.
+
+### Step 14a.1 — historical unit checks and estimates
+
+The proxy review covered 17 Duquesne filings from September 2022 through
+September 2026. The December 2022 report filed in February 2023 used
+dollars. The next 15 summaries suggest a return to thousands. Four of
+those filings balance exactly. This pattern warrants review. It does
+not establish an official correction.
+
+The [fixtures](internal/web/site/testdata/duquesne) now include four
+earlier submissions. They preserve the original holdings and summaries.
+
+| Period | Rows | Filed summary | Row sum minus summary |
+|---|---:|---:|---:|
+| September 2022 | 65 | 1,763,330 | −1 |
+| December 2022 | 58 | 2,020,266,796 | 0 |
+| March 2023 | 48 | 2,307,782 | −2 |
+| March 2024 | 73 | 4,387,664 | 0 |
+
+The March 2024 test uses three synthetic managers with five comparable
+securities. With that evidence the report labels USD 4,387,664,000 as
+an estimate. Without peers it shows the filed 4,387,664. The raw amount
+survives replay. See the
+[estimate rules](docs/ownership-scope.md#estimated-13f-values).
+
+**Local results before 12c.** The read-only company sample checks
+effective manager portfolios. Step 14a counted individual filings.
+
+| Period | Suspected scale errors | Of which estimated | Possible rounding |
+|---|---:|---:|---:|
+| June 2026 | 53 | 30 | 10 |
+| September 2026 | 0 | 0 | 1 |
+
+Duquesne's June comparison flagged all 86 comparable securities.
+September lacked enough comparisons. Both summaries still disagree with
+their rows, so both quarters withhold USD and weights. The sample
+reconciled quantities for Amazon, Apple, Microsoft and both Alphabet
+classes. Repeat after 12d with the larger peer population.
+
+```sh
+CHOP_OWNERSHIP_SAMPLE="$PWD/data" go test -count=1 -v \
+  ./internal/edgar/ownership/store -run '^TestCompanyOwnershipSample$'
+```
+
+### Duquesne evidence review — 2026-12-26
+
+The [evidence and draft letter](docs/duquesne-13f/README.md) cover
+the 12 quarters ending December 2023 through September 2026. The
+ownership importer used a temporary master restricted to CIK 1536411,
+filing years 2024–2026 and the 13F holdings, notice and amendment forms.
+The preview selected 12 submissions. The live run processed ten through
+the proxy and reused two. It left the market-wide history queue paused.
+
+All 819 stored rows matched the original submissions. The evidence
+compares three named managers using a fixed sample for review. Their
+36 comparison filings were read separately through the proxy and were
+not added to the ownership database. The letter remains unsent.
 
 ## Reports
 
@@ -1211,9 +1269,16 @@ existing Go, SQLite, sqlc and templ stack.
 
 ## Before completing the ownership feature
 
-- [ ] After 12d, repeat the 14a checks for both quarters. Review the
-  flagged accessions against effective amendments and inspect false
-  positives before deciding on automated warnings for matching totals.
+- [ ] Add optional `--cik` to `chop ownership backfill` for a single
+  filer. Reuse CIK normalization and apply the same selection in
+  `--noop` and live runs, alongside filing years and form filters.
+  Include matching amendments and notices. Keep unfiltered behavior
+  unchanged. A CIK-restricted run must never mark market-wide coverage
+  complete. Test padded and unpadded CIKs, invalid input and an empty
+  result. Use Duquesne (1536411) as the acceptance case.
+- [ ] After 12d, repeat the 14a.1 checks for both quarters. Review
+  flagged portfolios, amendments and false positives before changing
+  thresholds or extending estimates to other cases.
 - [ ] Review split and security identity changes before treating movements
   as comparable across corporate actions.
 
