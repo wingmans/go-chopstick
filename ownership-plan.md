@@ -61,8 +61,8 @@ describes the existing parsers, import paths and automatic selection rules.
     measure issuer mapping and percentage coverage on the larger sample.
 14. **Review remaining quality issues.** The Duquesne review (14a) and
     reporting unit checks (14a.1) are complete on the local sample.
-    Repeat the scale check after acquisition. Splits and security
-    identity remain open.
+    Repeat the scale check after acquisition. The investor page now
+    [checks corporate actions](docs/ownership-corporate-actions.md) (14b).
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -1276,8 +1276,9 @@ existing Go, SQLite, sqlc and templ stack.
 - [ ] After 12d, repeat the 14a.1 checks for both quarters. Review
   flagged portfolios, amendments and false positives before changing
   thresholds or extending estimates to other cases.
-- [ ] Review split and security identity changes before treating movements
-  as comparable across corporate actions.
+- [x] Review split and security identity changes in investor comparisons.
+  Show the prior quantity alongside its split-adjusted equivalent and
+  withhold changes for unresolved events and identifier changes.
 
 [indexes]: https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
 [units]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
