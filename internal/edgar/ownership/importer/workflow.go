@@ -20,6 +20,7 @@ import (
 
 // Config controls one streaming ownership import and completion pass.
 type Config struct {
+	CIK          string
 	MasterPath   string
 	DatabasePath string
 	Download     sec.FilingDownloadConfig
@@ -112,8 +113,11 @@ func Run(ctx context.Context, client *http.Client,
 	}
 	defer func() { _ = file.Close() }()
 
+	reader := sec.NewIndexReader(file, sec.IndexFilter{
+		CIK: config.CIK, FromYear: config.FromYear, ToYear: config.ToYear,
+	})
 	if config.Noop {
-		return plan(ctx, file, config)
+		return plan(ctx, reader, config)
 	}
 
 	downloader, err := sec.NewFilingDownloader(client, config.Download)
@@ -128,11 +132,8 @@ func Run(ctx context.Context, client *http.Client,
 	defer func() { _ = session.Close(context.WithoutCancel(ctx)) }()
 
 	started := time.Now().UTC()
-	recordCoverage := len(config.FormTypes) == 0 && config.Limit == 0
+	recordCoverage := config.CIK == "" && len(config.FormTypes) == 0 && config.Limit == 0
 	coverage := newCoverage()
-	reader := sec.NewIndexReader(file, sec.IndexFilter{
-		FromYear: config.FromYear, ToYear: config.ToYear,
-	})
 	enabled := enabledForms(config.FormTypes)
 
 	for {
@@ -408,15 +409,12 @@ func incrementSummary(summary *Summary, result Decision) {
 	}
 }
 
-func plan(ctx context.Context, source io.Reader,
+func plan(ctx context.Context, reader *sec.IndexReader,
 	config Config,
 ) (Summary, error) {
 	var summary Summary
 
 	seen := make(map[string]struct{})
-	reader := sec.NewIndexReader(source, sec.IndexFilter{
-		FromYear: config.FromYear, ToYear: config.ToYear,
-	})
 	enabled := enabledForms(config.FormTypes)
 
 	for {

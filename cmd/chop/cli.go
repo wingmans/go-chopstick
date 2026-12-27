@@ -127,6 +127,7 @@ type ownershipCLI struct {
 }
 
 type ownershipBackfillCLI struct {
+	CIK       *string  `help:"Limit to one master-index CIK."             placeholder:"cik"`
 	Master    string   `default:"${master}"                               help:"Local master.tsv path."      placeholder:"path"`
 	Database  string   `default:"${ownership_db}"                         help:"Ownership SQLite database."  placeholder:"path"`
 	CacheDir  string   `default:"${filings_dir}"                          help:"Raw filing cache directory." placeholder:"path"`

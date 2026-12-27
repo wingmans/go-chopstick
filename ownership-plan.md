@@ -1269,13 +1269,10 @@ existing Go, SQLite, sqlc and templ stack.
 
 ## Before completing the ownership feature
 
-- [ ] Add optional `--cik` to `chop ownership backfill` for a single
-  filer. Reuse CIK normalization and apply the same selection in
-  `--noop` and live runs, alongside filing years and form filters.
-  Include matching amendments and notices. Keep unfiltered behavior
-  unchanged. A CIK-restricted run must never mark market-wide coverage
-  complete. Test padded and unpadded CIKs, invalid input and an empty
-  result. Use Duquesne (1536411) as the acceptance case.
+- [x] Add optional `--cik` to `chop ownership backfill`. Preview and
+  import share the same index filter. Targeted runs leave market-wide
+  coverage unchanged. Both `1536411` and `0001536411` selected the same
+  12 filings in the [Duquesne preview](docs/duquesne-13f/README.md).
 - [ ] After 12d, repeat the 14a.1 checks for both quarters. Review
   flagged portfolios, amendments and false positives before changing
   thresholds or extending estimates to other cases.

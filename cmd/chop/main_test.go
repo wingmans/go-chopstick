@@ -110,12 +110,13 @@ func TestKongParsesCommandHierarchy(t *testing.T) {
 		},
 		{
 			name:    "default ownership backfill",
-			args:    []string{"ownership", "-f", "4", "--noop"},
+			args:    []string{"ownership", "--cik", "1536411", "-f", "4", "--noop"},
 			command: "ownership backfill",
 			check: func(t *testing.T, model cli) {
 				t.Helper()
 
-				if len(model.Ownership.Backfill.FormTypes) != 1 ||
+				if valueOrEmpty(model.Ownership.Backfill.CIK) != "1536411" ||
+					len(model.Ownership.Backfill.FormTypes) != 1 ||
 					!model.Ownership.Backfill.Noop {
 					t.Fatalf("unexpected ownership: %+v",
 						model.Ownership.Backfill)

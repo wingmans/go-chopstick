@@ -291,6 +291,11 @@ recognized by the manual importer and recorded as unsupported.
 ./bin/chop ownership backfill --from-year 2025 --to-year 2025 --noop
 ```
 
+Use `--cik` to select rows for one CIK in the master index. For 13F,
+use the reporting manager's CIK. Both padded and unpadded values work.
+The filter combines with filing years and form types. See the
+[Duquesne preview](duquesne-13f/README.md#reproduce-the-duquesne-selection).
+
 An unfiltered ownership backfill records coverage for the unique
 accessions in its input. Filtered passes leave the last full coverage
 interval intact. Older filings remain available as the window moves.

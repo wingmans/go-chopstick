@@ -78,20 +78,15 @@ from at least three peers, plus other safeguards.
 
 ## Reproduce the Duquesne selection
 
-`chop filings --cik` accepts financial forms. Ownership backfill accepts
-a master path and year and form filters. The following preview uses a
-temporary index restricted to Duquesne. The December 26 preview selected
-12 unique accessions. The subsequent import reused two and processed
-ten through the proxy. The comparison managers were reviewed separately.
+Use Duquesne's CIK directly against the local master index. This preview
+selects the same 12 unique accessions as the original December 26 review.
+The original import reused two and processed ten through the proxy.
+The comparison managers were reviewed separately.
 
 ```sh
-index=$(mktemp)
-awk -F '|' '$1 == 1536411 && $3 ~ /^13F-(HR|NT)(\/A)?$/' \
-  data/cache/indexes/master.tsv > "$index"
-./bin/chop ownership backfill --master "$index" --noop \
+./bin/chop ownership backfill --cik 1536411 --noop \
   --from-year 2024 --to-year 2026 \
   -f 13F-HR -f 13F-HR/A -f 13F-NT -f 13F-NT/A
-rm -f "$index"
 ```
 
 The year bounds select filing dates. Check later years separately for

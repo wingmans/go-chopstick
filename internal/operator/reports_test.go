@@ -38,6 +38,20 @@ func TestArtifactListWriter(t *testing.T) {
 	}
 }
 
+func TestOwnershipBackfillRejectsInvalidCIK(t *testing.T) {
+	t.Parallel()
+
+	for _, cik := range []string{"", "  ", "15X6411", "00001536411"} {
+		err := Ownership(t.Context(), nil, io.Discard, OwnershipConfig{
+			Operation: "backfill", CIK: &cik, FromYear: 2024, Noop: true,
+			MasterPath: "master.tsv", DatabasePath: "ownership.db", CacheDir: "cache",
+		})
+		if err == nil || !strings.Contains(err.Error(), "--cik") {
+			t.Errorf("CIK %q: expected --cik error, got %v", cik, err)
+		}
+	}
+}
+
 func TestOwnershipStatusWriter(t *testing.T) {
 	t.Parallel()
 

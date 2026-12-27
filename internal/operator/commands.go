@@ -67,6 +67,7 @@ func Artifacts(ctx context.Context, output io.Writer, cfg ArtifactsConfig) error
 // OwnershipConfig selects an ownership backfill or status operation.
 type OwnershipConfig struct {
 	Operation    string
+	CIK          *string
 	MasterPath   string
 	DatabasePath string
 	CacheDir     string
@@ -115,7 +116,16 @@ func Ownership(ctx context.Context, client *http.Client, output io.Writer,
 		return err
 	}
 
+	var cik string
+	if cfg.CIK != nil {
+		cik, err = constituents.NormalizeCIK(*cfg.CIK)
+		if err != nil {
+			return fmt.Errorf("--cik: %w", err)
+		}
+	}
+
 	return runOwnership(ctx, client, ownershipCommandConfig{
+		cik:          cik,
 		masterPath:   cfg.MasterPath,
 		databasePath: cfg.DatabasePath,
 		download: sec.FilingDownloadConfig{

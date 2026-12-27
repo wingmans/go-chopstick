@@ -260,7 +260,7 @@ func (c *ownershipBackfillCLI) Run(ctx context.Context, runtime *commandRuntime)
 
 	return operator.Ownership(ctx, client, os.Stdout,
 		operator.OwnershipConfig{
-			Operation: "backfill", MasterPath: c.Master,
+			Operation: "backfill", MasterPath: c.Master, CIK: c.CIK,
 			DatabasePath: c.Database, CacheDir: c.CacheDir,
 			UserAgent: runtime.UserAgent,
 			BaseURL:   runtime.BaseURL,

@@ -17,6 +17,7 @@ import (
 )
 
 type ownershipCommandConfig struct {
+	cik          string
 	masterPath   string
 	databasePath string
 	download     sec.FilingDownloadConfig
@@ -30,7 +31,7 @@ type ownershipCommandConfig struct {
 func runOwnership(ctx context.Context, client *http.Client, cfg ownershipCommandConfig) error {
 	summary, err := ImportOwnership(ctx, client,
 		ownershipimporter.Config{
-			MasterPath: cfg.masterPath, DatabasePath: cfg.databasePath,
+			MasterPath: cfg.masterPath, DatabasePath: cfg.databasePath, CIK: cfg.cik,
 			Download: cfg.download, FromYear: cfg.fromYear,
 			ToYear: cfg.toYear, FormTypes: cfg.formTypes,
 			Reprocess: cfg.reprocess, Noop: cfg.noop,

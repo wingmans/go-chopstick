@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
@@ -161,6 +162,68 @@ func TestNoopPlansUniqueAccessionsWithoutWritingDatabase(t *testing.T) {
 
 	if _, err := os.Stat(database); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("noop database stat error = %v", err)
+	}
+}
+
+func TestNoopFiltersCIKWithYearsAndForms(t *testing.T) {
+	t.Parallel()
+
+	master := filepath.Join(t.TempDir(), "master.tsv")
+	writeMaster(t, master,
+		"1536411|Duquesne|13F-HR|2023-11-14|edgar/data/1536411/0001536411-23-000010.txt",
+		"1536411|Duquesne|13F-HR|2024-02-14|edgar/data/1536411/0001536411-24-000002.txt",
+		"0001536411|Duquesne|13F-HR/A|2024-02-15|edgar/data/1536411/0001536411-24-000003.txt",
+		"1536411|Duquesne|13F-NT|2024-05-15|edgar/data/1536411/0001536411-24-000004.txt",
+		"1536411|Duquesne|13F-NT/A|2024-05-16|edgar/data/1536411/0001536411-24-000005.txt",
+		"1536411|Duquesne|4|2024-06-01|edgar/data/1536411/0001536411-24-000006.txt",
+		"1536411|Duquesne|13F-HR|2025-02-14|edgar/data/1536411/0001536411-25-000002.txt",
+		"100|Other|13F-HR|2024-02-14|edgar/data/100/0000000100-24-000001.txt")
+
+	for cik, want := range map[string]int{"1536411": 4, "0001536411": 4, "999": 0, "": 5} {
+		got, err := Run(t.Context(), nil, Config{
+			MasterPath: master, CIK: cik, FromYear: 2024, ToYear: 2024, Noop: true,
+			FormTypes: []string{"13F-HR", "13F-HR/A", "13F-NT", "13F-NT/A"},
+		})
+		if err != nil || got.Selected != want || got.Planned != want {
+			t.Errorf("CIK %q: got %+v, %v, want %d filings", cik, got, err, want)
+		}
+	}
+}
+
+func TestRunWithCIKSkipsOtherFilingsAndMarketCoverage(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	config := Config{
+		CIK: "0000000200", MasterPath: filepath.Join(root, "master.tsv"),
+		DatabasePath: filepath.Join(root, "ownership.db"), FromYear: 2026,
+		Download: sec.FilingDownloadConfig{Directory: root, UserAgent: "ownership-test test@example.com"},
+	}
+	accession := "0000000001-26-000001"
+	relative := "edgar/data/100/" + accession + ".txt"
+	writeCachedSubmission(t, root, relative, accession)
+	writeMaster(t, config.MasterPath,
+		"100|Issuer|4|2026-02-15|"+relative,
+		"200|Owner|4|2026-02-15|"+relative,
+		"300|Other|4|2026-02-15|edgar/data/300/0000000300-26-000001.txt")
+
+	db, err := ownershipstore.Initialize(t.Context(), config.DatabasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = db.Close() })
+
+	transport := &rejectingTransport{}
+
+	got, err := Run(t.Context(), &http.Client{Transport: transport}, config)
+	if err != nil || got.Selected != 1 || got.Processed != 1 || transport.called {
+		t.Fatalf("filtered import: %+v, %v, network called: %t", got, err, transport.called)
+	}
+
+	coverage, err := db.LatestCoverage(t.Context(), ownership.ParserVersion)
+	if err != nil || len(coverage) != 0 {
+		t.Fatalf("unexpected market coverage: %+v, %v", coverage, err)
 	}
 }
 
