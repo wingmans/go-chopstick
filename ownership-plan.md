@@ -53,13 +53,12 @@ describes the existing parsers, import paths and automatic selection rules.
 11. **Financial filing coverage.** The offline audit (11a), local quarterly
     processing (11b), gap review (11c) and share-count recognition
     (11c.1) are complete. The targeted batch and validation (11d.1
-    through 11d.4) are complete. The wider 13F backlog remains manual.
-12. **Finish the two-quarter acquisition.** Sizing and readiness (12a)
-    and the priority assessment (12b) are complete. The manual run
-    (12c) and coverage and failure checks (12d) remain open.
-13. **Evaluate market-wide reports.** The offline company audit (13b)
-    establishes a baseline. After 12d, run the investor checks (13a)
-    and repeat 13b on the larger sample.
+    through 11d.4) are complete.
+12. **Finish the two-quarter acquisition.** The manual run and retry
+    checks are complete. Two Handelsbanken filings still fail parsing.
+13. **Evaluate market-wide reports.** The investor checks (13a) and
+    company coverage comparison (13b) are complete. See the December 27
+    results below.
 14. **Review remaining quality issues.** The Duquesne review (14a) and
     reporting unit checks (14a.1) are complete on the local sample.
     Repeat the scale check after acquisition. The investor page now
@@ -1099,6 +1098,66 @@ download volume.
    this window. Track later publications separately. Keep the same June 30
    start for Q2 to Q3 verification across quarter boundaries.
 
+### Steps 12c and 12d — download and processing, 2026-12-27
+
+All 44 download retries succeeded. The June 30 to December 23 filing
+window includes 2,041 accessions after the December 18 baseline. The
+last local daily index is December 23. The weekly check through December
+25 lists no additions, corrections or removals.
+
+| Family | Indexed and cached | Processed | Failed | Raw bytes |
+|---|---:|---:|---:|---:|
+| 13F | 23,702 | 23,700 | 2 | 4,242,911,681 |
+| Schedules 13D/G | 15,123 | 15,123 | 0 | 716,687,953 |
+| Forms 3/4/5 | 74,479 | 74,479 | 0 | 1,306,280,125 |
+| Total | 113,304 | 113,302 | 2 | 6,265,879,759 |
+
+The whole ownership database occupied 3,795,947,520 bytes plus a
+172,562,112-byte WAL at inspection. It held 8,053,310 13F position rows.
+The raw byte count above covers only the indexed window.
+
+#### Handelsbanken parsing errors
+
+Both Svenska Handelsbanken AB (publ) 13F-HR submissions are cached.
+Each summary reports zero entries and zero value, but the XML contains
+one row with a blank issuer, zero shares and zero value. Row 1 fails with
+`position is missing issuer name or CUSIP` in both filings.
+
+| Report date | Filed | Accession | Row CUSIP |
+|---|---|---|---|
+| 2026-06-30 | 2026-08-04 | 0001643792-26-000009 | M46528101 |
+| 2026-09-30 | 2026-10-19 | 0001643792-26-000012 | 000000000 |
+
+Keep both as parser test cases. The existing empty-table check runs
+after parsing and only recognises an all-zero CUSIP. Review how to flag
+these placeholders as incomplete without creating a holding or inferring
+an exit. Both cached files are available for offline testing.
+
+### Step 13a — investor reports, 2026-12-27
+
+All three fixture tests passed. Across the seven holdings submissions,
+all 371 XML rows matched the stored issuer, class, CUSIP, quantity,
+quantity type, option side and value. The eighth filing is the Pershing
+notice. All eight filing links opened. The three investor pages and the
+notice page were identical on a second read.
+
+| Manager | June | September | New | Increased | Reduced | Unchanged | No longer reported |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Pershing Square | 15 | 16 | 2 | 1 | 8 | 5 | 1 |
+| Berkshire Hathaway | 29 | 30 | 1 | 4 | 6 | 19 | 0 |
+| Duquesne Family Office | 95 | 65 | 18 | 16 | 17 | 14 | 48 |
+
+- Pershing's June amendment brings the total to $25,521,452,281.
+  September totals $30,796,550,126. Both Howard Hughes rows combine to
+  27,852,064 shares. The notice resolves to the same positions. Hertz
+  appears separately as no longer reported.
+- Berkshire totals $299,253,556,246 and $304,196,581,325. Apple appears
+  once with 227,917,808 shares in both periods.
+- Duquesne still fails both summary checks. The suspected 1,000× unit
+  discrepancy appears in 86 of 86 comparable securities in June and
+  60 of 60 in September. The page withholds values and weights. Amazon
+  shares rose by 231,000 while calls stayed at 459,300 underlying shares.
+
 ### Step 13b — offline company coverage, 2026-12-26
 
 **Dated issuer links are the largest gap.** Of the 500 issuer CIKs in
@@ -1188,11 +1247,113 @@ queue cannot supply earlier issuer evidence. For July through September,
 6,083 of 7,844 indexed Schedules remain unprocessed. Schedules filed
 after September cannot establish links for either quarter.
 
-After 12d, repeat these checks with the same December issuer set and
-quarter ends. Compare by CIK and CUSIP, separating new links, new
-holders and new denominators. If June remains sparse, assess targeted
-pre-July Schedule coverage before requesting more financial filings.
-Keep older acquisitions manual.
+### Step 13b — after acquisition, 2026-12-27
+
+**September rose from 96 to 181 issuers with a current % Out. June
+fell from 53 to 51.** The same 500 issuer CIKs, quarter ends and
+90-day limit apply. Only 47 issuers qualify in both quarters. The
+[updated audit](docs/ownership-13b-post.csv) covers 332 linked
+security-quarter pairs. Compare it with the
+[paused sample](docs/ownership-13b.csv) by quarter, CIK and CUSIP.
+
+| Issuers out of 500 | June 30 | September 30 |
+|---|---:|---:|
+| No unique dated issuer link | 431 | 246 |
+| Linked, no current holders | 0 | 0 |
+| Current holders, all percentages withheld | 18 | 73 |
+| Current % Out using an earlier count only | 16 | 58 |
+| Current % Out using a quarter-end count | 35 | 123 |
+| **At least one current % Out** | **51 (10.2%)** | **181 (36.2%)** |
+
+The last row sums the two rows above it. Each issuer with a dated link
+now has current holders in at least one class. Two September identifiers
+have no holders, but CPAY and News Corp each have another linked CUSIP.
+
+| Local sample | June | September |
+|---|---:|---:|
+| Effective 13F manager portfolios across all issuers | 8,972 | 8,916 |
+| S&P 500 issuers with current holders | 69 | 254 |
+| S&P 500 securities with current holders | 71 | 259 |
+| Current manager and security pairs | 153,767 | 377,459 |
+| Current pairs showing % Out | 109,316 | 269,525 |
+| Stale pairs excluded from current counts | 31 | 3,348 |
+| Percentages withheld for possible amendment overlap¹ | 197 | 462 |
+
+¹ Counts only rows with an otherwise usable denominator. Apple has
+6,194 current September managers and 110 stale ones, up from five
+current and down from 443 stale. The 6,189 displayed current percentages
+use the September 26 estimate. The five remaining rows have possible
+amendment overlap. Company reports still show partial coverage. There
+is no completed coverage interval recorded in the ownership database.
+
+#### What changed
+
+- **Links.** All 7,844 July to September Schedules are processed.
+  September gained 127 linked issuers, 77 with a usable percentage.
+  June gained none. The download starts on June 30 and all 19 Schedules
+  from that day were already processed.
+- **Holders.** Of the 13 September issuers previously missing current
+  holders, 12 now show a percentage. SBAC still lacks a matching count.
+- **Denominators.** No previously displayed count changed value, date or
+  financial source where both runs displayed a percentage. NXPI gained
+  a July 24 estimate because the latest eligible Schedule says
+  `Common Stock`. ECHO and RKT lost class-specific evidence when newer
+  Schedules used generic titles. WDAY's newer `Class A Stock` title
+  fails the current class matcher. Of the
+  [68 earlier checks](docs/ownership-11d4.csv), only NXPI, RKT and WDAY
+  changed their denominator outcome.
+- **Class conflicts.** AMZN and Berkshire Class A lost percentages in
+  both quarters. For Amazon (`023135106`), one 13F row says Class A and
+  one says Class C each quarter. For Berkshire (`084670108`), a single
+  Class B label in each quarter conflicts with the Class A rows. See
+  `0001486946-26-000004` and `0001486946-26-000008`. The current rule
+  withholds percentages for the whole security. Keep these examples
+  for review before changing the rule.
+
+September gained 90 issuers and lost five, a net gain of 85.
+June lost two. Among the 98 security-quarter pairs with current holders
+and no displayed percentage, 54 have no matching count within 90 days,
+20 have ambiguous classes, ten have conflicting class descriptions,
+eight have conflicting counts and six lack outstanding-share facts.
+Of 58 September estimates, 22 use counts older than 60 days.
+
+#### Beyond the index and verification
+
+| All local 13F identifiers | June | September |
+|---|---:|---:|
+| Eligible identifiers | 23,394 | 20,287 |
+| Unique link by quarter end | 217 | 3,717 |
+| Competing issuer CIKs by quarter end | 0 | 12 |
+| First evidence after quarter end | 4,420 | 1,040 |
+| No local Schedule evidence | 18,757 | 15,518 |
+
+Outside the December set, 146 issuers in June and 3,139 in September
+had linked current holders. Only one per quarter had a percentage.
+June uses Exxon Mobil's earlier CIK `0000034088`. September uses
+Bio-Techne `0000842023` with an August 17 count. Of 3,458 September
+securities outside the set, 3,447 lacked outstanding-share facts.
+
+The offline audit grouped filings once per manager and used the holder
+report's amendment, stale-position, class and share-count rules. An
+independent SQL selection agreed on manager counts and share totals for
+all 3,934 uniquely linked, held security-quarter pairs. Recalculation
+confirmed the displayed current percentages, including small positions
+and estimates. The local quarterly and daily indexes matched all 113,304
+ownership accessions and form types in the filing window.
+
+Direct company reports matched for Apple, Berkshire, Alphabet, FIS and
+both Exxon Mobil CIKs across the two periods. The reports with holdings
+took 11 to 36 seconds each in this local run. Apple's September report
+took the longest. These timings include the outstanding-share lookup.
+
+**Next coverage check.** The local April 1 to June 29 indexes list
+1,525 uncached Schedule 13D/G accessions against 419 of the 431 missing
+June CIKs. Extending to January 1 gives 2,776 candidates across 426 CIKs.
+Start with April if pursuing June coverage. Keep all index CIKs for each
+accession until selection, then download each submission once. The index
+can also name the reporting investor. Confirm the issuer and security in
+the filing before accepting a link. These are candidates only. No older
+history was downloaded.
 
 ### Step 14a — Duquesne and 13F values, 2026-12-26
 

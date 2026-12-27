@@ -63,7 +63,9 @@ Wait for processing to catch up. If failures remain, check them with
 
 ## After processing
 
-- [ ] 13a — Verify Pershing, Berkshire and Duquesne against their filings.
-- [ ] 13b — Compare June and September coverage with the
-      [offline baseline](docs/ownership-13b.csv).
+- [x] 13a — Verify Pershing, Berkshire and Duquesne against their filings.
+- [x] 13b — Compare [June and September coverage](docs/ownership-13b-post.csv)
+      with the [offline baseline](docs/ownership-13b.csv).
+- [ ] Review the two Handelsbanken
+      [parsing errors](ownership-plan.md#handelsbanken-parsing-errors).
 - [ ] 14a.1 — Recheck suspected 1,000× value errors and amendments.
