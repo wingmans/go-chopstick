@@ -128,6 +128,7 @@ type coverageCLI struct {
 }
 
 type ownershipCLI struct {
+	Quality  ownershipQualityCLI  `cmd:"" help:"Review local 13F disclosures and supporting evidence"`
 	Holders  ownershipHoldersCLI  `cmd:"" help:"Rank institutional holders by issuer and reporting quarter."`
 	Backfill ownershipBackfillCLI `cmd:"" default:"withargs"                                                 help:"Import historical ownership filings."`
 	Resume   ownershipResumeCLI   `cmd:"" help:"Drain queued ownership downloads and exit."`

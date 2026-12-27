@@ -34,8 +34,8 @@ and share classes separate. Weights use all disclosed rows for the quarter.
 The [SEC's Form 13F instructions][units] changed the reporting unit from
 thousands to dollars for filings made on or after January 3, 2023.
 
-The report checks each selected filing's row sum against its summary in
-the original units. Even a one-unit discrepancy can accompany a much
+Processing checks each filing's row sum against its summary in the
+original units. Even a one-unit discrepancy can accompany a much
 larger scale error. A mismatch in any selected filing hides USD values
 and weights for that quarter. Affected lists use issuer order, including
 positions no longer reported when the previous quarter is affected.
@@ -53,22 +53,21 @@ Share changes require complete quantities in both quarters. The investor
 page [adjusts for supported splits](ownership-corporate-actions.md) and
 flags uncertain comparisons for review.
 Missing baselines, row count mismatches, combination reports,
-confidential omissions and blank placeholder rows in zero-entry filings
+confidential omissions and placeholder rows in zero-entry filings
 prevent comparisons. A changed class description is shown alongside the
 prior label when the CUSIP, amount type and option type identify exactly
 one position in each quarter.
 
 A notice can point to a reporting manager's entire portfolio. Only one
 identified manager with holdings for that same quarter can resolve it.
-For notices parsed before the reporting CIK was retained, use
-`ownership backfill --reprocess` with a master index restricted to the
-affected notices. No database schema change is needed.
+When same-day filing order differs from SEC acceptance order, review
+both filings. The selected baseline still follows filing date and accession.
 
 ### Estimated 13F values
 
-Even a filing that balances can use the wrong units. The investor,
-company and terminal reports check for values about 1,000 times too low
-using other managers' local disclosures for the same quarter.
+Even a filing that balances can use the wrong units. Processing compares
+each manager's implied prices with those in other local disclosures for
+the same quarter.
 
 1. For each CUSIP, sum share values and quantities before dividing.
    Exclude options, principal amounts and placeholder CUSIPs. Apply the
@@ -78,24 +77,53 @@ using other managers' local disclosures for the same quarter.
    restatements. A later notice or additive amendment excludes that
    manager as a reference. Each manager contributes one price.
 3. Require at least three peers and at least two thirds of the reference
-   group within 10% of the median. Flag a portfolio when the peer median
-   is 900 to 1,100 times its implied price for at least five CUSIPs and
-   at least 80% of all comparable CUSIPs.
-4. Show an **estimate** only when every comparison agrees and a single
-   complete filing under the dollar convention balances exactly. Multiply
+   group within 10% of the median. Flag a portfolio when either price
+   is 900 to 1,100 times the other for at least five CUSIPs and at least
+   80% of all comparable CUSIPs in the same direction.
+4. Show an **estimate** only when every comparison indicates a low value
+   and a single complete shares-only filing under the dollar convention
+   balances exactly. Options and principal prevent estimation. Multiply
    its filed values by 1,000 for display. Weights use the same multiplier
    in numerator and denominator. Other flagged portfolios show a warning
    with USD and weights withheld.
 
 These thresholds are Chopstick's judgement. Sparse data can leave a unit
-error undetected. Unflagged values follow the filing convention. The
-check runs when reading the report, so additional peers and amendments
-can change the result. Estimates never enter the source data or peer
-comparisons. Shares, changes and % Out are independent of the estimate.
+error undetected. Unflagged values follow the filing convention. Processing
+refreshes affected decisions when peers or amendments arrive. Estimates
+never enter the source data or peer comparisons. Shares, changes and
+% Out are independent of the estimate.
 See the [Duquesne review][valuation].
 
 [units]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
 [valuation]: ../ownership-plan.md#step-14a--duquesne-and-13f-values-2026-12-26
+
+## Disclosure quality
+
+Run `chop ownership quality` offline to review local 13F records. The
+summary counts current manager portfolios by quarter. A manager may
+appear in several categories. Local failures count filings separately.
+Use `ownership status --verbose` to check index and acquisition coverage.
+
+```sh
+./bin/chop ownership quality
+./bin/chop ownership quality --issue scale
+./bin/chop ownership quality --cik 1536411 --quarter 2026-09-30
+./bin/chop ownership quality --cik 1536411 --verbose --csv > duquesne.csv
+```
+
+- `--issue` accepts `all`, `gap`, `disclosure`, `count`, `value`, `scale`,
+  `order` and `placeholder`. Check missing inputs and unresolved notices
+  locally. Confidential omissions and combination reports can limit
+  coverage without indicating a filing error.
+- `--cik` takes a manager CIK. Review filing dates, acceptance times,
+  accession links, summary counts, sums and any resolving restatement.
+  The difference is the row sum minus the filed total in original units.
+- `--verbose` lists issues. With a manager CIK it expands the current
+  portfolio's share comparisons, including the peer prices and sources.
+  `--csv` writes a row per filing or, for expanded evidence, per security
+  and peer. Repeated filing totals in those rows must only be counted once.
+  A scale warning is a screening result. Review the linked documents
+  before deciding whether to contact the SEC. Nothing is sent.
 
 ## Institutional holders
 
@@ -146,14 +174,11 @@ today's ticker or combine share classes.
   expected filings processed. Check `chop ownership status --verbose`
   for current index coverage. Further amendments can change the results.
 
-The first company report checks the portfolios behind the displayed
-values. Comparing a previous holding needs the filed row count and the
-position itself. A stale row still gets the full valuation check.
-The web process reuses portfolio checks and peer prices for the last
-reporting window. It checks the list of processed 13F accessions and
-their update times on each request. New filings and corrections in
-either quarter invalidate those results. A new CLI invocation starts
-with an empty cache.
+The CLI and web read the same [validated portfolios](ownership-portfolios.md).
+Processing commits each filing and the affected portfolios together.
+The next report sees the correction without a web restart. Databases
+created before this schema change need recreation and a replay of the
+ownership inputs. Keep the original filing cache intact.
 
 ### Percentage of shares outstanding
 

@@ -1,10 +1,13 @@
 -- name: CreateInstitutionalSummary :exec
 INSERT INTO institutional_summaries (
             accession, entry_count, total_value, included_manager_count,
-            has_confidential_omissions
+            has_confidential_omissions, missing_summary, actual_count, actual_value,
+            count_mismatch, value_mismatch, usd_multiplier
         ) VALUES (
             sqlc.arg(accession), sqlc.arg(entry_count), sqlc.arg(total_value),
-            sqlc.arg(included_manager_count), sqlc.arg(has_confidential_omissions)
+            sqlc.arg(included_manager_count), sqlc.arg(has_confidential_omissions),
+            @missing_summary, @actual_count, @actual_value, @count_mismatch,
+            @value_mismatch, @usd_multiplier
         );
 
 -- name: CreateInstitutionalNotice :exec
@@ -61,7 +64,10 @@ FROM links;
 
 -- name: ListInvestorFilings :many
 SELECT p.cik, p.name, f.accession, f.form_type, f.filing_date, f.report_date,
-       f.amendment_type, f.report_kind, f.diagnostic,
+       f.amendment_type, f.report_kind, f.diagnostic, f.accepted_at,
+       coalesce(s.selected, 0) AS selected, coalesce(s.usd_multiplier, 1) AS usd_multiplier,
+       coalesce(s.actual_count, 0) AS actual_count, coalesce(s.actual_value, 0) AS actual_value,
+       coalesce(s.count_mismatch, 0) AS count_mismatch, coalesce(s.value_mismatch, 0) AS value_mismatch,
        coalesce(s.entry_count, '') AS entry_count,
        coalesce(s.total_value, '') AS total_value,
        coalesce(s.has_confidential_omissions, 0) AS confidential
@@ -80,10 +86,9 @@ JOIN parties p ON p.id = fp.party_id
 WHERE fp.accession = sqlc.arg(accession) AND fp.role = 'reporting_manager';
 
 -- name: ListInvestorRows :many
-SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value,
-       investment_discretion, other_managers
+SELECT row_number, issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value
 FROM institutional_positions
-WHERE accession = sqlc.arg(accession)
+WHERE accession = sqlc.arg(accession) AND excluded = 0
 ORDER BY row_number;
 
 -- name: ListMappingEvidence :many
@@ -119,63 +124,24 @@ WHERE b.cusip IN (SELECT i.cusip FROM beneficial_reports i WHERE i.issuer_party_
 ORDER BY b.cusip, f.filing_date DESC, f.accession DESC;
 
 -- name: ListHolderRows :many
-SELECT manager_party_id, accession, cusip, security_class, amount, reported_value,
-       investment_discretion, other_managers
-FROM institutional_positions
-WHERE cusip = @cusip AND report_period IN (@period, @previous)
-  AND amount_type = 'SH' AND put_call = ''
-ORDER BY accession, row_number;
+SELECT e.manager_party_id, e.accession, e.cusip, e.security_class, e.amount,
+       e.investment_discretion, e.other_managers, e.amendment_overlap, e.report_period,
+       CAST(coalesce(e.display_usd, 0) AS INTEGER) AS usd,
+       p.cik, p.name, f.form_type, f.filing_date, f.amendment_type,
+       b.quantities_complete, b.usd_treatment, b.scale_direction, b.rounding_candidate,
+       b.order_conflict, coalesce(current.quantities_complete, 0) AS current_complete
+FROM effective_institutional_positions e
+JOIN parties p ON p.id = e.manager_party_id
+JOIN filings f ON f.accession = e.accession
+JOIN portfolios b ON b.manager_party_id = e.manager_party_id AND b.report_period = e.report_period
+LEFT JOIN portfolios current ON current.manager_party_id = e.manager_party_id AND current.report_period = @period
+WHERE e.cusip = @cusip AND e.report_period IN (@period, @previous)
+  AND e.amount_type = 'SH' AND e.put_call = '' AND p.cik <> ''
+ORDER BY e.manager_party_id, e.report_period, f.filing_date, e.accession, e.row_number;
 
--- name: CountInvestorRows :one
-SELECT count(*) FROM institutional_positions WHERE accession = @accession;
-
--- name: ListValuationRows :many
--- All rows contribute to the filing total. Only ordinary shares have
--- a comparable unit price. Avoid reading descriptive fields here.
-SELECT CAST(CASE WHEN amount_type = 'SH' AND put_call = '' THEN cusip ELSE '' END AS TEXT) AS cusip,
-       amount, reported_value
-FROM institutional_positions
+-- name: ListEffectiveRows :many
+SELECT issuer_name, cusip, security_class, amount, amount_type, put_call,
+       CAST(coalesce(display_usd, 0) AS INTEGER) AS usd
+FROM effective_institutional_positions
 WHERE accession = @accession
 ORDER BY row_number;
-
--- name: ListQuarterRevisions :many
--- Any manager can be a peer, even if it does not hold the requested stock.
-SELECT accession, updated_at FROM filings
-WHERE form_family = 'institutional' AND status = 'processed'
-  AND report_date IN (@period, @previous)
-ORDER BY accession;
-
--- name: ListUnitPeers :many
--- Use only a manager's latest standalone baseline. A notice or an addition
--- makes that manager ineligible as a reference. Limit the indexed scan.
-SELECT p.manager_party_id, p.accession, f.filing_date,
-       CAST(total(p.reported_value) / total(p.amount) AS REAL) AS price
-FROM institutional_positions p
-JOIN filings f USING (accession)
-JOIN institutional_summaries s USING (accession)
-WHERE p.cusip = @cusip AND p.report_period = @period
-  AND p.amount_type = 'SH' AND p.put_call = ''
-  AND p.manager_party_id LIKE 'cik:%' AND f.amendment_type <> 'NEW HOLDINGS'
-  AND f.report_kind <> '13F COMBINATION REPORT' AND s.has_confidential_omissions = 0
-  AND p.accession = (
-      SELECT latest.accession FROM filing_parties fp
-      JOIN filings latest USING (accession)
-      WHERE fp.party_id = p.manager_party_id AND fp.role = 'manager'
-        AND latest.report_date = p.report_period AND latest.status = 'processed'
-        AND latest.form_family = 'institutional'
-      ORDER BY latest.filing_date DESC, latest.accession DESC LIMIT 1
-  )
-GROUP BY p.manager_party_id
-HAVING total(p.amount) > 0 AND total(p.reported_value) > 0
-ORDER BY p.manager_party_id LIMIT 16;
-
--- name: UnitPeerReconciles :one
--- Keep malformed or oversized values out of the reference set.
-SELECT CAST(CAST(count(*) AS TEXT) = s.entry_count AND
-       CAST(CAST(total(p.reported_value) AS INTEGER) AS TEXT) = s.total_value AND
-       total(p.reported_value) < 9007199254740992 AND
-       min(p.reported_value <> '' AND p.reported_value NOT GLOB '*[^0-9]*'
-           AND p.amount <> '' AND p.amount NOT GLOB '*[^0-9]*') AS INTEGER) AS valid
-FROM institutional_positions p
-JOIN institutional_summaries s USING (accession)
-WHERE p.accession = @accession;

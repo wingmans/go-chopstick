@@ -88,7 +88,7 @@ INSERT INTO filings (
         accession, form_type, form_family, filing_date, report_date,
         source_path, source_sha256, parser_version, is_amendment,
         amendment_type, amendment_number, original_submission_date,
-        previous_accession, report_kind, status, diagnostic, updated_at
+        previous_accession, report_kind, status, diagnostic, accepted_at, updated_at
     ) VALUES (
         sqlc.arg(accession),
         sqlc.arg(form_type),
@@ -106,6 +106,7 @@ INSERT INTO filings (
         sqlc.arg(report_kind),
         sqlc.arg(status),
         sqlc.arg(diagnostic),
+        sqlc.arg(accepted_at),
         sqlc.arg(updated_at)
     )
     ON CONFLICT(accession) DO UPDATE SET
@@ -124,6 +125,7 @@ INSERT INTO filings (
         report_kind = excluded.report_kind,
         status = excluded.status,
         diagnostic = excluded.diagnostic,
+        accepted_at = excluded.accepted_at,
         updated_at = excluded.updated_at;
 
 -- name: UpsertCoverage :exec
@@ -210,6 +212,7 @@ WITH ranked AS (
 -- name: CountRowsByTable :one
 SELECT CAST(CASE CAST(sqlc.arg(table_name) AS TEXT)
     WHEN 'filings' THEN (SELECT COUNT(*) FROM filings)
+    WHEN 'portfolios' THEN (SELECT COUNT(*) FROM portfolios)
     WHEN 'institutional_positions' THEN (SELECT COUNT(*) FROM institutional_positions)
     WHEN 'institutional_notices' THEN (SELECT COUNT(*) FROM institutional_notices)
     WHEN 'institutional_summaries' THEN (SELECT COUNT(*) FROM institutional_summaries)

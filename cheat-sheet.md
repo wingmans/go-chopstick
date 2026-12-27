@@ -76,6 +76,18 @@ manager and filing links.
 See [stale holdings](docs/ownership-scope.md#institutional-holders) and
 [% Out estimates](docs/ownership-scope.md#percentage-of-shares-outstanding).
 
+### 13F disclosure quality
+
+Review [local issues](docs/ownership-scope.md#disclosure-quality) by
+quarter or use a manager CIK to inspect the filings and peer evidence.
+
+```bash
+./bin/chop ownership quality
+./bin/chop ownership quality --issue scale
+./bin/chop ownership quality --cik 1536411 --quarter 2026-09-30
+./bin/chop ownership quality --cik 1536411 --verbose --csv > duquesne.csv
+```
+
 ### Targeted quarterly filings
 
 Preview the [59 ownership candidates](docs/ownership-11d.txt) locally.

@@ -129,12 +129,12 @@ func seedMappingEvidence(t *testing.T, path string) {
 
 	filing := ownership.Filing{
 		Accession: "portfolio", FormType: "13F-HR", Family: ownership.FamilyInstitutional,
-		FilingDate: "2026-11-10", ParserVersion: ownership.ParserVersion,
+		FilingDate: "2026-11-10", ReportDate: "2026-09-30", ParserVersion: ownership.ParserVersion,
 		Parties: []ownership.Party{{Key: "manager", CIK: "300", Role: "manager"}},
 	}
 	for i, cusip := range []string{"G00000001", "111111111", "222222222", "G00000001"} {
 		filing.InstitutionalPositions = append(filing.InstitutionalPositions, ownership.InstitutionalPosition{
-			Row: i + 1, ManagerKey: "manager", ReportPeriod: "2026-09-30", CUSIP: cusip,
+			Row: i + 1, ManagerKey: "manager", ReportPeriod: "2026-09-30", CUSIP: cusip, Amount: "1", AmountType: "SH", Value: "100",
 		})
 		if i < 3 {
 			filing.Securities = append(filing.Securities, ownership.Security{Key: "cusip:" + cusip, CUSIP: cusip})

@@ -67,6 +67,7 @@ func (q *Queries) CountOutcomesByFamilyAndStatus(ctx context.Context, arg CountO
 const countRowsByTable = `-- name: CountRowsByTable :one
 SELECT CAST(CASE CAST(?1 AS TEXT)
     WHEN 'filings' THEN (SELECT COUNT(*) FROM filings)
+    WHEN 'portfolios' THEN (SELECT COUNT(*) FROM portfolios)
     WHEN 'institutional_positions' THEN (SELECT COUNT(*) FROM institutional_positions)
     WHEN 'institutional_notices' THEN (SELECT COUNT(*) FROM institutional_notices)
     WHEN 'institutional_summaries' THEN (SELECT COUNT(*) FROM institutional_summaries)
@@ -445,7 +446,7 @@ INSERT INTO filings (
         accession, form_type, form_family, filing_date, report_date,
         source_path, source_sha256, parser_version, is_amendment,
         amendment_type, amendment_number, original_submission_date,
-        previous_accession, report_kind, status, diagnostic, updated_at
+        previous_accession, report_kind, status, diagnostic, accepted_at, updated_at
     ) VALUES (
         ?1,
         ?2,
@@ -463,7 +464,8 @@ INSERT INTO filings (
         ?14,
         ?15,
         ?16,
-        ?17
+        ?17,
+        ?18
     )
     ON CONFLICT(accession) DO UPDATE SET
         form_type = excluded.form_type,
@@ -481,6 +483,7 @@ INSERT INTO filings (
         report_kind = excluded.report_kind,
         status = excluded.status,
         diagnostic = excluded.diagnostic,
+        accepted_at = excluded.accepted_at,
         updated_at = excluded.updated_at
 `
 
@@ -501,6 +504,7 @@ type UpsertFilingParams struct {
 	ReportKind             string
 	Status                 string
 	Diagnostic             string
+	AcceptedAt             string
 	UpdatedAt              string
 }
 
@@ -522,6 +526,7 @@ func (q *Queries) UpsertFiling(ctx context.Context, arg UpsertFilingParams) erro
 		arg.ReportKind,
 		arg.Status,
 		arg.Diagnostic,
+		arg.AcceptedAt,
 		arg.UpdatedAt,
 	)
 	return err

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"math"
 	"slices"
 	"wingmans/chopstick/internal/edgar/ownership/store/dbgen"
@@ -9,182 +10,150 @@ import (
 
 const dollarFilingDate = "2023-01-03"
 
-// Only ordinary share rows establish implied prices. Sum distinct lines
-// before dividing so each manager contributes once per security.
-type sharePrices map[string]struct{ shares, value float64 }
+// Only conventional filed prices can vote. The candidate limit comes
+// before excluding the subject and rejecting unreconciled submissions.
+func peerMedian(rows []dbgen.ListUnitPeersRow, subject string) float64 {
+	var buffer [16]float64
 
-func (p sharePrices) add(cusip string, amount, value int64) {
-	if len(cusip) != 9 || cusip == "000000000" || amount == 0 {
-		return
-	}
+	prices := buffer[:0]
 
-	entry := p[cusip]
-	entry.shares += float64(amount)
-	entry.value += float64(value)
-	p[cusip] = entry
-}
-
-// Reuse quotes only for the same filing revisions. Published slices are
-// immutable. Never feed an estimated value back into a comparison.
-type unitPeers struct {
-	quotes map[dbgen.ListUnitPeersParams][]dbgen.ListUnitPeersRow
-	valid  map[string]bool
-}
-
-// Avoid checking whole peer filings when the indexed share rows already
-// rule out a 1,000-fold gap. Any qualifying peer median needs three
-// observations within 10% of a ratio between 900 and 1,100.
-func (p *unitPeers) candidates(ctx context.Context, q *dbgen.Queries, period, subject string, prices sharePrices) (int, error) {
-	candidates := 0
-
-	for cusip, h := range prices {
-		if h.value == 0 {
-			continue
-		}
-
-		key := dbgen.ListUnitPeersParams{Period: period, CUSIP: cusip}
-
-		rows, found := p.quotes[key]
-		if !found {
-			var err error
-
-			rows, err = q.ListUnitPeers(ctx, key)
-			if err != nil {
-				return 0, err
-			}
-
-			for i := range rows {
-				if rows[i].FilingDate < dollarFilingDate {
-					rows[i].Price *= 1000
-				}
-			}
-
-			p.quotes[key] = rows
-		}
-
-		possible := 0
-
-		for _, row := range rows {
-			ratio := row.Price * h.shares / h.value
-			if row.ManagerPartyID != subject && ratio >= 810 && ratio <= 1210 {
-				possible++
-			}
-		}
-
-		if possible >= 3 {
-			candidates++
-		}
-	}
-
-	return candidates, nil
-}
-
-func (p *unitPeers) price(ctx context.Context, q *dbgen.Queries, period, cusip, subject string) (float64, error) {
-	rows := p.quotes[dbgen.ListUnitPeersParams{Period: period, CUSIP: cusip}]
-
-	var prices []float64
-
-	for _, row := range rows {
-		if row.ManagerPartyID == subject {
-			continue
-		}
-
-		valid, checked := p.valid[row.Accession]
-		if !checked {
-			match, err := q.UnitPeerReconciles(ctx, row.Accession)
-			if err != nil {
-				return 0, err
-			}
-
-			valid = match == 1
-			p.valid[row.Accession] = valid
-		}
-
-		if valid {
-			prices = append(prices, row.Price)
+	for _, r := range rows {
+		if r.ManagerPartyID != subject && r.ValueMismatch == 0 && r.QuantitiesComplete == 1 {
+			prices = append(prices, r.UnitPrice)
 		}
 	}
 
 	if len(prices) < 3 {
-		return 0, nil
+		return 0
 	}
 
 	slices.Sort(prices)
-	middle := (prices[(len(prices)-1)/2] + prices[len(prices)/2]) / 2
-
-	// A split peer group is not a reference price.
+	median := (prices[(len(prices)-1)/2] + prices[len(prices)/2]) / 2
 	agree := 0
 
 	for _, price := range prices {
-		if math.Abs(price/middle-1) <= 0.1 {
+		if math.Abs(price/median-1) <= 0.1 {
 			agree++
 		}
 	}
 
 	if agree < 3 || agree*3 < len(prices)*2 {
-		return 0, nil
+		return 0
 	}
 
-	return middle, nil
+	return median
 }
 
-// A small summary difference alone cannot establish rounding or a unit
-// error. Require a consistent scale across distinct same-quarter CUSIPs.
-func (p *unitPeers) check(ctx context.Context, q *dbgen.Queries, quarter *InvestorQuarter, prices sharePrices) error {
-	if len(prices) < 5 || len(quarter.Filings) == 0 {
-		return nil
+func comparison(price, median float64) string {
+	if median == 0 || price == 0 {
+		return ""
 	}
 
-	if p.quotes == nil {
-		p.quotes = make(map[dbgen.ListUnitPeersParams][]dbgen.ListUnitPeersRow)
-		p.valid = make(map[string]bool)
+	switch {
+	case median/price >= 900 && median/price <= 1100:
+		return "low"
+	case price/median >= 900 && price/median <= 1100:
+		return "high"
+	default:
+		return "other"
+	}
+}
+
+// A removed security or a lost baseline can change the reference just
+// as an addition can. Update only the affected comparisons, then decide
+// each dirty portfolio once using all its current comparison results.
+func refreshComparisons(ctx context.Context, q *dbgen.Queries, k portfolioKey, prices map[string]*sharePrice, holdings bool) error {
+	dirty := make(map[string]bool)
+	if holdings {
+		dirty[k.id] = true
 	}
 
-	subject := "cik:" + quarter.Filings[0].CIK
-
-	candidates, err := p.candidates(ctx, q, quarter.Date, subject, prices)
-	if err != nil || candidates < 5 {
-		return err
+	for _, prev := range k.previous {
+		if _, ok := prices[prev]; !ok {
+			prices[prev] = nil
+		}
 	}
 
-	var compared, scaled int
+	for cusip, price := range prices {
+		peers, err := q.ListUnitPeers(ctx, dbgen.ListUnitPeersParams{Period: k.period, CUSIP: cusip})
+		if err != nil {
+			return err
+		}
+		// A manager beyond the candidate window cannot displace a peer.
+		if len(peers) == 16 && peers[len(peers)-1].ManagerPartyID < k.id {
+			if price != nil && price.source.UnitPrice > 0 {
+				src := price.source
 
-	for cusip, h := range prices {
-		if h.value == 0 {
+				match := comparison(src.UnitPrice, peerMedian(peers, k.id))
+				if match != "" {
+					if err := q.SetComparison(ctx, dbgen.SetComparisonParams{Accession: src.Accession, RowNumber: src.RowNumber, Comparison: match}); err != nil {
+						return err
+					}
+				}
+			}
+
 			continue
 		}
 
-		price, err := p.price(ctx, q, quarter.Date, cusip, subject)
+		rows, err := q.ListComparisons(ctx, dbgen.ListComparisonsParams{Period: k.period, CUSIP: cusip})
 		if err != nil {
 			return err
 		}
 
-		if price == 0 {
-			continue
-		}
+		for _, row := range rows {
+			match := comparison(row.UnitPrice, peerMedian(peers, row.ManagerPartyID))
+			if match == row.Comparison {
+				continue
+			}
 
-		compared++
+			if err := q.SetComparison(ctx, dbgen.SetComparisonParams{Accession: row.Accession, RowNumber: row.RowNumber, Comparison: match}); err != nil {
+				return err
+			}
 
-		ratio := price * h.shares / h.value
-		if ratio >= 900 && ratio <= 1100 {
-			scaled++
+			dirty[row.ManagerPartyID] = true
 		}
 	}
 
-	if scaled < 5 || scaled*5 < compared*4 {
-		return nil
-	}
-
-	quarter.ScaleSuspect = true
-	quarter.ScaleMatches = scaled
-	quarter.ScaleComparisons = compared
-	// Do not multiply a mixture of filings or extrapolate through a
-	// conflicting comparison. A later restatement is checked afresh.
-	if scaled == compared && len(quarter.Filings) == 1 && quarter.Filings[0].FilingDate >= dollarFilingDate &&
-		quarter.QuantitiesComplete && !quarter.ValueMismatch && quarter.TotalUSD <= math.MaxInt64/1000 {
-		quarter.EstimatedUSD = true
-		quarter.TotalUSD *= 1000
+	for id := range dirty {
+		if err := decideValuation(ctx, q, id, k.period); err != nil {
+			return err
+		}
 	}
 
 	return nil
+}
+
+func decideValuation(ctx context.Context, q *dbgen.Queries, id, period string) error {
+	b, err := q.GetPortfolio(ctx, dbgen.GetPortfolioParams{ManagerPartyID: id, ReportPeriod: period})
+	if err != nil {
+		return err
+	}
+
+	counts, err := q.CountComparisons(ctx, dbgen.CountComparisonsParams{ManagerPartyID: id, ReportPeriod: period})
+	if err != nil {
+		return err
+	}
+
+	v := dbgen.SetValuationParams{
+		ManagerPartyID: id, ReportPeriod: period, Comparisons: counts.Comparisons,
+		LowMatches: counts.LowMatches, HighMatches: counts.HighMatches, UsdTreatment: "withheld",
+	}
+	switch {
+	case v.LowMatches >= 5 && v.LowMatches*5 >= v.Comparisons*4:
+		v.ScaleDirection = "low"
+	case v.HighMatches >= 5 && v.HighMatches*5 >= v.Comparisons*4:
+		v.ScaleDirection = "high"
+	}
+
+	switch {
+	case b.ValueMismatch == 1:
+	case v.ScaleDirection == "":
+		v.UsdTreatment = "filed"
+		v.DisplayUsd = sql.NullInt64{Int64: b.TotalUsd, Valid: true}
+	case v.ScaleDirection == "low" && v.LowMatches == v.Comparisons && b.CanEstimate == 1:
+		v.UsdTreatment = "estimated"
+		v.DisplayUsd = sql.NullInt64{Int64: b.TotalUsd * 1000, Valid: true}
+	}
+
+	return q.SetValuation(ctx, v)
 }

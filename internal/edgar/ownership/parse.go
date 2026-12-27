@@ -47,6 +47,14 @@ func Parse(ctx context.Context, path string) (Filing, error) {
 	case FamilyInsider:
 		err = parseSection16(ctx, path, parsed.Documents, &filing)
 	case FamilyInstitutional:
+		for _, line := range parsed.Metadata.Header {
+			if stamp, ok := strings.CutPrefix(strings.TrimSpace(line), "<ACCEPTANCE-DATETIME>"); ok {
+				filing.AcceptedAt = strings.TrimSpace(stamp)
+
+				break
+			}
+		}
+
 		err = parse13F(ctx, path, parsed.Documents, &filing)
 	case FamilyBeneficial:
 		err = parseSchedule13(ctx, path, parsed.Documents, &filing)

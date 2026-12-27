@@ -54,6 +54,7 @@ operator reports and enables debug logging on services.
 | `chop ingest status` | `--filings=state` `--manifest=path` `--market-db=path` `--set=name` |
 | `chop ownership backfill` | `--cache-dir=path` `--cik=cik` `--database=path` `--form-type=type (-f)…` `--from-date=date` `--from-year=year` `--master=path` `--noop (-n)` `--reprocess (-r)` `--to-year=year` |
 | `chop ownership holders` | **`--cik=cik`** `--database=path` `--quarter=date` |
+| `chop ownership quality` | `--cik=cik` `--csv` `--database=path` `--issue=issue` `--quarter=date` |
 | `chop ownership resume` | `--filings-dir=path` `--max-attempts=count` `--nats-url=url` `--ownership-db=path` `--polling-db=path` |
 | `chop ownership status` | `--database=path` `--from-date=date` |
 | `chop parse` | `--analysis-db=path` `--cik=cik (-c)` `--file=path…` `--form-type=type (-f)…` `--from-year=year` `--noop (-n)` `--reprocess (-r)` `--set=name` `--to-year=year` `--year=year (-y)` |

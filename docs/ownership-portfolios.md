@@ -1,14 +1,16 @@
 # Validated 13F portfolios
 
-**Step 15a · design decision · 2026-12-27**
+**Step 15 · 2026-12-27**
 
 Processing owns one portfolio per reporting manager and quarter end.
 The CLI and web read the same committed positions, dollar treatment,
 warnings and filing links. A report can compare two quarters without
 opening submissions, selecting amendments or checking peer prices.
 
-This is the target for 15b–15d. The [current reports](ownership-scope.md)
-still validate portfolios on demand. See the [cost measurements][cost].
+See [report usage](ownership-scope.md) and the [cost measurements][cost].
+The ownership store remains on v1. Recreate an older ownership database
+and replay the cached inputs before switching workers and readers to
+this schema. The filing cache is independent of the database.
 
 ## Processing responsibilities
 
@@ -18,40 +20,52 @@ Keep both existing paths. The worker processes retained files through
 `ownership` and the transactional work in [the ownership store][store].
 Ingest continues to acquire files. No new worker or service is needed.
 
-Keep the cached submission, hash, filing metadata, manager links,
-notices, summaries and original position rows. Never overwrite a filed
-amount with an estimate. Source rows retain their accession and row
-number, discretion, voting information and other managers.
+Keep every cached submission byte-for-byte as received. Processing and
+replay must leave its hash unchanged. Retain the filed summary and row
+values in SQLite, including their original units. Keep amendments under
+their own accessions. Source rows retain their accession and row number,
+discretion, voting information and other managers.
 
 ## What processing writes
 
-Use three derived tables in `ownership.db`. Identify a portfolio by
-`manager_party_id` and `report_period`. Only a manager with a CIK can
-contribute to cross-filing comparisons or company counts.
+The only new table is `portfolios`, keyed by `manager_party_id` and
+`report_period`. Processing maintains the baseline or notice accession,
+quantity completeness, valuation decision, totals, warnings and peer
+counts. Only managers with a CIK contribute to cross-filing comparisons
+or company counts.
 
-| Table | One row per | Contents |
-|---|---|---|
-| `portfolios` | Manager and quarter | Baseline state, quantity completeness, valuation decision, totals, warnings and peer counts |
-| `portfolio_filings` | Selected accession in a portfolio | Sequence, role, actual row count, filed-unit sum, count and value mismatches |
-| `positions` | Selected accession and instrument | Manager, period, instrument, issuer label, quantity, conventional USD, source row count and overlap flags |
+Reuse the [existing tables and indexes][schema].
 
-Link each selected accession to its portfolio and to `filings`. Use
-the accession and instrument key to identify a position contribution.
+- `filings` retains filing metadata, status and diagnostics. Keep manager
+  links and notices even when a submission has no position rows.
+- `institutional_summaries` holds the manager's filed summary per
+  accession. Separate fields record effective selection, actual row
+  count, sum in filed units, mismatches and the filing's USD multiplier.
+  For a holdings filing without a summary, record the absence explicitly
+  on the reconciliation row. Leave the filed figures unknown, retain
+  selection and mark the portfolio incomplete with USD withheld.
+- `institutional_positions` remains the only copy of the parsed lines.
+  Keep the original quantities and values. Record any line-level
+  exclusion or overlap identified during processing alongside the row.
+
+The first contributing share row per CUSIP carries the combined implied
+price and comparison result for that manager and period. The original
+amounts stay on their own lines. All report decisions survive a restart.
+
+## What reports read
+
 The instrument key is CUSIP, reported class, amount type and put/call.
 Reuse `InvestorSecurity`. Sum all matching lines within an accession,
 including separate discretion lines. Preserve the first issuer label in
 source order. Record shared discretion and possible repeated additions
 before grouping loses the evidence. Keep both sides of an overlap.
 
-Use the existing `effective_institutional_positions` name for the shared
-read view over the processed data. Replace its ranking logic. Today it
-can discard distinct rows, mix amount types and accept orphan additions.
-The view sums contributions by portfolio and instrument and exposes the
-stored USD decision. Link each contribution to its filing directly and
-back to the original lines by accession and instrument key. A portfolio
-can exist without any positions.
+The regular SQLite view `effective_institutional_positions` joins
+selected rows to their stored decisions. It applies each accession's
+unit multiplier and exposes conventional and display USD separately.
+It retains the source accessions. A portfolio can exist without rows.
 
-Index the two read paths by manager and period, and by CUSIP and period.
+Use the existing indexes by manager and period, and by CUSIP and period.
 Filter before grouping. A company query should read only matching
 instruments and the corresponding portfolio headers, including current
 headers for managers found only in the preceding quarter.
@@ -70,15 +84,15 @@ Handelsbanken submissions.
 | Instruments grouped within each filing | 2,567,048 | 2,582,561 |
 | Instruments grouped across each portfolio | 2,557,771 | 2,577,643 |
 
-Keeping accession-level contributions costs 14,195 additional groups
-across both quarters. This preserves the source links without a separate
-position-to-filing table. Pershing reconciled to 15 June positions from
-16 rows in two filings and 16 September positions from 17 rows in one.
+Persisting grouped contributions would add 5,149,609 rows. Start with
+indexed reads and measure both report paths before considering a second
+copy. Pershing reconciled to 15 June positions from 16 rows in two
+filings and 16 September positions from 17 rows in one.
 
 ## 15b — Select and reconcile filings
 
 1. Start with processed manager filings, including filings without rows.
-   Reuse [quarterFilings][investor]. Order by filing date and accession,
+   Use [quarterFilings][selection]. Order by filing date and accession,
    independent of arrival order. Keep the latest baseline or restatement
    and subsequent NEW HOLDINGS additions. A restatement replaces prior
    contributions. A notice stops selection. An addition without a
@@ -93,9 +107,12 @@ position-to-filing table. Pershing reconciled to 15 June positions from
    omission, combination report or discarded placeholder makes quantities
    incomplete. Keep disclosed quantities. A genuine zero-entry report
    with no placeholder or other warning can establish an empty book.
-4. Reuse `positionAmounts` and checked integer arithmetic. Convert values
-   from thousands for each filing dated before 2023-01-03.
-   Store conventional USD separately from the amount readers may show.
+4. Use checked integer arithmetic. Under the
+   [SEC reporting convention][sec], multiply filed thousands by 1,000
+   for filings dated before 2023-01-03. Use a factor of one thereafter.
+   Apply each accession's own filing date, including amendments. This
+   expresses nominal USD without adjusting for inflation or later prices.
+   Keep suspected filing mistakes separate from this unit conversion.
    Never substitute zero for an invalid number or a withheld value.
 
 **Zero-entry summaries.** Across both quarters, 25 processed rows had a
@@ -131,12 +148,11 @@ and the [peer selection order][peers], including the 16-candidate limit
 before excluding the subject and checking reconciliation. Only filed
 share evidence can influence another portfolio. No market feed is needed.
 
-**Proposed safeguards for 15c.** Use PeakShares to test the reciprocal
-price ratio under the same agreement thresholds. Withhold a flagged
-reverse error without dividing by 1,000. Review the 31 existing estimates
-that include options or principal. Withhold USD if the share evidence
-cannot justify a multiplier for all instruments. Record differences
-from the audit separately.
+**Safeguards.** PeakShares illustrates a price ratio in the opposite
+direction. Withhold suspected overstatements without dividing by 1,000.
+Estimation requires a shares-only portfolio. This excludes 31 estimates
+from the earlier audit that included options or principal. A full replay
+is needed to measure the net difference across both quarters.
 
 ### Changes and replay
 
@@ -144,13 +160,15 @@ from the audit separately.
   period and share CUSIPs before replacing rows. Rebuild both old and new
   manager-period keys if the identity changes. Apply the same rule when
   `RecordOutcome` makes a previously processed filing ineligible. Remove
-  derived rows when no eligible source remains.
+  the portfolio when no eligible source remains. Clear selection flags
+  on superseded filings while retaining their reconciliation evidence.
 - Recompute the manager's own result. For added, removed or changed
   peer evidence, recheck managers holding those CUSIPs in that quarter.
   Include changes to eligibility and candidate ordering even when
-  quantities stay equal. Check each affected manager once against its
-  full set of comparable instruments. Estimates never feed back into
-  peer inputs, so the refresh stops after that pass.
+  quantities stay equal. When a manager sorts beyond the first 16
+  candidates, its prices cannot change the reference for other holders.
+  Recount comparisons for each changed portfolio once. Estimates never
+  feed back into peer inputs, so the refresh stops after that pass.
 - Commit sources and derived results together before acknowledgement.
   Roll back on a processing or storage error. A known disclosure defect
   is a committed warning. Replaying identical inputs must reproduce the
@@ -170,12 +188,29 @@ quarter can retain a prior holding as stale. Suppress changes unless both
 quantities are comparable. Keep issuer mapping, dated denominators,
 corporate actions and presentation in their existing report paths.
 
-Replace report-time `scanQuarter`, peer lookups and `holderChecks` once
-both readers pass the same fixtures. Keep the v1 schema in the ownership
-store and regenerate sqlc. Recreate the disposable database and replay
-cached inputs only on an explicitly requested run.
+The investor and company paths no longer scan portfolios for validation
+or maintain a cache. An explicit evidence request can expand peer prices
+without changing the stored result.
 
-### Acceptance checks
+## 15e — Disclosure quality and investigation evidence
+
+Report issues by manager, quarter and category in the terminal and CSV.
+Distinguish acquisition gaps, permitted disclosure limits, arithmetic
+discrepancies and suspected unit errors. Show which issues a later
+amendment resolved. Route missing inputs to local follow-up.
+
+Generate a manager's evidence on demand from the existing records.
+Include CIK, dates, accessions, EDGAR links, filed and calculated figures,
+differences, peer comparisons, relevant instructions and limitations.
+Identify the comparison filings used and the date of the review.
+Use [ownership quality](ownership-scope.md#disclosure-quality) for
+terminal and CSV output. SEC submission remains a manual decision.
+
+## Acceptance checks
+
+- Verify unchanged cached hashes and filed values after replay. Test a
+  pre-2023 baseline with a later dollar-denominated addition. A suspected
+  scale error must leave both the source and its unit convention intact.
 
 - Pershing retains both Howard Hughes lines and its June addition.
   A resolved notice adds no duplicate holdings. Test an orphan addition,
@@ -189,11 +224,16 @@ cached inputs only on an explicitly requested run.
   the same committed snapshot. Verify identical company values and flags,
   including stale positions, conflicting classes and withheld changes.
   Check query plans and timings against the [existing baseline][cost].
+- Reproduce the Duquesne evidence from local filings. Keep inferred
+  scale errors separate from exact arithmetic differences and legitimate
+  confidential omissions.
 
 [cost]: ../ownership-plan.md#follow-up-c--portfolio-validation-during-processing
 [importer]: ../internal/edgar/ownership/importer/workflow.go
 [store]: ../internal/edgar/ownership/store/store.go
-[investor]: ../internal/edgar/ownership/store/investor.go
+[schema]: ../internal/edgar/ownership/store/sql/schema.sql
+[sec]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
+[selection]: ../internal/edgar/ownership/store/portfolio.go
 [units]: ownership-scope.md#estimated-13f-values
-[peers]: ../internal/edgar/ownership/store/sql/queries/institutional.sql
+[peers]: ../internal/edgar/ownership/store/sql/queries/portfolios.sql
 [14a.1 audit]: ../ownership-plan.md#step-14a1--post-acquisition-valuation-audit-2026-12-27

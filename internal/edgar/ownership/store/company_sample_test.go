@@ -72,10 +72,7 @@ func checkSampleQuarter(t *testing.T, db *Store, root string, issuers map[string
 	counts := make(map[string]int)
 	totals := make(map[string]int64)
 
-	var (
-		peers                          unitPeers
-		suspected, estimates, rounding int
-	)
+	var suspected, estimates, rounding int
 
 	for managers.Next() {
 		var manager string
@@ -93,7 +90,7 @@ func checkSampleQuarter(t *testing.T, db *Store, root string, issuers map[string
 			continue
 		}
 
-		quarter, positions, err := readQuarter(ctx, db.queries, selected, &peers)
+		quarter, positions, err := readQuarter(ctx, db.queries, selected)
 		if err != nil {
 			t.Fatal(err)
 		}

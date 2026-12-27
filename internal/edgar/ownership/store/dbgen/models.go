@@ -3,3 +3,28 @@
 //   sqlc v1.31.1
 
 package dbgen
+
+import (
+	"database/sql"
+)
+
+type Portfolio struct {
+	ManagerPartyID     string
+	ReportPeriod       string
+	Accession          string
+	Baseline           string
+	ReportingCIK       string
+	OrderConflict      int64
+	QuantitiesComplete int64
+	ValueMismatch      int64
+	RoundingCandidate  int64
+	PeerCandidate      int64
+	CanEstimate        int64
+	TotalUsd           int64
+	Comparisons        int64
+	LowMatches         int64
+	HighMatches        int64
+	ScaleDirection     string
+	UsdTreatment       string
+	DisplayUsd         sql.NullInt64
+}

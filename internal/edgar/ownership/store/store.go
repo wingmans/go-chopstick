@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"sync/atomic"
 	"time"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/ownership/store/dbgen"
@@ -23,7 +22,6 @@ const institutionalPositionBatchSize = 50
 type Store struct {
 	db      *sql.DB
 	queries *dbgen.Queries
-	checks  atomic.Pointer[holderChecks]
 }
 
 // Outcome records a filing that did not produce normalized rows.
@@ -195,6 +193,11 @@ func (store *Store) Save(ctx context.Context, filing ownership.Filing) error {
 
 	queries := store.queries.WithTx(tx)
 
+	old, err := detachPortfolio(ctx, queries, filing.Accession)
+	if err != nil {
+		return err
+	}
+
 	now := time.Now().UTC().Format(sqlite.TimestampLayout)
 	if err := upsertFiling(ctx, queries, filing, "processed", now); err != nil {
 		return err
@@ -235,6 +238,10 @@ func (store *Store) Save(ctx context.Context, filing ownership.Filing) error {
 
 	if err := saveFootnotes(ctx, queries, filing); err != nil {
 		return err
+	}
+
+	if err := refreshPortfolios(ctx, queries, old, filing); err != nil {
+		return fmt.Errorf("refresh portfolios for %s: %w", filing.Accession, err)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -406,9 +413,21 @@ func (store *Store) RecordOutcome(ctx context.Context, outcome Outcome) error {
 	defer func() { _ = tx.Rollback() }()
 
 	queries := store.queries.WithTx(tx)
+
+	old, err := detachPortfolio(ctx, queries, filing.Accession)
+	if err != nil {
+		return err
+	}
+
 	if err := upsertFiling(ctx, queries, filing, outcome.Status,
 		time.Now().UTC().Format(sqlite.TimestampLayout)); err != nil {
 		return err
+	}
+
+	if old.id != "" {
+		if err := rebuildPortfolio(ctx, queries, old); err != nil {
+			return err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -438,6 +457,7 @@ func upsertFiling(ctx context.Context, queries *dbgen.Queries, filing ownership.
 		ReportKind:             filing.ReportKind,
 		Status:                 status,
 		Diagnostic:             truncateDiagnostic(filing.Diagnostic),
+		AcceptedAt:             filing.AcceptedAt,
 		UpdatedAt:              now,
 	})
 	if err != nil {
@@ -475,16 +495,9 @@ func deleteFilingRows(ctx context.Context, queries *dbgen.Queries,
 func saveInstitutional(ctx context.Context, tx *sql.Tx, queries *dbgen.Queries,
 	filing ownership.Filing, partyIDs, securityIDs map[string]string,
 ) error {
-	if filing.InstitutionalSummary != nil {
-		err := queries.CreateInstitutionalSummary(ctx, dbgen.CreateInstitutionalSummaryParams{
-			Accession:                filing.Accession,
-			EntryCount:               filing.InstitutionalSummary.EntryCount,
-			TotalValue:               filing.InstitutionalSummary.TotalValue,
-			IncludedManagerCount:     filing.InstitutionalSummary.IncludedManagerCount,
-			HasConfidentialOmissions: boolInt(filing.InstitutionalSummary.ConfidentialOmitted),
-		})
-		if err != nil {
-			return fmt.Errorf("save institutional summary: %w", err)
+	if strings.HasPrefix(filing.FormType, "13F-HR") {
+		if err := reconcileFiling(ctx, queries, filing); err != nil {
+			return fmt.Errorf("reconcile 13F %s: %w", filing.Accession, err)
 		}
 	}
 
@@ -528,10 +541,10 @@ func saveInstitutionalPositions(ctx context.Context, tx *sql.Tx,
 			report_period, issuer_name, security_class, cusip, figi,
 			reported_value, amount, amount_type, put_call,
 			investment_discretion, other_managers, voting_sole,
-			voting_shared, voting_none
+			voting_shared, voting_none, excluded
 		) VALUES `)
 
-		arguments := make([]any, 0, len(positions)*18)
+		arguments := make([]any, 0, len(positions)*19)
 		for index, position := range positions {
 			securityID := securityIDs["cusip:"+position.CUSIP]
 			if securityID == "" {
@@ -542,7 +555,7 @@ func saveInstitutionalPositions(ctx context.Context, tx *sql.Tx,
 				query.WriteByte(',')
 			}
 
-			query.WriteString("(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+			query.WriteString("(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
 
 			arguments = append(arguments,
 				filing.Accession, position.Row, partyIDs[position.ManagerKey],
@@ -551,6 +564,7 @@ func saveInstitutionalPositions(ctx context.Context, tx *sql.Tx,
 				position.Amount, position.AmountType, position.PutCall,
 				position.InvestmentDiscretion, position.OtherManagers,
 				position.VotingSole, position.VotingShared, position.VotingNone,
+				boolInt(emptyLine(filing.InstitutionalSummary, position)),
 			)
 		}
 

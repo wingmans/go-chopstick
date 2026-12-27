@@ -530,3 +530,27 @@ func TestEnvironmentDefaultsReachKong(t *testing.T) {
 		t.Fatalf("environment defaults not applied: %+v", model.Backfill)
 	}
 }
+
+func TestOwnershipQualityCLI(t *testing.T) {
+	t.Parallel()
+
+	var model cli
+
+	parser, err := newParser(&model, testDefaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	args := []string{"ownership", "quality", "--quarter", "2026-06-30", "--issue", "scale", "--cik", "1536411", "--csv", "--verbose"}
+
+	parsed, err := parser.Parse(args)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	options := model.Ownership.Quality
+	if parsed.Command() != "ownership quality" || options.CIK != "1536411" || !options.CSV ||
+		options.Quarter != "2026-06-30" || options.Issue != "scale" {
+		t.Fatalf("quality flags: %+v", options)
+	}
+}

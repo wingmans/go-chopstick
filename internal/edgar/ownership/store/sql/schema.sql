@@ -3,6 +3,7 @@ CREATE TABLE filings (
     form_type TEXT NOT NULL,
     form_family TEXT NOT NULL,
     filing_date TEXT NOT NULL,
+    accepted_at TEXT NOT NULL,
     report_date TEXT NOT NULL,
     source_path TEXT NOT NULL,
     source_sha256 TEXT NOT NULL,
@@ -122,6 +123,12 @@ CREATE TABLE institutional_positions (
     voting_sole TEXT NOT NULL,
     voting_shared TEXT NOT NULL,
     voting_none TEXT NOT NULL,
+    excluded INTEGER NOT NULL DEFAULT 0 CHECK (excluded IN (0, 1)),
+    amendment_overlap INTEGER NOT NULL DEFAULT 0 CHECK (amendment_overlap IN (0, 1)),
+    -- One effective share row per manager, quarter and CUSIP carries
+    -- the combined price and its comparison against other managers.
+    unit_price REAL NOT NULL DEFAULT 0,
+    comparison TEXT NOT NULL DEFAULT '' CHECK (comparison IN ('', 'low', 'high', 'other')),
     PRIMARY KEY (accession, row_number),
     FOREIGN KEY (accession) REFERENCES filings (accession)
         ON DELETE CASCADE,
@@ -141,6 +148,13 @@ CREATE TABLE institutional_summaries (
     total_value TEXT NOT NULL,
     included_manager_count TEXT NOT NULL,
     has_confidential_omissions INTEGER NOT NULL,
+    missing_summary INTEGER NOT NULL CHECK (missing_summary IN (0, 1)),
+    selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
+    actual_count INTEGER NOT NULL,
+    actual_value INTEGER NOT NULL,
+    count_mismatch INTEGER NOT NULL CHECK (count_mismatch IN (0, 1)),
+    value_mismatch INTEGER NOT NULL CHECK (value_mismatch IN (0, 1)),
+    usd_multiplier INTEGER NOT NULL CHECK (usd_multiplier IN (1, 1000)),
     FOREIGN KEY (accession) REFERENCES filings (accession)
         ON DELETE CASCADE,
     CONSTRAINT chk_institutional_summaries_has_confidential_omissions
@@ -303,63 +317,38 @@ CREATE TABLE coverage_intervals (
     CONSTRAINT chk_coverage_intervals_status CHECK (coverage_status IN ('pending', 'running', 'partial', 'complete'))
 ) STRICT;
 
+CREATE TABLE portfolios (
+    manager_party_id TEXT NOT NULL REFERENCES parties(id),
+    report_period TEXT NOT NULL,
+    accession TEXT NOT NULL REFERENCES filings(accession),
+    baseline TEXT NOT NULL CHECK (baseline IN ('holdings', 'notice', 'missing')),
+    reporting_cik TEXT NOT NULL,
+    order_conflict INTEGER NOT NULL CHECK (order_conflict IN (0, 1)),
+    quantities_complete INTEGER NOT NULL CHECK (quantities_complete IN (0, 1)),
+    value_mismatch INTEGER NOT NULL CHECK (value_mismatch IN (0, 1)),
+    rounding_candidate INTEGER NOT NULL CHECK (rounding_candidate IN (0, 1)),
+    peer_candidate INTEGER NOT NULL CHECK (peer_candidate IN (0, 1)),
+    can_estimate INTEGER NOT NULL CHECK (can_estimate IN (0, 1)),
+    total_usd INTEGER NOT NULL,
+    comparisons INTEGER NOT NULL DEFAULT 0,
+    low_matches INTEGER NOT NULL DEFAULT 0,
+    high_matches INTEGER NOT NULL DEFAULT 0,
+    scale_direction TEXT NOT NULL DEFAULT '' CHECK (scale_direction IN ('', 'low', 'high')),
+    usd_treatment TEXT NOT NULL DEFAULT 'withheld' CHECK (usd_treatment IN ('filed', 'estimated', 'withheld')),
+    display_usd INTEGER,
+    PRIMARY KEY (manager_party_id, report_period)
+) STRICT;
+
 CREATE VIEW effective_institutional_positions AS
-WITH baseline AS (
-    SELECT
-        p.manager_party_id,
-        p.report_period,
-        f.accession,
-        f.filing_date,
-        ROW_NUMBER() OVER (
-            PARTITION BY p.manager_party_id, p.report_period
-            ORDER BY f.filing_date DESC, f.accession DESC
-        ) AS rank_number
-    FROM institutional_positions p
-    JOIN filings f ON f.accession = p.accession
-    WHERE f.status = 'processed'
-      AND f.amendment_type != 'NEW HOLDINGS'
-    GROUP BY p.manager_party_id, p.report_period, f.accession, f.filing_date
-), candidate AS (
-    SELECT p.*
-    FROM institutional_positions p
-    JOIN filings f ON f.accession = p.accession
-    LEFT JOIN baseline b
-      ON b.manager_party_id = p.manager_party_id
-     AND b.report_period = p.report_period
-     AND b.rank_number = 1
-    WHERE f.status = 'processed'
-      AND (
-          p.accession = b.accession
-          OR (
-              f.amendment_type = 'NEW HOLDINGS'
-              AND (
-                  b.accession IS NULL
-                  OR f.filing_date > b.filing_date
-                  OR (
-                      f.filing_date = b.filing_date
-                      AND f.accession > b.accession
-                  )
-              )
-          )
-      )
-), ranked AS (
-    SELECT
-        candidate.*,
-        ROW_NUMBER() OVER (
-            PARTITION BY
-                manager_party_id,
-                report_period,
-                cusip,
-                security_class,
-                put_call,
-                other_managers
-            ORDER BY accession DESC, row_number DESC
-        ) AS rank_number
-    FROM candidate
-)
-SELECT *
-FROM ranked
-WHERE rank_number = 1;
+SELECT p.*, CAST(p.reported_value AS INTEGER) * s.usd_multiplier AS conventional_usd,
+       CASE b.usd_treatment
+         WHEN 'filed' THEN CAST(p.reported_value AS INTEGER) * s.usd_multiplier
+         WHEN 'estimated' THEN CAST(p.reported_value AS INTEGER) * s.usd_multiplier * 1000
+       END AS display_usd
+FROM institutional_positions p
+JOIN institutional_summaries s USING (accession)
+JOIN portfolios b ON b.manager_party_id = p.manager_party_id AND b.report_period = p.report_period
+WHERE s.selected = 1 AND p.excluded = 0;
 
 CREATE VIEW latest_beneficial_reports AS
 WITH ranked AS (

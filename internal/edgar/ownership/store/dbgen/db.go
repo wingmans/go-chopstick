@@ -24,8 +24,11 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
-	if q.countInvestorRowsStmt, err = db.PrepareContext(ctx, countInvestorRows); err != nil {
-		return nil, fmt.Errorf("error preparing query CountInvestorRows: %w", err)
+	if q.clearPositionChecksStmt, err = db.PrepareContext(ctx, clearPositionChecks); err != nil {
+		return nil, fmt.Errorf("error preparing query ClearPositionChecks: %w", err)
+	}
+	if q.countComparisonsStmt, err = db.PrepareContext(ctx, countComparisons); err != nil {
+		return nil, fmt.Errorf("error preparing query CountComparisons: %w", err)
 	}
 	if q.countOutcomesByFamilyAndStatusStmt, err = db.PrepareContext(ctx, countOutcomesByFamilyAndStatus); err != nil {
 		return nil, fmt.Errorf("error preparing query CountOutcomesByFamilyAndStatus: %w", err)
@@ -56,6 +59,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.createInstitutionalSummaryStmt, err = db.PrepareContext(ctx, createInstitutionalSummary); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateInstitutionalSummary: %w", err)
+	}
+	if q.createPortfolioStmt, err = db.PrepareContext(ctx, createPortfolio); err != nil {
+		return nil, fmt.Errorf("error preparing query CreatePortfolio: %w", err)
 	}
 	if q.createSignatureStmt, err = db.PrepareContext(ctx, createSignature); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateSignature: %w", err)
@@ -93,6 +99,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.deleteOwnershipSignaturesStmt, err = db.PrepareContext(ctx, deleteOwnershipSignatures); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteOwnershipSignatures: %w", err)
 	}
+	if q.deletePortfolioStmt, err = db.PrepareContext(ctx, deletePortfolio); err != nil {
+		return nil, fmt.Errorf("error preparing query DeletePortfolio: %w", err)
+	}
+	if q.filingPortfolioStmt, err = db.PrepareContext(ctx, filingPortfolio); err != nil {
+		return nil, fmt.Errorf("error preparing query FilingPortfolio: %w", err)
+	}
 	if q.getFilingSourcePathByAccessionStmt, err = db.PrepareContext(ctx, getFilingSourcePathByAccession); err != nil {
 		return nil, fmt.Errorf("error preparing query GetFilingSourcePathByAccession: %w", err)
 	}
@@ -102,6 +114,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.getFilingStatusByAccessionStmt, err = db.PrepareContext(ctx, getFilingStatusByAccession); err != nil {
 		return nil, fmt.Errorf("error preparing query GetFilingStatusByAccession: %w", err)
 	}
+	if q.getPortfolioStmt, err = db.PrepareContext(ctx, getPortfolio); err != nil {
+		return nil, fmt.Errorf("error preparing query GetPortfolio: %w", err)
+	}
 	if q.listCompanyBeneficialReportsStmt, err = db.PrepareContext(ctx, listCompanyBeneficialReports); err != nil {
 		return nil, fmt.Errorf("error preparing query ListCompanyBeneficialReports: %w", err)
 	}
@@ -110,6 +125,15 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.listCompanyInsiderTransactionsStmt, err = db.PrepareContext(ctx, listCompanyInsiderTransactions); err != nil {
 		return nil, fmt.Errorf("error preparing query ListCompanyInsiderTransactions: %w", err)
+	}
+	if q.listComparisonsStmt, err = db.PrepareContext(ctx, listComparisons); err != nil {
+		return nil, fmt.Errorf("error preparing query ListComparisons: %w", err)
+	}
+	if q.listEffectiveRowsStmt, err = db.PrepareContext(ctx, listEffectiveRows); err != nil {
+		return nil, fmt.Errorf("error preparing query ListEffectiveRows: %w", err)
+	}
+	if q.listFilingChecksStmt, err = db.PrepareContext(ctx, listFilingChecks); err != nil {
+		return nil, fmt.Errorf("error preparing query ListFilingChecks: %w", err)
 	}
 	if q.listHolderEvidenceStmt, err = db.PrepareContext(ctx, listHolderEvidence); err != nil {
 		return nil, fmt.Errorf("error preparing query ListHolderEvidence: %w", err)
@@ -135,23 +159,35 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listMappingEvidenceStmt, err = db.PrepareContext(ctx, listMappingEvidence); err != nil {
 		return nil, fmt.Errorf("error preparing query ListMappingEvidence: %w", err)
 	}
-	if q.listQuarterRevisionsStmt, err = db.PrepareContext(ctx, listQuarterRevisions); err != nil {
-		return nil, fmt.Errorf("error preparing query ListQuarterRevisions: %w", err)
+	if q.listPriceEvidenceStmt, err = db.PrepareContext(ctx, listPriceEvidence); err != nil {
+		return nil, fmt.Errorf("error preparing query ListPriceEvidence: %w", err)
 	}
 	if q.listReportingManagersStmt, err = db.PrepareContext(ctx, listReportingManagers); err != nil {
 		return nil, fmt.Errorf("error preparing query ListReportingManagers: %w", err)
 	}
+	if q.listShareCUSIPsStmt, err = db.PrepareContext(ctx, listShareCUSIPs); err != nil {
+		return nil, fmt.Errorf("error preparing query ListShareCUSIPs: %w", err)
+	}
 	if q.listUnitPeersStmt, err = db.PrepareContext(ctx, listUnitPeers); err != nil {
 		return nil, fmt.Errorf("error preparing query ListUnitPeers: %w", err)
-	}
-	if q.listValuationRowsStmt, err = db.PrepareContext(ctx, listValuationRows); err != nil {
-		return nil, fmt.Errorf("error preparing query ListValuationRows: %w", err)
 	}
 	if q.replaceSecurityIdentifierStmt, err = db.PrepareContext(ctx, replaceSecurityIdentifier); err != nil {
 		return nil, fmt.Errorf("error preparing query ReplaceSecurityIdentifier: %w", err)
 	}
-	if q.unitPeerReconcilesStmt, err = db.PrepareContext(ctx, unitPeerReconciles); err != nil {
-		return nil, fmt.Errorf("error preparing query UnitPeerReconciles: %w", err)
+	if q.selectSummaryStmt, err = db.PrepareContext(ctx, selectSummary); err != nil {
+		return nil, fmt.Errorf("error preparing query SelectSummary: %w", err)
+	}
+	if q.setComparisonStmt, err = db.PrepareContext(ctx, setComparison); err != nil {
+		return nil, fmt.Errorf("error preparing query SetComparison: %w", err)
+	}
+	if q.setOverlapStmt, err = db.PrepareContext(ctx, setOverlap); err != nil {
+		return nil, fmt.Errorf("error preparing query SetOverlap: %w", err)
+	}
+	if q.setSharePriceStmt, err = db.PrepareContext(ctx, setSharePrice); err != nil {
+		return nil, fmt.Errorf("error preparing query SetSharePrice: %w", err)
+	}
+	if q.setValuationStmt, err = db.PrepareContext(ctx, setValuation); err != nil {
+		return nil, fmt.Errorf("error preparing query SetValuation: %w", err)
 	}
 	if q.upsertCoverageStmt, err = db.PrepareContext(ctx, upsertCoverage); err != nil {
 		return nil, fmt.Errorf("error preparing query UpsertCoverage: %w", err)
@@ -170,9 +206,14 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
-	if q.countInvestorRowsStmt != nil {
-		if cerr := q.countInvestorRowsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing countInvestorRowsStmt: %w", cerr)
+	if q.clearPositionChecksStmt != nil {
+		if cerr := q.clearPositionChecksStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing clearPositionChecksStmt: %w", cerr)
+		}
+	}
+	if q.countComparisonsStmt != nil {
+		if cerr := q.countComparisonsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing countComparisonsStmt: %w", cerr)
 		}
 	}
 	if q.countOutcomesByFamilyAndStatusStmt != nil {
@@ -223,6 +264,11 @@ func (q *Queries) Close() error {
 	if q.createInstitutionalSummaryStmt != nil {
 		if cerr := q.createInstitutionalSummaryStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing createInstitutionalSummaryStmt: %w", cerr)
+		}
+	}
+	if q.createPortfolioStmt != nil {
+		if cerr := q.createPortfolioStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createPortfolioStmt: %w", cerr)
 		}
 	}
 	if q.createSignatureStmt != nil {
@@ -285,6 +331,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing deleteOwnershipSignaturesStmt: %w", cerr)
 		}
 	}
+	if q.deletePortfolioStmt != nil {
+		if cerr := q.deletePortfolioStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deletePortfolioStmt: %w", cerr)
+		}
+	}
+	if q.filingPortfolioStmt != nil {
+		if cerr := q.filingPortfolioStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing filingPortfolioStmt: %w", cerr)
+		}
+	}
 	if q.getFilingSourcePathByAccessionStmt != nil {
 		if cerr := q.getFilingSourcePathByAccessionStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing getFilingSourcePathByAccessionStmt: %w", cerr)
@@ -300,6 +356,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing getFilingStatusByAccessionStmt: %w", cerr)
 		}
 	}
+	if q.getPortfolioStmt != nil {
+		if cerr := q.getPortfolioStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getPortfolioStmt: %w", cerr)
+		}
+	}
 	if q.listCompanyBeneficialReportsStmt != nil {
 		if cerr := q.listCompanyBeneficialReportsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listCompanyBeneficialReportsStmt: %w", cerr)
@@ -313,6 +374,21 @@ func (q *Queries) Close() error {
 	if q.listCompanyInsiderTransactionsStmt != nil {
 		if cerr := q.listCompanyInsiderTransactionsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listCompanyInsiderTransactionsStmt: %w", cerr)
+		}
+	}
+	if q.listComparisonsStmt != nil {
+		if cerr := q.listComparisonsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listComparisonsStmt: %w", cerr)
+		}
+	}
+	if q.listEffectiveRowsStmt != nil {
+		if cerr := q.listEffectiveRowsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listEffectiveRowsStmt: %w", cerr)
+		}
+	}
+	if q.listFilingChecksStmt != nil {
+		if cerr := q.listFilingChecksStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listFilingChecksStmt: %w", cerr)
 		}
 	}
 	if q.listHolderEvidenceStmt != nil {
@@ -355,9 +431,9 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listMappingEvidenceStmt: %w", cerr)
 		}
 	}
-	if q.listQuarterRevisionsStmt != nil {
-		if cerr := q.listQuarterRevisionsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listQuarterRevisionsStmt: %w", cerr)
+	if q.listPriceEvidenceStmt != nil {
+		if cerr := q.listPriceEvidenceStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listPriceEvidenceStmt: %w", cerr)
 		}
 	}
 	if q.listReportingManagersStmt != nil {
@@ -365,14 +441,14 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listReportingManagersStmt: %w", cerr)
 		}
 	}
+	if q.listShareCUSIPsStmt != nil {
+		if cerr := q.listShareCUSIPsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listShareCUSIPsStmt: %w", cerr)
+		}
+	}
 	if q.listUnitPeersStmt != nil {
 		if cerr := q.listUnitPeersStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listUnitPeersStmt: %w", cerr)
-		}
-	}
-	if q.listValuationRowsStmt != nil {
-		if cerr := q.listValuationRowsStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing listValuationRowsStmt: %w", cerr)
 		}
 	}
 	if q.replaceSecurityIdentifierStmt != nil {
@@ -380,9 +456,29 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing replaceSecurityIdentifierStmt: %w", cerr)
 		}
 	}
-	if q.unitPeerReconcilesStmt != nil {
-		if cerr := q.unitPeerReconcilesStmt.Close(); cerr != nil {
-			err = fmt.Errorf("error closing unitPeerReconcilesStmt: %w", cerr)
+	if q.selectSummaryStmt != nil {
+		if cerr := q.selectSummaryStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing selectSummaryStmt: %w", cerr)
+		}
+	}
+	if q.setComparisonStmt != nil {
+		if cerr := q.setComparisonStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setComparisonStmt: %w", cerr)
+		}
+	}
+	if q.setOverlapStmt != nil {
+		if cerr := q.setOverlapStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setOverlapStmt: %w", cerr)
+		}
+	}
+	if q.setSharePriceStmt != nil {
+		if cerr := q.setSharePriceStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setSharePriceStmt: %w", cerr)
+		}
+	}
+	if q.setValuationStmt != nil {
+		if cerr := q.setValuationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setValuationStmt: %w", cerr)
 		}
 	}
 	if q.upsertCoverageStmt != nil {
@@ -444,7 +540,8 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                                      DBTX
 	tx                                      *sql.Tx
-	countInvestorRowsStmt                   *sql.Stmt
+	clearPositionChecksStmt                 *sql.Stmt
+	countComparisonsStmt                    *sql.Stmt
 	countOutcomesByFamilyAndStatusStmt      *sql.Stmt
 	countRowsByTableStmt                    *sql.Stmt
 	createBeneficialNarrativeStmt           *sql.Stmt
@@ -455,6 +552,7 @@ type Queries struct {
 	createInsiderTransactionStmt            *sql.Stmt
 	createInstitutionalNoticeStmt           *sql.Stmt
 	createInstitutionalSummaryStmt          *sql.Stmt
+	createPortfolioStmt                     *sql.Stmt
 	createSignatureStmt                     *sql.Stmt
 	deleteBeneficialOwnershipNarrativesStmt *sql.Stmt
 	deleteBeneficialOwnershipReportsStmt    *sql.Stmt
@@ -467,12 +565,18 @@ type Queries struct {
 	deleteOwnershipFootnotesStmt            *sql.Stmt
 	deleteOwnershipSecurityIdentifiersStmt  *sql.Stmt
 	deleteOwnershipSignaturesStmt           *sql.Stmt
+	deletePortfolioStmt                     *sql.Stmt
+	filingPortfolioStmt                     *sql.Stmt
 	getFilingSourcePathByAccessionStmt      *sql.Stmt
 	getFilingStateByAccessionStmt           *sql.Stmt
 	getFilingStatusByAccessionStmt          *sql.Stmt
+	getPortfolioStmt                        *sql.Stmt
 	listCompanyBeneficialReportsStmt        *sql.Stmt
 	listCompanyInsiderHoldingsStmt          *sql.Stmt
 	listCompanyInsiderTransactionsStmt      *sql.Stmt
+	listComparisonsStmt                     *sql.Stmt
+	listEffectiveRowsStmt                   *sql.Stmt
+	listFilingChecksStmt                    *sql.Stmt
 	listHolderEvidenceStmt                  *sql.Stmt
 	listHolderRowsStmt                      *sql.Stmt
 	listInvestorFilingsStmt                 *sql.Stmt
@@ -481,12 +585,16 @@ type Queries struct {
 	listInvestorsStmt                       *sql.Stmt
 	listLatestCoverageByFamilyStmt          *sql.Stmt
 	listMappingEvidenceStmt                 *sql.Stmt
-	listQuarterRevisionsStmt                *sql.Stmt
+	listPriceEvidenceStmt                   *sql.Stmt
 	listReportingManagersStmt               *sql.Stmt
+	listShareCUSIPsStmt                     *sql.Stmt
 	listUnitPeersStmt                       *sql.Stmt
-	listValuationRowsStmt                   *sql.Stmt
 	replaceSecurityIdentifierStmt           *sql.Stmt
-	unitPeerReconcilesStmt                  *sql.Stmt
+	selectSummaryStmt                       *sql.Stmt
+	setComparisonStmt                       *sql.Stmt
+	setOverlapStmt                          *sql.Stmt
+	setSharePriceStmt                       *sql.Stmt
+	setValuationStmt                        *sql.Stmt
 	upsertCoverageStmt                      *sql.Stmt
 	upsertFilingStmt                        *sql.Stmt
 	upsertPartyStmt                         *sql.Stmt
@@ -497,7 +605,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                                      tx,
 		tx:                                      tx,
-		countInvestorRowsStmt:                   q.countInvestorRowsStmt,
+		clearPositionChecksStmt:                 q.clearPositionChecksStmt,
+		countComparisonsStmt:                    q.countComparisonsStmt,
 		countOutcomesByFamilyAndStatusStmt:      q.countOutcomesByFamilyAndStatusStmt,
 		countRowsByTableStmt:                    q.countRowsByTableStmt,
 		createBeneficialNarrativeStmt:           q.createBeneficialNarrativeStmt,
@@ -508,6 +617,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		createInsiderTransactionStmt:            q.createInsiderTransactionStmt,
 		createInstitutionalNoticeStmt:           q.createInstitutionalNoticeStmt,
 		createInstitutionalSummaryStmt:          q.createInstitutionalSummaryStmt,
+		createPortfolioStmt:                     q.createPortfolioStmt,
 		createSignatureStmt:                     q.createSignatureStmt,
 		deleteBeneficialOwnershipNarrativesStmt: q.deleteBeneficialOwnershipNarrativesStmt,
 		deleteBeneficialOwnershipReportsStmt:    q.deleteBeneficialOwnershipReportsStmt,
@@ -520,12 +630,18 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		deleteOwnershipFootnotesStmt:            q.deleteOwnershipFootnotesStmt,
 		deleteOwnershipSecurityIdentifiersStmt:  q.deleteOwnershipSecurityIdentifiersStmt,
 		deleteOwnershipSignaturesStmt:           q.deleteOwnershipSignaturesStmt,
+		deletePortfolioStmt:                     q.deletePortfolioStmt,
+		filingPortfolioStmt:                     q.filingPortfolioStmt,
 		getFilingSourcePathByAccessionStmt:      q.getFilingSourcePathByAccessionStmt,
 		getFilingStateByAccessionStmt:           q.getFilingStateByAccessionStmt,
 		getFilingStatusByAccessionStmt:          q.getFilingStatusByAccessionStmt,
+		getPortfolioStmt:                        q.getPortfolioStmt,
 		listCompanyBeneficialReportsStmt:        q.listCompanyBeneficialReportsStmt,
 		listCompanyInsiderHoldingsStmt:          q.listCompanyInsiderHoldingsStmt,
 		listCompanyInsiderTransactionsStmt:      q.listCompanyInsiderTransactionsStmt,
+		listComparisonsStmt:                     q.listComparisonsStmt,
+		listEffectiveRowsStmt:                   q.listEffectiveRowsStmt,
+		listFilingChecksStmt:                    q.listFilingChecksStmt,
 		listHolderEvidenceStmt:                  q.listHolderEvidenceStmt,
 		listHolderRowsStmt:                      q.listHolderRowsStmt,
 		listInvestorFilingsStmt:                 q.listInvestorFilingsStmt,
@@ -534,12 +650,16 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listInvestorsStmt:                       q.listInvestorsStmt,
 		listLatestCoverageByFamilyStmt:          q.listLatestCoverageByFamilyStmt,
 		listMappingEvidenceStmt:                 q.listMappingEvidenceStmt,
-		listQuarterRevisionsStmt:                q.listQuarterRevisionsStmt,
+		listPriceEvidenceStmt:                   q.listPriceEvidenceStmt,
 		listReportingManagersStmt:               q.listReportingManagersStmt,
+		listShareCUSIPsStmt:                     q.listShareCUSIPsStmt,
 		listUnitPeersStmt:                       q.listUnitPeersStmt,
-		listValuationRowsStmt:                   q.listValuationRowsStmt,
 		replaceSecurityIdentifierStmt:           q.replaceSecurityIdentifierStmt,
-		unitPeerReconcilesStmt:                  q.unitPeerReconcilesStmt,
+		selectSummaryStmt:                       q.selectSummaryStmt,
+		setComparisonStmt:                       q.setComparisonStmt,
+		setOverlapStmt:                          q.setOverlapStmt,
+		setSharePriceStmt:                       q.setSharePriceStmt,
+		setValuationStmt:                        q.setValuationStmt,
 		upsertCoverageStmt:                      q.upsertCoverageStmt,
 		upsertFilingStmt:                        q.upsertFilingStmt,
 		upsertPartyStmt:                         q.upsertPartyStmt,

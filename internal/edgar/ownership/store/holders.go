@@ -9,6 +9,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/constituents"
@@ -43,6 +44,7 @@ type InstitutionalHolder struct {
 	Stale, Partial, Shared          bool
 	AmendmentOverlap, ClassConflict bool
 	ScaleSuspect, EstimatedUSD      bool
+	ScaleHigh, OrderConflict        bool
 	PossibleRounding                bool
 	Classes                         []string
 	Filings                         []InvestorFiling
@@ -102,7 +104,7 @@ func (store *Store) LoadInstitutionalHolders(ctx context.Context, cik, period st
 		}
 	}
 
-	if err := report.load(ctx, q, store); err != nil {
+	if err := report.load(ctx, q); err != nil {
 		return HolderReport{}, fmt.Errorf("read institutional holders: %w", err)
 	}
 
@@ -113,15 +115,13 @@ func previousQuarter(end time.Time) string {
 	return time.Date(end.Year(), end.Month()-2, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
 }
 
-func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries, store *Store) error {
+func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries) error {
 	evidence, err := q.ListHolderEvidence(ctx, dbgen.ListHolderEvidenceParams{IssuerID: "cik:" + r.CIK, Period: r.Period})
 	if err != nil {
 		return err
 	}
 
 	securities := make(map[string]*HolderSecurity)
-	managers := make(map[string]bool)
-	rows := make(map[string][]dbgen.ListHolderRowsRow)
 
 	for len(evidence) > 0 {
 		cusip := evidence[0].CUSIP
@@ -172,39 +172,12 @@ func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries, store *Store)
 			return err
 		}
 
-		for _, line := range lines {
-			if strings.HasPrefix(line.ManagerPartyID, "cik:") {
-				managers[line.ManagerPartyID] = true
-				rows[line.Accession] = append(rows[line.Accession], line)
-			}
+		if err := security.addRows(lines, r.Period); err != nil {
+			return err
 		}
 
 		securities[cusip] = security
 	}
-
-	if len(managers) == 0 {
-		return nil
-	}
-
-	revisions, err := q.ListQuarterRevisions(ctx, dbgen.ListQuarterRevisionsParams{Period: r.Period, Previous: r.Previous})
-	if err != nil {
-		return err
-	}
-
-	checks := &holderChecks{revisions: revisions, validated: make(map[string]InvestorQuarter)}
-	if prev := store.checks.Load(); prev != nil && slices.Equal(revisions, prev.revisions) {
-		checks.validated = maps.Clone(prev.validated)
-		checks.peers.quotes = maps.Clone(prev.peers.quotes)
-		checks.peers.valid = maps.Clone(prev.peers.valid)
-	}
-
-	for id := range managers {
-		if err := checks.addManager(ctx, q, id, r, rows, securities); err != nil {
-			return err
-		}
-	}
-
-	store.checks.Store(checks)
 
 	for _, cusip := range slices.Sorted(maps.Keys(securities)) {
 		s := securities[cusip]
@@ -244,7 +217,13 @@ func (s *HolderSecurity) Flags(h InstitutionalHolder) string {
 		flags = append(flags, "class conflict")
 	}
 
+	if h.OrderConflict {
+		flags = append(flags, "filing order conflict")
+	}
+
 	switch {
+	case h.ScaleHigh:
+		flags = append(flags, "suspected 1,000× overstatement")
 	case h.EstimatedUSD:
 		flags = append(flags, "estimated USD (×1,000)")
 	case h.ScaleSuspect:
@@ -304,163 +283,79 @@ func (s *HolderSecurity) add(h, prior *InstitutionalHolder, complete bool) error
 	return nil
 }
 
-// Keep only checks for one reporting window. Publish an immutable
-// snapshot so concurrent readers never share a mutable map. A new or
-// reprocessed filing can change any manager's peer comparison.
-type holderChecks struct {
-	revisions []dbgen.ListQuarterRevisionsRow
-	validated map[string]InvestorQuarter
-	peers     unitPeers
-}
+// Each query returns selected rows for one CUSIP, ordered by manager,
+// quarter and contributing filing. The current header also accompanies
+// prior-only positions so an incomplete book cannot imply an exit.
+func (s *HolderSecurity) addRows(rows []dbgen.ListHolderRowsRow, period string) error {
+	for len(rows) > 0 {
+		first := rows[0]
 
-func (c *holderChecks) addManager(ctx context.Context, q *dbgen.Queries, id string, r *HolderReport,
-	rows map[string][]dbgen.ListHolderRowsRow, securities map[string]*HolderSecurity,
-) error {
-	filings, err := q.ListInvestorFilings(ctx, id)
-	if err != nil {
-		return err
-	}
+		var current, prior *InstitutionalHolder
 
-	current, positions, err := c.holderQuarter(ctx, q, quarterFilings(filings, r.Period), rows, true)
-	if err != nil {
-		return err
-	}
+		for len(rows) > 0 && rows[0].ManagerPartyID == first.ManagerPartyID {
+			row := rows[0]
+			rows = rows[1:]
 
-	// A complete current portfolio supersedes prior values. Only a
-	// stale holding can display the previous quarter's dollar value.
-	var stalePossible bool
-
-	if !current.QuantitiesComplete {
-		for cusip, s := range securities {
-			if positions[cusip] == nil && s.PriorEvidence.Accession != "" {
-				stalePossible = true
-
-				break
+			slot := &current
+			if row.ReportPeriod != period {
+				slot = &prior
 			}
-		}
-	}
 
-	_, previous, err := c.holderQuarter(ctx, q, quarterFilings(filings, r.Previous), rows, stalePossible)
-	if err != nil {
-		return err
-	}
-
-	for cusip, security := range securities {
-		if err := security.add(positions[cusip], previous[cusip], current.QuantitiesComplete); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-func (c *holderChecks) check(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow, values bool) (InvestorQuarter, error) {
-	if len(filings) == 0 {
-		return InvestorQuarter{}, nil
-	}
-
-	latest := filings[len(filings)-1].Accession
-	if checked, ok := c.validated[latest]; ok {
-		return checked, nil
-	}
-
-	// For a comparison, the covering index can verify row counts
-	// without loading unrelated positions or pricing a superseded book.
-	if !values {
-		for _, f := range filings {
-			count, err := q.CountInvestorRows(ctx, f.Accession)
-			if err != nil || !quantitiesComplete(f, count) {
-				return InvestorQuarter{}, err
+			if *slot == nil {
+				*slot = &InstitutionalHolder{
+					CIK: row.CIK, Name: row.Name, Period: row.ReportPeriod,
+					Partial: row.QuantitiesComplete == 0, EstimatedUSD: row.UsdTreatment == "estimated",
+					ScaleSuspect: row.ScaleDirection != "", ScaleHigh: row.ScaleDirection == "high",
+					PossibleRounding: row.RoundingCandidate == 1 && row.ScaleDirection == "", OrderConflict: row.OrderConflict == 1,
+				}
+				if row.UsdTreatment != "withheld" {
+					(*slot).ValueUSD = new(int64)
+				}
 			}
-		}
 
-		return InvestorQuarter{QuantitiesComplete: true}, nil
-	}
+			h := *slot
 
-	quarter, err := scanQuarter(ctx, q, filings, &c.peers, nil)
-	if err == nil {
-		quarter.Filings = nil
-		c.validated[latest] = quarter
-	}
-
-	return quarter, err
-}
-
-func (c *holderChecks) holderQuarter(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow,
-	rows map[string][]dbgen.ListHolderRowsRow, values bool,
-) (InvestorQuarter, map[string]*InstitutionalHolder, error) {
-	positions := make(map[string]*InstitutionalHolder)
-
-	type line struct {
-		cusip         string
-		amount, value int64
-	}
-
-	seen := make(map[line]string)
-
-	for _, f := range filings {
-		source := investorSource(f)
-		for _, row := range rows[f.Accession] {
-			amount, _, value, err := positionAmounts(f, row.CUSIP, row.Amount, row.ReportedValue)
+			amount, err := strconv.ParseInt(row.Amount, 10, 64)
 			if err != nil {
-				return InvestorQuarter{}, nil, err
+				return err
 			}
 
-			h := positions[row.CUSIP]
-			if h == nil {
-				h = &InstitutionalHolder{CIK: source.CIK, Name: source.Name, Period: filings[0].ReportDate, ValueUSD: new(int64)}
-				positions[row.CUSIP] = h
-			}
-
-			if amount > math.MaxInt64-h.Shares || value > math.MaxInt64-*h.ValueUSD {
-				return InvestorQuarter{}, nil, fmt.Errorf("13F total overflow in %s", source.Accession)
+			if amount > math.MaxInt64-h.Shares {
+				return fmt.Errorf("13F total overflow in %s", row.Accession)
 			}
 
 			h.Shares += amount
+			if h.ValueUSD != nil {
+				*h.ValueUSD += row.Usd
+			}
 
-			*h.ValueUSD += value
 			if !slices.Contains(h.Classes, row.SecurityClass) {
 				h.Classes = append(h.Classes, row.SecurityClass)
 			}
 
-			if !slices.Contains(h.Filings, source) {
-				h.Filings = append(h.Filings, source)
+			h.ClassConflict = conflictingClasses(h.Classes)
+			if len(h.Filings) == 0 || h.Filings[len(h.Filings)-1].Accession != row.Accession {
+				h.Filings = append(h.Filings, InvestorFiling{
+					CIK: row.CIK, Name: row.Name, Accession: row.Accession,
+					FormType: row.FormType, FilingDate: row.FilingDate, AmendmentType: row.AmendmentType,
+				})
 			}
 
 			if row.OtherManagers != "" && row.OtherManagers != "0" || row.InvestmentDiscretion != "" && row.InvestmentDiscretion != "SOLE" {
 				h.Shared = true
 			}
 
-			key := line{row.CUSIP, amount, value}
-			if prev := seen[key]; prev != "" && prev != source.Accession {
+			if row.AmendmentOverlap == 1 {
 				h.AmendmentOverlap = true
 			}
+		}
 
-			seen[key] = source.Accession
+		if err := s.add(current, prior, first.CurrentComplete == 1); err != nil {
+			return err
 		}
 	}
 
-	quarter, err := c.check(ctx, q, filings, values && len(positions) > 0)
-	if err != nil {
-		return quarter, nil, err
-	}
-
-	for _, h := range positions {
-		h.Partial = !quarter.QuantitiesComplete
-
-		h.ClassConflict = conflictingClasses(h.Classes)
-		h.EstimatedUSD = quarter.EstimatedUSD
-		h.ScaleSuspect = quarter.ScaleSuspect
-
-		h.PossibleRounding = quarter.PossibleRounding
-		if quarter.ValuesWithheld() {
-			h.ValueUSD = nil
-		} else if quarter.EstimatedUSD {
-			*h.ValueUSD *= 1000
-		}
-	}
-
-	return quarter, positions, nil
+	return nil
 }
 
 func (s *HolderSecurity) competingClasses(period string) bool {

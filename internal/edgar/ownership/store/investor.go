@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"math"
 	"os"
 	"slices"
 	"strconv"
@@ -35,6 +34,8 @@ type InvestorQuarter struct {
 	ValueMismatch      bool
 	PossibleRounding   bool
 	ScaleSuspect       bool
+	ScaleHigh          bool
+	OrderConflict      bool
 	ScaleMatches       int
 	ScaleComparisons   int
 	EstimatedUSD       bool
@@ -127,30 +128,27 @@ func investorReport(ctx context.Context, queries *dbgen.Queries, cik string) (In
 		notice := investorSource(latest)
 		report.Notice = &notice
 
-		managers, err := queries.ListReportingManagers(ctx, latest.Accession)
-		if err != nil || len(managers) != 1 || managers[0] == "" || managers[0] == cik {
+		noticePortfolio, err := queries.GetPortfolio(ctx, dbgen.GetPortfolioParams{ManagerPartyID: "cik:" + cik, ReportPeriod: date})
+		if err != nil || noticePortfolio.ReportingCIK == "" {
 			return report, err
 		}
 
-		filings, err = queries.ListInvestorFilings(ctx, "cik:"+managers[0])
+		filings, err = queries.ListInvestorFilings(ctx, "cik:"+noticePortfolio.ReportingCIK)
 		if err != nil {
 			return report, err
 		}
 	}
 
-	current := quarterFilings(filings, date)
+	current := selectedFilings(filings, date)
 	if len(current) == 0 {
 		return report, nil
 	}
 
 	report.Manager = Investor{CIK: current[0].CIK, Name: current[0].Name, LatestPeriod: date}
 
-	var (
-		positions, prior portfolio
-		peers            unitPeers
-	)
+	var positions, prior portfolio
 
-	report.Current, positions, err = readQuarter(ctx, queries, current, &peers)
+	report.Current, positions, err = readQuarter(ctx, queries, current)
 	if err != nil {
 		return report, err
 	}
@@ -160,9 +158,9 @@ func investorReport(ctx context.Context, queries *dbgen.Queries, cik string) (In
 		return report, err
 	}
 
-	previous := quarterFilings(filings, previousQuarter(period))
+	previous := selectedFilings(filings, previousQuarter(period))
 
-	report.Previous, prior, err = readQuarter(ctx, queries, previous, &peers)
+	report.Previous, prior, err = readQuarter(ctx, queries, previous)
 	if err != nil {
 		return report, err
 	}
@@ -181,31 +179,6 @@ func investorReport(ctx context.Context, queries *dbgen.Queries, cik string) (In
 	return report, nil
 }
 
-// Filings arrive newest first. Stop at the latest baseline or restatement.
-// An additive amendment alone cannot establish a portfolio.
-func quarterFilings(filings []dbgen.ListInvestorFilingsRow, date string) []dbgen.ListInvestorFilingsRow {
-	var selected []dbgen.ListInvestorFilingsRow
-
-	for _, f := range filings {
-		if f.ReportDate != date {
-			continue
-		}
-
-		if !strings.HasPrefix(f.FormType, "13F-HR") {
-			return nil
-		}
-
-		selected = append(selected, f)
-		if f.AmendmentType != "NEW HOLDINGS" {
-			slices.Reverse(selected)
-
-			return selected
-		}
-	}
-
-	return nil
-}
-
 func investorSource(f dbgen.ListInvestorFilingsRow) InvestorFiling {
 	return InvestorFiling{
 		CIK: f.CIK, Name: f.Name, FormType: f.FormType, Accession: f.Accession,
@@ -215,178 +188,77 @@ func investorSource(f dbgen.ListInvestorFilingsRow) InvestorFiling {
 
 type portfolio map[InvestorSecurity]*InvestorPosition
 
-func readQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow,
-	peers *unitPeers,
-) (InvestorQuarter, portfolio, error) {
+func selectedFilings(filings []dbgen.ListInvestorFilingsRow, period string) []dbgen.ListInvestorFilingsRow {
+	var selected []dbgen.ListInvestorFilingsRow
+
+	for _, f := range filings {
+		if f.ReportDate == period && f.Selected == 1 {
+			selected = append(selected, f)
+		}
+	}
+
+	slices.Reverse(selected)
+
+	return selected
+}
+
+func readQuarter(ctx context.Context, q *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow) (InvestorQuarter, portfolio, error) {
+	var quarter InvestorQuarter
+
 	positions := make(portfolio)
+	if len(filings) == 0 {
+		return quarter, positions, nil
+	}
 
-	quarter, err := scanQuarter(ctx, queries, filings, peers, func(source InvestorFiling, row dbgen.ListInvestorRowsRow, amount, value int64) error {
-		key := InvestorSecurity{CUSIP: row.CUSIP, Class: row.SecurityClass, AmountType: row.AmountType, PutCall: row.PutCall}
+	first := filings[0]
 
-		position := positions[key]
-		if position == nil {
-			position = &InvestorPosition{InvestorSecurity: key, Issuer: row.IssuerName}
-			positions[key] = position
-		}
-
-		if amount > math.MaxInt64-position.Amount {
-			return fmt.Errorf("13F total overflow in %s", source.Accession)
-		}
-
-		position.Amount += amount
-		position.ValueUSD += value
-
-		if !slices.Contains(position.Accessions, source.Accession) {
-			position.Accessions = append(position.Accessions, source.Accession)
-		}
-
-		return nil
-	})
+	b, err := q.GetPortfolio(ctx, dbgen.GetPortfolioParams{ManagerPartyID: "cik:" + first.CIK, ReportPeriod: first.ReportDate})
 	if err != nil {
 		return quarter, nil, err
 	}
 
-	if quarter.EstimatedUSD {
-		for _, position := range positions {
-			position.ValueUSD *= 1000
+	quarter = InvestorQuarter{
+		Date: b.ReportPeriod, TotalUSD: b.TotalUsd, QuantitiesComplete: b.QuantitiesComplete == 1,
+		ValueMismatch: b.ValueMismatch == 1, PossibleRounding: b.RoundingCandidate == 1 && b.ScaleDirection == "",
+		EstimatedUSD: b.UsdTreatment == "estimated", ScaleSuspect: b.ScaleDirection != "", ScaleHigh: b.ScaleDirection == "high",
+		ScaleMatches: int(max(b.LowMatches, b.HighMatches)), ScaleComparisons: int(b.Comparisons), OrderConflict: b.OrderConflict == 1,
+	}
+	if b.DisplayUsd.Valid {
+		quarter.TotalUSD = b.DisplayUsd.Int64
+	}
+
+	for _, f := range filings {
+		quarter.Filings = append(quarter.Filings, investorSource(f))
+
+		rows, err := q.ListEffectiveRows(ctx, f.Accession)
+		if err != nil {
+			return quarter, nil, err
+		}
+
+		for _, row := range rows {
+			key := InvestorSecurity{row.CUSIP, row.SecurityClass, row.AmountType, row.PutCall}
+
+			position := positions[key]
+			if position == nil {
+				position = &InvestorPosition{InvestorSecurity: key, Issuer: row.IssuerName}
+				positions[key] = position
+			}
+
+			amount, err := strconv.ParseInt(row.Amount, 10, 64)
+			if err != nil {
+				return quarter, nil, err
+			}
+
+			position.Amount += amount
+
+			position.ValueUSD += row.Usd
+			if !slices.Contains(position.Accessions, f.Accession) {
+				position.Accessions = append(position.Accessions, f.Accession)
+			}
 		}
 	}
 
 	return quarter, positions, nil
-}
-
-func quantitiesComplete(f dbgen.ListInvestorFilingsRow, rows int64) bool {
-	// A discarded placeholder leaves zero rows matching a zero summary.
-	if rows == 0 && f.Diagnostic != "" {
-		return false
-	}
-
-	return f.Confidential == 0 && f.ReportKind != "13F COMBINATION REPORT" && f.EntryCount == strconv.FormatInt(rows, 10)
-}
-
-// The SEC switched from thousands to whole dollars by filing date.
-// Keep the original units for the filing's summary check.
-func positionAmounts(f dbgen.ListInvestorFilingsRow, cusip, shares, reported string) (int64, int64, int64, error) {
-	amount, amountErr := strconv.ParseInt(shares, 10, 64)
-
-	raw, valueErr := strconv.ParseInt(reported, 10, 64)
-	if amountErr != nil || valueErr != nil || amount < 0 || raw < 0 {
-		return 0, 0, 0, fmt.Errorf("invalid 13F quantity or value in %s for %s", f.Accession, cusip)
-	}
-
-	usd := raw
-	if f.FilingDate < dollarFilingDate {
-		if raw > math.MaxInt64/1000 {
-			return 0, 0, 0, fmt.Errorf("13F value overflow in %s", f.Accession)
-		}
-
-		usd *= 1000
-	}
-
-	return amount, raw, usd, nil
-}
-
-// A company report already has the requested share rows. For validation
-// it only needs amounts and values for the rest of each manager's book.
-func valuationRows(ctx context.Context, queries *dbgen.Queries, accession string, details bool) (
-	[]dbgen.ListValuationRowsRow, []dbgen.ListInvestorRowsRow, error,
-) {
-	if !details {
-		values, err := queries.ListValuationRows(ctx, accession)
-
-		return values, nil, err
-	}
-
-	rows, err := queries.ListInvestorRows(ctx, accession)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	values := make([]dbgen.ListValuationRowsRow, len(rows))
-	for i, row := range rows {
-		values[i] = dbgen.ListValuationRowsRow{Amount: row.Amount, ReportedValue: row.ReportedValue}
-		if row.AmountType == "SH" && row.PutCall == "" {
-			values[i].CUSIP = row.CUSIP
-		}
-	}
-
-	return values, rows, nil
-}
-
-// Both report directions must validate the full submission, including rows
-// that do not contribute to the displayed security.
-func scanQuarter(ctx context.Context, queries *dbgen.Queries, filings []dbgen.ListInvestorFilingsRow, peers *unitPeers,
-	visit func(InvestorFiling, dbgen.ListInvestorRowsRow, int64, int64) error,
-) (InvestorQuarter, error) {
-	quarter := InvestorQuarter{QuantitiesComplete: len(filings) > 0}
-	prices := make(sharePrices)
-	rounding := true
-
-	for _, f := range filings {
-		quarter.Date = f.ReportDate
-		source := investorSource(f)
-		quarter.Filings = append(quarter.Filings, source)
-
-		// Read every source row from the selected accessions. Separate lines
-		// for investment discretion can share all security identifiers.
-		rows, details, err := valuationRows(ctx, queries, f.Accession, visit != nil)
-		if err != nil {
-			return quarter, err
-		}
-
-		var total int64
-
-		for i, row := range rows {
-			// Some confidential filings use an N/A line for an empty table.
-			if f.EntryCount == "0" && row.CUSIP == "000000000" && row.Amount == "0" && row.ReportedValue == "0" {
-				quarter.QuantitiesComplete = false
-
-				continue
-			}
-
-			amount, raw, value, err := positionAmounts(f, row.CUSIP, row.Amount, row.ReportedValue)
-			if err != nil {
-				return quarter, err
-			}
-
-			if value > math.MaxInt64-quarter.TotalUSD {
-				return quarter, fmt.Errorf("13F total overflow in %s", f.Accession)
-			}
-
-			total += raw
-			quarter.TotalUSD += value
-			prices.add(row.CUSIP, amount, value)
-
-			if visit != nil {
-				if err := visit(source, details[i], amount, value); err != nil {
-					return quarter, err
-				}
-			}
-		}
-
-		if !quantitiesComplete(f, int64(len(rows))) {
-			quarter.QuantitiesComplete = false
-		}
-
-		// Compare each filing in its original units. Even a one-unit
-		// difference can accompany a scale error, and amendments can offset it.
-		if f.TotalValue != strconv.FormatInt(total, 10) {
-			quarter.ValueMismatch = true
-
-			summary, err := strconv.ParseInt(f.TotalValue, 10, 64)
-			if err != nil || summary < 0 || summary-total > int64(len(rows)/2) || total-summary > int64(len(rows)/2) {
-				rounding = false
-			}
-		}
-	}
-
-	if err := peers.check(ctx, queries, &quarter, prices); err != nil {
-		return quarter, err
-	}
-
-	quarter.PossibleRounding = quarter.ValueMismatch && quarter.QuantitiesComplete && rounding && !quarter.ScaleSuspect
-
-	return quarter, nil
 }
 
 // A class description can change while the CUSIP stays the same. Only

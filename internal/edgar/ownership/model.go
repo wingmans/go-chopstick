@@ -9,6 +9,7 @@ type Filing struct {
 	FormType               string
 	Family                 string
 	FilingDate             string
+	AcceptedAt             string
 	ReportDate             string
 	SourcePath             string
 	SourceSHA256           string

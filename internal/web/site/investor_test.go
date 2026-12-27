@@ -253,8 +253,9 @@ func TestDuquesneHistoricalUnits(t *testing.T) {
 	}
 
 	path := "/ownership/investors/1536411"
-	requireResponse(t, requestServer(t, server, path), "5 of 5 comparable securities", "Estimated value USD 4,387,664,000",
-		"Estimated USD", "Estimated weight", "19,669,000", "0.45%", "0001536411-24-000005")
+	// Share prices alone cannot verify the value of the call in this filing.
+	requireResponse(t, requestServer(t, server, path), "5 of 5 comparable securities",
+		"USD values and weights are withheld", "0001536411-24-000005")
 
 	// Reloading the same raw submission must not compound the multiplier.
 	f := loadInvestorFiling(t, store, "duquesne", "0001536411-24-000005")
@@ -262,7 +263,23 @@ func TestDuquesneHistoricalUnits(t *testing.T) {
 		t.Fatal("filed values changed")
 	}
 
-	requireResponse(t, requestServer(t, server, path), "Estimated value USD 4,387,664,000")
+	requireResponse(t, requestServer(t, server, path), "USD values and weights are withheld")
+
+	// A synthetic shares-only restatement with the same filed total
+	// qualifies for the estimate. Repeating it must be idempotent.
+	f.Accession, f.FormType, f.AmendmentType = "revised", "13F-HR/A", "RESTATEMENT"
+	for i := range f.InstitutionalPositions {
+		f.InstitutionalPositions[i].PutCall = ""
+	}
+
+	for range 2 {
+		if err := store.Save(t.Context(), f); err != nil {
+			t.Fatal(err)
+		}
+
+		requireResponse(t, requestServer(t, server, path), "Estimated value USD 4,387,664,000",
+			"Estimated USD", "Estimated weight", "19,669,000", "0.45%")
+	}
 }
 
 func saveUnitPeer(t *testing.T, store *ownershipstore.Store, id string) {

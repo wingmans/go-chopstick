@@ -10,7 +10,9 @@ Use the latest two quarters for institutional comparisons.
 
 **Decision.** [Portfolio validation belongs in processing][validation].
 The CLI and web reports must read the same cleaned, validated holdings
-from the ownership store. Preserve the original disclosures for audit.
+from the ownership store. Preserve cached filings byte-for-byte and
+retain reported amounts in their original units. Convert historical
+units only in derived results.
 
 [validation]: #follow-up-c--portfolio-validation-during-processing
 
@@ -70,10 +72,10 @@ describes the existing parsers, import paths and automatic selection rules.
     [checks corporate actions](docs/ownership-corporate-actions.md) (14b).
     The parser recognises [empty placeholders](#handelsbanken-parsing-errors)
     in zero-entry filings (14c).
-15. **Validate portfolios during processing.** The [data model and
-    processing rules][portfolios] are defined (15a). Next, select and
-    reconcile filings (15b), validate USD and refresh affected peers
-    (15c), then switch the readers and remove the report cache (15d).
+15. **Validate portfolios during processing.** The [store][portfolios]
+    reconciles selected filings, refreshes affected peers and commits
+    the results with each filing. Company and investor reports use the
+    same decisions. Review issues with `chop ownership quality`.
 
 [portfolios]: docs/ownership-portfolios.md
 
@@ -1401,11 +1403,11 @@ CLI runs still pay for the portfolio and peer checks.
 
 #### Follow-up C — portfolio validation during processing
 
-**Current behaviour.** Both entry points share the holder report code.
-The web server keeps the ownership store open, so a second company can
-reuse checks for managers it shares with the first. Each invocation of
-`chop ownership holders` opens a fresh store and repeats that work,
-even for the same company. Losing the web cache on restart is acceptable.
+**Before step 15.** Both entry points used the same holder report code.
+The web server kept the ownership store open, so a second company could
+reuse checks for managers it shared with the first. Each invocation of
+`chop ownership holders` opened a fresh store and repeated that work,
+even for the same company.
 
 **Memory check, 2026-12-27.** With all 17,888 effective June and September
 manager portfolios checked, clearing the cache reduced the live Go heap
@@ -1414,18 +1416,47 @@ from 53.8 to 2.7 MiB after garbage collection. Peer quotes accounted for
 The cache retains one reporting window and has no fixed byte limit.
 These measurements exclude SQLite and temporary report allocations.
 
-**Required change.** Processing must produce one consistent portfolio
-per manager and quarter. Investor and company reports must read those
-results without scanning portfolios or validating peer prices on demand.
+**Implemented.** Processing produces one consistent portfolio per
+manager and quarter. Investor and company reports read those results
+without scanning portfolios or validating peer prices on demand.
 
 - [x] 15a — Define the [portfolio model and processing rules][portfolios].
       Check grouping and source attribution against both local quarters.
-- [ ] 15b — Resolve amendments, reconcile each filing and store normalized
-      positions with their source accessions.
-- [ ] 15c — Persist valuation decisions and revalidate affected managers
+- [x] 15a.1 — Reuse filed summaries, position rows and the existing view.
+      Persist validation decisions with one new manager-quarter table.
+- [x] 15b — Resolve amendments, reconcile each filing in its original
+      units and store selection and unit conversion decisions.
+- [x] 15c — Persist valuation decisions and revalidate affected managers
       after late filings and corrections. Verify replay order independence.
-- [ ] 15d — Switch both readers, remove the report-time validation cache
+- [x] 15d — Switch both readers, remove the report-time validation cache
       and compare cold CLI and web results before and after a correction.
+- [x] 15e — Report disclosure quality and generate per-manager evidence
+      for manual review and possible SEC submission.
+
+**Verification, 2026-12-27.** A temporary database with 23 cached
+submissions reproduced Pershing's 16 September positions and
+$30,796,550,126 total. The sample flagged both Duquesne quarters as low
+and PeakShares June as high. Duquesne's sums differed by −4 and +1 in
+filed units. Winslow and StoryOne showed same-day ordering conflicts.
+Cached hashes matched after processing. Replacing Geode's 8,379-row
+filing took 0.36 seconds in this small sample.
+
+A separate synthetic restatement of those 8,379 rows introduced a
+one-dollar discrepancy. Saving it took 0.36 seconds, added 3.41 MiB
+to SQLite and refreshed eight valuation decisions. Duquesne's September
+comparisons fell from 22 to four when Geode became ineligible. June
+stayed at 59. The September arithmetic mismatch still withheld USD.
+
+A separate fixture compared a fresh CLI with first and repeat web
+requests. Both showed 1,234 shares and a value mismatch. After replacing
+the accession, both showed 2,222 shares and cleared the mismatch. A new
+web server returned the same result. One stale manager stayed excluded.
+
+**Rollout check.** Recreate the disposable ownership database and replay
+the retained inputs when ready. Measure replay time, database growth and
+report timings on both full quarters. The sample has fewer peers, so its
+comparison counts and timings cannot establish market-wide results.
+See [disclosure quality](docs/ownership-scope.md#disclosure-quality).
 
 ### Step 14a — Duquesne and 13F values, 2026-12-26
 

@@ -55,6 +55,9 @@ templ InvestorPage(renderCtx context.Context, data ownershipstore.InvestorReport
 							Positions for those periods are listed by issuer. See the source filings below.
 						</section>
 					}
+					if data.Current.OrderConflict || data.Previous.OrderConflict {
+						<section class="notice warning">Same-day filing order conflicts with SEC acceptance times. Review the sources before interpreting changes.</section>
+					}
 					@unitWarning(data.Current)
 					@unitWarning(data.Previous)
 					if data.ActionWarning != "" {
@@ -176,7 +179,12 @@ templ unitWarning(quarter ownershipstore.InvestorQuarter) {
 	if quarter.ScaleSuspect {
 		<section class="notice warning">
 			{ quarter.Date } · Suspected 1,000× unit error.
-			{ fmt.Sprintf("%d of %d comparable securities", quarter.ScaleMatches, quarter.ScaleComparisons) } imply values about 1,000 times below other managers’ filings.
+			{ fmt.Sprintf("%d of %d comparable securities", quarter.ScaleMatches, quarter.ScaleComparisons) }
+			if quarter.ScaleHigh {
+				imply values about 1,000 times above other managers’ filings.
+			} else {
+				imply values about 1,000 times below other managers’ filings.
+			}
 			if quarter.EstimatedUSD {
 				Estimated USD uses the filed values multiplied by 1,000. Weights use the same estimates.
 			} else {

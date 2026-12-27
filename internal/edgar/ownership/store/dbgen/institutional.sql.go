@@ -9,17 +9,6 @@ import (
 	"context"
 )
 
-const countInvestorRows = `-- name: CountInvestorRows :one
-SELECT count(*) FROM institutional_positions WHERE accession = ?1
-`
-
-func (q *Queries) CountInvestorRows(ctx context.Context, accession string) (int64, error) {
-	row := q.queryRow(ctx, q.countInvestorRowsStmt, countInvestorRows, accession)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createInstitutionalNotice = `-- name: CreateInstitutionalNotice :exec
 INSERT INTO institutional_notices (
             accession, row_number, manager_party_id, report_period,
@@ -61,10 +50,13 @@ func (q *Queries) CreateInstitutionalNotice(ctx context.Context, arg CreateInsti
 const createInstitutionalSummary = `-- name: CreateInstitutionalSummary :exec
 INSERT INTO institutional_summaries (
             accession, entry_count, total_value, included_manager_count,
-            has_confidential_omissions
+            has_confidential_omissions, missing_summary, actual_count, actual_value,
+            count_mismatch, value_mismatch, usd_multiplier
         ) VALUES (
             ?1, ?2, ?3,
-            ?4, ?5
+            ?4, ?5,
+            ?6, ?7, ?8, ?9,
+            ?10, ?11
         )
 `
 
@@ -74,6 +66,12 @@ type CreateInstitutionalSummaryParams struct {
 	TotalValue               string
 	IncludedManagerCount     string
 	HasConfidentialOmissions int64
+	MissingSummary           int64
+	ActualCount              int64
+	ActualValue              int64
+	CountMismatch            int64
+	ValueMismatch            int64
+	UsdMultiplier            int64
 }
 
 func (q *Queries) CreateInstitutionalSummary(ctx context.Context, arg CreateInstitutionalSummaryParams) error {
@@ -83,6 +81,12 @@ func (q *Queries) CreateInstitutionalSummary(ctx context.Context, arg CreateInst
 		arg.TotalValue,
 		arg.IncludedManagerCount,
 		arg.HasConfidentialOmissions,
+		arg.MissingSummary,
+		arg.ActualCount,
+		arg.ActualValue,
+		arg.CountMismatch,
+		arg.ValueMismatch,
+		arg.UsdMultiplier,
 	)
 	return err
 }
@@ -112,6 +116,55 @@ DELETE FROM institutional_summaries WHERE accession = ?1
 func (q *Queries) DeleteInstitutionalSummaries(ctx context.Context, accession string) error {
 	_, err := q.exec(ctx, q.deleteInstitutionalSummariesStmt, deleteInstitutionalSummaries, accession)
 	return err
+}
+
+const listEffectiveRows = `-- name: ListEffectiveRows :many
+SELECT issuer_name, cusip, security_class, amount, amount_type, put_call,
+       CAST(coalesce(display_usd, 0) AS INTEGER) AS usd
+FROM effective_institutional_positions
+WHERE accession = ?1
+ORDER BY row_number
+`
+
+type ListEffectiveRowsRow struct {
+	IssuerName    string
+	CUSIP         string
+	SecurityClass string
+	Amount        string
+	AmountType    string
+	PutCall       string
+	Usd           int64
+}
+
+func (q *Queries) ListEffectiveRows(ctx context.Context, accession string) ([]ListEffectiveRowsRow, error) {
+	rows, err := q.query(ctx, q.listEffectiveRowsStmt, listEffectiveRows, accession)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEffectiveRowsRow{}
+	for rows.Next() {
+		var i ListEffectiveRowsRow
+		if err := rows.Scan(
+			&i.IssuerName,
+			&i.CUSIP,
+			&i.SecurityClass,
+			&i.Amount,
+			&i.AmountType,
+			&i.PutCall,
+			&i.Usd,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listHolderEvidence = `-- name: ListHolderEvidence :many
@@ -172,17 +225,25 @@ func (q *Queries) ListHolderEvidence(ctx context.Context, arg ListHolderEvidence
 }
 
 const listHolderRows = `-- name: ListHolderRows :many
-SELECT manager_party_id, accession, cusip, security_class, amount, reported_value,
-       investment_discretion, other_managers
-FROM institutional_positions
-WHERE cusip = ?1 AND report_period IN (?2, ?3)
-  AND amount_type = 'SH' AND put_call = ''
-ORDER BY accession, row_number
+SELECT e.manager_party_id, e.accession, e.cusip, e.security_class, e.amount,
+       e.investment_discretion, e.other_managers, e.amendment_overlap, e.report_period,
+       CAST(coalesce(e.display_usd, 0) AS INTEGER) AS usd,
+       p.cik, p.name, f.form_type, f.filing_date, f.amendment_type,
+       b.quantities_complete, b.usd_treatment, b.scale_direction, b.rounding_candidate,
+       b.order_conflict, coalesce(current.quantities_complete, 0) AS current_complete
+FROM effective_institutional_positions e
+JOIN parties p ON p.id = e.manager_party_id
+JOIN filings f ON f.accession = e.accession
+JOIN portfolios b ON b.manager_party_id = e.manager_party_id AND b.report_period = e.report_period
+LEFT JOIN portfolios current ON current.manager_party_id = e.manager_party_id AND current.report_period = ?1
+WHERE e.cusip = ?2 AND e.report_period IN (?1, ?3)
+  AND e.amount_type = 'SH' AND e.put_call = '' AND p.cik <> ''
+ORDER BY e.manager_party_id, e.report_period, f.filing_date, e.accession, e.row_number
 `
 
 type ListHolderRowsParams struct {
-	CUSIP    string
 	Period   string
+	CUSIP    string
 	Previous string
 }
 
@@ -192,13 +253,26 @@ type ListHolderRowsRow struct {
 	CUSIP                string
 	SecurityClass        string
 	Amount               string
-	ReportedValue        string
 	InvestmentDiscretion string
 	OtherManagers        string
+	AmendmentOverlap     int64
+	ReportPeriod         string
+	Usd                  int64
+	CIK                  string
+	Name                 string
+	FormType             string
+	FilingDate           string
+	AmendmentType        string
+	QuantitiesComplete   int64
+	UsdTreatment         string
+	ScaleDirection       string
+	RoundingCandidate    int64
+	OrderConflict        int64
+	CurrentComplete      int64
 }
 
 func (q *Queries) ListHolderRows(ctx context.Context, arg ListHolderRowsParams) ([]ListHolderRowsRow, error) {
-	rows, err := q.query(ctx, q.listHolderRowsStmt, listHolderRows, arg.CUSIP, arg.Period, arg.Previous)
+	rows, err := q.query(ctx, q.listHolderRowsStmt, listHolderRows, arg.Period, arg.CUSIP, arg.Previous)
 	if err != nil {
 		return nil, err
 	}
@@ -212,9 +286,22 @@ func (q *Queries) ListHolderRows(ctx context.Context, arg ListHolderRowsParams) 
 			&i.CUSIP,
 			&i.SecurityClass,
 			&i.Amount,
-			&i.ReportedValue,
 			&i.InvestmentDiscretion,
 			&i.OtherManagers,
+			&i.AmendmentOverlap,
+			&i.ReportPeriod,
+			&i.Usd,
+			&i.CIK,
+			&i.Name,
+			&i.FormType,
+			&i.FilingDate,
+			&i.AmendmentType,
+			&i.QuantitiesComplete,
+			&i.UsdTreatment,
+			&i.ScaleDirection,
+			&i.RoundingCandidate,
+			&i.OrderConflict,
+			&i.CurrentComplete,
 		); err != nil {
 			return nil, err
 		}
@@ -231,7 +318,10 @@ func (q *Queries) ListHolderRows(ctx context.Context, arg ListHolderRowsParams) 
 
 const listInvestorFilings = `-- name: ListInvestorFilings :many
 SELECT p.cik, p.name, f.accession, f.form_type, f.filing_date, f.report_date,
-       f.amendment_type, f.report_kind, f.diagnostic,
+       f.amendment_type, f.report_kind, f.diagnostic, f.accepted_at,
+       coalesce(s.selected, 0) AS selected, coalesce(s.usd_multiplier, 1) AS usd_multiplier,
+       coalesce(s.actual_count, 0) AS actual_count, coalesce(s.actual_value, 0) AS actual_value,
+       coalesce(s.count_mismatch, 0) AS count_mismatch, coalesce(s.value_mismatch, 0) AS value_mismatch,
        coalesce(s.entry_count, '') AS entry_count,
        coalesce(s.total_value, '') AS total_value,
        coalesce(s.has_confidential_omissions, 0) AS confidential
@@ -254,6 +344,13 @@ type ListInvestorFilingsRow struct {
 	AmendmentType string
 	ReportKind    string
 	Diagnostic    string
+	AcceptedAt    string
+	Selected      int64
+	UsdMultiplier int64
+	ActualCount   int64
+	ActualValue   int64
+	CountMismatch int64
+	ValueMismatch int64
 	EntryCount    string
 	TotalValue    string
 	Confidential  int64
@@ -278,6 +375,13 @@ func (q *Queries) ListInvestorFilings(ctx context.Context, managerPartyID string
 			&i.AmendmentType,
 			&i.ReportKind,
 			&i.Diagnostic,
+			&i.AcceptedAt,
+			&i.Selected,
+			&i.UsdMultiplier,
+			&i.ActualCount,
+			&i.ActualValue,
+			&i.CountMismatch,
+			&i.ValueMismatch,
 			&i.EntryCount,
 			&i.TotalValue,
 			&i.Confidential,
@@ -348,23 +452,21 @@ func (q *Queries) ListInvestorIssuers(ctx context.Context, period string) ([]Lis
 }
 
 const listInvestorRows = `-- name: ListInvestorRows :many
-SELECT issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value,
-       investment_discretion, other_managers
+SELECT row_number, issuer_name, cusip, security_class, amount, amount_type, put_call, reported_value
 FROM institutional_positions
-WHERE accession = ?1
+WHERE accession = ?1 AND excluded = 0
 ORDER BY row_number
 `
 
 type ListInvestorRowsRow struct {
-	IssuerName           string
-	CUSIP                string
-	SecurityClass        string
-	Amount               string
-	AmountType           string
-	PutCall              string
-	ReportedValue        string
-	InvestmentDiscretion string
-	OtherManagers        string
+	RowNumber     int64
+	IssuerName    string
+	CUSIP         string
+	SecurityClass string
+	Amount        string
+	AmountType    string
+	PutCall       string
+	ReportedValue string
 }
 
 func (q *Queries) ListInvestorRows(ctx context.Context, accession string) ([]ListInvestorRowsRow, error) {
@@ -377,6 +479,7 @@ func (q *Queries) ListInvestorRows(ctx context.Context, accession string) ([]Lis
 	for rows.Next() {
 		var i ListInvestorRowsRow
 		if err := rows.Scan(
+			&i.RowNumber,
 			&i.IssuerName,
 			&i.CUSIP,
 			&i.SecurityClass,
@@ -384,8 +487,6 @@ func (q *Queries) ListInvestorRows(ctx context.Context, accession string) ([]Lis
 			&i.AmountType,
 			&i.PutCall,
 			&i.ReportedValue,
-			&i.InvestmentDiscretion,
-			&i.OtherManagers,
 		); err != nil {
 			return nil, err
 		}
@@ -497,47 +598,6 @@ func (q *Queries) ListMappingEvidence(ctx context.Context, asOf string) ([]ListM
 	return items, nil
 }
 
-const listQuarterRevisions = `-- name: ListQuarterRevisions :many
-SELECT accession, updated_at FROM filings
-WHERE form_family = 'institutional' AND status = 'processed'
-  AND report_date IN (?1, ?2)
-ORDER BY accession
-`
-
-type ListQuarterRevisionsParams struct {
-	Period   string
-	Previous string
-}
-
-type ListQuarterRevisionsRow struct {
-	Accession string
-	UpdatedAt string
-}
-
-// Any manager can be a peer, even if it does not hold the requested stock.
-func (q *Queries) ListQuarterRevisions(ctx context.Context, arg ListQuarterRevisionsParams) ([]ListQuarterRevisionsRow, error) {
-	rows, err := q.query(ctx, q.listQuarterRevisionsStmt, listQuarterRevisions, arg.Period, arg.Previous)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListQuarterRevisionsRow{}
-	for rows.Next() {
-		var i ListQuarterRevisionsRow
-		if err := rows.Scan(&i.Accession, &i.UpdatedAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listReportingManagers = `-- name: ListReportingManagers :many
 SELECT p.cik
 FROM filing_parties fp
@@ -566,127 +626,4 @@ func (q *Queries) ListReportingManagers(ctx context.Context, accession string) (
 		return nil, err
 	}
 	return items, nil
-}
-
-const listUnitPeers = `-- name: ListUnitPeers :many
-SELECT p.manager_party_id, p.accession, f.filing_date,
-       CAST(total(p.reported_value) / total(p.amount) AS REAL) AS price
-FROM institutional_positions p
-JOIN filings f USING (accession)
-JOIN institutional_summaries s USING (accession)
-WHERE p.cusip = ?1 AND p.report_period = ?2
-  AND p.amount_type = 'SH' AND p.put_call = ''
-  AND p.manager_party_id LIKE 'cik:%' AND f.amendment_type <> 'NEW HOLDINGS'
-  AND f.report_kind <> '13F COMBINATION REPORT' AND s.has_confidential_omissions = 0
-  AND p.accession = (
-      SELECT latest.accession FROM filing_parties fp
-      JOIN filings latest USING (accession)
-      WHERE fp.party_id = p.manager_party_id AND fp.role = 'manager'
-        AND latest.report_date = p.report_period AND latest.status = 'processed'
-        AND latest.form_family = 'institutional'
-      ORDER BY latest.filing_date DESC, latest.accession DESC LIMIT 1
-  )
-GROUP BY p.manager_party_id
-HAVING total(p.amount) > 0 AND total(p.reported_value) > 0
-ORDER BY p.manager_party_id LIMIT 16
-`
-
-type ListUnitPeersParams struct {
-	CUSIP  string
-	Period string
-}
-
-type ListUnitPeersRow struct {
-	ManagerPartyID string
-	Accession      string
-	FilingDate     string
-	Price          float64
-}
-
-// Use only a manager's latest standalone baseline. A notice or an addition
-// makes that manager ineligible as a reference. Limit the indexed scan.
-func (q *Queries) ListUnitPeers(ctx context.Context, arg ListUnitPeersParams) ([]ListUnitPeersRow, error) {
-	rows, err := q.query(ctx, q.listUnitPeersStmt, listUnitPeers, arg.CUSIP, arg.Period)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListUnitPeersRow{}
-	for rows.Next() {
-		var i ListUnitPeersRow
-		if err := rows.Scan(
-			&i.ManagerPartyID,
-			&i.Accession,
-			&i.FilingDate,
-			&i.Price,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listValuationRows = `-- name: ListValuationRows :many
-SELECT CAST(CASE WHEN amount_type = 'SH' AND put_call = '' THEN cusip ELSE '' END AS TEXT) AS cusip,
-       amount, reported_value
-FROM institutional_positions
-WHERE accession = ?1
-ORDER BY row_number
-`
-
-type ListValuationRowsRow struct {
-	CUSIP         string
-	Amount        string
-	ReportedValue string
-}
-
-// All rows contribute to the filing total. Only ordinary shares have
-// a comparable unit price. Avoid reading descriptive fields here.
-func (q *Queries) ListValuationRows(ctx context.Context, accession string) ([]ListValuationRowsRow, error) {
-	rows, err := q.query(ctx, q.listValuationRowsStmt, listValuationRows, accession)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListValuationRowsRow{}
-	for rows.Next() {
-		var i ListValuationRowsRow
-		if err := rows.Scan(&i.CUSIP, &i.Amount, &i.ReportedValue); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const unitPeerReconciles = `-- name: UnitPeerReconciles :one
-SELECT CAST(CAST(count(*) AS TEXT) = s.entry_count AND
-       CAST(CAST(total(p.reported_value) AS INTEGER) AS TEXT) = s.total_value AND
-       total(p.reported_value) < 9007199254740992 AND
-       min(p.reported_value <> '' AND p.reported_value NOT GLOB '*[^0-9]*'
-           AND p.amount <> '' AND p.amount NOT GLOB '*[^0-9]*') AS INTEGER) AS valid
-FROM institutional_positions p
-JOIN institutional_summaries s USING (accession)
-WHERE p.accession = ?1
-`
-
-// Keep malformed or oversized values out of the reference set.
-func (q *Queries) UnitPeerReconciles(ctx context.Context, accession string) (int64, error) {
-	row := q.queryRow(ctx, q.unitPeerReconcilesStmt, unitPeerReconciles, accession)
-	var valid int64
-	err := row.Scan(&valid)
-	return valid, err
 }
