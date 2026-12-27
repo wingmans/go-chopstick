@@ -70,6 +70,12 @@ describes the existing parsers, import paths and automatic selection rules.
     [checks corporate actions](docs/ownership-corporate-actions.md) (14b).
     The parser recognises [empty placeholders](#handelsbanken-parsing-errors)
     in zero-entry filings (14c).
+15. **Validate portfolios during processing.** The [data model and
+    processing rules][portfolios] are defined (15a). Next, select and
+    reconcile filings (15b), validate USD and refresh affected peers
+    (15c), then switch the readers and remove the report cache (15d).
+
+[portfolios]: docs/ownership-portfolios.md
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -1412,19 +1418,14 @@ These measurements exclude SQLite and temporary report allocations.
 per manager and quarter. Investor and company reports must read those
 results without scanning portfolios or validating peer prices on demand.
 
-- [ ] During processing, resolve amendments, reconcile row counts and
-      filing totals, normalize units and run the peer checks. Store the
-      effective positions, validation results and source accessions.
-      Keep estimates distinguishable from filed values. Withhold
-      unreliable values and record why. Preserve valid share quantities.
-- [ ] When a filing arrives late or changes, revalidate the affected
-      portfolios, including managers whose peer evidence changed.
-      Verify that replaying the same filings in a different order gives
-      the same results.
-- [ ] Remove the report-time validation cache once both readers use
-      processed results. Compare a fresh CLI run with the first and
-      repeated web requests for the same company and quarter. Verify
-      identical values and warnings after a correction and a restart.
+- [x] 15a — Define the [portfolio model and processing rules][portfolios].
+      Check grouping and source attribution against both local quarters.
+- [ ] 15b — Resolve amendments, reconcile each filing and store normalized
+      positions with their source accessions.
+- [ ] 15c — Persist valuation decisions and revalidate affected managers
+      after late filings and corrections. Verify replay order independence.
+- [ ] 15d — Switch both readers, remove the report-time validation cache
+      and compare cold CLI and web results before and after a correction.
 
 ### Step 14a — Duquesne and 13F values, 2026-12-26
 
