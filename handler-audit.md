@@ -1,6 +1,7 @@
 # HTTP handler audit
 
-**Status:** Awaiting approval. After approval, run a read-only review and write the findings to `handler-audit-results.md` in the repository root. Leave implementation for a separate decision.
+The audit and follow-up fixes are complete. See the
+[findings and regression tests](handler-audit-results.md).
 
 **Objective:** Find decisions in HTTP handlers that alter calculation inputs, mutate persisted state, gate workflows/permissions, or suppress/rewrite errors differently than if the same request came through another interface (CLI, batch/processing jobs, or store). Use ownership review item 5 as the starting example, and track known items 4 and 5 separately from new findings.
 

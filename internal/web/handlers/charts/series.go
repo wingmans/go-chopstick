@@ -212,6 +212,23 @@ func dailyCandle(row prices.DailyPrice) chart.Candle {
 	}
 }
 
+func closingPrice(price prices.DailyPrice, adjusted bool) float64 {
+	if adjusted {
+		return price.AdjustedClose
+	}
+
+	return price.Close
+}
+
+func chartPrices(history []prices.DailyPrice, adjusted bool) []chart.Price {
+	points := make([]chart.Price, 0, len(history))
+	for _, row := range history {
+		points = append(points, chart.Price{Date: row.Date, Value: closingPrice(row, adjusted), Volume: row.Volume})
+	}
+
+	return points
+}
+
 func priceChart(renderer *chart.Renderer, history []prices.DailyPrice, basis, currency string, options chart.Options) templ.ComponentFunc {
 	if basis == "candles" {
 		bars := make([]chart.Candle, 0, len(history))
@@ -224,8 +241,6 @@ func priceChart(renderer *chart.Renderer, history []prices.DailyPrice, basis, cu
 		}
 	}
 
-	points := make([]chart.Price, 0, len(history))
-
 	adjusted := basis == "adjusted"
 
 	label := "Close"
@@ -233,9 +248,7 @@ func priceChart(renderer *chart.Renderer, history []prices.DailyPrice, basis, cu
 		label = "Adjusted close"
 	}
 
-	for _, row := range history {
-		points = append(points, chart.Price{Date: row.Date, Value: closingPrice(row, adjusted), Volume: row.Volume})
-	}
+	points := chartPrices(history, adjusted)
 
 	return func(_ context.Context, w io.Writer) error {
 		return renderer.Prices(w, points, label, currency, options)

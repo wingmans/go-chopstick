@@ -9,9 +9,9 @@
 | Exclusions | Generated files, template rendering, browser code and unrelated presentation. Read route constants from handwritten Go. |
 | Changes | No source files modified. Tests used temporary directories and Go overlays. No live database, feed or worker changes. |
 
-**Start with F1.** The raw document endpoint returned the wrong bytes
-with HTTP 200 after a source changed. F2 and F3 also affect research
-results. Both reproduced with small synthetic company sets.
+**All 11 findings are resolved.** The original audit is preserved below.
+The [first three fixes](#follow-up-on-december-28) and the remaining
+[handler fixes](#handler-fixes) link to regression tests.
 
 The audit found **nine new actions** and confirmed **two known actions**.
 Seven new findings were reproduced in fixtures. The other two identify
@@ -41,12 +41,13 @@ covers the company and investor pages.
 | N1 | Share the regular-file size check across News, downloads and coverage. Offer retries for empty files and flag inspection failures. | [TestNewsCacheState](internal/web/handlers/news/handlers_test.go) and [TestDownloadRecoversEmptyFiling](internal/edgar/sec/filings_test.go) |
 | R2 | Keep successful index tickers visible and warn when fallback lookups fail. Confirmed listings still take precedence. | [TestRegisterTickerSearch](internal/web/handlers/register/handlers_test.go) |
 | C1 | Warn when currency inventory reads fail. Keep equity charts usable and tolerate an absent optional database. | [TestCurrencyInventoryNotice](internal/web/handlers/charts/handlers_test.go) |
+| C2 | Align comparison prices and moving averages in the chart component. Use all primary sessions before selecting shared dates. | [TestAlignComparisonKeepsPrimarySessions](internal/web/components/chart/averages_test.go) and [chart HTTP tests](internal/web/handlers/charts/handlers_test.go) |
 
 ## Findings
 
 The route map below expands the shorthand in this table. Each row has
-one owner and a regression test to add. Priority reflects impact when
-the condition occurs. The fixtures do not measure production frequency.
+one owner and a proposed regression test. Priority reflects impact
+when the condition occurs. The fixtures do not measure production frequency.
 
 | Priority | Type | Route and function | Blast radius / parity | Decision and impact | Target owner & seam | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -161,7 +162,7 @@ Standard mux redirects and method responses are implicit.
   `form_type=S-1&q=ABC` for the matching issuer. Counts fell from one
   to zero. N1 used an empty file. R1 omitted Register. R2 made the
   snapshot table unavailable in a test database. C1 used invalid SQLite
-  bytes. The proposed regression tests remain to be added.
+  bytes. The follow-up tables link to the permanent regression tests.
 - **Writes and retries.** Site databases are opened read-only. The
   viewer can create a disposable bundle.
   [Extraction](internal/edgar/artifacts/artifacts.go#L98)
@@ -189,8 +190,9 @@ Standard mux redirects and method responses are implicit.
 
 - F2 now leaves the ticker blank on a multi-class issuer search unless
   the query matches a listing exactly. The API shape is unchanged.
-- Site viewer bundles are disposable. [openBundle](internal/web/components/artifactviewer/viewer.go)
-  checks the parsed source digest before reuse. The parser fingerprint
+- Site viewer bundles are disposable. The
+  [viewer](internal/web/components/artifactviewer/viewer.go) checks
+  the parsed source digest before reuse. The parser fingerprint
   compares size and modification time, so a replacement preserving both
   can still go undetected.
 - The [default listener](internal/web/webserver.go#L30) is local.

@@ -5,6 +5,7 @@ import (
 	"io"
 	"math"
 	"slices"
+	"sort"
 )
 
 // ComparisonPoint holds the two values observed on the same ISO date.
@@ -15,6 +16,52 @@ type ComparisonPoint struct {
 	Volume    *int64  `json:"volume,omitempty"`
 	// Candle retains the primary stock's original prices for the hover readout.
 	Candle *Candle `json:"candle,omitempty"`
+}
+
+// AlignComparison intersects two ordered price series after calculating
+// averages on all primary sessions. The indices map back to primary candles.
+func AlignComparison(primary, reference []Price, averages []MovingAverage) ([]ComparisonPoint, []MovingAverage, []int) {
+	points := make([]ComparisonPoint, 0, min(len(primary), len(reference)))
+	primaryIndices := make([]int, 0, cap(points))
+
+	for i, j := 0, 0; i < len(primary) && j < len(reference); {
+		a, b := primary[i], reference[j]
+
+		switch {
+		case a.Date < b.Date:
+			i++
+		case a.Date > b.Date:
+			j++
+		default:
+			points = append(points, ComparisonPoint{
+				Date: a.Date, Primary: a.Value, Reference: b.Value, Volume: a.Volume,
+			})
+			primaryIndices = append(primaryIndices, i)
+			i++
+			j++
+		}
+	}
+
+	return points, alignAveragesToSharedDates(averages, primaryIndices), primaryIndices
+}
+
+func alignAveragesToSharedDates(averages []MovingAverage, primaryIndices []int) []MovingAverage {
+	aligned := make([]MovingAverage, 0, len(averages))
+	for _, average := range averages {
+		offset := sort.SearchInts(primaryIndices, average.Offset)
+		result := MovingAverage{Period: average.Period, Offset: offset}
+
+		if offset < len(primaryIndices) {
+			result.Values = make([]float64, 0, len(primaryIndices)-offset)
+			for _, index := range primaryIndices[offset:] {
+				result.Values = append(result.Values, average.Values[index-average.Offset])
+			}
+		}
+
+		aligned = append(aligned, result)
+	}
+
+	return aligned
 }
 
 type comparisonReadout struct {
