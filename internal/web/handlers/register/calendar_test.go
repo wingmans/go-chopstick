@@ -131,3 +131,40 @@ FILED AS OF DATE: 20260113
 	requireResponse(t, requestServer(t, mux, detail), "annual meeting will be held", "proxy.htm",
 		`href="/register/calendar?company=exam">Back to calendar`)
 }
+
+func TestCalendarErrorResponses(t *testing.T) {
+	root := t.TempDir()
+	mux := http.NewServeMux()
+	Register(mux, root, nil)
+
+	check := func(path string, fragment bool, status int, notice string) {
+		t.Helper()
+
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/register/calendar"+path, nil)
+		if fragment {
+			request.Header.Set("Hx-Request", "true")
+			request.Header.Set("Hx-Target", "calendar-results")
+		}
+
+		record := httptest.NewRecorder()
+		mux.ServeHTTP(record, request)
+
+		if record.Code != status || !strings.Contains(record.Body.String(), notice) {
+			t.Errorf("path=%q fragment=%t status=%d want %d with %q", path, fragment, record.Code, status, notice)
+		}
+	}
+
+	check("", false, http.StatusServiceUnavailable, "chop setup --register")
+	check("", true, http.StatusServiceUnavailable, "chop setup --register")
+	check("/missing", false, http.StatusServiceUnavailable, "chop setup --register")
+
+	if err := register.At(root).Setup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	check("", false, http.StatusOK, "No calendar data imported yet.")
+	check("", true, http.StatusOK, "No calendar data imported yet.")
+	check("/missing", false, http.StatusNotFound, "No matching event")
+	check("?from=invalid", false, http.StatusBadRequest, "enter dates")
+	check("?from=invalid", true, http.StatusOK, "enter dates")
+}

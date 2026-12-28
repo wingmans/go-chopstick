@@ -4,7 +4,6 @@ import (
 	"errors"
 	"math"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"wingmans/chopstick/internal/register"
@@ -48,8 +47,12 @@ func (p registerPage) calendarReport(w http.ResponseWriter, r *http.Request) {
 
 	switch response.HTMXTarget(r) {
 	case "section#calendar-results", "calendar-results":
-		// HTMX swaps successful fragments, including filter validation messages.
-		response.HTML(w, r, p.logger, http.StatusOK, pages.CalendarResults(view))
+		// Allow HTMX to swap validation messages while preserving service failures.
+		if status == http.StatusBadRequest {
+			status = http.StatusOK
+		}
+
+		response.HTML(w, r, p.logger, status, pages.CalendarResults(view))
 
 		return
 	}
@@ -72,7 +75,7 @@ func (p registerPage) calendarError(r *http.Request, view *pages.CalendarView, e
 		view.Notice = err.Error()
 
 		return http.StatusBadRequest
-	case errors.Is(err, os.ErrNotExist):
+	case errors.Is(err, register.ErrEventNotFound):
 		view.Notice = "No matching event for these dates."
 
 		return http.StatusNotFound

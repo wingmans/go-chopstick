@@ -37,6 +37,7 @@ covers the company and investor pages.
 | F1 | Reparse changed sources in memory and replace stale generated bundles by source digest. Keep metadata available without a source. | [TestRawSourceReplacement](internal/web/handlers/filings/raw_handlers_test.go) |
 | F4 | Log the cause and accession when serving plain text at the viewer root. Skip fallback on cancellation. | [TestViewerFallbackDiagnostic](internal/web/handlers/filings/raw_handlers_test.go) |
 | F3 | Resolve exact tickers and numeric queries alongside the explicit CIK on S-1 and S-1/A searches. Keep free-text filters. | [TestCatalogIssuerFilters](internal/web/handlers/filings/handlers_test.go) |
+| R1 | Return 503 for unavailable calendars and 404 only for missing events. Keep HTMX validation messages swappable. | [TestCalendarErrorResponses](internal/web/handlers/register/calendar_test.go) |
 
 ## Findings
 

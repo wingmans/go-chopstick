@@ -3,8 +3,8 @@ package register
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +12,8 @@ import (
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 )
+
+var ErrEventNotFound = errors.New("calendar event not found")
 
 type CalendarFilter struct {
 	Company, Kind, From, AsOf, KnownAt string
@@ -73,7 +75,7 @@ func (r Register) CalendarReport(ctx context.Context, filter CalendarFilter, off
 
 func (r Register) CalendarEvidence(ctx context.Context, filter CalendarFilter, id string) ([]CalendarEntry, error) {
 	if id == "" {
-		return nil, os.ErrNotExist
+		return nil, ErrEventNotFound
 	}
 
 	rows, _, err := r.readCalendar(ctx, CalendarFilter{AsOf: filter.AsOf, KnownAt: filter.KnownAt}, id)
@@ -82,7 +84,7 @@ func (r Register) CalendarEvidence(ctx context.Context, filter CalendarFilter, i
 	}
 
 	if len(rows) == 0 {
-		return nil, os.ErrNotExist
+		return nil, ErrEventNotFound
 	}
 
 	evidence := make([]CalendarEntry, 0, len(rows))
