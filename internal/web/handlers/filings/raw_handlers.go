@@ -1,6 +1,7 @@
 package filings
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -147,8 +148,27 @@ func (s *rawHandler) loadOrParseFiling(r *http.Request, cik, accession string) (
 	}
 
 	filing, err := s.files.loadParsedFiling(r.Context(), cik, accession)
-	if err == nil || !errors.Is(err, os.ErrNotExist) {
-		return filing, err
+	if err == nil {
+		path, err := s.files.resolveSourcePath(r.Context(), filing)
+		if errors.Is(err, os.ErrNotExist) {
+			// Metadata remains inspectable without the original submission.
+			return filing, nil
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		matches, err := parser.SourceFingerprintMatches(r.Context(), path)
+		if err != nil || matches {
+			return filing, err
+		}
+
+		return parseRawSource(r.Context(), path, filing)
+	}
+
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
 	}
 
 	path, err := sec.LocalFilingPath(s.files.filingsDir, accession+".txt")
@@ -173,7 +193,11 @@ func (s *rawHandler) loadOrParseFiling(r *http.Request, cik, accession string) (
 		return nil, err
 	}
 
-	filing, err = parser.ParseSubmission(r.Context(), absolutePath)
+	return parseRawSource(r.Context(), absolutePath, source)
+}
+
+func parseRawSource(ctx context.Context, path string, source *parser.ParsedFiling) (*parser.ParsedFiling, error) {
+	filing, err := parser.ParseSubmission(ctx, path)
 	if err != nil {
 		return nil, err
 	}

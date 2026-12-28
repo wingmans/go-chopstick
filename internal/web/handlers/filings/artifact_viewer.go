@@ -41,7 +41,7 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		if r.URL.Path == basePath && s.serveCachedSubmission(w, r, accession) {
+		if r.URL.Path == basePath && s.serveCachedSubmission(w, r, accession, err) {
 			return
 		}
 
@@ -72,7 +72,7 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 	s.artifactMu.Unlock()
 
 	if err != nil {
-		if r.URL.Path == basePath && s.serveCachedSubmission(w, r, accession) {
+		if r.URL.Path == basePath && s.serveCachedSubmission(w, r, accession, err) {
 			return
 		}
 
@@ -87,7 +87,11 @@ func (s *rawHandler) artifactViewer(w http.ResponseWriter, r *http.Request) {
 	handler.ServeHTTP(w, request)
 }
 
-func (s *rawHandler) serveCachedSubmission(w http.ResponseWriter, r *http.Request, accession string) bool {
+func (s *rawHandler) serveCachedSubmission(w http.ResponseWriter, r *http.Request, accession string, cause error) bool {
+	if r.Context().Err() != nil {
+		return false
+	}
+
 	name := accession + ".txt"
 
 	file, err := os.OpenInRoot(s.files.filingsDir, name)
@@ -100,6 +104,11 @@ func (s *rawHandler) serveCachedSubmission(w http.ResponseWriter, r *http.Reques
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		return false
+	}
+
+	if s.logger != nil {
+		s.logger.WarnContext(r.Context(), "serving raw submission after viewer failure",
+			"accession", accession, "error", cause)
 	}
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

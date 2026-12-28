@@ -19,7 +19,7 @@ risks from code review. None requires a new dependency or database table.
 
 ## Follow-up on December 28
 
-The findings below describe the original snapshot. Three are now fixed.
+The findings below describe the original snapshot. Track fixes here.
 
 | Item | Change | Regression checks |
 | --- | --- | --- |
@@ -28,7 +28,14 @@ The findings below describe the original snapshot. Three are now fixed.
 | O5 | [Reconcile corporate actions in Register](internal/register/investor_actions.go). | [Event rules](internal/register/investor_actions_test.go) and [investor comparisons](internal/web/site/ownership_integration_test.go#L387) |
 
 The [post-replay comparison](ownership-plan.md#post-replay-validation)
-covers the company and investor pages. F1 and F3 remain open.
+covers the company and investor pages.
+
+## Handler fixes
+
+| Item | Change | Regression checks |
+| --- | --- | --- |
+| F1 | Reparse changed sources in memory and replace stale generated bundles by source digest. Keep metadata available without a source. | [TestRawSourceReplacement](internal/web/handlers/filings/raw_handlers_test.go) |
+| F4 | Log the cause and accession when serving plain text at the viewer root. Skip fallback on cancellation. | [TestViewerFallbackDiagnostic](internal/web/handlers/filings/raw_handlers_test.go) |
 
 ## Findings
 
@@ -177,12 +184,10 @@ Standard mux redirects and method responses are implicit.
 
 - F2 now leaves the ticker blank on a multi-class issuer search unless
   the query matches a listing exactly. The API shape is unchanged.
-- Are existing artifact bundles expected to survive source replacement?
-  [openBundle](internal/web/components/artifactviewer/viewer.go#L85)
-  checks generator, CIK and accession. F1 reproduced stale document
-  offsets. Reuse of an already generated bundle after replacement was
-  inspected statically only. The fingerprint compares size and modification
-  time, so it cannot identify every possible content change.
+- Site viewer bundles are disposable. [openBundle](internal/web/components/artifactviewer/viewer.go)
+  checks the parsed source digest before reuse. The parser fingerprint
+  compares size and modification time, so a replacement preserving both
+  can still go undetected.
 - The [default listener](internal/web/webserver.go#L30) is local.
   The review assumes a single-operator app. No tenant or permission
   model was evident in the inspected chain. Deployment exposure, live

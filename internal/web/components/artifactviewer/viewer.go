@@ -43,11 +43,13 @@ type viewerDocument struct {
 	Image       bool
 }
 
+var errStaleBundle = errors.New("artifact source has changed")
+
 // Open serves an artifact bundle, building it from the filing when provided
-// and the bundle is missing.
+// and the bundle is missing or stale.
 func Open(ctx context.Context, directory, cik, accession string, filing *parser.ParsedFiling, source string) (http.Handler, error) {
 	if filing == nil {
-		return openBundle(directory, cik, accession)
+		return openBundle(directory, cik, accession, filing)
 	}
 
 	exists, err := artifacts.HasManifest(directory)
@@ -56,22 +58,29 @@ func Open(ctx context.Context, directory, cik, accession string, filing *parser.
 	}
 
 	if exists {
-		return openBundle(directory, cik, accession)
+		handler, err := openBundle(directory, cik, accession, filing)
+		if !errors.Is(err, errStaleBundle) {
+			return handler, err
+		}
+
+		if err := artifacts.RemoveBundle(directory, cik, accession); err != nil {
+			return nil, err
+		}
 	}
 
 	if _, err := artifacts.Extract(ctx, filing, source, directory, artifacts.Selection{All: true}); err != nil {
 		// A concurrent request can publish the bundle while extraction runs.
-		if handler, openErr := openBundle(directory, cik, accession); openErr == nil {
+		if handler, openErr := openBundle(directory, cik, accession, filing); openErr == nil {
 			return handler, nil
 		}
 
 		return nil, err
 	}
 
-	return openBundle(directory, cik, accession)
+	return openBundle(directory, cik, accession, filing)
 }
 
-func openBundle(directory, cik, accession string) (http.Handler, error) {
+func openBundle(directory, cik, accession string, filing *parser.ParsedFiling) (http.Handler, error) {
 	viewerTemplate, err := template.ParseFS(viewerFiles, "viewer/index.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse embedded viewer template: %w", err)
@@ -85,6 +94,10 @@ func openBundle(directory, cik, accession string) (http.Handler, error) {
 	if manifest.GeneratedBy != "chopstick-edgar-artifacts" ||
 		manifest.CIK != cik || manifest.Accession != accession {
 		return nil, errors.New("artifact manifest does not match viewer target")
+	}
+
+	if filing != nil && manifest.SourceSHA256 != filing.SourceSHA256 {
+		return nil, errStaleBundle
 	}
 
 	data := viewerData{
