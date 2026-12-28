@@ -71,7 +71,10 @@ and record download failures in `polling.db`. Automatic ownership requests
 check the existing import outcome before downloading. Ingest finalizes the raw
 file before publishing the financial or ownership completion event.
 Processing reads local submissions, writes the corresponding views, and
-commits output before acknowledging work.
+commits output before returning success. The shared consumer clears any
+prior failure for the stage and accession before acknowledging success.
+If clearing fails, it requests redelivery. Transferring work to the
+history queue preserves the failure until the download succeeds.
 
 All continuous SEC readers share the ingest process's request gate. The
 outbound gateway enforces the aggregate upstream request budget. Acquisition

@@ -62,7 +62,7 @@ func RunSubmission(ctx context.Context, bus *events.NATS, client *http.Client, c
 				return events.Deferred, err
 			}
 
-			return events.Deferred, message.Ack()
+			return events.Deferred, nil
 		}
 
 		filing, err := cfg.Store.GetFiling(ctx, event.AccessionNumber)
@@ -78,7 +78,7 @@ func RunSubmission(ctx context.Context, bus *events.NATS, client *http.Client, c
 			}
 
 			if !needed {
-				return "reused", message.Ack()
+				return "reused", nil
 			}
 		}
 
@@ -89,7 +89,7 @@ func RunSubmission(ctx context.Context, bus *events.NATS, client *http.Client, c
 		logger.Info("filing ready", "accession", event.AccessionNumber)
 
 		if !isOwnership && !filingforms.SupportsFormType(filing.FormType) {
-			return "", message.Ack()
+			return "", nil
 		}
 
 		subject := events.DownloadedSubject
@@ -118,7 +118,7 @@ func RunSubmission(ctx context.Context, bus *events.NATS, client *http.Client, c
 			return "", err
 		}
 
-		return "", message.Ack()
+		return "", nil
 	})
 }
 

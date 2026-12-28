@@ -1,14 +1,13 @@
 # Ownership review · 2026-12-28
 
-Items 1 through 5 are fixed. The [post-replay validation][validation]
+All seven items are fixed. The [post-replay validation][validation]
 covers the rebuilt database and both report interfaces.
 
 ## A. Architecture and CLI
 
 Reviewed the [architecture](docs/architecture.md), [CLI rules][rules],
 ingest and history downloads, processing, replay, holder reports,
-investor comparisons and the disclosure quality report. Unchecked items
-are proposed changes.
+investor comparisons and the disclosure quality report.
 
 ### 1. Verify the period behind the holder coverage warning
 
@@ -88,30 +87,35 @@ remain distinct.
 
 ### 6. Keep retry records consistent with acknowledged downloads
 
-- [ ] **Medium.** Test the failure window between a successful retry
-  and clearing the previous download error.
+- [x] Resolve the earlier failure after durable publication and before
+  acknowledging the delivery.
 
-The [download handler][submission] acknowledges the message before the
-[shared consumer][consumer] resolves the previous failure. If resolution
-fails after that acknowledgement, [resume][history] can report an
-unresolved download after the queue drains. The source review identified
-this risk. I did not reproduce it in a running worker.
+The [resume test][resume-test] reproduced the issue with local JetStream
+and SQLite. A [test trigger][trigger] blocked only the update that marked
+the retry resolved. Previously the next resume found an empty queue and
+reported one failed historical download.
 
-**Verify** by seeding a failed historical accession, retrying it and
-interrupting failure resolution. Require recovery without another
-upstream download or duplicate holdings. If reproduced, clear the
-failure after durable publication and before acknowledgement. Preserve
-the existing rule that transferring queued work keeps its failures.
+The [shared consumer][consumer] now acknowledges successful work after
+the handler returns and any previous failure clears. If that update
+fails, it requests redelivery and returns the error. A transfer to the
+history queue still leaves the failure for the receiving worker.
+
+The fixture verifies that the acquisition event is already published
+when the update fails. Resuming uses the cached file. The three selected
+filings produce three processing messages, and the retried Form 4
+produces one holding of 42 shares.
 
 ### 7. Preserve failures when closing resources
 
-- [ ] **Lower priority.** Follow the [worker startup pattern][startup]
-  for close errors in [resume][resume], [history downloads][history]
-  and [quality][quality]. The [holder command][cli] now joins cleanup
-  errors with the original failure.
+- [x] Join cleanup errors with the original error in [resume][resume],
+  [history downloads][history], [holders][cli] and [quality][quality],
+  following the [worker startup pattern][startup].
 
-**Verify** cancellation and a failing close together. A failed cleanup
-must remain observable without hiding the original cause.
+The [CLI][shutdown] treats cancellation as a clean shutdown only when
+all causes are cancellations. The [regression test][shutdown-test]
+checks ordinary cancellation, a simulated close error joined to a
+cancelled operation, and a close error returned after cancellation.
+Both causes remain available to the caller when they occur together.
 
 ### Boundaries worth keeping
 
@@ -149,7 +153,7 @@ must remain observable without hiding the original cause.
 
 [terminals]: cheat-sheet.md#optional-ownership-history
 [baseline]: ownership-plan.md#full-replay-baseline
-[consumer]: internal/edgar/events/consumer.go#L177
+[consumer]: internal/edgar/events/consumer.go#L174
 [rules]: docs/cli-rules.md
 [coverage]: internal/edgar/ownership/importer/coverage.go#L127
 [coverage-tests]: internal/edgar/ownership/importer/coverage_test.go
@@ -174,12 +178,15 @@ must remain observable without hiding the original cause.
 [actions]: internal/edgar/ownership/store/actions.go
 [corporate]: docs/ownership-corporate-actions.md
 [startup]: cmd/chop/worker_startup.go#L41
-[resume]: cmd/chop/workers.go#L36
-[history]: internal/ingest/backfill.go#L111
-[quality]: cmd/chop/quality.go#L20
+[resume]: cmd/chop/workers.go#L37
+[history]: internal/ingest/backfill.go#L112
+[quality]: cmd/chop/quality.go#L21
 [selection]: internal/ingest/edgar/selection.go#L81
 [submission]: internal/ingest/edgar/submission.go
 [resume-test]: cmd/chop/ownership_resume_test.go
+[trigger]: cmd/chop/ownership_resume_test.go#L211
+[shutdown]: cmd/chop/main.go#L110
+[shutdown-test]: cmd/chop/main_test.go#L561
 [processing]: internal/process/internal/edgar/ownership.go
 [save]: internal/edgar/ownership/store/store.go#L179
 [batch]: ownership-plan.md#replay-step-5b--bounded-batch-design

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 	"wingmans/chopstick/internal/platform/outbound"
 
 	appconfig "wingmans/chopstick/internal/config"
+	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
@@ -68,7 +70,13 @@ func TestOwnershipResume(t *testing.T) {
 
 			historical.Add(1)
 
-			_, _ = fmt.Fprintf(w, ownershipSubmission, batch, batch)
+			withHolding := strings.Replace(ownershipSubmission, "</ownershipDocument>", `
+<nonDerivativeTable><nonDerivativeHolding>
+<securityTitle><value>Common Stock</value></securityTitle>
+<postTransactionAmounts><sharesOwnedFollowingTransaction><value>42</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
+<ownershipNature><directOrIndirectOwnership><value>D</value></directOrIndirectOwnership></ownershipNature>
+</nonDerivativeHolding></nonDerivativeTable></ownershipDocument>`, 1)
+			_, _ = fmt.Fprintf(w, withHolding, batch, batch)
 		default:
 			http.NotFound(w, r)
 		}
@@ -153,6 +161,18 @@ func TestOwnershipResume(t *testing.T) {
 		t.Fatalf("interrupted download: %v", err)
 	}
 
+	interruptFailureResolution(t, ctx, cfg.PollingDB, catalog, batch, resume)
+
+	acquired, err := bus.JetStream().GetLastMsg(events.StreamName, events.SubjectFor(events.OwnershipAcquiredSubject, "4"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var event events.Event
+	if err := json.Unmarshal(acquired.Data, &event); err != nil || event.AccessionNumber != batch {
+		t.Fatalf("expected publication before resolution: %+v, %v", event, err)
+	}
+
 	for range 2 {
 		if err := resume(ctx); err != nil {
 			t.Fatal(err)
@@ -166,6 +186,56 @@ func TestOwnershipResume(t *testing.T) {
 
 	if failures, err := catalog.WorkFailures(ctx, "download"); err != nil || len(failures) != 0 {
 		t.Fatalf("download failures: %v, %v", failures, err)
+	}
+
+	stopProcess := runTestService(t, ctx, cfg.Processing(), runProcess)
+	waitForService(t, ctx, "ownership processing", func() bool {
+		return pending(events.OwnershipProcessDurable, 0)
+	})
+	stopProcess()
+
+	db, err := ownershipstore.OpenReadOnly(ctx, cfg.OwnershipDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	company, err := db.LoadCompanyOwnership(ctx, "100")
+	if err != nil || len(company.InsiderHoldings) != 1 || company.InsiderHoldings[0].Accession != batch ||
+		company.InsiderHoldings[0].Amount != "42" {
+		t.Fatalf("retried holding: %+v, %v", company.InsiderHoldings, err)
+	}
+}
+
+// Fail only the ledger update after the retry publishes the retained filing.
+func interruptFailureResolution(t *testing.T, ctx context.Context, path string, catalog *pollingstore.Store,
+	accession string, resume func(context.Context) error,
+) {
+	t.Helper()
+
+	subject := events.SubjectFor(events.OwnershipHistorySubject, "4")
+	if _, err := catalog.RecordWorkFailure(ctx, "download", accession, subject, []byte("{}"), errors.New("prior timeout")); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER block_resolution BEFORE UPDATE OF resolved_at ON work_failures
+		WHEN OLD.last_error = 'prior timeout' AND NEW.resolved_at IS NOT NULL
+		BEGIN SELECT RAISE(ABORT, 'blocked resolution'); END`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := resume(ctx); err == nil || !strings.Contains(err.Error(), "blocked resolution") {
+		t.Fatalf("expected failure resolving download: %v", err)
+	}
+
+	if _, err := db.ExecContext(ctx, "DROP TRIGGER block_resolution"); err != nil {
+		t.Fatal(err)
 	}
 }
 

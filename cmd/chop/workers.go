@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
@@ -33,7 +34,7 @@ type ownershipResumeCLI struct {
 	workerCLI `embed:""`
 }
 
-func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) (err error) {
 	client, err := runtime.secClient()
 	if err != nil {
 		return err
@@ -44,7 +45,7 @@ func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) e
 	if err != nil {
 		return err
 	}
-	defer func() { _ = bus.Close() }()
+	defer func() { err = errors.Join(err, bus.Close()) }()
 
 	if err := bus.CheckResources(ctx, events.OwnershipHistoryDurable, events.OwnershipProcessDurable); err != nil {
 		return fmt.Errorf("check ownership queues (run chop setup): %w", err)
@@ -60,7 +61,7 @@ func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) e
 	if err != nil {
 		return err
 	}
-	defer func() { _ = acquisition.Close() }()
+	defer func() { err = errors.Join(err, acquisition.Close()) }()
 
 	if err := acquisition.DownloadOwnershipHistory(ctx, client, runtime.Logger.With("role", "ownership-history")); err != nil {
 		return err

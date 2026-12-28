@@ -27,7 +27,7 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 	return events.Consume(ctx, subscription, logger, events.ConsumeConfig{
 		Stage: "process", Drain: cfg.Drain, MaxAttempts: cfg.MaxAttempts,
 		Failures: cfg.Failures, MinFilingYear: sec.EarliestPipelineYear,
-	}, func(message *nats.Msg,
+	}, func(_ *nats.Msg,
 		event events.Event,
 	) (string, error) {
 		path, err := sec.LocalFilingPath(cfg.FilingsDirectory,
@@ -51,7 +51,7 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 					"accession", event.AccessionNumber,
 					"action", result.Action, "error", err)
 
-				return "", message.Ack()
+				return "", nil
 			}
 
 			return "", err
@@ -60,7 +60,7 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 		logger.Info("filing processed", "accession", event.AccessionNumber,
 			"action", result.Action)
 
-		return "", message.Ack()
+		return "", nil
 	})
 }
 

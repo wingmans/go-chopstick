@@ -305,6 +305,12 @@ history alone. Run the same command to continue. Existing raw files and
 current parser outcomes are reused. The process worker can finish parsing
 after the download command exits. Check coverage separately.
 
+If a retry publishes the filing but cannot clear the previous download
+failure, the command reports the error and requests redelivery. Once
+the polling database is writable again, run the same command. It can
+reuse the cached filing and clear the failure. Moving work into the
+history queue alone leaves the failure open.
+
 Full `chop backfill` and `chop rebuild edgar` use the same ownership date
 setting for discovery and drain both download queues. The separate
 `chop ownership backfill` imports from an index directly. Use

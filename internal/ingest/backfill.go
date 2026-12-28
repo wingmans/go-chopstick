@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -108,12 +109,12 @@ func (b *Backfill) Close() error {
 	return b.store.Close()
 }
 
-func (b *Backfill) download(ctx context.Context, client *http.Client, logger *slog.Logger, history bool) error {
+func (b *Backfill) download(ctx context.Context, client *http.Client, logger *slog.Logger, history bool) (err error) {
 	ownership, err := ownershipstore.OpenReadOnly(ctx, b.cfg.OwnershipDB)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = ownership.Close() }()
+	defer func() { err = errors.Join(err, ownership.Close()) }()
 
 	return edgar.RunSubmission(ctx, b.bus, client, edgar.SubmissionConfig{
 		Directory: b.cfg.FilingsDirectory, UserAgent: b.cfg.UserAgent,

@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/operator"
 )
 
 func testDefaults() commandDefaults {
@@ -552,5 +555,26 @@ func TestOwnershipQualityCLI(t *testing.T) {
 	if parsed.Command() != "ownership quality" || options.CIK != "1536411" || !options.CSV ||
 		options.Quarter != "2026-06-30" || options.Issue != "scale" {
 		t.Fatalf("quality flags: %+v", options)
+	}
+}
+
+func TestCancellationWithCleanupFailure(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	interrupted := fmt.Errorf("resume history: %w", ctx.Err())
+	if !cancellationOnly(operator.ClassifyError(ctx, errors.Join(interrupted, nil))) {
+		t.Fatal("ordinary cancellation should exit successfully")
+	}
+
+	closeErr := errors.New("close ownership database")
+	classified := operator.ClassifyError(ctx, errors.Join(errors.Join(interrupted, closeErr), nil))
+
+	if cancellationOnly(classified) || !errors.Is(classified, closeErr) || !errors.Is(classified, context.Canceled) {
+		t.Fatalf("cleanup failure lost during cancellation: %v", classified)
+	}
+
+	if cancellationOnly(operator.ClassifyError(ctx, closeErr)) {
+		t.Fatal("cancelling the context hid a close failure")
 	}
 }

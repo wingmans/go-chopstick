@@ -44,6 +44,8 @@ const defaultRetryDelay = time.Minute
 // Deferred transfers work between queues without resolving a download failure.
 const Deferred = "deferred"
 
+// Consume owns acknowledgement. A handler returns success only after its
+// output is durable. A transfer leaves failure resolution to the destination.
 func Consume(ctx context.Context, subscription *nats.Subscription,
 	logger *slog.Logger, cfg ConsumeConfig,
 	handle func(*nats.Msg, Event) (string, error),
@@ -169,16 +171,21 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 					"retry_in", retryIn)
 			}
 		} else {
-			stats.completed++
-			if outcome != "" {
-				stats.outcomes[outcome]++
-			}
-
 			if cfg.Failures != nil && outcome != Deferred {
 				if err := cfg.Failures.ResolveWorkFailure(ctx, cfg.Stage,
 					event.AccessionNumber); err != nil {
-					return err
+					// Let the next run retry resolution from the retained filing.
+					return errors.Join(err, message.Nak())
 				}
+			}
+
+			if err := message.Ack(); err != nil {
+				return fmt.Errorf("acknowledge %s for %s: %w", cfg.Stage, event.AccessionNumber, err)
+			}
+
+			stats.completed++
+			if outcome != "" {
+				stats.outcomes[outcome]++
 			}
 		}
 

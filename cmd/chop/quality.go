@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/operator"
@@ -17,12 +18,12 @@ type ownershipQualityCLI struct {
 	Database string `default:"${ownership_db}"              help:"Ownership SQLite database" placeholder:"path"`
 }
 
-func (c *ownershipQualityCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+func (c *ownershipQualityCLI) Run(ctx context.Context, runtime *commandRuntime) (err error) {
 	db, err := store.OpenReadOnly(ctx, c.Database)
 	if err != nil {
 		return store.SetupError(c.Database, err)
 	}
-	defer func() { _ = db.Close() }()
+	defer func() { err = errors.Join(err, db.Close()) }()
 
 	return operator.OwnershipQuality(ctx, db, os.Stdout, operator.QualityOptions{
 		CIK: c.CIK, Quarter: c.Quarter, Issue: c.Issue, CSV: c.CSV, Verbose: runtime.Verbose,

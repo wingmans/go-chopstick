@@ -40,11 +40,6 @@
   without CIK, form or row limits to record the verified interval.
   Confirm both quarter reports clear the partial warning only when the
   counts and dates qualify. See [post-replay validation][s5].
-- **pending** — Finish the remaining [ownership review](ownership-review.md)
-  items in order.
-
-  6. Test recovery if a retry succeeds but clearing its failure record fails.
-  7. Preserve errors when closing resources.
 
 ## Russell constituents
 

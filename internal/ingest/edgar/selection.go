@@ -55,7 +55,7 @@ func RunSelection(ctx context.Context, bus *events.NATS, cfg SelectionConfig,
 		Stage: "selection", Drain: cfg.Drain, MaxAttempts: 1,
 		MinFilingYear: sec.EarliestPipelineYear,
 	},
-		func(message *nats.Msg, event events.Event) (string, error) {
+		func(_ *nats.Msg, event events.Event) (string, error) {
 			selected, reason := selectionDecision(event, cfg.SetName, ciks,
 				forms)
 			logger.Debug("filing selection decided",
@@ -64,7 +64,7 @@ func RunSelection(ctx context.Context, bus *events.NATS, cfg SelectionConfig,
 				"selected", selected, "reason", reason)
 
 			if !selected {
-				return "rejected", message.Ack()
+				return "rejected", nil
 			}
 
 			if event.SelectionMode == "" {
@@ -88,7 +88,7 @@ func RunSelection(ctx context.Context, bus *events.NATS, cfg SelectionConfig,
 				return "", err
 			}
 
-			return "selected", message.Ack()
+			return "selected", nil
 		})
 }
 
