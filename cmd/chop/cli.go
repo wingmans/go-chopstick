@@ -131,21 +131,31 @@ type ownershipCLI struct {
 	Quality  ownershipQualityCLI  `cmd:"" help:"Review local 13F disclosures and supporting evidence"`
 	Holders  ownershipHoldersCLI  `cmd:"" help:"Rank institutional holders by issuer and reporting quarter."`
 	Backfill ownershipBackfillCLI `cmd:"" default:"withargs"                                                 help:"Import historical ownership filings."`
+	Replay   ownershipReplayCLI   `cmd:"" help:"Process cached ownership filings offline across all dates"`
 	Resume   ownershipResumeCLI   `cmd:"" help:"Drain queued ownership downloads and exit."`
 	Status   ownershipStatusCLI   `cmd:"" help:"Show ownership status."`
 }
 
+type ownershipPathsCLI struct {
+	Database string `default:"${ownership_db}" help:"Ownership SQLite database"  placeholder:"path"`
+	CacheDir string `default:"${filings_dir}"  help:"Raw filing cache directory" placeholder:"path"`
+}
+
 type ownershipBackfillCLI struct {
-	FromDate  *string  `help:"First ownership filing date (CHOP_OWNERSHIP_FROM_DATE)" placeholder:"YYYY-MM-DD"           xor:"ownership-start"`
-	CIK       *string  `help:"Limit to one master-index CIK."             placeholder:"cik"`
-	Master    string   `default:"${master}"                               help:"Local master.tsv path."      placeholder:"path"`
-	Database  string   `default:"${ownership_db}"                         help:"Ownership SQLite database."  placeholder:"path"`
-	CacheDir  string   `default:"${filings_dir}"                          help:"Raw filing cache directory." placeholder:"path"`
-	FormTypes []string `help:"Select a form type; repeatable."            name:"form-type"                   placeholder:"type" short:"f"`
-	FromYear  *int     `help:"First filing year (default 2022 without a date)"        placeholder:"year"                 xor:"ownership-start"`
-	ToYear    int      `help:"Last filing year; default is present."      placeholder:"year"`
-	Reprocess bool     `help:"Reparse already terminal accessions."       short:"r"`
-	Noop      bool     `help:"Count selected accessions without writing." short:"n"`
+	ownershipPathsCLI `embed:""`
+
+	FromDate  *string  `help:"First ownership filing date (CHOP_OWNERSHIP_FROM_DATE)" placeholder:"YYYY-MM-DD"      xor:"ownership-start"`
+	CIK       *string  `help:"Limit to one master-index CIK."                         placeholder:"cik"`
+	Master    string   `default:"${master}"                                           help:"Local master.tsv path." placeholder:"path"`
+	FormTypes []string `help:"Select a form type; repeatable."                        name:"form-type"              placeholder:"type"    short:"f"`
+	FromYear  *int     `help:"First filing year (default 2022 without a date)"        placeholder:"year"            xor:"ownership-start"`
+	ToYear    int      `help:"Last filing year; default is present."                  placeholder:"year"`
+	Reprocess bool     `help:"Reparse already terminal accessions."                   short:"r"`
+	Noop      bool     `help:"Count selected accessions without writing."             short:"n"`
+}
+
+type ownershipReplayCLI struct {
+	ownershipPathsCLI `embed:""`
 }
 
 type ownershipStatusCLI struct {

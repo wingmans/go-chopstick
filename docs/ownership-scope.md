@@ -286,6 +286,29 @@ setting for discovery and drain both download queues. The separate
 `chop ownership backfill` imports from an index directly. Use
 `ownership resume` for the paused queue. It takes no date filter.
 
+### Replay cached filings
+
+Use `./bin/chop ownership replay` to populate a newly created ownership
+database from the existing cache. For a missing database, first run
+`./bin/chop setup --ownership`. Replay leaves existing rows in place and
+never deletes or recreates the database.
+
+Replay scans accession-named `.txt` files in `cache/filings` under
+`CHOP_DATA_DIR`. It reads SEC headers to identify ownership forms across
+all dates, including filings absent from the local indexes. It ignores
+`CHOP_OWNERSHIP_FROM_DATE`. No gateway, NATS, workers or downloads are
+needed. Use `--cache-dir` and `--database` to override the local paths.
+
+Each filing commits independently. Press Ctrl+C to interrupt and rerun
+the command to resume. The next pass reuses completed outcomes for the
+current parser version and retries failures. Check stderr for unreadable
+headers and failed filings. The final summary separates newly processed,
+reused, unsupported and failed files.
+
+Replay cannot establish whether the cache contains every filing in a
+period. It leaves index coverage unchanged. Use
+`./bin/chop ownership status --verbose` to compare with local indexes.
+
 ### Check coverage
 
 `chop ownership status` reads stored outcomes. Without a start date it

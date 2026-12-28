@@ -59,6 +59,18 @@ Press `Ctrl+C` to pause history alone. Rerun the command to continue.
 It exits when the download queue drains. Processing may still be running.
 See [ownership acquisition](docs/ownership-scope.md#resume-queued-history).
 
+### Replay cached ownership filings
+
+After creating a fresh ownership database, replay all cached dates offline.
+Rerun the same command to resume. No gateway or workers are required.
+
+```bash
+./bin/chop ownership replay
+./bin/chop ownership quality
+```
+
+See [offline replay](docs/ownership-scope.md#replay-cached-filings).
+
 ### Institutional holders by company
 
 In **Ownership**, select the ticker or open a quarter directly, for

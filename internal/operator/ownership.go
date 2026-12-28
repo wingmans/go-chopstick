@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -43,6 +44,20 @@ func runOwnership(ctx context.Context, client *http.Client, cfg ownershipCommand
 		"unsupported", summary.Unsupported, "failed", summary.Failed)
 
 	return err
+}
+
+func ReplayOwnership(ctx context.Context, output io.Writer, database, directory string) error {
+	db, err := ownershipstore.OpenExisting(ctx, database)
+	if err != nil {
+		return ownershipstore.SetupError(database, err)
+	}
+
+	summary, replayErr := ownershipimporter.Replay(ctx, db, directory)
+	closeErr := db.Close()
+	_, writeErr := fmt.Fprintf(output, "Ownership replay  processed %d  reused %d  unsupported %d  failed %d\n",
+		summary.Processed, summary.Reused, summary.Unsupported, summary.Failed)
+
+	return errors.Join(replayErr, closeErr, writeErr)
 }
 
 func printOwnershipStatus(ctx context.Context, output io.Writer, cfg OwnershipConfig) error {

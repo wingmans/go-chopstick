@@ -55,6 +55,7 @@ operator reports and enables debug logging on services.
 | `chop ownership backfill` | `--cache-dir=path` `--cik=cik` `--database=path` `--form-type=type (-f)…` `--from-date=date` `--from-year=year` `--master=path` `--noop (-n)` `--reprocess (-r)` `--to-year=year` |
 | `chop ownership holders` | **`--cik=cik`** `--database=path` `--quarter=date` |
 | `chop ownership quality` | `--cik=cik` `--csv` `--database=path` `--issue=issue` `--quarter=date` |
+| `chop ownership replay` | `--cache-dir=path` `--database=path` |
 | `chop ownership resume` | `--filings-dir=path` `--max-attempts=count` `--nats-url=url` `--ownership-db=path` `--polling-db=path` |
 | `chop ownership status` | `--database=path` `--from-date=date` |
 | `chop parse` | `--analysis-db=path` `--cik=cik (-c)` `--file=path…` `--form-type=type (-f)…` `--from-year=year` `--noop (-n)` `--reprocess (-r)` `--set=name` `--to-year=year` `--year=year (-y)` |
@@ -93,6 +94,7 @@ operator reports and enables debug logging on services.
 | `ingest run`, `process run`, `ownership resume` | Workers use 5 attempts by default. Ingest polls every `1m`. The command endpoint defaults to `127.0.0.1:8084` and NATS to `nats://127.0.0.1:4222`. |
 | `ingest status` | Use `--set` or `--manifest`. With `--verbose`, choose `missing`, `downloaded` or `all` for `--filings`. |
 | `ownership` | For direct backfill, either `--from-date` or `--from-year` overrides `CHOP_OWNERSHIP_FROM_DATE`. Without any of these, backfill starts in 2022. The `holders` command defaults to the last completed quarter. |
+| `ownership replay` | Reads cached submissions across all dates offline. Rerun to resume. See [offline replay](ownership-scope.md#replay-cached-filings). |
 | `prices` | Choose repeated `--set` or one `--manifest`. Fetch, status and sync start at `1900-01-01` by default. Fetch and sync default to 25 symbols per batch. Sync has a `2h` timeout. |
 | `register` | Sources are `sic-codes` and `submissions`. Calendar commands default to the `us-gaap` set. Ownership mapping previews changes unless given `--apply`. |
 | `setup` | Choose at most one target among `--analysis`, `--forex`, `--market`, `--ownership`, `--polling` and `--register`. Only `--forex` and `--market` accept `--database`. |

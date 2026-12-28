@@ -308,6 +308,10 @@ func (c *ownershipBackfillCLI) Run(ctx context.Context, runtime *commandRuntime)
 		})
 }
 
+func (c *ownershipReplayCLI) Run(ctx context.Context) error {
+	return operator.ReplayOwnership(ctx, os.Stdout, c.Database, c.CacheDir)
+}
+
 func (c *ownershipStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	from, err := runtime.ownershipFrom(c.FromDate)
 	if err != nil {
