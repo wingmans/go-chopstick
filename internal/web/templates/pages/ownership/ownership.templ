@@ -111,7 +111,12 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 			</header>
 			<main class="module-content">
 				<section class="heading">
-					<h1>{ data.Member.Ticker } - { data.Member.Name }</h1>
+					<h1>
+						if data.Member.Ticker != "" {
+							{ data.Member.Ticker } -
+						}
+						{ data.Member.Name }
+					</h1>
 					<div class="subtitle">CIK { data.Member.CIK }</div>
 				</section>
 				<section class="notice">

@@ -1,7 +1,7 @@
 -- name: CreateBeneficialReport :exec
 INSERT INTO beneficial_reports (
             accession, row_number, issuer_party_id, owner_party_id,
-            security_id, cusip, event_date, shares, percentage,
+            security_id, cusip, schedule_class, event_date, shares, percentage,
             sole_voting_power, shared_voting_power,
             sole_dispositive_power, shared_dispositive_power,
             reporting_person_type, filer_category
@@ -12,6 +12,7 @@ INSERT INTO beneficial_reports (
             sqlc.arg(owner_party_id),
             sqlc.arg(security_id),
             sqlc.arg(cusip),
+            sqlc.arg(schedule_class),
             sqlc.arg(event_date),
             sqlc.arg(shares),
             sqlc.arg(percentage),

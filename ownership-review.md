@@ -1,6 +1,7 @@
 # Ownership review · 2026-12-28
 
-Items 1 and 2 are fixed. Resolve item 3 before moving the raw cache.
+Items 1 through 5 are fixed. The [post-replay validation][validation]
+covers the rebuilt database and both report interfaces.
 
 ## A. Architecture and CLI
 
@@ -39,56 +40,51 @@ no database. The download path still rejected the invalid gateway.
 
 ### 3. Keep dated class evidence available after moving the cache
 
-- [ ] **High before moving raw files.** Retain the verified Schedule
+- [x] Retain the verified Schedule
   class with its source accession during processing.
 
-[`AddOutstanding` and `scheduleClass`][shares] reopen and parse the
-original Schedule 13D/G to verify its class. A missing raw path can
-remove a previously supported percentage even when the ownership and
-financial records are unchanged. The shared security title can change
-with later filings. It cannot substitute for dated evidence.
+Processing [checks the parsed Schedule][class] and stores its class on
+the [beneficial report][schema]. [Holder reports][holders] select the
+evidence separately for each quarter. [Outstanding shares][shares] still
+come from parsed 10-K/Q data. The original Schedule is needed for the
+filing viewer and replay.
 
-Reuse the existing Schedule parser and [beneficial report rows][schema].
-Preserve the issuer, CUSIP and single-security checks. Keep ambiguous
-classes unavailable. Financial facts still come from parsed 10-K/Q data.
-
-**Verify** with a temporary cache. Compare both reports before and after
-moving the raw Schedule, then add a later conflicting label. Earlier
-class decisions and percentages should remain reproducible.
+The [regression tests][class-tests] cover conflicting labels, mismatched
+issuers and securities, and a replacement with multiple CUSIPs. In a
+temporary 13G fixture, moving the raw cache and then adding a conflicting
+Schedule after quarter end left the CLI output and web holder section
+unchanged. Both showed 1.2340% for Class A and withheld the Class B row's
+percentage.
 
 ### 4. Unify holder report preparation
 
-- [ ] **Medium.** Give the CLI and web one policy for missing or failed
-  split lookups. Move terminal formatting into `internal/operator`.
+- [x] Prepare split warnings, share changes and denominators once for
+  both the CLI and the web.
 
-The [CLI][cli] and [web handler][web] both load holders, fetch splits
-and add outstanding shares. A Register error aborts the CLI report.
-The web shows holdings with a warning. A missing Register file already
-has [separate handling][splits]. The CLI also owns the table renderer
-and imports a web component for filing links.
+The [CLI][cli] and [company handler][web] call the same [Register
+method][splits]. Missing or empty calendars leave a warning. Read errors
+also log the cause. Each case preserves holdings and exact counts and
+withholds changes and estimates that need split history. Cancellation
+propagates to the caller. [Terminal rendering][print] includes the same
+warnings and keeps verbose filing links.
 
-Reuse the existing report and calendar types. Keep startup and flags in
-`cmd/chop`. Share the report preparation in a package both callers can
-use without importing each other. Preserve valid shares on an unavailable
-calendar, withhold changes and estimates, and propagate cancellation.
-
-**Verify** matching rows, flags and percentages for an empty calendar,
-missing file, read error, split and stale holding. Retain verbose links.
+The [parity tests][parity] check missing, empty and broken calendars,
+a split, a cancellation and a stale holding. The [share count tests][counts]
+cover exact and estimated denominators. The [live comparison][validation]
+checked Amazon and both Alphabet securities.
 
 ### 5. Move corporate action decisions out of the HTTP handler
 
-- [ ] **Medium.** Keep source reads and HTTP warnings in the handler.
-  Move event interpretation into a directly testable report function.
+- [x] Keep source reads and warnings in the [handler][event-source].
+  Reconcile market and SEC evidence in [Register][events].
 
-[`addEvent`][events] decides which milestones block comparisons, matches
-split terms and identifies affected participants. [`ApplyActions`][actions]
-handles eligibility, arithmetic and review precedence. Keep those
-existing calculations. Avoid introducing a dependency from the ownership
-store back to Register, which already imports that store.
-
-**Verify** with the current action fixtures plus conflicting ratios,
-cancelled events and merger participants. A matched split must apply
-once. Keep the distinct [company and investor rules][corporate].
+[ApplyActions][actions] still controls eligibility, arithmetic and review
+precedence. [Action tests][event-tests] cover milestones, both merger
+participants, multiple symbols and quarter boundaries. The [investor
+page test][parity] verifies that a matching split adjusts the comparison
+once, conflicting ratios withhold the change and a cancelled SEC event
+leaves the market split intact. The [company and investor rules][corporate]
+remain distinct.
 
 ### 6. Keep retry records consistent with acknowledged downloads
 
@@ -110,9 +106,9 @@ the existing rule that transferring queued work keeps its failures.
 ### 7. Preserve failures when closing resources
 
 - [ ] **Lower priority.** Follow the [worker startup pattern][startup]
-  for close errors in [resume][resume], [history downloads][history],
-  [holders][cli] and [quality][quality]. Current deferred calls discard
-  those errors. Preserve the original failure as well as cleanup errors.
+  for close errors in [resume][resume], [history downloads][history]
+  and [quality][quality]. The [holder command][cli] now joins cleanup
+  errors with the original failure.
 
 **Verify** cancellation and a failing close together. A failed cleanup
 must remain observable without hiding the original cause.
@@ -140,16 +136,16 @@ must remain observable without hiding the original cause.
 - [x] Separate the historical selection measurements from current
   instructions. Correct the [backlog](TODO.md#register-and-ownership)
   links and distinguish replay from acquiring older history.
-- [x] Document the remaining Schedule dependency in the
+- [x] Document the sources for holder percentages in the
   [portfolio guide](docs/ownership-portfolios.md) and record the
   operator's [30:08 full replay baseline][baseline].
 
 ### After the next changes
 
 - [x] Update the coverage and preview notes alongside the CLI tests.
-- [ ] Before accepting a replay speedup, compare the same input set,
-  report outputs, database size and timings against the baseline.
-  Check index coverage separately from the processed count.
+- [x] Compare the same input set, report outputs, database size and
+  timings against the baseline. Record [index coverage][validation]
+  separately from the processed count.
 
 [terminals]: cheat-sheet.md#optional-ownership-history
 [baseline]: ownership-plan.md#full-replay-baseline
@@ -157,16 +153,24 @@ must remain observable without hiding the original cause.
 [rules]: docs/cli-rules.md
 [coverage]: internal/edgar/ownership/importer/coverage.go#L127
 [coverage-tests]: internal/edgar/ownership/importer/coverage_test.go
-[holders]: internal/edgar/ownership/store/holders.go#L63
+[holders]: internal/edgar/ownership/store/holders.go#L65
 [backfill]: cmd/chop/run.go#L276
 [workflow]: internal/edgar/ownership/importer/workflow.go#L120
 [operator]: internal/operator/ownership.go#L20
 [shares]: internal/edgar/ownership/store/shares.go#L210
+[class]: internal/edgar/ownership/store/shares.go#L285
+[class-tests]: internal/edgar/ownership/store/holders_test.go#L147
 [schema]: internal/edgar/ownership/store/sql/schema.sql#L179
-[cli]: cmd/chop/holders.go#L24
-[web]: internal/web/handlers/ownership/handlers.go#L168
-[splits]: internal/register/ownership.go#L234
-[events]: internal/web/handlers/ownership/actions.go
+[validation]: ownership-plan.md#post-replay-validation
+[cli]: cmd/chop/holders.go#L20
+[web]: internal/web/handlers/ownership/handlers.go#L107
+[splits]: internal/register/ownership.go#L238
+[print]: internal/operator/holders.go
+[parity]: internal/web/site/ownership_integration_test.go#L317
+[counts]: internal/edgar/ownership/store/shares_test.go
+[event-source]: internal/web/handlers/ownership/actions.go
+[events]: internal/register/investor_actions.go
+[event-tests]: internal/register/investor_actions_test.go
 [actions]: internal/edgar/ownership/store/actions.go
 [corporate]: docs/ownership-corporate-actions.md
 [startup]: cmd/chop/worker_startup.go#L41

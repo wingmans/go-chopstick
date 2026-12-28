@@ -30,13 +30,17 @@ func saveHolderFiling(t *testing.T, s *Store, f ownership.Filing) {
 
 func scheduleIssuer(t *testing.T, s *Store, cusip, issuer, date string) {
 	t.Helper()
-	saveHolderFiling(t, s, ownership.Filing{
+	saveHolderFiling(t, s, issuerSchedule(cusip, issuer, date))
+}
+
+func issuerSchedule(cusip, issuer, date string) ownership.Filing {
+	return ownership.Filing{
 		Accession: cusip + "-" + issuer + "-" + date, FormType: "SCHEDULE 13G", Family: ownership.FamilyBeneficial,
 		FilingDate: date, ParserVersion: ownership.ParserVersion,
 		Parties:           []ownership.Party{{Key: "issuer", Role: "issuer", CIK: issuer}, {Key: "owner", Role: "owner", CIK: "500"}},
 		Securities:        []ownership.Security{{Key: "security", IssuerKey: "issuer", CUSIP: cusip}},
 		BeneficialReports: []ownership.BeneficialReport{{Row: 1, IssuerKey: "issuer", OwnerKey: "owner", SecurityKey: "security", CUSIP: cusip}},
-	})
+	}
 }
 
 func holderFiling(id, manager, period string, positions ...ownership.InstitutionalPosition) ownership.Filing {
@@ -137,6 +141,93 @@ func TestInstitutionalHolders(t *testing.T) {
 	last := classA.Holders[3]
 	if !last.Partial || last.Change != nil || last.ValueUSD == nil || *last.ValueUSD != 100 {
 		t.Fatalf("partial: %+v", last)
+	}
+}
+
+func TestHolderScheduleClassByPeriod(t *testing.T) {
+	const prior, current = "2025-09-30", "2025-12-31"
+
+	s := holderStore(t)
+	stock := position("123456789", "Issuer")
+	stock.Class = "CL B"
+
+	// The original Schedule files are unavailable to the report.
+	first := issuerSchedule(stock.CUSIP, "100", prior)
+	first.Securities[0].Title = "Class B Common Stock"
+	second := issuerSchedule(stock.CUSIP, "100", current)
+	second.Securities[0].Title = "Class A Common Stock ($0.01 par value)"
+
+	saveHolderFiling(t, s, first)
+	saveHolderFiling(t, s, second)
+	saveHolderFiling(t, s, holderFiling("stale", "200", prior, stock))
+	saveHolderFiling(t, s, holderFiling("current", "300", current, stock))
+
+	load := func() HolderSecurity {
+		t.Helper()
+
+		r, err := s.LoadInstitutionalHolders(t.Context(), "100", current)
+		if err != nil || len(r.Securities) != 1 || len(r.Securities[0].Holders) != 2 {
+			t.Fatalf("holders: %+v, %v", r, err)
+		}
+
+		r.AddOutstanding(t.Context(), nil, "", nil)
+
+		return r.Securities[0]
+	}
+	check := func() {
+		t.Helper()
+
+		sec := load()
+		if sec.Evidence.Accession != second.Accession || sec.Evidence.ScheduleClass != "CLASS A COMMON STOCK" ||
+			sec.PriorEvidence.Accession != first.Accession || sec.PriorEvidence.ScheduleClass != "CLASS B COMMON STOCK" {
+			t.Fatalf("wrong dated evidence: %+v", sec)
+		}
+
+		for _, h := range sec.Holders {
+			if h.ClassConflict != (h.Period == current) {
+				t.Errorf("unexpected class warning: %+v", h)
+			}
+		}
+	}
+	check()
+
+	later := issuerSchedule(stock.CUSIP, "100", "2026-01-01")
+	later.Securities[0].Title = "Class C Common Stock"
+	saveHolderFiling(t, s, later)
+	check()
+
+	// Replacing an accession must also replace its evidence. Do not fall
+	// back to the older Schedule when the latest one is ambiguous.
+	second.Securities[0].AlternateCUSIPs = []string{"987654321"}
+	saveHolderFiling(t, s, second)
+
+	if sec := load(); sec.Evidence.ScheduleClass != "" || sec.ClassConflict || sec.PriorEvidence.ScheduleClass == "" {
+		t.Fatalf("ambiguous replacement: %+v", sec)
+	}
+}
+
+func TestScheduleClassRequiresMatchingSecurityAndIssuer(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		edit func(*ownership.Filing)
+	}{
+		{"wrong family", func(f *ownership.Filing) { f.Family = ownership.FamilyInstitutional }},
+		{"multiple securities", func(f *ownership.Filing) { f.Securities = append(f.Securities, ownership.Security{}) }},
+		{"wrong security", func(f *ownership.Filing) { f.Securities[0].Key = "other" }},
+		{"wrong CUSIP", func(f *ownership.Filing) { f.Securities[0].CUSIP = "987654321" }},
+		{"wrong issuer", func(f *ownership.Filing) { f.Securities[0].IssuerKey = "owner" }},
+		{"missing issuer", func(f *ownership.Filing) { f.Parties[0].Role = "owner" }},
+		{"missing CIK", func(f *ownership.Filing) { f.Parties[0].CIK = "" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := issuerSchedule("123456789", "100", "2025-12-31")
+			f.Securities[0].Title = "Common Stock"
+			tc.edit(&f)
+
+			if got := scheduleClass(f, f.BeneficialReports[0]); got != "" {
+				t.Errorf("unexpected class %q", got)
+			}
+		})
 	}
 }
 

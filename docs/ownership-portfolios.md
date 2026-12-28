@@ -6,8 +6,8 @@ Processing owns one portfolio per reporting manager and quarter end.
 The CLI and web read the same committed positions, dollar treatment,
 warnings and filing links. Comparing 13F portfolios requires no raw
 13F submissions, amendment selection or new peer checks. The company
-report still reads the retained Schedule 13D/G and parsed financial
-filings for [percentages](ownership-scope.md#percentage-of-shares-outstanding).
+report uses stored Schedule 13D/G classes and parsed financial filings
+for [percentages](ownership-scope.md#percentage-of-shares-outstanding).
 
 See [report usage](ownership-scope.md), the [cost measurements][cost]
 and the [full replay baseline](../ownership-plan.md#full-replay-baseline).

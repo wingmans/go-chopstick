@@ -168,7 +168,7 @@ func (q *Queries) ListEffectiveRows(ctx context.Context, accession string) ([]Li
 }
 
 const listHolderEvidence = `-- name: ListHolderEvidence :many
-SELECT DISTINCT b.cusip, p.cik, p.name, f.accession, f.filing_date
+SELECT DISTINCT b.cusip, p.cik, p.name, f.accession, f.filing_date, b.schedule_class
 FROM beneficial_reports b
 JOIN parties p ON p.id = b.issuer_party_id
 JOIN filings f USING (accession)
@@ -186,11 +186,12 @@ type ListHolderEvidenceParams struct {
 }
 
 type ListHolderEvidenceRow struct {
-	CUSIP      string
-	CIK        string
-	Name       string
-	Accession  string
-	FilingDate string
+	CUSIP         string
+	CIK           string
+	Name          string
+	Accession     string
+	FilingDate    string
+	ScheduleClass string
 }
 
 // An issuer link must predate the holding, not necessarily the 13F filing.
@@ -210,6 +211,7 @@ func (q *Queries) ListHolderEvidence(ctx context.Context, arg ListHolderEvidence
 			&i.Name,
 			&i.Accession,
 			&i.FilingDate,
+			&i.ScheduleClass,
 		); err != nil {
 			return nil, err
 		}

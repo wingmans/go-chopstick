@@ -151,9 +151,9 @@ the separate beneficial ownership and insider sections unchanged.
 
 Use an issuer CIK and a calendar quarter end. Without `--quarter`, the
 command selects the last completed quarter in UTC. The report works
-offline. The ownership database supplies positions. Register checks
-splits. Percentages also require the original Schedule and parsed
-financial data.
+offline. The ownership database supplies positions and dated Schedule
+classes. Register checks splits. Percentages also require parsed financial
+data. Opening the original Schedule still requires the raw file.
 
 ```sh
 ./bin/chop ownership holders --cik 1018724 --quarter 2026-09-30
@@ -165,6 +165,9 @@ Schedule 13D/G evidence must link that CUSIP to a single issuer by the
 position date. A later 13F disclosure can still report that position.
 Conflicting issuer links are withheld. The report does not backdate
 today's ticker or combine share classes.
+
+When several tickers share a CIK, the company page shows the issuer
+name alone. An exact ticker search in Filings keeps the selected ticker.
 
 - The table ranks each manager's latest reported shares across the two
   quarters. A stale row comes from the preceding quarter when a complete
@@ -183,8 +186,10 @@ today's ticker or combine share classes.
 - Change is the difference in shares between two comparable positions.
   A dash means unavailable. Changes are withheld for partial portfolios,
   possible repeated additions, conflicting explicit class labels, a
-  local split in the interval or missing calendar data. A value mismatch
-  hides reported USD while preserving valid share quantities.
+  local split in the interval or missing calendar data. If the calendar
+  cannot be read, both reports retain shares and exact percentages, warn
+  and withhold changes and estimates of shares outstanding. A value
+  mismatch hides reported USD while preserving valid share quantities.
 - The partial coverage warning uses the latest saved 13F backfill
   interval. Clearing it requires a [verified index window][window]
   from the position date through the end of the following quarter
@@ -214,8 +219,11 @@ split between the observation and period end. A later filing may report an
 earlier observation. A later observation never fills a gap.
 
 The report uses the analysis index and parsed 10-K and 10-Q filings,
-including amendments. It checks the class in the retained Schedule 13D/G.
-It strips recognized dollar par-value wording while preserving the class.
+including amendments. Processing saves the Schedule 13D/G class with its
+accession after checking the issuer, security and CUSIP. It strips
+recognized dollar par-value wording. Each quarter uses the latest Schedule
+filed by quarter end. If that filing names multiple CUSIPs or leaves the
+class ambiguous, the report withholds the percentage.
 An unclassified common share count requires a single dated CUSIP and no
 competing class evidence. For a named class, the XBRL member must match.
 Repeated facts count once. Compatible rounded values yield to the most
@@ -304,6 +312,10 @@ setting for discovery and drain both download queues. The separate
 
 ### Replay cached filings
 
+If your ownership database predates the `schedule_class` column on
+`beneficial_reports`, recreate it and replay the cache before switching
+workers and readers. Replay alone cannot update the schema.
+
 For a missing database, first run `./bin/chop setup --ownership`.
 Then run `./bin/chop ownership replay`. Replay reuses completed filings,
 retries failures and can replace outdated outcomes. It never deletes
@@ -332,6 +344,9 @@ began. Reused filings count toward progress but do not increase throughput.
 Replay cannot establish whether the cache contains every filing in a
 period. It leaves index coverage unchanged. Use
 `./bin/chop ownership status --verbose` to compare with local indexes.
+After a database recreation, the saved intervals are empty. A company
+page can therefore show partial coverage even when every locally indexed
+filing has processed. See [how to verify the index window][window].
 
 ### Check coverage
 

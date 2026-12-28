@@ -35,10 +35,16 @@
   Source [`zDocs/plan-register-indexes.md`][s3]
 - **postponed** — Reassess legacy unstructured Schedule 13D/G parsing.
   See [manual backfill and unsupported forms][s4].
-- **partial** — Compare storage and report timings after the
-  [full replay][s5]. Check acquisition coverage separately.
-- **partial** — Finish the [ownership review](ownership-review.md).
-  Preserve dated class evidence before relocating the filing cache.
+- **follow-up** — When the SEC archive covers December 31, refresh the
+  indexes and recheck ownership from June 30. Use a direct backfill
+  without CIK, form or row limits to record the verified interval.
+  Confirm both quarter reports clear the partial warning only when the
+  counts and dates qualify. See [post-replay validation][s5].
+- **pending** — Finish the remaining [ownership review](ownership-review.md)
+  items in order.
+
+  6. Test recovery if a retry succeeds but clearing its failure record fails.
+  7. Preserve errors when closing resources.
 
 ## Russell constituents
 
@@ -112,7 +118,7 @@
 [s2]: zDocs/archive/corp-cal.md
 [s3]: zDocs/archive/plan-register-indexes.md
 [s4]: docs/ownership-scope.md#load-older-history-explicitly
-[s5]: ownership-plan.md#full-replay-baseline
+[s5]: ownership-plan.md#post-replay-validation
 [s6]: zDocs/archive/audit/zzz-database-follow-ups.md
 [s7]: docs/market-inspection.md
 [s8]: https://github.com/wingmans/go-chopstick/blob/3040cdd3064ddfa9ee85b77a4a9be141154572f3/.docs/01-overview/todo.md

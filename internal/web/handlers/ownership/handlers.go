@@ -9,6 +9,7 @@ import (
 	"strings"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/register"
 	"wingmans/chopstick/internal/web/response"
 	"wingmans/chopstick/internal/web/templates/base"
@@ -111,15 +112,8 @@ func (s handler) company(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var member constituents.Member
-
-	for _, candidate := range s.set.Members {
-		if candidate.CIK == cik {
-			member = candidate
-		}
-	}
-
-	if member.CIK == "" {
+	member, ok := s.set.MembersByCIK("")[cik]
+	if !ok {
 		http.NotFound(w, r)
 
 		return
@@ -133,7 +127,8 @@ func (s handler) company(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.store != nil {
-		err = s.holders(r, &data)
+		data.Holders, err = s.register.LoadInstitutionalHolders(ctxlog.WithLogger(r.Context(), s.logger),
+			s.store, s.analysis, s.parsedDir, cik, r.URL.Query().Get("quarter"))
 		if errors.Is(err, ownershipstore.ErrQuarterEnd) {
 			http.Error(w, ownershipstore.ErrQuarterEnd.Error(), http.StatusBadRequest)
 
@@ -163,28 +158,4 @@ func (s handler) company(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.HTML(w, r, s.logger, http.StatusOK, ownershippages.CompanyPage(r.Context(), data))
-}
-
-func (s handler) holders(r *http.Request, data *ownershippages.CompanyView) error {
-	report, err := s.store.LoadInstitutionalHolders(r.Context(), data.Member.CIK, r.URL.Query().Get("quarter"))
-	if err != nil {
-		return err
-	}
-
-	data.Holders = report
-
-	splits, err := s.register.HolderSplits(r.Context(), report)
-	if err != nil {
-		if s.logger != nil {
-			s.logger.ErrorContext(r.Context(), "check holder stock splits", "error", err)
-		}
-
-		data.ChangeWarning = "Could not check the split calendar. Share changes withheld."
-	} else {
-		data.ChangeWarning = splits.HolderChangeWarning(report)
-	}
-
-	s.store.AddOutstanding(r.Context(), &data.Holders, s.analysis, s.parsedDir, splits.HolderSplitDates(report.CIK))
-
-	return nil
 }

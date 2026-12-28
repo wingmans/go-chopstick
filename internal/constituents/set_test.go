@@ -30,6 +30,23 @@ func TestSetWriteJSONNormalizesAndSortsMembers(t *testing.T) {
 	}
 }
 
+func TestMembersByCIK(t *testing.T) {
+	a := Member{CIK: "1", Ticker: "GOOGL", Name: "Alphabet", ISIN: "A"}
+	c := Member{CIK: "1", Ticker: "GOOG", Name: "Alphabet", ISIN: "C"}
+	only := Member{CIK: "2", Ticker: "AMZN", Name: "Amazon"}
+	issuer := Member{CIK: "1", Name: "Alphabet"}
+
+	for _, members := range [][]Member{{a, c, only}, {c, a, only}} {
+		set := Set{Members: members}
+		for query, want := range map[string]Member{"": issuer, "Alphabet": issuer, "goog": c, "GOOGL": a} {
+			got := set.MembersByCIK(query)
+			if got["1"] != want || got["2"] != only {
+				t.Errorf("query %q: %+v", query, got)
+			}
+		}
+	}
+}
+
 func TestSetValidateRejectsDuplicateTickers(t *testing.T) {
 	t.Parallel()
 

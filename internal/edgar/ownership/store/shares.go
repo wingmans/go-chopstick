@@ -207,7 +207,7 @@ func (s *HolderSecurity) PercentOut(h InstitutionalHolder) string {
 
 // AddOutstanding reads the issuer's financial filings once for both periods.
 // A nil split calendar means an earlier observation cannot be verified.
-func (s *Store) AddOutstanding(ctx context.Context, r *HolderReport, analysis *filingstore.Store, parsedDir string, splits []string) {
+func (r *HolderReport) AddOutstanding(ctx context.Context, analysis *filingstore.Store, parsedDir string, splits []string) {
 	if len(r.Securities) == 0 {
 		return
 	}
@@ -228,14 +228,12 @@ func (s *Store) AddOutstanding(ctx context.Context, r *HolderReport, analysis *f
 				evidence, identifiers = security.PriorEvidence, r.priorCUSIPs
 			}
 
-			title := s.scheduleClass(ctx, evidence)
-
 			count := ShareCount{Period: period, Reason: warning}
 			if warning == "" {
-				count = selectShareCount(facts, period, title, identifiers, splits)
+				count = selectShareCount(facts, period, evidence.ScheduleClass, identifiers, splits)
 			}
 
-			security.flagClassConflicts(count, title)
+			security.flagClassConflicts(count, evidence.ScheduleClass)
 			security.Outstanding = append(security.Outstanding, count)
 		}
 	}
@@ -282,28 +280,22 @@ func issuerShareFacts(ctx context.Context, analysis *filingstore.Store, parsedDi
 	return facts, ""
 }
 
-// The shared security record can reflect later 13F labels. Read the original
-// dated Schedule instead of inferring a class from those labels or a ticker.
-func (s *Store) scheduleClass(ctx context.Context, evidence MappingEvidence) string {
-	path, err := s.FilingSourcePath(ctx, evidence.Accession)
-	if err != nil {
-		return ""
-	}
-
-	f, err := ownership.Parse(ctx, path)
-	if err != nil || f.Family != ownership.FamilyBeneficial || f.Accession != evidence.Accession ||
-		f.FilingDate != evidence.FilingDate || len(f.Securities) != 1 {
-		return ""
-	}
-
-	if !slices.ContainsFunc(f.Parties, func(p ownership.Party) bool {
-		return p.Role == "issuer" && strings.TrimLeft(p.CIK, "0") == strings.TrimLeft(evidence.CIK, "0")
-	}) {
+// Capture the class with the Schedule accession. Later filings can change
+// the shared security title for the same CUSIP.
+func scheduleClass(f ownership.Filing, report ownership.BeneficialReport) string {
+	if f.Family != ownership.FamilyBeneficial || len(f.Securities) != 1 {
 		return ""
 	}
 
 	security := f.Securities[0]
-	if security.CUSIP != evidence.CUSIP || len(security.AlternateCUSIPs) != 0 {
+	if security.Key != report.SecurityKey || security.IssuerKey != report.IssuerKey ||
+		security.CUSIP == "" || security.CUSIP != report.CUSIP || len(security.AlternateCUSIPs) != 0 {
+		return ""
+	}
+
+	if !slices.ContainsFunc(f.Parties, func(p ownership.Party) bool {
+		return p.Key == report.IssuerKey && p.Role == "issuer" && p.CIK != ""
+	}) {
 		return ""
 	}
 

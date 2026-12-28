@@ -80,6 +80,8 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 		return filingpages.DashboardView{}, err
 	}
 
+	members := s.set.MembersByCIK(query)
+
 	for _, summary := range summaries {
 		meta := summary.Metadata
 		if data.Company == "" {
@@ -87,7 +89,7 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 		}
 
 		data.Filings = append(data.Filings, filingpages.FilingSummary{
-			CIK: meta.CIK, Ticker: s.memberByCIK[meta.CIK].Ticker,
+			CIK: meta.CIK, Ticker: members[meta.CIK].Ticker,
 			Company: meta.Company, Accession: meta.Accession,
 			FormType: meta.FormType, FilingDate: meta.FilingDate,
 			ReportDate: meta.ReportDate, Status: summary.Status, Facts: summary.Facts,
@@ -136,10 +138,12 @@ func (s handler) catalogDashboardData(ctx context.Context, data filingpages.Dash
 		return filingpages.DashboardView{}, err
 	}
 
+	members := s.set.MembersByCIK(data.Query)
+
 	data.CIK, data.FilingCount = canonicalCIK(filter.CIK), len(filings)
 	for _, filing := range filings {
 		data.Filings = append(data.Filings, filingpages.FilingSummary{
-			CIK: filing.CIK, Ticker: s.memberByCIK[filing.CIK].Ticker, Company: filing.CompanyName,
+			CIK: filing.CIK, Ticker: members[filing.CIK].Ticker, Company: filing.CompanyName,
 			Accession: filing.AccessionNumber, FormType: filing.FormType, FilingDate: filing.FilingDate,
 			Status: "Catalog", SourceURL: filing.FilingURL,
 		})

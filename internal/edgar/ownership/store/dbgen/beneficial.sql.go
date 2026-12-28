@@ -40,7 +40,7 @@ func (q *Queries) CreateBeneficialNarrative(ctx context.Context, arg CreateBenef
 const createBeneficialReport = `-- name: CreateBeneficialReport :exec
 INSERT INTO beneficial_reports (
             accession, row_number, issuer_party_id, owner_party_id,
-            security_id, cusip, event_date, shares, percentage,
+            security_id, cusip, schedule_class, event_date, shares, percentage,
             sole_voting_power, shared_voting_power,
             sole_dispositive_power, shared_dispositive_power,
             reporting_person_type, filer_category
@@ -59,7 +59,8 @@ INSERT INTO beneficial_reports (
             ?12,
             ?13,
             ?14,
-            ?15
+            ?15,
+            ?16
         )
 `
 
@@ -70,6 +71,7 @@ type CreateBeneficialReportParams struct {
 	OwnerPartyID           string
 	SecurityID             string
 	CUSIP                  string
+	ScheduleClass          string
 	EventDate              string
 	Shares                 string
 	Percentage             string
@@ -89,6 +91,7 @@ func (q *Queries) CreateBeneficialReport(ctx context.Context, arg CreateBenefici
 		arg.OwnerPartyID,
 		arg.SecurityID,
 		arg.CUSIP,
+		arg.ScheduleClass,
 		arg.EventDate,
 		arg.Shares,
 		arg.Percentage,

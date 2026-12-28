@@ -344,7 +344,7 @@ func summaryRowByConcept(rows []filingview.FactSeries, concept string) *filingvi
 	return nil
 }
 
-func newCIKTestServer(t *testing.T) *site.Server {
+func newCIKTestServer(t *testing.T, additional ...constituents.Member) *site.Server {
 	t.Helper()
 
 	parsedDir := t.TempDir()
@@ -401,6 +401,8 @@ func newCIKTestServer(t *testing.T) *site.Server {
 			CIK: "0000789019", Ticker: "MSFT", Name: "Microsoft Corporation",
 		}},
 	}
+
+	set.Members = append(set.Members, additional...)
 	if err := set.WriteJSON(&setData); err != nil {
 		t.Fatal(err)
 	}
@@ -428,6 +430,19 @@ func TestServerFiltersByCIK(t *testing.T) {
 func TestServerFiltersByTicker(t *testing.T) {
 	requireResponse(t, requestServer(t, newCIKTestServer(t),
 		"/api/filings?q=MSFT"), `"ticker":"MSFT"`)
+}
+
+func TestMultiClassTickerSelection(t *testing.T) {
+	server := newCIKTestServer(t, constituents.Member{CIK: "789019", Ticker: "ZZZ", Name: "Microsoft Corporation"})
+	for _, test := range []struct{ query, ticker string }{
+		{"q=msft", "MSFT"}, {"q=ZZZ", "ZZZ"}, {"q=Microsoft", ""}, {"cik=789019", ""},
+	} {
+		requireResponse(t, requestServer(t, server, "/api/filings?"+test.query),
+			`"ticker":"`+test.ticker+`"`, "0001193125-26-027207")
+	}
+
+	requireResponse(t, requestServer(t, server, "/filings?q=msft"), "<td>MSFT</td>")
+	requireResponse(t, requestServer(t, server, "/ownership/companies/789019"), "<h1>Microsoft Corporation</h1>")
 }
 
 func TestServerRendersDetails(t *testing.T) {

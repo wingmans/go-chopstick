@@ -35,8 +35,8 @@ templ institutionalHolders(data CompanyView) {
 			<p class="muted">
 				Ranked by latest reported shares. Totals exclude stale positions and may include overlapping reports.
 				Reported USD assumes the filer used the required units.
-				if data.ChangeWarning != "" {
-					<span class="status-partial">{ data.ChangeWarning }</span>
+				if report.ChangeWarning != "" {
+					<span class="status-partial">{ report.ChangeWarning }</span>
 				} else {
 					Share changes compare with { report.Previous }. A dash means unavailable.
 				}
@@ -89,7 +89,7 @@ templ institutionalHolders(data CompanyView) {
 							<td class="num">{ formatInteger(h.Shares) }</td>
 							<td class="num">{ security.PercentOut(h) }</td>
 							<td class="num">
-								if data.ChangeWarning == "" && h.Change != nil {
+								if h.Change != nil {
 									{ formatDelta(*h.Change) }
 								} else {
 									—

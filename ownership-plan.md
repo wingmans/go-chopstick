@@ -1568,6 +1568,101 @@ A successful replay alone cannot establish index coverage.
 
 [quality]: docs/ownership-scope.md#disclosure-quality
 
+#### Post-replay validation
+
+On December 28, 2026 the operator repeated the full replay after adding
+dated Schedule classes. The rebuilt database contains 121,931 processed
+filings and no failed outcomes. The operator reported zero reused. All
+eight acceptance filings and both Handelsbanken submissions processed.
+
+| Run | Entries | Filings/s | Replay elapsed | Shell elapsed | User CPU | System CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 129,931 | 67.4 | 30:08 | 30:08.09 | 941.09 s | 779.43 s |
+| Dated classes | 129,931 | 66.2 | 30:41 | 46:05.98 | 939.83 s | 751.48 s |
+
+Replay elapsed increased by 33 seconds (1.8%). The second shell timing
+includes another 15:24.98 beyond the replay clock. The logs do not
+explain the difference. Keep both measurements for future comparisons.
+
+The cache contains the 121,931 ownership submissions, 4,880 submissions
+for other forms and 3,120 fingerprint files. Checking the headers
+accounted for all 8,000 entries outside the processed count. SQLite
+occupied 4,096,880,640 bytes (3.82 GiB) with 8,053,310 institutional
+position rows and 23,195 manager-quarter records, including notices
+and missing baselines.
+
+**Coverage.** The [verbose status check][replay-status] used June 30 as
+the first filing date. The last indexed ownership filing was December 23.
+
+| Family | All processed | Indexed in window | Cached in window | Processed in window |
+|---|---:|---:|---:|---:|
+| 13F | 23,712 | 23,702 | 23,702 | 23,702 |
+| Schedule 13D/G | 15,635 | 15,123 | 15,123 | 15,123 |
+| Forms 3/4/5 | 82,584 | 74,479 | 74,479 | 74,479 |
+| Total | 121,931 | 113,304 | 113,304 | 113,304 |
+
+Missing, failed, pending and unsupported counts were zero in every family.
+The remaining 8,627 stored filings predate the window. A read-only check
+matched 573,082 master rows across all forms to the retained Q2, Q3 and Q4
+archives. The last archive header established a December 26 cutoff.
+
+The rebuilt database has zero coverage records. [Replay][replay-input]
+scans files and cannot attest to omissions from an index. Only a
+[direct backfill][replay-index] without CIK, form or row limits records
+the checked interval. Status and previews leave it unchanged.
+
+The [holder report][replay-holders] needs a recorded, complete 13F interval
+from the selected quarter end through the next quarter end. The archives
+span June 30 through September 30, but the June report has no saved
+interval. September also needs December 31. Both warnings remain valid.
+After the December 31 cutoff is available, refresh the indexes and check
+the window from June 30 again. A direct backfill can then record coverage
+for both quarters and acquire any missing filings. No replay is needed.
+
+**Reports.** All 34,996 rows matched between the CLI and the web company
+pages before and after F2, O4 and O5. The check compared manager, CIK,
+shares, percentage, change, USD, period, latest filing date, flags and
+totals after normalizing display formatting. Percentages include eligible
+stale rows. Manager and share totals exclude them.
+
+| Issuer and CUSIP | Quarter | Managers | Stale | Percentages shown | Rows with class conflict |
+|---|---|---:|---:|---:|---:|
+| Amazon 023135106 | June | 6,208 | 1 | 6,199 | 2 |
+| Amazon 023135106 | September | 6,220 | 116 | 6,328 | 2 |
+| Alphabet 02079K107 | June | 5,304 | 0 | 0 | 0 |
+| Alphabet 02079K305 | June | 5,856 | 1 | 0 | 0 |
+| Alphabet 02079K107 | September | 5,265 | 97 | 0 | 4 |
+| Alphabet 02079K305 | September | 5,827 | 101 | 0 | 4 |
+
+Amazon used exact quarter-end counts of 10,783,000,000 and 10,811,000,000
+shares. Alphabet lacked unambiguous class evidence for a denominator in
+both quarters. Its issuer heading lost the arbitrary GOOGL prefix. This
+was the only change across the four company and three investor pages.
+
+Timings below are individual observations in seconds after the fixes.
+CLI runs used fresh processes. Web checks rendered local HTTP requests
+in process, including server startup on first open and reopen. They did
+not flush the OS cache. Repeat and reopened pages were byte-identical.
+
+| Company | Quarter | CLI | Web first | Web repeat | Web reopened |
+|---|---|---:|---:|---:|---:|
+| Amazon | June | 3.35 | 1.958 | 0.299 | 0.297 |
+| Amazon | September | 2.10 | 1.439 | 0.373 | 0.364 |
+| Alphabet | June | 1.44 | 0.779 | 0.439 | 0.446 |
+| Alphabet | September | 1.49 | 0.916 | 0.579 | 0.585 |
+
+The [quality report][quality] counted 8,973 June and 8,917 September
+holdings portfolios. Processing estimated USD for 156 and 144 and
+withheld it for 369 and 319 respectively. These are disclosure checks.
+Local failures were zero. September totals were $30,796,550,126 for
+Pershing and $304,196,581,325 for Berkshire. Duquesne retained both
+value mismatch warnings and no USD estimates.
+
+[replay-status]: docs/ownership-scope.md#check-coverage
+[replay-input]: internal/edgar/ownership/importer/replay.go#L25
+[replay-index]: internal/edgar/ownership/importer/workflow.go#L136
+[replay-holders]: internal/edgar/ownership/store/holders.go#L100
+
 ### Step 14a — Duquesne and 13F values, 2026-12-26
 
 **Decision.** Keep the share-only policy for unreconciled quarters.

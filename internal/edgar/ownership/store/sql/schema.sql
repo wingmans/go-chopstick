@@ -183,6 +183,8 @@ CREATE TABLE beneficial_reports (
     owner_party_id TEXT NOT NULL,
     security_id TEXT NOT NULL,
     cusip TEXT NOT NULL,
+    -- Empty when the Schedule cannot tie a class to this issuer and CUSIP.
+    schedule_class TEXT NOT NULL,
     event_date TEXT NOT NULL,
     shares TEXT NOT NULL,
     percentage TEXT NOT NULL,

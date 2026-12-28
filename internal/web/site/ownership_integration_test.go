@@ -2,7 +2,9 @@ package site
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,6 +13,8 @@ import (
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/operator"
+	"wingmans/chopstick/internal/register"
 
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
@@ -278,6 +282,108 @@ func TestCompanyInstitutionalHolders(t *testing.T) {
 	}
 }
 
+func acmeSplitCalendar(t *testing.T, root string) *sql.DB {
+	t.Helper()
+
+	r := register.At(root)
+	if err := r.Setup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := sql.Open("sqlite3", r.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = db.Close() })
+
+	_, err = db.ExecContext(t.Context(), `
+        INSERT INTO event_sources (id, source, source_key, cik, company, form_type, source_url,
+            raw_path, sha256, filing_date, disclosed_on, disclosure_precision)
+        VALUES (1, 'sec', 'acme-split', '0000000100', 'Acme', '8-K', '', '', '', '2026-05-01', '2026-05-01', 'date');
+        INSERT INTO event_extractions (id, source_id, parser_version, processed_at, outcome)
+        VALUES (1, 1, 'test', '', 'processed');
+        INSERT INTO events (id, kind, reconciliation_key) VALUES ('acme', 'stock_split', 'acme');
+        INSERT INTO event_observations (extraction_id, event_id, milestone, status, local_date, local_time,
+            time_zone, exchange, document_sequence, document_name, evidence, terms, is_revision, is_context_required)
+        VALUES (1, 'acme', 'effective', 'occurred', '2026-06-30', '', '', '', '', '', '', '{"ratio":"10 for 1"}', 0, 0)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return db
+}
+
+func TestCompanyHolderCalendarParity(t *testing.T) {
+	for _, tc := range []struct{ name, warning string }{
+		{"missing", "No local split history"},
+		{"empty", "No local split history"},
+		{"broken", "Could not check the split calendar"},
+		{"split", "Split requires review (acme-split)"},
+		{"cancelled", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			r := register.At(root)
+			server := ownershipViewerAt(t, root,
+				acmePosition("301", "0000000301-26-000001", "2026-03-31", "2026-05-01", "1000"),
+				acmePosition("302", "0000000302-26-000001", "2026-03-31", "2026-05-02", "800"),
+				acmePosition("301", "0000000301-26-000002", "2026-06-30", "2026-08-01", "1234"),
+			)
+
+			switch tc.name {
+			case "empty":
+				if err := r.Setup(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			case "broken":
+				if err := os.WriteFile(r.Database, []byte("bad database"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			case "split", "cancelled":
+				db := acmeSplitCalendar(t, root)
+				if tc.name == "cancelled" {
+					if _, err := db.ExecContext(t.Context(), "UPDATE event_observations SET status='cancelled'"); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+
+			load := func(ctx context.Context) (ownershipstore.HolderReport, error) {
+				return r.LoadInstitutionalHolders(ctx, server.ownership, server.analysis,
+					filepath.Join(root, "parsed"), "100", "2026-06-30")
+			}
+
+			report, err := load(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var out bytes.Buffer
+			if err := operator.PrintHolders(&out, report, true); err != nil {
+				t.Fatal(err)
+			}
+
+			page := requestServer(t, server, "/ownership/companies/100?quarter=2026-06-30")
+			requireResponse(t, page, "Reported shares 1,234", "1 stale excluded")
+
+			for _, text := range []string{out.String(), page.Body.String()} {
+				if !strings.Contains(text, tc.warning) || strings.Contains(text, "+234") != (tc.warning == "") ||
+					!strings.Contains(text, "Manager 302") || !strings.Contains(text, "No outstanding-share facts") {
+					t.Fatalf("unexpected holder report: %s", text)
+				}
+			}
+
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+
+			if _, err := load(ctx); !errors.Is(err, context.Canceled) {
+				t.Fatalf("cancelled report returned %v", err)
+			}
+		})
+	}
+}
+
 func TestInvestorPageAdjustsOnlyVerifiedSplits(t *testing.T) {
 	root := t.TempDir()
 
@@ -313,6 +419,27 @@ func TestInvestorPageAdjustsOnlyVerifiedSplits(t *testing.T) {
 	page := requestServer(t, server, link)
 	requireResponse(t, page, "Reduced", "ACME 10-for-1 split · 2026-06-30", "100,000",
 		"Split-adjusted · 1,000,000", "800,000", "-200,000", "50,000")
+
+	events := acmeSplitCalendar(t, root)
+	page = requestServer(t, server, link)
+	requireResponse(t, page, "Reduced", "Split-adjusted · 1,000,000", "-200,000")
+
+	if _, err := events.ExecContext(t.Context(), `UPDATE event_observations SET terms='{"ratio":"3 for 1"}'`); err != nil {
+		t.Fatal(err)
+	}
+
+	page = requestServer(t, server, link)
+	requireResponse(t, page, "Unresolved", "Split requires review", "acme-split")
+
+	if strings.Contains(page.Body.String(), "-200,000") {
+		t.Error("conflicting split terms exposed an adjustment")
+	}
+
+	if _, err := events.ExecContext(t.Context(), "UPDATE event_observations SET status='cancelled'"); err != nil {
+		t.Fatal(err)
+	}
+
+	requireResponse(t, requestServer(t, server, link), "Reduced", "-200,000")
 
 	_, err = db.ExecContext(t.Context(), `INSERT INTO securities (provider, symbol, cik, name, updated_at)
 		VALUES ('yahoo', 'ACME.B', '0000000100', 'Acme B', '')`)

@@ -21,15 +21,18 @@ import (
 // Each CUSIP has its own totals. Coverage refers to local filing acquisition.
 type HolderReport struct {
 	CIK, Name, Period, Previous, Next string
+	ChangeWarning                     string
 	Partial                           bool
 	Ambiguous                         []string
 	Securities                        []HolderSecurity
 	cusips, priorCUSIPs               int
 }
 
+type HolderEvidence = dbgen.ListHolderEvidenceRow
+
 type HolderSecurity struct {
-	Evidence      MappingEvidence
-	PriorEvidence MappingEvidence
+	Evidence      HolderEvidence
+	PriorEvidence HolderEvidence
 	Managers      int
 	Shares        int64
 	ClassConflict bool
@@ -141,13 +144,12 @@ func (r *HolderReport) load(ctx context.Context, q *dbgen.Queries) error {
 
 			r.Name = row.Name
 
-			link := MappingEvidence{CUSIP: row.CUSIP, CIK: row.CIK, Accession: row.Accession, FilingDate: row.FilingDate}
 			if security.Evidence.Accession == "" {
-				security.Evidence = link
+				security.Evidence = row
 			}
 
 			if row.FilingDate <= r.Previous && security.PriorEvidence.Accession == "" {
-				security.PriorEvidence = link
+				security.PriorEvidence = row
 			}
 		}
 

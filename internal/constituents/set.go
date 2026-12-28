@@ -42,6 +42,23 @@ type Set struct {
 	Members   []Member `json:"members"`
 }
 
+// MembersByCIK keeps a listing only for a unique ticker or an exact match.
+// A company with several listings otherwise has issuer-level fields only.
+func (s *Set) MembersByCIK(ticker string) map[string]Member {
+	members := make(map[string]Member, len(s.Members))
+	for _, m := range s.Members {
+		current, found := members[m.CIK]
+		switch {
+		case !found || strings.EqualFold(m.Ticker, ticker):
+			members[m.CIK] = m
+		case !strings.EqualFold(current.Ticker, ticker):
+			members[m.CIK] = Member{CIK: current.CIK, Name: current.Name}
+		}
+	}
+
+	return members
+}
+
 // NormalizeCIK returns the SEC's ten-digit representation of a CIK.
 func NormalizeCIK(value string) (string, error) {
 	value = strings.TrimSpace(value)

@@ -13,6 +13,9 @@ import (
 	"unicode"
 	"wingmans/chopstick/internal/edgar/calendar"
 	"wingmans/chopstick/internal/edgar/ownership/store"
+	"wingmans/chopstick/internal/platform/ctxlog"
+
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 )
 
 type ownershipMapping struct {
@@ -230,20 +233,42 @@ func issuerNamesAgree(a, b string) bool {
 	return left != "" && left == right
 }
 
-// HolderSplits reads local split evidence for the two quarters being compared.
-func (r Register) HolderSplits(ctx context.Context, report store.HolderReport) (CalendarReport, error) {
-	if len(report.Securities) == 0 {
-		return CalendarReport{}, nil
+// LoadInstitutionalHolders prepares the same split checks and share counts
+// for the terminal and company page. Exact counts need no split history.
+func (r Register) LoadInstitutionalHolders(ctx context.Context, db *store.Store, analysis *filingstore.Store,
+	parsedDir, cik, quarter string,
+) (store.HolderReport, error) {
+	report, err := db.LoadInstitutionalHolders(ctx, cik, quarter)
+	if err != nil || len(report.Securities) == 0 {
+		return report, err
 	}
 
 	splits, err := r.CalendarReport(ctx, CalendarFilter{
 		Company: report.CIK, Kind: calendar.StockSplit,
 	}, 0, math.MaxInt)
-	if errors.Is(err, os.ErrNotExist) {
-		return CalendarReport{}, nil
+	if ctx.Err() != nil {
+		return store.HolderReport{}, ctx.Err()
 	}
 
-	return splits, err
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		ctxlog.FromContext(ctx).WarnContext(ctx, "check holder stock splits", "error", err)
+
+		report.ChangeWarning = "Could not check the split calendar. Share changes withheld."
+	} else {
+		report.ChangeWarning = splits.HolderChangeWarning(report)
+	}
+
+	if report.ChangeWarning != "" {
+		for _, security := range report.Securities {
+			for i := range security.Holders {
+				security.Holders[i].Change = nil
+			}
+		}
+	}
+
+	report.AddOutstanding(ctx, analysis, parsedDir, splits.HolderSplitDates(report.CIK))
+
+	return report, ctx.Err()
 }
 
 // HolderSplitDates includes the lookback before the older position date.

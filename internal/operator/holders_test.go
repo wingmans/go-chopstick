@@ -1,11 +1,10 @@
-package main
+package operator
 
 import (
 	"bytes"
 	"strings"
 	"testing"
 	"wingmans/chopstick/internal/edgar/ownership/store"
-	"wingmans/chopstick/internal/register"
 )
 
 func TestPrintHolders(t *testing.T) {
@@ -20,7 +19,7 @@ func TestPrintHolders(t *testing.T) {
 	report := store.HolderReport{
 		CIK: cik, Period: "2026-09-30", Previous: "2026-06-30", Partial: true,
 		Securities: []store.HolderSecurity{{
-			Evidence: store.MappingEvidence{CUSIP: "123456789", Accession: "issuer-evidence"},
+			Evidence: store.HolderEvidence{CUSIP: "123456789", Accession: "issuer-evidence"},
 			Managers: 1, Shares: 125,
 			Outstanding: []store.ShareCount{{
 				Period: "2026-09-30", Date: "2026-09-26", Shares: 50000, Accession: "count-source",
@@ -34,8 +33,7 @@ func TestPrintHolders(t *testing.T) {
 
 	var out bytes.Buffer
 
-	calendar := register.CalendarReport{HasData: true}
-	if err := printHolders(&out, report, calendar, true); err != nil {
+	if err := PrintHolders(&out, report, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -50,17 +48,17 @@ func TestPrintHolders(t *testing.T) {
 		}
 	}
 
-	calendar.Entries = []register.CalendarEntry{{CIK: cik, Date: "2026-08-01", Status: "occurred"}}
-	for _, input := range []register.CalendarReport{calendar, {}} {
-		out.Reset()
+	out.Reset()
 
-		if err := printHolders(&out, report, input, false); err != nil {
-			t.Fatal(err)
-		}
+	report.ChangeWarning = "No local split history. Share changes withheld."
+	report.Securities[0].Holders[0].Change = nil
 
-		if strings.Contains(out.String(), "+25") || !strings.Contains(out.String(), "changes withheld") {
-			t.Fatalf("unverified change: %s", out.String())
-		}
+	if err := PrintHolders(&out, report, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(out.String(), report.ChangeWarning) || strings.Contains(out.String(), "/viewer/") {
+		t.Fatalf("non-verbose report: %s", out.String())
 	}
 
 	out.Reset()
@@ -69,7 +67,7 @@ func TestPrintHolders(t *testing.T) {
 	holder := &report.Securities[0].Holders[0]
 	holder.ValueUSD, holder.EstimatedUSD, holder.ScaleSuspect = &estimate, true, true
 
-	if err := printHolders(&out, report, calendar, false); err != nil {
+	if err := PrintHolders(&out, report, false); err != nil {
 		t.Fatal(err)
 	}
 

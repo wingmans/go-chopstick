@@ -64,12 +64,11 @@ type Member struct {
 }
 
 type CompanyView struct {
-	Member        Member
-	Holders       ownershipstore.HolderReport
-	ChangeWarning string
-	Data          ownershipstore.CompanyOwnership
-	Coverage      []ownershipstore.Coverage
-	Available     bool
+	Member    Member
+	Holders   ownershipstore.HolderReport
+	Data      ownershipstore.CompanyOwnership
+	Coverage  []ownershipstore.Coverage
+	Available bool
 }
 
 func formatHoldingAmount(amount string) string {

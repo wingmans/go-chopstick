@@ -19,19 +19,15 @@ import (
 )
 
 type handler struct {
-	store       *filingstore.Store
-	catalog     *pollingstore.Store
-	set         constituents.Set
-	memberByCIK map[string]constituents.Member
-	logger      *slog.Logger
+	store   *filingstore.Store
+	catalog *pollingstore.Store
+	set     constituents.Set
+	logger  *slog.Logger
 }
 
 // Register mounts the filing search, normalized views, and read API.
 func Register(mux *http.ServeMux, store *filingstore.Store, catalog *pollingstore.Store, set constituents.Set, logger *slog.Logger) {
-	page := handler{store: store, catalog: catalog, set: set, logger: logger, memberByCIK: make(map[string]constituents.Member)}
-	for _, member := range set.Members {
-		page.memberByCIK[member.CIK] = member
-	}
+	page := handler{store: store, catalog: catalog, set: set, logger: logger}
 
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		target := url.URL{Path: base.FilingsPath, RawQuery: r.URL.RawQuery}
@@ -92,7 +88,7 @@ func (s handler) company(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	member := s.memberByCIK[cik]
+	member := s.set.MembersByCIK("")[cik]
 
 	dividends, dividendErr := s.store.LoadDividendView(r.Context(), cik)
 	if dividendErr != nil && !errors.Is(dividendErr, os.ErrNotExist) {

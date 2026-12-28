@@ -112,7 +112,7 @@ ORDER BY i.cusip, e.filing_date DESC, e.accession DESC;
 -- name: ListHolderEvidence :many
 -- An issuer link must predate the holding, not necessarily the 13F filing.
 -- Include competing issuers so the caller can withhold ambiguous identifiers.
-SELECT DISTINCT b.cusip, p.cik, p.name, f.accession, f.filing_date
+SELECT DISTINCT b.cusip, p.cik, p.name, f.accession, f.filing_date, b.schedule_class
 FROM beneficial_reports b
 JOIN parties p ON p.id = b.issuer_party_id
 JOIN filings f USING (accession)
