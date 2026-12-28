@@ -11,7 +11,9 @@ import (
 	"strings"
 	"testing"
 	"wingmans/chopstick/internal/constituents"
+	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/web/handlers/filings"
 	"wingmans/chopstick/internal/web/site"
 
 	uitest "github.com/wingmans/htmx-linter"
@@ -20,6 +22,7 @@ import (
 	dividendview "wingmans/chopstick/internal/edgar/filing/dividend"
 	filingnormalize "wingmans/chopstick/internal/edgar/filing/normalize"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
+	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
 func initializeAnalysis(t *testing.T, root string) {
@@ -443,6 +446,57 @@ func TestMultiClassTickerSelection(t *testing.T) {
 
 	requireResponse(t, requestServer(t, server, "/filings?q=msft"), "<td>MSFT</td>")
 	requireResponse(t, requestServer(t, server, "/ownership/companies/789019"), "<h1>Microsoft Corporation</h1>")
+}
+
+func TestCatalogIssuerFilters(t *testing.T) {
+	store, err := pollingstore.Initialize(t.Context(), filepath.Join(t.TempDir(), "polling.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = store.Close() }()
+
+	mux := http.NewServeMux()
+	filings.Register(mux, nil, store, constituents.Set{Members: []constituents.Member{{
+		Ticker: "ABC", CIK: "0000000123", Name: "Prospective Issuer",
+	}}}, nil)
+
+	for form, accession := range map[string]string{
+		"S-1": "0000000123-26-000001", "S-1/A": "0000000123-26-000002",
+	} {
+		path := "edgar/data/123/" + accession + ".txt"
+
+		if _, err := store.SaveDiscoveries(t.Context(), []events.Event{{
+			EventID: "filing.discovered:" + accession, AccessionNumber: accession,
+			CIK: "123", CompanyName: "Prospective Issuer", FormType: form, FilingDate: "2026-11-01",
+			FilingPath: path, FilingURL: "https://www.sec.gov/Archives/" + path,
+		}}); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, tc := range []struct {
+			query string
+			match bool
+		}{
+			{"q=abc", true},
+			{"q=ABC&cik=123", true},
+			{"q=ABC&cik=456", false},
+			{"q=123&cik=0000000123", true},
+			{"q=12&cik=123", false},
+			{"q=Prospective&cik=123", true},
+			{"q=Another&cik=123", false},
+			{"q=ABC&cik=invalid", false},
+		} {
+			query := "?form_type=" + form + "&" + tc.query
+
+			for _, route := range []string{"/filings", "/api/filings"} {
+				record := requestServer(t, mux, route+query)
+				if record.Code != http.StatusOK || strings.Contains(record.Body.String(), accession) != tc.match {
+					t.Errorf("%s%s status=%d want match=%t", route, query, record.Code, tc.match)
+				}
+			}
+		}
+	}
 }
 
 func TestServerRendersDetails(t *testing.T) {

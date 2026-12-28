@@ -101,27 +101,46 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 	return data, nil
 }
 
+func (s handler) catalogFilter(cik, query string) (pollingstore.FilingFilter, bool) {
+	filter := pollingstore.FilingFilter{CIK: canonicalCIK(cik), Query: query}
+	if cik != "" && filter.CIK == "" {
+		return filter, false
+	}
+
+	resolved := canonicalCIK(query)
+	for _, member := range s.set.Members {
+		if query != "" && strings.EqualFold(member.Ticker, query) {
+			resolved = member.CIK
+
+			break
+		}
+	}
+
+	if resolved == "" {
+		return filter, true
+	}
+
+	if filter.CIK != "" && filter.CIK != resolved {
+		return filter, false
+	}
+
+	filter.CIK, filter.Query = resolved, ""
+
+	return filter, true
+}
+
 func (s handler) catalogDashboardData(ctx context.Context, data filingpages.DashboardView, cik string) (filingpages.DashboardView, error) {
 	data.CatalogResults = true
 	if s.catalog == nil {
 		return data, nil
 	}
 
-	filter := pollingstore.FilingFilter{FormType: data.FormType, CIK: cik, Query: data.Query}
-	if filter.CIK == "" {
-		filter.CIK = canonicalCIK(data.Query)
-		for _, member := range s.set.Members {
-			if strings.EqualFold(member.Ticker, data.Query) && data.Query != "" {
-				filter.CIK = member.CIK
-
-				break
-			}
-		}
-
-		if filter.CIK != "" {
-			filter.Query = ""
-		}
+	filter, ok := s.catalogFilter(cik, data.Query)
+	if !ok {
+		return data, nil
 	}
+
+	filter.FormType = data.FormType
 
 	if data.Year != "" {
 		if len(data.Year) > 4 || strings.Trim(data.Year, "0123456789") != "" {
