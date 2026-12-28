@@ -177,7 +177,7 @@ JSON. The Register index browser and `chop constituents list` share the
 [four-index catalog][indexes]. The browser reads the latest revision per
 date directly from raw holdings and displays unresolved rows without links.
 The [operator guide][holdings-guide] describes the current commands.
-The [Russell backlog](TODO.md#russell-constituents) tracks membership
+The [Russell backlog](../TODO.md#russell-constituents) tracks membership
 verification, better identity matching, comparisons, publication of
 reviewed sets and Register replay.
 
@@ -354,28 +354,28 @@ snapshots give the following acceptance example. Future counts will vary.
   routing through a local mock. Preserve default and custom manifests.
 - Keep CLI help and the [market guide][market-guide] in sync. Reviewed
   Russell set publication and Register replay remain
-  [open](TODO.md#russell-constituents).
+  [open](../TODO.md#russell-constituents).
 
-[note]: zz-Russel.md
-[russell]: internal/ingest/membership/russell.go
-[history]: internal/ingest/membership/russell_history.go
-[ishares]: internal/ingest/membership/internal/ishares/holdings.go
-[holdings-guide]: docs/register.md#russell-holdings
-[prices-cli]: cmd/chop/prices.go
-[selection]: internal/ingest/prices/selection.go
-[manifest]: internal/ingest/prices/manifest.go
-[runner]: internal/ingest/prices/run.go
-[yahoo]: internal/ingest/prices/internal/yahoo/client.go
-[market-guide]: docs/market-inspection.md
-[cli]: cmd/chop/constituents.go
-[indexes]: internal/register/indexes.go
-[membership]: internal/ingest/membership/snapshot.go
-[sec]: internal/edgar/sec/companies.go
-[sets]: internal/constituents/set.go
-[rules]: infra/outbound.rules
-[gateway]: docs/outbound-gateway.md
-[register]: docs/register.md#comparing-snapshots
-[replay]: internal/register/index_replay.go
+[note]: ../zz-Russel.md
+[russell]: ../internal/ingest/membership/russell.go
+[history]: ../internal/ingest/membership/russell_history.go
+[ishares]: ../internal/ingest/membership/internal/ishares/holdings.go
+[holdings-guide]: register.md#russell-holdings
+[prices-cli]: ../cmd/chop/prices.go
+[selection]: ../internal/ingest/prices/selection.go
+[manifest]: ../internal/ingest/prices/manifest.go
+[runner]: ../internal/ingest/prices/run.go
+[yahoo]: ../internal/ingest/prices/internal/yahoo/client.go
+[market-guide]: market-inspection.md
+[cli]: ../cmd/chop/constituents.go
+[indexes]: ../internal/register/indexes.go
+[membership]: ../internal/ingest/membership/snapshot.go
+[sec]: ../internal/edgar/sec/companies.go
+[sets]: ../internal/constituents/set.go
+[rules]: ../infra/outbound.rules
+[gateway]: outbound-gateway.md
+[register]: register.md#comparing-snapshots
+[replay]: ../internal/register/index_replay.go
 [iwb]: https://www.ishares.com/us/products/239707/ishares-russell-1000-etf-iwb
 [smmd]: https://www.ishares.com/us/products/288024/ishares-russell-2500-etf
 [iwb-csv]: https://www.ishares.com/us/products/239707/ishares-russell-1000-etf/latest-holdings.csv

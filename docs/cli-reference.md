@@ -8,7 +8,7 @@ Append `--help` to any command for details, for example
 `chop prices sync --help`. See [settings precedence][settings] for how flags
 and environment variables override defaults.
 
-[settings]: cli-rules.md#5-settings-and-defaults
+[settings]: ../engineering/cli-rules.md#5-settings-and-defaults
 
 ## Shared flags and default commands
 

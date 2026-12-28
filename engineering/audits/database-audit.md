@@ -1,10 +1,32 @@
-Review the following Go database code, SQLite DDL, and `sqlc` setup. The
-workload uses a single-writer, single-reader pattern, so optimize for schema
-clarity, naming discipline, DDL consistency, and uniform `sqlc` usage across the
-repository rather than high-concurrency tuning.
+# SQLite and sqlc audit
+
+Use the [review strategy](README.md#review-strategy). Select one store
+operation from the diff or named scope. Start with its [sqlc configuration],
+schema, handwritten query, Go caller and tests. For a full audit, inventory
+the stores in that configuration and cover each one in focused passes.
+
+1. **Boundaries.** Trace a value from DDL through query parameters,
+   generated bindings and repository types to its caller. Check for
+   schema drift, leaked generated types or lost error causes. A focused
+   `sqlc compile` check can establish query compatibility. Confirm the
+   caller's assumptions about missing rows and affected counts separately.
+2. **State and lifetimes.** Verify the actual reader, writer and connection
+   assumptions for that path. Follow one failure at a time through row
+   closure, context cancellation, rollback or commit. For queued work,
+   trace the commit and failure resolution through the
+   [JetStream consumer] to acknowledgement or redelivery.
+3. **Regressions.** Revisit [prior findings] in scope. Use a temporary
+   SQLite fixture to demonstrate the violated invariant. For example,
+   fail one write in a compound update and check that the previous
+   committed state remains visible. See the [filing store tests].
+
+[sqlc configuration]: ../../sqlc.yaml
+[JetStream consumer]: ../../internal/edgar/events/consumer.go
+[prior findings]: database-follow-ups.md
+[filing store tests]: ../../internal/edgar/filing/store/store_test.go
 
 ### Scope & Context
-- **In Scope:** Schema/migrations (`.sql`), `sqlc.yaml`, hand-written `.sql`
+- **In Scope:** Current store schemas, `sqlc.yaml`, hand-written `.sql`
   query files, and hand-written Go repository/database wrapper code (`.go`).
 - **Out of Scope (Ignore):** Do not audit or critique `sqlc`-generated files
   (`*.sql.go`, `db.go`, `models.go`, `querier.go` marked
@@ -51,9 +73,8 @@ follows a different internal convention consistently:
 
 ### What to Audit
 1. **Naming & DDL Consistency:**
-   - Check every table, column, index, constraint, `.sql` query name, and Go
-     type against the naming rules above and against neighboring files in the
-     repo.
+   - Check in-scope tables, columns, indexes, constraints, query names and
+     Go types against the current conventions and neighboring files.
    - Flag inconsistent `STRICT`, `NOT NULL`, `DEFAULT`, `CHECK`, `UNIQUE`, and
      `ON DELETE` / `ON UPDATE` foreign key clauses across similar tables.
    - Check that identical domain concepts (IDs, money/minor units, timestamps,
@@ -69,20 +90,23 @@ follows a different internal convention consistently:
      transaction boundaries, `defer tx.Rollback()`, and sentinel error handling
      (`sql.ErrNoRows`).
 
-3. **Baseline SQLite Connection Safety (Single-Writer / Single-Reader):**
+3. **SQLite connection safety:**
    - Check `PRAGMA foreign_keys = ON`, journal mode (`WAL`), `busy_timeout`, and
      pool limits so read/write operations do not hit unexpected `SQLITE_BUSY`
      errors or unclosed row/tx leaks.
 
 ### Output Format
-- **Summary Scorecard First:** Start immediately with a compact table covering
+- Follow the [audit reporting guide](README.md). Add each new review to
+  the [database follow-ups](database-follow-ups.md). Use the current
+  [database conventions](../database-conventions.md) when they differ
+  from the original audit targets.
+- **Summary scorecard:** Include a compact table covering
   all four categories (**Naming & DDL Consistency**, **Data Model &
   Constraints**, **`sqlc` & Repository Uniformity**, **SQLite Connection/Tx
   Safety**), showing status/rating (`Pass`, `Minor Issues`, `Needs Work`),
-  finding counts by severity (**High**, **Medium**, **Low**), and a one-line
+  finding counts by priority and a one-line
   takeaway.
-- **Detailed Findings:** Group findings by those same four categories and mark
-  severity (**High**, **Medium**, **Low**).
+- **Detailed findings:** Group actions by those same four categories.
 - For each finding, cite the exact file, table, query, or Go function, show the
   inconsistency or rule mismatch, and give a concrete fix.
 - End with a brief list of missing context or assumptions made during the

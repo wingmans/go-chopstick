@@ -21,7 +21,7 @@ daily prices outside this workflow. Defer N-PORT, commercial feeds, long
 historical charts and position-level storage optimizations.
 
 This plan records design decisions, dated experiments and acceptance
-results. Use the [ownership guide](docs/ownership-scope.md) for current
+results. Use the [ownership guide](ownership-scope.md) for current
 commands and reporting rules. The [architecture review](ownership-review.md)
 tracks open engineering work.
 
@@ -52,7 +52,7 @@ tracks open engineering work.
    live acquisition before publishing company reports.
 7. **Acquire the two-quarter sample.** Verify the investor reports on live
    filings and measure coverage. Step 7a separates daily ingest from
-   [manual history downloads](docs/ownership-scope.md#resume-queued-history).
+   [manual history downloads](ownership-scope.md#resume-queued-history).
 8. **Identify securities.** Replay cached OpenFIGI and SEC data offline
    (8a) and save corroborated mappings in Register (8b). Incremental
    lookups (8c) remain deferred.
@@ -71,7 +71,7 @@ tracks open engineering work.
     results below.
 14. **Review remaining quality issues.** The Duquesne review (14a) and
     post-acquisition unit checks (14a.1) are complete. The investor page
-    [checks corporate actions](docs/ownership-corporate-actions.md) (14b).
+    [checks corporate actions](ownership-corporate-actions.md) (14b).
     The parser recognises [empty placeholders](#handelsbanken-parsing-errors)
     in zero-entry filings (14c).
 15. **Validate portfolios during processing.** The [store][portfolios]
@@ -79,7 +79,7 @@ tracks open engineering work.
     the results with each filing. Company and investor reports use the
     same decisions. Review issues with `chop ownership quality`.
 
-[portfolios]: docs/ownership-portfolios.md
+[portfolios]: ownership-portfolios.md
 
 ### Acceptance case — Pershing Square, Q2 to Q3 2026
 
@@ -130,7 +130,7 @@ Pershing Square Capital Management, L.P. to the same portfolio.
 The parser now stores the reporting manager as a related filing party.
 Only a single verified CIK with a holdings baseline in the notice quarter
 can resolve a notice. Reprocess older notices to populate this relationship.
-The [offline acceptance test](internal/web/site/investor_test.go) uses
+The [offline acceptance test](../internal/web/site/investor_test.go) uses
 abridged SEC submissions with the original holdings and summary totals.
 It checks both routes to the portfolio and the comparison counts above.
 
@@ -138,7 +138,7 @@ The report reads all rows for the selected filings. This preserves distinct
 lines even when they share the identifiers used by the existing effective
 view. Missing baselines, partial disclosures and row count mismatches
 suppress movement labels. This first version used raw quantities.
-Step 14b added [corporate action checks](docs/ownership-corporate-actions.md).
+Step 14b added [corporate action checks](ownership-corporate-actions.md).
 
 ### Step 3 results — additional investors, Q2 to Q3 2026
 
@@ -269,9 +269,9 @@ pause, 15,380 of 111,263 indexed ownership filings were processed. Normal
 ingest now handles Atom and scheduled catch-up while historical ownership
 downloads wait in a separate durable queue. Run `chop ownership resume`
 in a separate terminal when ready. See the
-[terminal commands](docs/ownership-scope.md#resume-queued-history).
+[terminal commands](ownership-scope.md#resume-queued-history).
 After the download completes, follow the
-[first acquisition checks](docs/ownership-scope.md#first-acquisition-checks)
+[first acquisition checks](ownership-scope.md#first-acquisition-checks)
 before loading older years.
 
 ## Daily acquisition and retention
@@ -399,7 +399,7 @@ from common stock even when the SEC supplies an issuer CIK.
 
 ### Steps 8a and 8b — offline matching and Register, 2026-12-21
 
-The [offline command](docs/register.md#map-ownership-securities-offline)
+The [offline command](register.md#map-ownership-securities-offline)
 replayed the December 20 OpenFIGI cache and December 11 SEC directory.
 The partial ownership database contained 11,432 distinct 13F identifiers.
 
@@ -528,7 +528,7 @@ CHOP_OWNERSHIP_SAMPLE="$PWD/data" go test -mod=readonly -count=1 -v \
 
 ### Step 9b — institutional holder report, 2026-12-26
 
-The [terminal report](docs/ownership-scope.md#institutional-holders)
+The [terminal report](ownership-scope.md#institutional-holders)
 uses the investor filing selection and summary checks. It reads dated
 issuer evidence directly from Schedule 13D/G disclosures. The first
 13F mentioning an identifier can arrive after the reporting date.
@@ -652,7 +652,7 @@ CHOP_OWNERSHIP_SAMPLE="$PWD/data" go test -mod=readonly -count=1 -v \
 
 ### Steps 10b and 10c — percentage reports, 2026-12-26
 
-The [two reports](docs/ownership-scope.md#percentage-of-shares-outstanding)
+The [two reports](ownership-scope.md#percentage-of-shares-outstanding)
 use the same calculation. Both show a count and source for each displayed
 period or explain why the percentage is unavailable. They read the original
 Schedule for the dated class title because later 13F labels may change the
@@ -681,7 +681,7 @@ outside that intersection. Discovery covers many more companies than
 financial processing. No indexed quarterly filing below had an unresolved
 work failure.
 
-The [filing inventory](docs/ownership-11a.csv) covers the 500 issuer CIKs
+The [filing inventory][ownership-11a] covers the 500 issuer CIKs
 in that S&P set and the local master index through December 18. Filter by
 symbol or index CIK to see each accession. Dates and byte sizes come from
 local submissions and the December 9 and 11 SEC metadata snapshots. Five
@@ -826,7 +826,7 @@ For a CLI spot check, Pershing's 15,412,744 Netflix shares now show
 
 ### Step 11c — remaining percentage gaps, 2026-12-26
 
-The [gap inventory](docs/ownership-11c.csv) lists each current CUSIP
+The [gap inventory][ownership-11c] lists each current CUSIP
 with no displayed percentage, using the same dated Schedule, financial
 filings and split checks as the reports. Symbols label issuers. Use the
 CUSIP to identify the security. The table counts **securities**.
@@ -886,7 +886,7 @@ current matching rules. A download alone cannot resolve those cases.
 ### Step 11c.1 — share-count recognition, 2026-12-26
 
 Compared the original and revised holder reports for the same 187
-security-quarter pairs. The [11c inventory](docs/ownership-11c.csv)
+security-quarter pairs. The [11c inventory][ownership-11c]
 remains the baseline. The counts below include each issuer once when
 at least one current manager has a supported percentage.
 
@@ -903,7 +903,7 @@ at least one current manager has a supported percentage.
   The September Class B count cannot replace it. REGN remains ambiguous
   and MTD still has conflicting counts.
 
-The [selection rules](docs/ownership-scope.md#percentage-of-shares-outstanding)
+The [selection rules](ownership-scope.md#percentage-of-shares-outstanding)
 now handle dollar par values and common-stock equity components.
 Testing exposed equity tables that report issued shares under the
 outstanding-share tag. ZBH's September component matches the 319.6
@@ -921,7 +921,7 @@ reprocessing or database change was needed for these results.
 
 ### Steps 11d.1 and 11d.2 — targeted filing preview, 2026-12-26
 
-The [accession list](docs/ownership-11d.txt) contains the 59 distinct
+The [accession list][ownership-11d] contains the 59 distinct
 10-Qs above. The [preview command](cheat-sheet.md#targeted-quarterly-filings)
 uses the existing financial filing workflow. It resolves the complete
 list against the local master before starting a download.
@@ -954,7 +954,7 @@ These results describe the partial local 13F sample.
 
 #### Filing and percentage checks
 
-The [batch results](docs/ownership-11d4.csv) trace 68 checks to 59
+The [batch results][ownership-11d4] trace 68 checks to 59
 accessions. Nine filings were candidates for both quarters. The CSV
 records the issuer, CUSIP, Schedule, XBRL count and date or the reason
 for withholding. Exact means same date. Reported values can be rounded.
@@ -1101,8 +1101,8 @@ download volume.
 
 ### Steps 12c and 12d — download and processing, 2026-12-27
 
-See [manual downloads](docs/ownership-scope.md#resume-queued-history)
-and [acquisition checks](docs/ownership-scope.md#first-acquisition-checks).
+See [manual downloads](ownership-scope.md#resume-queued-history)
+and [acquisition checks](ownership-scope.md#first-acquisition-checks).
 
 All 44 download retries succeeded. The June 30 to December 23 filing
 window includes 2,041 accessions after the December 18 baseline. The
@@ -1186,7 +1186,7 @@ the exact-date category if both apply. That gives **53 of 500 (10.6%)**
 in June and **96 of 500 (19.2%)** in September. Only 49 qualified in
 both quarters. A quarter-end count can still be rounded.
 
-The [security audit](docs/ownership-13b.csv) lists all 203 linked
+The [security audit][ownership-13b] lists all 203 linked
 security-quarter pairs, including 16 without current holders. The
 symbols label the issuer in the December set. Use the CUSIP to identify
 the security. For example, Berkshire qualifies via Class A even though
@@ -1243,7 +1243,7 @@ An independent SQL selection of baselines, restatements and additions
 matched manager counts and share totals for every held identifier.
 Recomputed current percentages matched the holder logic using the
 Register split calendar and parsed financial filings. All 68 checks
-from [11d.4](docs/ownership-11d4.csv) agreed. Direct company reports
+from [11d.4][ownership-11d4] agreed. Direct company reports
 also matched for Apple, Berkshire, Alphabet, Exxon Mobil and FIS.
 
 The paused window starts June 30. All 19 indexed Schedules filed that
@@ -1257,9 +1257,9 @@ after September cannot establish links for either quarter.
 **September rose from 96 to 181 issuers with a current % Out. June
 fell from 53 to 51.** The same 500 issuer CIKs, quarter ends and
 90-day limit apply. Only 47 issuers qualify in both quarters. The
-[updated audit](docs/ownership-13b-post.csv) covers 332 linked
+[updated audit][ownership-13b-post] covers 332 linked
 security-quarter pairs. Compare it with the
-[paused sample](docs/ownership-13b.csv) by quarter, CIK and CUSIP.
+[paused sample][ownership-13b] by quarter, CIK and CUSIP.
 
 | Issuers out of 500 | June 30 | September 30 |
 |---|---:|---:|
@@ -1305,7 +1305,7 @@ is no completed coverage interval recorded in the ownership database.
   `Common Stock`. ECHO and RKT lost class-specific evidence when newer
   Schedules used generic titles. WDAY's newer `Class A Stock` title
   fails the current class matcher. Of the
-  [68 earlier checks](docs/ownership-11d4.csv), only NXPI, RKT and WDAY
+  [68 earlier checks][ownership-11d4], only NXPI, RKT and WDAY
   changed their denominator outcome.
 - **Class conflicts.** AMZN and Berkshire Class A lost percentages in
   both quarters. For Amazon (`023135106`), one 13F row says Class A and
@@ -1362,11 +1362,11 @@ history was downloaded.
 
 #### Holder report follow-up, 2026-12-27
 
-The [post-acquisition CSV](docs/ownership-13b-post.csv) records the
+The [post-acquisition CSV][ownership-13b-post] records the
 original audit. The [revised class checks][holder-classes] restored
 percentages for these current manager positions.
 
-[holder-classes]: docs/ownership-scope.md#percentage-of-shares-outstanding
+[holder-classes]: ownership-scope.md#percentage-of-shares-outstanding
 
 | Security | June | September |
 |---|---:|---:|
@@ -1547,7 +1547,7 @@ applies only to the single final pass experiment.
 
 Removed the remaining-time estimate from progress and the final
 summary. Keep the [scan percentage, filing counts,
-throughput and elapsed time](docs/ownership-scope.md#replay-cached-filings).
+throughput and elapsed time](ownership-scope.md#replay-cached-filings).
 
 #### Full replay baseline
 
@@ -1566,7 +1566,7 @@ peers. Its speedup cannot be extrapolated to the full cache. Check
 database size, report timings and [disclosure quality][quality] separately.
 A successful replay alone cannot establish index coverage.
 
-[quality]: docs/ownership-scope.md#disclosure-quality
+[quality]: ownership-scope.md#disclosure-quality
 
 #### Post-replay validation
 
@@ -1658,10 +1658,10 @@ Local failures were zero. September totals were $30,796,550,126 for
 Pershing and $304,196,581,325 for Berkshire. Duquesne retained both
 value mismatch warnings and no USD estimates.
 
-[replay-status]: docs/ownership-scope.md#check-coverage
-[replay-input]: internal/edgar/ownership/importer/replay.go#L25
-[replay-index]: internal/edgar/ownership/importer/workflow.go#L136
-[replay-holders]: internal/edgar/ownership/store/holders.go#L100
+[replay-status]: ownership-scope.md#check-coverage
+[replay-input]: ../internal/edgar/ownership/importer/replay.go#L25
+[replay-index]: ../internal/edgar/ownership/importer/workflow.go#L136
+[replay-holders]: ../internal/edgar/ownership/store/holders.go#L100
 
 ### Step 14a — Duquesne and 13F values, 2026-12-26
 
@@ -1725,7 +1725,7 @@ dollars. The next 15 summaries suggest a return to thousands. Four of
 those filings balance exactly. This pattern warrants review. It does
 not establish an official correction.
 
-The [fixtures](internal/web/site/testdata/duquesne) now include four
+The [fixtures](../internal/web/site/testdata/duquesne) now include four
 earlier submissions. They preserve the original holdings and summaries.
 
 | Period | Rows | Filed summary | Row sum minus summary |
@@ -1739,7 +1739,7 @@ The March 2024 test uses three synthetic managers with five comparable
 securities. With that evidence the report labels USD 4,387,664,000 as
 an estimate. Without peers it shows the filed 4,387,664. The raw amount
 survives replay. See the
-[estimate rules](docs/ownership-scope.md#estimated-13f-values).
+[estimate rules](ownership-scope.md#estimated-13f-values).
 
 **Local results before 12c.** The read-only company sample checks
 effective manager portfolios. Step 14a counted individual filings.
@@ -1857,7 +1857,7 @@ on each filing date.
   25 had five or more matches below the 80% agreement threshold in the
   wider check. Neither group qualifies for a displayed estimate.
 
-#### Reading the [audit CSV](docs/ownership-14a1.csv)
+#### Reading the [audit CSV][ownership-14a1]
 
 The CSV contains 1,920 review rows, including all 373 amendments. It
 keeps filing sequences, scale flags, count and value mismatches, the
@@ -1881,7 +1881,7 @@ The table above uses the entire population.
 
 ### Duquesne evidence review — 2026-12-26
 
-The [evidence and draft letter](docs/duquesne-13f/README.md) cover
+The [evidence and draft letter][duquesne-review] cover
 the 12 quarters ending December 2023 through September 2026. The
 ownership importer used a temporary master restricted to CIK 1536411,
 filing years 2024–2026 and the 13F holdings, notice and amendment forms.
@@ -1895,8 +1895,8 @@ not added to the ownership database. The SEC inquiry has been sent.
 
 ## Reports
 
-Use the [investor guide](docs/ownership-scope.md#investor-reports)
-and [company guide](docs/ownership-scope.md#institutional-holders)
+Use the [investor guide](ownership-scope.md#investor-reports)
+and [company guide](ownership-scope.md#institutional-holders)
 for current rules. Aggregate insider and free-float percentages remain
 deferred.
 
@@ -1978,7 +1978,7 @@ identify false positives.
 - [x] Add optional `--cik` to `chop ownership backfill`. Preview and
   import share the same index filter. Targeted runs leave market-wide
   coverage unchanged. Both `1536411` and `0001536411` selected the same
-  12 filings in the [Duquesne preview](docs/duquesne-13f/README.md).
+  12 filings in the [Duquesne preview][duquesne-review].
 - [x] Repeat the [14a.1 valuation audit][audit14] for both quarters.
   Review flags, amendments and possible false positives before changing
   thresholds or extending estimates to other cases.
@@ -1999,3 +1999,12 @@ identify false positives.
 [brk-sept]: https://www.sec.gov/Archives/edgar/data/1067983/000119312526463399/xslForm13F_X02/primary_doc.xml
 [duq-june]: https://www.sec.gov/Archives/edgar/data/1536411/000153641126000006/xslForm13F_X02/primary_doc.xml
 [duq-sept]: https://www.sec.gov/Archives/edgar/data/1536411/000153641126000011/xslForm13F_X02/primary_doc.xml
+
+[ownership-11a]: ../engineering/audits/ownership/ownership-11a.csv
+[ownership-11c]: ../engineering/audits/ownership/ownership-11c.csv
+[ownership-11d]: ../engineering/audits/ownership/ownership-11d.txt
+[ownership-11d4]: ../engineering/audits/ownership/ownership-11d4.csv
+[ownership-13b]: ../engineering/audits/ownership/ownership-13b.csv
+[ownership-13b-post]: ../engineering/audits/ownership/ownership-13b-post.csv
+[ownership-14a1]: ../engineering/audits/ownership/ownership-14a1.csv
+[duquesne-review]: ../engineering/audits/ownership/duquesne-13f/README.md

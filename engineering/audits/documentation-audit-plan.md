@@ -1,5 +1,31 @@
 # Repository documentation audit and consolidation
 
+**Historical plan.** The retention instructions below applied to the
+original consolidation. [Cleanup task A6a][retire] supersedes them
+and tracks retirement of `zDocs/`.
+
+[retire]: ../../cleanup-plan.md#a6a-retire-zdocs
+
+## Current review procedure
+
+Use the [review strategy](README.md#review-strategy). Start with the
+changed claims or named chapters, incoming references and the exact
+code, tests or configuration that govern those claims.
+
+1. **Ownership.** Check one claim against its governing specification
+   and implementation. Identify whether a mismatch needs a documentation
+   fix, a code fix or a decision about intended behavior.
+2. **Workflow.** Trace one documented operation through its prerequisites,
+   effects and failure paths. Check examples against Kong flags, routes
+   or schema definitions. Use static checks for live or destructive steps.
+3. **Regressions.** Recheck earlier findings, renamed links and PDF inputs.
+   Cite both the document and implementation lines. Show a failing
+   example or static check, such as a missing target or unsupported flag.
+
+Follow the [audit reporting guide](README.md) and write
+`engineering/audits/documentation-audit-results.md`. Group actions by
+feature or guide. Treat the remaining sections as the original record.
+
 ## Summary
 
 Consolidate maintained documentation under `docs/` and move the existing
@@ -23,7 +49,7 @@ the uncertainty, and flag it in the final report.
   all maintained documentation.
 - `docs/architecture.md` — Correct startup dependencies, service boundaries,
   storage, and event flows.
-- `docs/database-conventions.md` — Incorporate verified SQLite and sqlc
+- `engineering/database-conventions.md` — Incorporate verified SQLite and sqlc
   decisions from the audits.
 - `docs/register.md` — Consolidate identity, profiles, associations,
   membership history, and replay.
@@ -85,6 +111,13 @@ trade-offs, constraints, and dated evidence. Remove conversational phrasing.
   research and preserve unresolved proposals.
 
 ### Ownership and database audits
+
+The original paths below identify the source notes. The [SQL audit],
+[results] and [follow-ups] now live in this directory.
+
+[SQL audit]: database-audit.md
+[results]: database-audit-results.md
+[follow-ups]: database-follow-ups.md
 
 - `ownership.md` — Extract disclosure semantics, historical limitations,
   and distinctions between ownership families.
@@ -205,6 +238,10 @@ status.
 This work excludes application behavior changes, schema changes, live
 imports, rebuilds, backups, and Git history changes.
 
-Never delete any file from `zDocs/`. Processed and obsolete notes go to `zDocs/archive/`; ambiguous notes (where it is unclear whether a feature or decision was intentional or abandoned) stay in place or move to `zDocs/unverified/` and get flagged in the final report.
- 
-Ensure all internal links and references remain valid after moving, renaming, or archiving files.
+Never delete any file from `zDocs/`. Processed and obsolete notes go to
+`zDocs/archive/`; ambiguous notes (where it is unclear whether a feature or
+decision was intentional or abandoned) stay in place or move to
+`zDocs/unverified/` and get flagged in the final report.
+
+Ensure all internal links and references remain valid after moving, renaming, or
+archiving files.

@@ -15,7 +15,7 @@ The [archive](archive/) retains original discussions after consolidation.
 | `ipo-spinoff.md` and `priority-queue.md` | [News](../docs/news.md) and [queue work](../TODO.md#ingestion-and-calendar) |
 | `register.md` and `plan-register-indexes.md` | [Register](../docs/register.md) |
 | `ownership.md` and `ownership-plan.md` | [Ownership](../docs/ownership-scope.md) |
-| [SQL audit and follow-ups](archive/audit/) | [Database conventions](../docs/database-conventions.md) |
+| [SQL audit](../engineering/audits/database-audit.md), [results](../engineering/audits/database-audit-results.md) and [follow-ups](../engineering/audits/database-follow-ups.md) | [Database conventions](../engineering/database-conventions.md) |
 | `daemon-pipeline-plan.md` | [Current service boundaries](../docs/architecture.md) |
 
 The [browser check](browser-debug-check.mjs) remains at its original path.

@@ -1,6 +1,6 @@
 # Database follow-ups after iteration one
 
-The [original audit](zzz-audit-results.md) records the findings before the
+The [original audit](database-audit-results.md) records the findings before the
 schema changes.
 This note tracks the cleanup and its follow-up audit.
 
@@ -110,11 +110,11 @@ rebuild, stop web during file replacement and restart it at the
   Register's import status use repository-owned types.
 - Documented natural and composite keys, role-qualified references, missing
   values, and numeric precision and units in the
-  [database conventions](../../../docs/database-conventions.md).
+  [database conventions](../database-conventions.md).
 
 ## Repeat audit on 2026-12-11
 
-Reviewed `41abce9` against the [original prompt](zzz-sql-audit.md). Of the 27
+Reviewed `41abce9` against the [original prompt](database-audit.md). Of the 27
 original findings, 23 are fixed, one is superseded, and three are closed by
 explicit design choices. The findings below record subsequent decisions.
 
@@ -176,7 +176,7 @@ maintenance lock and uses read-only SQLite handles.
   resets the attempt count before publishing and preserves the last error.
   A worker that runs immediately gets a fresh retry budget, and a failed
   publish leaves the item eligible for another manual retry.
-  [Retry workflow](../../../internal/ingest/edgar/polling/failures.go)
+  [Retry workflow](../../internal/ingest/edgar/polling/failures.go)
 - **Fixed · Outbox updates can overwrite a published row (Low).** Both
   publication updates now apply to pending rows only. An acknowledged row
   keeps its publication time, attempt count, and cleared error. A missing
@@ -186,17 +186,17 @@ maintenance lock and uses read-only SQLite handles.
   corrected prices and new actions between chart queries. The possible
   mismatch affects one chart response during a concurrent sync. Keep the
   existing reads given the low risk and revisit if it becomes visible.
-  [Chart load](../../../internal/web/handlers/charts/series.go)
+  [Chart load](../../internal/web/handlers/charts/series.go)
 - **Fixed · Forex allows positive infinity (Low).** `rates.rate` now uses
   the same finite positive check as market prices.
-  [Forex DDL](../../../internal/ingest/forex/internal/store/sql/schema.sql)
+  [Forex DDL](../../internal/ingest/forex/internal/store/sql/schema.sql)
 - **Fixed · Negative operational counts outside Market (Low).** Named
   checks enforce nonnegative polling attempt counts, Register import and
   attempt counts, and ownership coverage counts. SEC-reported quantities
   remain source text.
-  [Polling DDL](../../../internal/ingest/edgar/polling/store/sql/schema.sql) ·
-  [Register DDL](../../../internal/register/sql/schema.sql) ·
-  [Ownership DDL](../../../internal/edgar/ownership/store/sql/schema.sql)
+  [Polling DDL](../../internal/ingest/edgar/polling/store/sql/schema.sql) ·
+  [Register DDL](../../internal/register/sql/schema.sql) ·
+  [Ownership DDL](../../internal/edgar/ownership/store/sql/schema.sql)
 
 Recreate `forex.db`, `polling.db`, `register.db`, and `ownership.db` and
 replay their inputs to apply these checks at `user_version = 1`.
@@ -219,4 +219,4 @@ one-connection pool. No live databases were audited or modified.
 - Polling catalog pagination can pick up concurrent inserts on the next
   run. A snapshot across pages is deferred.
 
-[outbox]: ../../../internal/ingest/edgar/polling/store/sql/queries/outbox.sql
+[outbox]: ../../internal/ingest/edgar/polling/store/sql/queries/outbox.sql

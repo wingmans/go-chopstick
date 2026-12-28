@@ -32,7 +32,7 @@ price batches under `market/yahoo/`. Copying only `cache/` would miss inputs.
 
 For each dataset, record its source files, required reference data, CLI
 invocation, outputs and dependencies. Use that inventory to establish
-replay order. Start with the [CLI reference](docs/cli-reference.md) and
+replay order. Start with the [CLI reference](../docs/cli-reference.md) and
 check each path against a clean data root.
 
 | Dataset | Replay path to verify |
@@ -56,7 +56,7 @@ a replay step only where a derived output actually needs rebuilding.
 ### 2. Fill missing CLI replay paths
 
 Extend existing commands first. Reuse the parsers, importers and stores
-behind them. Follow the [CLI rules](docs/cli-rules.md) for any additions.
+behind them. Follow the [CLI rules](../engineering/cli-rules.md) for additions.
 Keep replay usable without the gateway, credentials, NATS or workers.
 Preserve the inputs and report unreadable or invalid files by name.
 
@@ -66,7 +66,7 @@ are absent. Compare against a retained index or a known accession list
 to identify missing submissions. Fetch those separately. Ownership
 backfill with `--reprocess` can download missing files.
 
-[replay]: docs/ownership-scope.md#replay-cached-filings
+[replay]: ../docs/ownership-scope.md#replay-cached-filings
 
 ### 3. Prove offline reconstruction
 
@@ -125,7 +125,7 @@ Compare the same accessions, holdings and totals with the local run.
 
 Introduce one optional setting, `CHOP_ARCHIVE_DIR`, for the archive root.
 When unset, preserve current local behavior. Reuse the existing
-[SEC path and download helpers](internal/edgar/sec/filings.go) and add a
+[SEC path and download helpers](../internal/edgar/sec/filings.go) and add a
 small lookup helper for the two roots.
 
 | Local file | Archive | Acquisition | Replay |

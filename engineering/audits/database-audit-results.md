@@ -9,8 +9,8 @@
 
 This is the original audit against revision `2a968eb`, before the first
 schema iteration. Names and source line numbers refer to that revision.
-See the [original audit prompt](zzz-sql-audit.md) and the
-[database follow-up note](zzz-database-follow-ups.md) for current work.
+See the [original audit prompt](database-audit.md) and the
+[database follow-up note](database-follow-ups.md) for current work.
 
 The review assumed a single writer and a single reader. It covered schema
 SQL, hand-written queries, `sqlc.yaml`, and hand-written Go database code.
@@ -205,7 +205,8 @@ market prices and volume use `sql.NullFloat64` and `sql.NullInt64`. Market
 converts those wrappers to pointers at the domain boundary. The inventory
 was 19 `:one`, 28 `:many`, 57 `:exec`, and 3 `:execresult`. The `:one`
 reads use keys, one-row aggregates or `EXISTS`, or an explicit `LIMIT 1`.
-[Configuration][sqlc-config] · [Nullable analysis parameters][analysis-event] ·
+[Configuration][sqlc-config] ·
+[Nullable analysis parameters][analysis-event] ·
 [Market conversions][market-history]
 
 - **Medium · Recording a polling failure and returning its attempt count
@@ -324,7 +325,8 @@ hand-written row iterator or transaction on the paths reviewed.
   can bypass WAL setup through `openLegacy`. Scan and require the
   returned mode during setup, verify journal mode on open, and give
   supported legacy files an explicit setup path to establish WAL.
-  [Shared initialization][sqlite-wal] · [Existing-file open][sqlite-existing] ·
+  [Shared initialization][sqlite-wal] ·
+  [Existing-file open][sqlite-existing] ·
   [Legacy forex setup][forex-setup] · [SQLite WAL activation][sqlite-wal-doc]
 
 - **Medium · Compound reads can combine different commits.**
@@ -334,8 +336,10 @@ hand-written row iterator or transaction on the paths reviewed.
   one SQL statement or a short transaction on a read-only handle when a
   result needs a coherent snapshot. Register's `LoadSecurities`
   demonstrates the transaction pattern.
-  [Ownership aggregate][ownership-company] · [Forex coverage][forex-coverage] ·
-  [Market sync state][market-read-state] · [Register search][register-search] ·
+  [Ownership aggregate][ownership-company] ·
+  [Forex coverage][forex-coverage] ·
+  [Market sync state][market-read-state] ·
+  [Register search][register-search] ·
   [Register snapshot][register-load]
 
 - **Medium · Analysis commits the dividend and filing projections

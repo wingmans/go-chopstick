@@ -74,7 +74,7 @@ mkdir -p "$(dirname "$OUTPUT")"
   docs/index.md \
   docs/architecture.md \
   docs/development.md \
-  docs/database-conventions.md \
+  engineering/database-conventions.md \
   docs/outbound-gateway.md \
   docs/edgar/index.md \
   docs/edgar/sec-xml-encoding.md \

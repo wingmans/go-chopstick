@@ -12,7 +12,7 @@
 | [Rank managers](#institutional-holders) | `chop ownership holders --cik …` | Issuer CIK |
 | [Investigate disclosures](#disclosure-quality) | `chop ownership quality` | Local 13F records |
 
-Use the [cheat sheet](../cheat-sheet.md#daily-sec-workers) for terminal
+Use the [cheat sheet](cheat-sheet.md#daily-sec-workers) for terminal
 setup. Open [investor reports](#investor-reports) in the web viewer.
 
 ## Reading disclosures
@@ -110,7 +110,7 @@ never enter the source data or peer comparisons. Shares, changes and
 See the [Duquesne review][valuation].
 
 [units]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
-[valuation]: ../ownership-plan.md#step-14a--duquesne-and-13f-values-2026-12-26
+[valuation]: ownership-plan.md#step-14a--duquesne-and-13f-values-2026-12-26
 
 ## Disclosure quality
 
@@ -288,7 +288,7 @@ queued downloads and stored filings intact.
 
 ### Resume queued history
 
-Start the [daily workers](../cheat-sheet.md#daily-sec-workers). If the
+Start the [daily workers](cheat-sheet.md#daily-sec-workers). If the
 history consumer is missing after an upgrade, run `./bin/chop doctor repair`
 with NATS running. Ingest also transfers older automatic selections from
 Downloads to Ownership history. Use `./bin/chop status` and let Selection
@@ -421,7 +421,7 @@ go test -mod=readonly -count=1 ./internal/web/site \
   -run '^Test(Pershing|Berkshire|Duquesne)InvestorReport$'
 ```
 
-[fixtures]: ../ownership-plan.md#step-13a--investor-reports-2026-12-27
+[fixtures]: ownership-plan.md#step-13a--investor-reports-2026-12-27
 
 ### Load older history explicitly
 
@@ -445,7 +445,9 @@ entries are recognized by the manual importer and recorded as unsupported.
 Use `--cik` to select rows for one CIK in the master index. For 13F,
 use the reporting manager's CIK. Both padded and unpadded values work.
 The filter combines with filing years and form types. See the
-[Duquesne preview](duquesne-13f/README.md#reproduce-the-duquesne-selection).
+[Duquesne preview][duquesne-preview].
+
+[duquesne-preview]: ../engineering/audits/ownership/duquesne-13f/README.md#reproduce-the-duquesne-selection
 
 ### Verifying the 13F index window
 
@@ -468,4 +470,4 @@ Use [verbose status](#check-coverage) to inspect local inputs separately.
 
 For the former constituent filter, see the [historical baseline][former].
 
-[former]: ../ownership-plan.md#previous-issuer-selection-policy
+[former]: ownership-plan.md#previous-issuer-selection-policy

@@ -36,7 +36,7 @@ Chopstick owns [the gateway policy](../infra/outbound.rules).
 - English Wikipedia receives five requests per second.
 - `www.ishares.com` has a separate limit of one request per second.
 - `api.openfigi.com` has a separate limit of 25 requests per minute for
-  the keyless [mapping pilot](../ownership-plan.md#security-identification).
+  the keyless [mapping pilot](ownership-plan.md#security-identification).
 - Every other destination is rejected.
 
 Add a destination to the policy before adding application code that contacts

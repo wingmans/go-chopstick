@@ -5,7 +5,7 @@ covers the rebuilt database and both report interfaces.
 
 ## A. Architecture and CLI
 
-Reviewed the [architecture](docs/architecture.md), [CLI rules][rules],
+Reviewed the [architecture](architecture.md), [CLI rules][rules],
 ingest and history downloads, processing, replay, holder reports,
 investor comparisons and the disclosure quality report.
 
@@ -132,16 +132,16 @@ Both causes remain available to the caller when they occur together.
 
 ## B. Documentation cleanup
 
-- [x] Make the [ownership guide](docs/ownership-scope.md) the starting
+- [x] Make the [ownership guide](ownership-scope.md) the starting
   point for commands, report interpretation and coverage limitations.
 - [x] Keep terminal examples in the [cheat sheet][terminals]. Replace
-  duplicate steps in the [catch-up checklist](sunday-29-12-todo.md)
+  duplicate steps in the [catch-up checklist](../sunday-29-12-todo.md)
   with links. Use the queue names shown by `chop status`.
 - [x] Separate the historical selection measurements from current
-  instructions. Correct the [backlog](TODO.md#register-and-ownership)
+  instructions. Correct the [backlog](../TODO.md#register-and-ownership)
   links and distinguish replay from acquiring older history.
 - [x] Document the sources for holder percentages in the
-  [portfolio guide](docs/ownership-portfolios.md) and record the
+  [portfolio guide](ownership-portfolios.md) and record the
   operator's [30:08 full replay baseline][baseline].
 
 ### After the next changes
@@ -153,42 +153,42 @@ Both causes remain available to the caller when they occur together.
 
 [terminals]: cheat-sheet.md#optional-ownership-history
 [baseline]: ownership-plan.md#full-replay-baseline
-[consumer]: internal/edgar/events/consumer.go#L174
-[rules]: docs/cli-rules.md
-[coverage]: internal/edgar/ownership/importer/coverage.go#L127
-[coverage-tests]: internal/edgar/ownership/importer/coverage_test.go
-[holders]: internal/edgar/ownership/store/holders.go#L65
-[backfill]: cmd/chop/run.go#L276
-[workflow]: internal/edgar/ownership/importer/workflow.go#L120
-[operator]: internal/operator/ownership.go#L20
-[shares]: internal/edgar/ownership/store/shares.go#L210
-[class]: internal/edgar/ownership/store/shares.go#L285
-[class-tests]: internal/edgar/ownership/store/holders_test.go#L147
-[schema]: internal/edgar/ownership/store/sql/schema.sql#L179
+[consumer]: ../internal/edgar/events/consumer.go#L174
+[rules]: ../engineering/cli-rules.md
+[coverage]: ../internal/edgar/ownership/importer/coverage.go#L127
+[coverage-tests]: ../internal/edgar/ownership/importer/coverage_test.go
+[holders]: ../internal/edgar/ownership/store/holders.go#L65
+[backfill]: ../cmd/chop/run.go#L276
+[workflow]: ../internal/edgar/ownership/importer/workflow.go#L120
+[operator]: ../internal/operator/ownership.go#L20
+[shares]: ../internal/edgar/ownership/store/shares.go#L210
+[class]: ../internal/edgar/ownership/store/shares.go#L285
+[class-tests]: ../internal/edgar/ownership/store/holders_test.go#L147
+[schema]: ../internal/edgar/ownership/store/sql/schema.sql#L179
 [validation]: ownership-plan.md#post-replay-validation
-[cli]: cmd/chop/holders.go#L20
-[web]: internal/web/handlers/ownership/handlers.go#L107
-[splits]: internal/register/ownership.go#L238
-[print]: internal/operator/holders.go
-[parity]: internal/web/site/ownership_integration_test.go#L317
-[counts]: internal/edgar/ownership/store/shares_test.go
-[event-source]: internal/web/handlers/ownership/actions.go
-[events]: internal/register/investor_actions.go
-[event-tests]: internal/register/investor_actions_test.go
-[actions]: internal/edgar/ownership/store/actions.go
-[corporate]: docs/ownership-corporate-actions.md
-[startup]: cmd/chop/worker_startup.go#L41
-[resume]: cmd/chop/workers.go#L37
-[history]: internal/ingest/backfill.go#L112
-[quality]: cmd/chop/quality.go#L21
-[selection]: internal/ingest/edgar/selection.go#L81
-[submission]: internal/ingest/edgar/submission.go
-[resume-test]: cmd/chop/ownership_resume_test.go
-[trigger]: cmd/chop/ownership_resume_test.go#L211
-[shutdown]: cmd/chop/main.go#L110
-[shutdown-test]: cmd/chop/main_test.go#L561
-[processing]: internal/process/internal/edgar/ownership.go
-[save]: internal/edgar/ownership/store/store.go#L179
+[cli]: ../cmd/chop/holders.go#L20
+[web]: ../internal/web/handlers/ownership/handlers.go#L107
+[splits]: ../internal/register/ownership.go#L238
+[print]: ../internal/operator/holders.go
+[parity]: ../internal/web/site/ownership_integration_test.go#L317
+[counts]: ../internal/edgar/ownership/store/shares_test.go
+[event-source]: ../internal/web/handlers/ownership/actions.go
+[events]: ../internal/register/investor_actions.go
+[event-tests]: ../internal/register/investor_actions_test.go
+[actions]: ../internal/edgar/ownership/store/actions.go
+[corporate]: ownership-corporate-actions.md
+[startup]: ../cmd/chop/worker_startup.go#L41
+[resume]: ../cmd/chop/workers.go#L37
+[history]: ../internal/ingest/backfill.go#L112
+[quality]: ../cmd/chop/quality.go#L21
+[selection]: ../internal/ingest/edgar/selection.go#L81
+[submission]: ../internal/ingest/edgar/submission.go
+[resume-test]: ../cmd/chop/ownership_resume_test.go
+[trigger]: ../cmd/chop/ownership_resume_test.go#L211
+[shutdown]: ../cmd/chop/main.go#L110
+[shutdown-test]: ../cmd/chop/main_test.go#L561
+[processing]: ../internal/process/internal/edgar/ownership.go
+[save]: ../internal/edgar/ownership/store/store.go#L179
 [batch]: ownership-plan.md#replay-step-5b--bounded-batch-design
-[investor]: internal/edgar/ownership/store/investor.go#L205
-[evidence]: internal/edgar/ownership/store/quality.go#L150
+[investor]: ../internal/edgar/ownership/store/investor.go#L205
+[evidence]: ../internal/edgar/ownership/store/quality.go#L150

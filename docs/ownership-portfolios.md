@@ -10,7 +10,7 @@ report uses stored Schedule 13D/G classes and parsed financial filings
 for [percentages](ownership-scope.md#percentage-of-shares-outstanding).
 
 See [report usage](ownership-scope.md), the [cost measurements][cost]
-and the [full replay baseline](../ownership-plan.md#full-replay-baseline).
+and the [full replay baseline](ownership-plan.md#full-replay-baseline).
 The ownership store remains on v1. Recreate an older ownership database
 and replay the cached inputs before switching workers and readers to
 this schema. The filing cache is independent of the database.
@@ -230,7 +230,7 @@ terminal and CSV output. SEC submission remains a manual decision.
   scale errors separate from exact arithmetic differences and legitimate
   confidential omissions.
 
-[cost]: ../ownership-plan.md#follow-up-c--portfolio-validation-during-processing
+[cost]: ownership-plan.md#follow-up-c--portfolio-validation-during-processing
 [replay]: ownership-scope.md#replay-cached-filings
 [importer]: ../internal/edgar/ownership/importer/workflow.go
 [store]: ../internal/edgar/ownership/store/store.go
@@ -239,4 +239,4 @@ terminal and CSV output. SEC submission remains a manual decision.
 [selection]: ../internal/edgar/ownership/store/portfolio.go
 [units]: ownership-scope.md#estimated-13f-values
 [peers]: ../internal/edgar/ownership/store/sql/queries/portfolios.sql
-[14a.1 audit]: ../ownership-plan.md#step-14a1--post-acquisition-valuation-audit-2026-12-27
+[14a.1 audit]: ownership-plan.md#step-14a1--post-acquisition-valuation-audit-2026-12-27

@@ -102,4 +102,4 @@ call. When a CLI convention changes, update it here.
   flags, help, configuration dumps and diagnostics. Redact credentials
   in URLs, logs and errors. Use the same `outbound.Config` for
   gateway checks and clients. Route all external HTTP requests through
-  the [gateway](outbound-gateway.md) with no direct fallback.
+  the [gateway](../docs/outbound-gateway.md) with no direct fallback.

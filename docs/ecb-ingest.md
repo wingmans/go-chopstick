@@ -49,7 +49,8 @@ does not contact ECB or use the XML cache.
 
 For a schema change, recreate `forex.db` at v1 after stopping users
 of that file, then run `chop setup --forex` and `chop forex reprocess`
-with retained XML. See [database conventions](database-conventions.md).
+with retained XML. See the
+[database conventions](../engineering/database-conventions.md).
 
 By default, `sync` checks from the latest stored rate for the pair through the
 latest expected publication day after 16:00 Frankfurt time. It fetches only

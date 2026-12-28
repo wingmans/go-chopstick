@@ -14,8 +14,8 @@ All external HTTP requests use the mandatory local
 Package ownership and dependency direction are described in the
 [architecture guide](architecture.md). The `chop forex` commands are
 documented in the [ECB ingest guide](ecb-ingest.md).
-See the [database conventions](database-conventions.md) for key names,
-missing values, and numeric units.
+See the [database conventions](../engineering/database-conventions.md)
+for key names, missing values, and numeric units.
 
 NATS remains a separate local service and carries durable filing events. Live
 control requests go to the ingest worker over local TCP.
@@ -37,9 +37,10 @@ rows pending for the next run.
 ## Configuration
 
 Both executables read an optional `.env` in the working directory.
-See the [CLI specification](cli-rules.md#5-settings-and-defaults) for
-settings precedence and [gateway setup](outbound-gateway.md) for
-credential configuration.
+See the [CLI specification][settings] for settings precedence and
+[gateway setup](outbound-gateway.md) for credential configuration.
+
+[settings]: ../engineering/cli-rules.md#5-settings-and-defaults
 
 Use [`.env.example`](../.env.example) as a starting point for local settings.
 

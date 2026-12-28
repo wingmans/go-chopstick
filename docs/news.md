@@ -46,7 +46,7 @@ accession. An amendment has its own accession.
 
 Weekly reconciliation catches additional filings and flags possible
 corrections and removals for review. Find the reports in
-`cache/indexes/daily/`. The [ownership plan](../ownership-plan.md)
+`cache/indexes/daily/`. The [ownership plan](ownership-plan.md)
 explains the coverage counts.
 
 Filter `/news` by topic, company, CIK, form, or date. A cached submission

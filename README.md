@@ -1,6 +1,7 @@
 # Chopstick
 
-See the [daily cheat sheet](cheat-sheet.md) for imports, workers and the viewer.
+See the [daily cheat sheet](docs/cheat-sheet.md) for imports, workers and
+the viewer.
 
 Chopstick is a local SEC EDGAR ingestion, processing, and inspection
 application. It keeps source acquisition, durable pipeline work, domain
@@ -101,7 +102,9 @@ The main ownership rules are:
 - `internal/platform` owns technical support; its `outbound` package is the
   only production external HTTP-client factory.
 
-Start with the [operator guide](docs/index.md) or
-[remaining work](TODO.md). See the [architecture guide](docs/architecture.md),
+Start with the [operator guide](docs/index.md),
+[engineering guidance](engineering/README.md), [roadmap](roadmap/README.md)
+or [remaining work](TODO.md).
+See the [architecture guide](docs/architecture.md),
 [outbound gateway guide](docs/outbound-gateway.md), and
 [ECB ingest guide](docs/ecb-ingest.md) for details.

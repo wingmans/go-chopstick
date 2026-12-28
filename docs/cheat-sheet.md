@@ -1,6 +1,6 @@
 # Chopstick daily cheat sheet
 
-Run commands from the repo root after [first-time setup](README.md#development).
+Run commands from the root after [first-time setup](../README.md#development).
 Use the same `CHOP_DATA_DIR` in every terminal. The default is `./data`.
 
 ## 1. Start services
@@ -56,7 +56,7 @@ When ready to download history, run this in terminal 3.
 
 Press `Ctrl+C` to pause history alone. Rerun the command to continue.
 It exits when the download queue drains. Processing may still be running.
-See [ownership acquisition](docs/ownership-scope.md#resume-queued-history).
+See [ownership acquisition](ownership-scope.md#resume-queued-history).
 
 ### Replay cached ownership filings
 
@@ -68,7 +68,7 @@ No gateway or workers are required.
 ./bin/chop ownership replay
 ```
 
-See [offline replay](docs/ownership-scope.md#replay-cached-filings)
+See [offline replay](ownership-scope.md#replay-cached-filings)
 and [disclosure checks](#13f-disclosure-quality).
 
 ### Institutional holders by company
@@ -85,12 +85,12 @@ manager and filing links.
 ./bin/chop ownership holders --cik 1652044 --quarter 2026-06-30 --verbose
 ```
 
-See [stale holdings](docs/ownership-scope.md#institutional-holders) and
-[% Out estimates](docs/ownership-scope.md#percentage-of-shares-outstanding).
+See [stale holdings](ownership-scope.md#institutional-holders) and
+[% Out estimates](ownership-scope.md#percentage-of-shares-outstanding).
 
 ### 13F disclosure quality
 
-Review [local issues](docs/ownership-scope.md#disclosure-quality) by
+Review [local issues](ownership-scope.md#disclosure-quality) by
 quarter or use a manager CIK to inspect the filings and peer evidence.
 
 ```bash
@@ -102,13 +102,16 @@ quarter or use a manager CIK to inspect the filings and peer evidence.
 
 ### Targeted quarterly filings
 
-Preview the [59 ownership candidates](docs/ownership-11d.txt) locally.
+Preview the [59 ownership candidates][candidates] locally.
 Keep the S&P 500 filter so joint filings use the intended issuer.
 
 ```bash
-go run ./cmd/chop filings --accessions-file docs/ownership-11d.txt \
+go run ./cmd/chop filings \
+  --accessions-file engineering/audits/ownership/ownership-11d.txt \
   --set sp500 --year 2026 --form-type 10-Q --noop
 ```
+
+[candidates]: ../engineering/audits/ownership/ownership-11d.txt
 
 For step 11d.3, start the gateway and rerun without `--noop` when ready
 to download and process the list. The command exits after the batch.
@@ -125,7 +128,7 @@ inspect each 13F identifier.
 ```
 
 Before saving verified matches, check the
-[Register upgrade guide](docs/register.md#map-ownership-securities-offline).
+[Register upgrade guide](register.md#map-ownership-securities-offline).
 
 ```bash
 ./bin/chop register map-ownership --apply

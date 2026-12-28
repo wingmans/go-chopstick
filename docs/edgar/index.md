@@ -41,7 +41,7 @@ Pass `--accessions-file` to `chop filings` with one dashed SEC accession
 per line, for example `0000092122-26-000054`. Blank lines and duplicates
 are ignored. The command rejects empty lists, file paths in the list
 and malformed numbers. The
-[ownership example](../../cheat-sheet.md#targeted-quarterly-filings)
+[ownership example](../cheat-sheet.md#targeted-quarterly-filings)
 uses the same cache and parser as any other filing download.
 
 The command first finds every requested accession in the local master
