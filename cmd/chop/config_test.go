@@ -166,6 +166,32 @@ func TestOwnershipFilingDate(t *testing.T) {
 	}
 }
 
+func TestOwnershipPreviewSkipsGateway(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(appdata.EnvName, root)
+	t.Setenv("CHOP_OUTBOUND_GATEWAY_URL", "invalid")
+
+	master := filepath.Join(root, "master.tsv")
+
+	const row = "100|Demo|13F-HR|2024-02-14|edgar/data/100/0000000100-24-000001.txt\n"
+	if err := os.WriteFile(master, []byte(row), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	args := []string{"ownership", "backfill", "--master", master, "--from-year", "2024", "--noop", "--log", "error"}
+	if code := Run(args); code != 0 {
+		t.Fatalf("offline preview exited with %d", code)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "ownership.db")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("preview database stat: %v", err)
+	}
+
+	if code := Run([]string{"ownership", "backfill", "--master", master, "--from-year", "2024"}); code != 1 {
+		t.Fatalf("invalid gateway accepted for download, exit %d", code)
+	}
+}
+
 func TestOwnershipDateFlags(t *testing.T) {
 	t.Parallel()
 

@@ -34,10 +34,11 @@
   separately from observation dates.
   Source [`zDocs/plan-register-indexes.md`][s3]
 - **postponed** — Reassess legacy unstructured Schedule 13D/G parsing.
-  Source [`zDocs/ownership-plan.md`][s5]
-- **partial** — Validate market-wide ownership coverage and storage after
-  the first two-quarter acquisition.
-  Source [`docs/ownership-scope.md`][s4]
+  See [manual backfill and unsupported forms][s4].
+- **partial** — Compare storage and report timings after the
+  [full replay][s5]. Check acquisition coverage separately.
+- **partial** — Finish the [ownership review](ownership-review.md).
+  Preserve dated class evidence before relocating the filing cache.
 
 ## Russell constituents
 
@@ -110,8 +111,8 @@
 [s1]: zDocs/archive/priority-queue.md
 [s2]: zDocs/archive/corp-cal.md
 [s3]: zDocs/archive/plan-register-indexes.md
-[s4]: docs/ownership-scope.md
-[s5]: zDocs/archive/ownership-plan.md
+[s4]: docs/ownership-scope.md#load-older-history-explicitly
+[s5]: ownership-plan.md#full-replay-baseline
 [s6]: zDocs/archive/audit/zzz-database-follow-ups.md
 [s7]: docs/market-inspection.md
 [s8]: https://github.com/wingmans/go-chopstick/blob/3040cdd3064ddfa9ee85b77a4a9be141154572f3/.docs/01-overview/todo.md

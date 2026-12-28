@@ -11,40 +11,27 @@ import (
 	"strconv"
 	"time"
 	"wingmans/chopstick/internal/edgar/ownership"
-	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/ctxlog"
 
 	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
 
-type ownershipCommandConfig struct {
-	cik          string
-	masterPath   string
-	databasePath string
-	download     sec.FilingDownloadConfig
-	formTypes    []string
-	fromDate     time.Time
-	fromYear     int
-	toYear       int
-	reprocess    bool
-	noop         bool
-}
+func runOwnership(ctx context.Context, client *http.Client, output io.Writer, cfg ownershipimporter.Config) error {
+	summary, err := ImportOwnership(ctx, client, cfg)
+	if err != nil && summary.Selected == 0 {
+		return err
+	}
 
-func runOwnership(ctx context.Context, client *http.Client, cfg ownershipCommandConfig) error {
-	summary, err := ImportOwnership(ctx, client,
-		ownershipimporter.Config{
-			MasterPath: cfg.masterPath, DatabasePath: cfg.databasePath, CIK: cfg.cik,
-			Download: cfg.download, FromYear: cfg.fromYear, FromDate: cfg.fromDate,
-			ToYear: cfg.toYear, FormTypes: cfg.formTypes,
-			Reprocess: cfg.reprocess, Noop: cfg.noop,
-		})
-	ctxlog.FromContext(ctx).Info("ownership backfill summary",
-		"selected", summary.Selected, "planned", summary.Planned,
-		"processed", summary.Processed, "reused", summary.Reused,
-		"unsupported", summary.Unsupported, "failed", summary.Failed)
+	var writeErr error
+	if cfg.Noop {
+		_, writeErr = fmt.Fprintf(output, "Ownership preview  selected %d  planned %d\n", summary.Selected, summary.Planned)
+	} else {
+		_, writeErr = fmt.Fprintf(output, "Ownership backfill  selected %d  processed %d  reused %d  unsupported %d  failed %d\n",
+			summary.Selected, summary.Processed, summary.Reused, summary.Unsupported, summary.Failed)
+	}
 
-	return err
+	return errors.Join(err, writeErr)
 }
 
 func ReplayOwnership(ctx context.Context, output io.Writer, database, directory string) error {
@@ -54,14 +41,8 @@ func ReplayOwnership(ctx context.Context, output io.Writer, database, directory 
 	}
 
 	started := time.Now()
-	last, scanned := started, 0
 	report := func(p ownershipimporter.ReplayProgress) {
-		now := time.Now()
-		// Use the recent scan speed for ETA so a fast pass over reused
-		// filings stops influencing it once new processing resumes.
-		speed := float64(p.Scanned-scanned) / now.Sub(last).Seconds()
-		ctxlog.FromContext(ctx).Info(formatReplay(p, now.Sub(started), speed))
-		last, scanned = now, p.Scanned
+		ctxlog.FromContext(ctx).Info(formatReplay(p, time.Since(started)))
 	}
 
 	progress, replayErr := ownershipimporter.Replay(ctx, db, directory, report)
@@ -72,12 +53,12 @@ func ReplayOwnership(ctx context.Context, output io.Writer, database, directory 
 		return errors.Join(replayErr, closeErr)
 	}
 
-	_, writeErr := fmt.Fprintln(output, formatReplay(progress, elapsed, 0))
+	_, writeErr := fmt.Fprintln(output, formatReplay(progress, elapsed))
 
 	return errors.Join(replayErr, closeErr, writeErr)
 }
 
-func formatReplay(p ownershipimporter.ReplayProgress, elapsed time.Duration, entriesPerSecond float64) string {
+func formatReplay(p ownershipimporter.ReplayProgress, elapsed time.Duration) string {
 	if p.Total == 0 {
 		return "Ownership replay  No cache entries found."
 	}
@@ -85,16 +66,6 @@ func formatReplay(p ownershipimporter.ReplayProgress, elapsed time.Duration, ent
 	percent := 100 * float64(p.Scanned) / float64(p.Total)
 	if p.Scanned < p.Total {
 		percent = min(percent, 99.9)
-	}
-
-	eta := "—"
-
-	switch {
-	case p.Scanned == p.Total:
-		eta = "00:00"
-	case entriesPerSecond > 0 && p.Processed > 0:
-		remaining := float64(p.Total-p.Scanned) / entriesPerSecond
-		eta = replayTime(max(time.Second, time.Duration(remaining*float64(time.Second))))
 	}
 
 	var rate float64
@@ -107,9 +78,9 @@ func formatReplay(p ownershipimporter.ReplayProgress, elapsed time.Duration, ent
 		unsupported = "  unsupported " + replayCount(p.Unsupported)
 	}
 
-	return fmt.Sprintf("Replay %s/%s (%.1f%%)  processed %s  reused %s  failed %s%s  %.1f filings/s  elapsed %s  ETA %s",
+	return fmt.Sprintf("Replay %s/%s (%.1f%%)  processed %s  reused %s  failed %s%s  %.1f filings/s  elapsed %s",
 		replayCount(p.Scanned), replayCount(p.Total), percent, replayCount(p.Processed),
-		replayCount(p.Reused), replayCount(p.Failed), unsupported, rate, replayTime(elapsed), eta)
+		replayCount(p.Reused), replayCount(p.Failed), unsupported, rate, replayTime(elapsed))
 }
 
 func replayCount(n int) string {

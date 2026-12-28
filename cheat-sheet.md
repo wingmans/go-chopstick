@@ -37,17 +37,16 @@ For new history, start terminal 1 with a filing date, for example
 survives a restart. Leave the date unset for daily ingest only.
 
 In **terminal 3**, check the queues and local ownership coverage.
-Use the same date for both commands that accept it, or set
-`CHOP_OWNERSHIP_FROM_DATE` in `.env`.
+Use the ingest start date for the coverage check, or set
+`CHOP_OWNERSHIP_FROM_DATE` in `.env`. Queue status takes no date.
 
 ```bash
 ./bin/chop status
 ./bin/chop ownership status --from-date 2026-06-30 --verbose
 ```
 
-On the first run after upgrading, let ingest transfer the backlog from
-`edgar-download-v2` to `edgar-ownership-history-v1`. This step leaves
-historical downloads paused.
+Let Selection finish before checking the Ownership history queue.
+Historical downloads stay paused until you resume them.
 
 When ready to download history, run this in terminal 3.
 
@@ -61,15 +60,16 @@ See [ownership acquisition](docs/ownership-scope.md#resume-queued-history).
 
 ### Replay cached ownership filings
 
-After creating a fresh ownership database, replay all cached dates offline.
-Rerun the same command to resume. No gateway or workers are required.
+If the database is missing, run `./bin/chop setup --ownership` first.
+Replay scans all cached dates offline. Rerun the same command to resume.
+No gateway or workers are required.
 
 ```bash
 ./bin/chop ownership replay
-./bin/chop ownership quality
 ```
 
-See [offline replay](docs/ownership-scope.md#replay-cached-filings).
+See [offline replay](docs/ownership-scope.md#replay-cached-filings)
+and [disclosure checks](#13f-disclosure-quality).
 
 ### Institutional holders by company
 

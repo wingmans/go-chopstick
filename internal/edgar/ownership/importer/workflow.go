@@ -135,6 +135,8 @@ func Run(ctx context.Context, client *http.Client,
 	started := time.Now().UTC()
 	recordCoverage := config.CIK == "" && len(config.FormTypes) == 0 && config.Limit == 0
 	coverage := newCoverage()
+
+	var window indexWindow
 	enabled := enabledForms(config.FormTypes)
 
 	for {
@@ -149,6 +151,10 @@ func Run(ctx context.Context, client *http.Client,
 
 		if err != nil {
 			return summary, err
+		}
+
+		if recordCoverage {
+			window.add(record)
 		}
 
 		form := ownership.NormalizeFormType(record.FormType)
@@ -194,7 +200,7 @@ func Run(ctx context.Context, client *http.Client,
 	}
 
 	if recordCoverage {
-		if err := coverage.save(ctx, store, config, started); err != nil {
+		if err := coverage.save(ctx, store, config, started, window); err != nil {
 			return summary, err
 		}
 	}

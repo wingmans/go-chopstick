@@ -1,5 +1,20 @@
 # Ownership pipeline scope
 
+## Choosing a command
+
+| Task | Command | Input |
+|---|---|---|
+| Check running queues | `chop status` | Running ingest worker |
+| Check [filing coverage](#check-coverage) | `chop ownership status --verbose` | Local indexes, cache and outcomes |
+| [Download queued history](#resume-queued-history) | `chop ownership resume` | Existing queue and gateway |
+| [Reprocess cached inputs](#replay-cached-filings) | `chop ownership replay` | All dates in the local cache |
+| [Select older filings](#load-older-history-explicitly) | `chop ownership backfill` | Master index and explicit filters if supplied |
+| [Rank managers](#institutional-holders) | `chop ownership holders --cik …` | Issuer CIK |
+| [Investigate disclosures](#disclosure-quality) | `chop ownership quality` | Local 13F records |
+
+Use the [cheat sheet](../cheat-sheet.md#daily-sec-workers) for terminal
+setup. Open [investor reports](#investor-reports) in the web viewer.
+
 ## Reading disclosures
 
 Report holdings as disclosed, with their event or report date and filing
@@ -136,8 +151,9 @@ the separate beneficial ownership and insider sections unchanged.
 
 Use an issuer CIK and a calendar quarter end. Without `--quarter`, the
 command selects the last completed quarter in UTC. The report works
-offline with the local ownership database. It also reads the Register
-calendar to check for splits.
+offline. The ownership database supplies positions. Register checks
+splits. Percentages also require the original Schedule and parsed
+financial data.
 
 ```sh
 ./bin/chop ownership holders --cik 1018724 --quarter 2026-09-30
@@ -169,10 +185,13 @@ today's ticker or combine share classes.
   possible repeated additions, conflicting explicit class labels, a
   local split in the interval or missing calendar data. A value mismatch
   hides reported USD while preserving valid share quantities.
-- The partial coverage warning remains unless a completed local 13F
-  run covers the period end through the following quarter with all
-  expected filings processed. Check `chop ownership status --verbose`
-  for current index coverage. Further amendments can change the results.
+- The partial coverage warning uses the latest saved 13F backfill
+  interval. Clearing it requires a [verified index window][window]
+  from the position date through the end of the following quarter
+  and successful processing of every listed 13F. Later amendments
+  can still change the results.
+
+[window]: #verifying-the-13f-index-window
 
 The CLI and web read the same [validated portfolios](ownership-portfolios.md).
 Processing commits each filing and the affected portfolios together.
@@ -261,14 +280,11 @@ queued downloads and stored filings intact.
 
 ### Resume queued history
 
-After upgrading, use `./bin/chop doctor repair` once with NATS running to
-add the history consumer. Run `./bin/chop ingest run` and
-`./bin/chop process run` as usual in separate terminals. The first ingest
-run transfers previously selected automatic batch ownership downloads to
-`edgar-ownership-history-v1`. It acknowledges each old message only after
-JetStream accepts the transfer. Check `./bin/chop status` for the selection,
-download and history queues. Let the initial transfer finish before
-interpreting an empty history queue.
+Start the [daily workers](../cheat-sheet.md#daily-sec-workers). If the
+history consumer is missing after an upgrade, run `./bin/chop doctor repair`
+with NATS running. Ingest also transfers older automatic selections from
+Downloads to Ownership history. Use `./bin/chop status` and let Selection
+and the initial transfer finish before interpreting an empty queue.
 
 When ready, run this in another terminal.
 
@@ -288,10 +304,10 @@ setting for discovery and drain both download queues. The separate
 
 ### Replay cached filings
 
-Use `./bin/chop ownership replay` to populate a newly created ownership
-database from the existing cache. For a missing database, first run
-`./bin/chop setup --ownership`. Replay leaves existing rows in place and
-never deletes or recreates the database.
+For a missing database, first run `./bin/chop setup --ownership`.
+Then run `./bin/chop ownership replay`. Replay reuses completed filings,
+retries failures and can replace outdated outcomes. It never deletes
+or recreates the database.
 
 Replay scans accession-named `.txt` files in `cache/filings` under
 `CHOP_DATA_DIR`. It reads SEC headers to identify ownership forms across
@@ -301,18 +317,17 @@ needed. Use `--cache-dir` and `--database` to override the local paths.
 
 Each filing commits independently. Press Ctrl+C to interrupt and rerun
 the command to resume. Replay checks the accession in the filename
-before opening the submission. It skips completed outcomes for the
-current parser version and retries failures. This assumes retained files
-are immutable. Replay does not verify the contents of skipped files.
+before opening the submission. It assumes retained files are immutable
+and skips completed outcomes for the current parser version without
+verifying file contents.
 Check stderr for unreadable headers and failed filings.
 
 At the default log level, replay reports progress on stderr about every
 10 seconds between files. The final summary goes to stdout. Progress
 counts all cache directory entries scanned, including unrelated files.
-It restarts at zero on each run. Throughput counts newly processed
-filings per second since this run began. ETA uses the most recent scan
-rate and shows a dash until a new filing has been processed. It can vary
-as the mix of filings changes.
+The percentage, elapsed time and throughput restart at zero on each run.
+Throughput counts newly processed filings per second since this run
+began. Reused filings count toward progress but do not increase throughput.
 
 Replay cannot establish whether the cache contains every filing in a
 period. It leaves index coverage unchanged. Use
@@ -347,9 +362,10 @@ all publications are present or that every holding was disclosed.
 
 ### First acquisition checks
 
-After the two-quarter acquisition, use these read-only checks before
-requesting any older history. Keep ingest running for the failure lists.
-Increase the limit if a list reaches 100 rows.
+Use these read-only checks after acquisition. June 30 is the start of
+the Q2 and Q3 2026 sample. Substitute the filing date used for your run.
+Keep ingest running for the failure lists. Increase the limit if a list
+reaches 100 rows.
 
 ```sh
 ./bin/chop ownership status --from-date 2026-06-30 --verbose
@@ -361,7 +377,7 @@ Increase the limit if a list reaches 100 rows.
    Compare the dates with the daily publications and check for failures
    beyond the latest index. An empty outbox alone cannot prove coverage.
    Separate absent raw files from cached filings awaiting processing.
-2. Confirm all eight [acceptance filings](../ownership-plan.md) have a
+2. Confirm all eight [acceptance filings][fixtures] have a
    cached submission and a processed outcome. Check the filing links in
    the investor reports. For Q2 and Q3 2026, verify the following under
    `/ownership/investors/{cik}`.
@@ -384,14 +400,21 @@ go test -mod=readonly -count=1 ./internal/web/site \
   -run '^Test(Pershing|Berkshire|Duquesne)InvestorReport$'
 ```
 
+[fixtures]: ../ownership-plan.md#step-13a--investor-reports-2026-12-27
+
 ### Load older history explicitly
 
 Use either `--from-year` or `--from-date` for a direct ownership backfill.
 Both override the environment date. Without either flag or a configured
 date, the direct import retains its 2022 default. Preview the requested
-range and forms with `--noop` before downloading. To include
-amendments, select those forms as well. Legacy `SC 13D/G` entries are
-recognized by the manual importer and recorded as unsupported.
+range and forms with `--noop` before downloading. The preview reads only
+the master index. It requires no gateway or database. The summary on
+stdout counts selected index rows and planned unique accessions, even
+with `--log error`. Cached accessions still count toward the plan.
+Actual imports use the gateway and write their summary to stdout too.
+
+To include amendments, select those forms as well. Legacy `SC 13D/G`
+entries are recognized by the manual importer and recorded as unsupported.
 
 ```sh
 ./bin/chop ownership status --verbose
@@ -403,46 +426,25 @@ use the reporting manager's CIK. Both padded and unpadded values work.
 The filter combines with filing years and form types. See the
 [Duquesne preview](duquesne-13f/README.md#reproduce-the-duquesne-selection).
 
-An unfiltered ownership backfill records coverage for the unique
-accessions in its input. Filtered passes leave the last full coverage
-interval intact. Older filings remain available as the window moves.
+### Verifying the 13F index window
 
-## Previous issuer selection policy
+A direct backfill without CIK or form filters records coverage for
+unique accessions. Once the listed 13Fs are cached and processed, it
+checks the master against the retained quarterly SEC ZIPs in
+`cache/index-zips`. For a custom master path the ZIP directory is
+`../index-zips` relative to the directory containing the master.
 
-The following measurements describe the former constituent filter.
-They provide a baseline for comparing the change in acquisition volume.
+The check compares filing dates, forms and paths in source order across
+all forms. Each intervening archive must cover its quarter end. The SEC
+header's last data date sets the final cutoff. Missing archives, unreadable
+dates or different rows leave the 13F warning in place. No extra downloads
+are made to verify the index.
 
-### Validation snapshot
+Filtered imports, previews, replay and status checks leave saved intervals
+unchanged. An interval saved before this check was introduced retains its
+old bounds until a new unfiltered direct backfill records coverage.
+Use [verbose status](#check-coverage) to inspect local inputs separately.
 
-The existing partial `ownership.db` was compared with the 2022 through 2026
-master index before the clean rebuild. Parsed issuer relationships were the
-oracle, and candidate selection used only master-index rows.
+For the former constituent filter, see the [historical baseline][former].
 
-| Set | Family | Issuer filings | Selected | Missed | Recall |
-|---|---|---:|---:|---:|---:|
-| `us-gaap` | Form 4 | 249 | 249 | 0 | 100% |
-| `sp500` | Form 4 | 5,145 | 5,145 | 0 | 100% |
-| `sp500` | Schedule 13D | 4 | 4 | 0 | 100% |
-
-The partial database contained no parsed Schedule 13G issuer relationships and
-no Schedule 13D issuer relationships for `us-gaap`. Those cells could not be
-validated.
-
-Candidate precision in the parsed sample was 92.2% for `us-gaap` Form 4 and
-98.7% for `sp500` Form 4. Lower precision creates extra downloads but does not
-lose issuer data.
-
-### Previous candidate counts
-
-The retained master index used for this assessment yielded these unique
-accession counts under the former index policy.
-
-| Set | Form 4/4A | Schedule 13D | Schedule 13G | Total |
-|---|---:|---:|---:|---:|
-| `us-gaap` | 8,402 | 86 | 523 | 9,011 |
-| `sp500` | 165,744 | 460 | 9,492 | 175,696 |
-
-These are safe candidate counts. Parsing determines the actual issuer and can
-identify false positives.
-
-See [remaining ownership work](../TODO.md#register-and-ownership).
+[former]: ../ownership-plan.md#previous-issuer-selection-policy

@@ -291,11 +291,17 @@ func (c *ownershipBackfillCLI) Run(ctx context.Context, runtime *commandRuntime)
 		}
 	}
 
-	client, err := runtime.secClient()
-	if err != nil {
-		return err
+	var client *http.Client
+
+	if !c.Noop {
+		var err error
+
+		client, err = runtime.secClient()
+		if err != nil {
+			return err
+		}
+		defer client.CloseIdleConnections()
 	}
-	defer client.CloseIdleConnections()
 
 	return operator.Ownership(ctx, client, os.Stdout,
 		operator.OwnershipConfig{

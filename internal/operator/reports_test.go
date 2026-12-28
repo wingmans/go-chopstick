@@ -53,6 +53,27 @@ func TestOwnershipBackfillRejectsInvalidCIK(t *testing.T) {
 	}
 }
 
+func TestOwnershipPreviewWriter(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	cfg := OwnershipConfig{Operation: "backfill", Noop: true, FromYear: 2024, MasterPath: filepath.Join(root, "master.tsv")}
+
+	const row = "100|Demo|13F-HR|2024-02-14|edgar/data/100/0000000100-24-000001.txt\n"
+	if err := os.WriteFile(cfg.MasterPath, []byte(row+row), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := Ownership(t.Context(), nil, &out, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := out.String(); got != "Ownership preview  selected 2  planned 1\n" {
+		t.Fatalf("preview output: %q", got)
+	}
+}
+
 func TestOwnershipStatusWriter(t *testing.T) {
 	t.Parallel()
 

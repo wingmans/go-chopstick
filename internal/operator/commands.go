@@ -15,6 +15,7 @@ import (
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/ownership"
+	"wingmans/chopstick/internal/edgar/ownership/importer"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -104,9 +105,8 @@ func Ownership(ctx context.Context, client *http.Client, output io.Writer,
 		return errors.New("--to-year cannot be before --from-year")
 	}
 
-	if strings.TrimSpace(cfg.MasterPath) == "" ||
-		strings.TrimSpace(cfg.DatabasePath) == "" ||
-		strings.TrimSpace(cfg.CacheDir) == "" {
+	if strings.TrimSpace(cfg.MasterPath) == "" || (!cfg.Noop &&
+		(strings.TrimSpace(cfg.DatabasePath) == "" || strings.TrimSpace(cfg.CacheDir) == "")) {
 		return errors.New("ownership paths cannot be empty")
 	}
 
@@ -127,16 +127,16 @@ func Ownership(ctx context.Context, client *http.Client, output io.Writer,
 		}
 	}
 
-	return runOwnership(ctx, client, ownershipCommandConfig{
-		cik:          cik,
-		masterPath:   cfg.MasterPath,
-		databasePath: cfg.DatabasePath,
-		download: sec.FilingDownloadConfig{
+	return runOwnership(ctx, client, output, importer.Config{
+		CIK:          cik,
+		MasterPath:   cfg.MasterPath,
+		DatabasePath: cfg.DatabasePath,
+		Download: sec.FilingDownloadConfig{
 			Directory: cfg.CacheDir, UserAgent: cfg.UserAgent,
 			BaseURL: cfg.BaseURL, Noop: cfg.Noop,
 		},
-		formTypes: forms, fromDate: cfg.FromDate, fromYear: cfg.FromYear, toYear: cfg.ToYear,
-		reprocess: cfg.Reprocess, noop: cfg.Noop,
+		FormTypes: forms, FromDate: cfg.FromDate, FromYear: cfg.FromYear, ToYear: cfg.ToYear,
+		Reprocess: cfg.Reprocess, Noop: cfg.Noop,
 	})
 }
 

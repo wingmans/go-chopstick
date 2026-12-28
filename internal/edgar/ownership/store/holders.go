@@ -98,8 +98,9 @@ func (store *Store) LoadInstitutionalHolders(ctx context.Context, cik, period st
 	// Require a complete local filing interval through the following
 	// quarter. Later amendments and shared reporting can still change sums.
 	for _, row := range coverage {
-		if row.FormFamily == ownership.FamilyInstitutional && row.CoverageStatus == "complete" && row.FromDate <= period &&
-			row.ThroughDate >= through && row.ExpectedCount > 0 && row.ProcessedCount == row.ExpectedCount {
+		if row.FormFamily == ownership.FamilyInstitutional && row.CoverageStatus == "complete" &&
+			row.FromDate != "" && row.FromDate <= period && row.ThroughDate >= through &&
+			row.ExpectedCount > 0 && row.ProcessedCount == row.ExpectedCount {
 			report.Partial = false
 		}
 	}

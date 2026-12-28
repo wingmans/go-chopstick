@@ -439,9 +439,37 @@ func extractIndexContext(ctx context.Context, zipPath, indexPath string) error {
 		return err
 	}
 
-	reader, err := zip.OpenReader(zipPath)
+	output, err := os.CreateTemp(filepath.Dir(indexPath), ".quarter-*.part")
+	if err != nil {
+		return fmt.Errorf("create index: %w", err)
+	}
+	defer func() { _ = os.Remove(output.Name()) }()
+	defer func() { _ = output.Close() }()
+
+	_, err = ReadQuarterIndex(ctx, zipPath, func(_ EdgarIndex, line string) error {
+		if _, err := fmt.Fprintln(output, line); err != nil {
+			return fmt.Errorf("write index: %w", err)
+		}
+
+		return nil
+	})
 	if err != nil {
 		return err
+	}
+
+	if err := output.Close(); err != nil {
+		return fmt.Errorf("close index: %w", err)
+	}
+
+	return os.Rename(output.Name(), indexPath)
+}
+
+// ReadQuarterIndex streams the retained master.idx and returns the SEC's
+// last data date. Headers without a recognised date return a zero time.
+func ReadQuarterIndex(ctx context.Context, zipPath string, visit func(EdgarIndex, string) error) (time.Time, error) {
+	reader, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return time.Time{}, err
 	}
 	defer func() { _ = reader.Close() }()
 
@@ -456,21 +484,16 @@ func extractIndexContext(ctx context.Context, zipPath, indexPath string) error {
 	}
 
 	if master == nil {
-		return errors.New("archive does not contain master.idx")
+		return time.Time{}, errors.New("archive does not contain master.idx")
 	}
 
 	source, err := master.Open()
 	if err != nil {
-		return fmt.Errorf("open master.idx: %w", err)
+		return time.Time{}, fmt.Errorf("open master.idx: %w", err)
 	}
 	defer func() { _ = source.Close() }()
 
-	output, err := os.CreateTemp(filepath.Dir(indexPath), ".quarter-*.part")
-	if err != nil {
-		return fmt.Errorf("create index: %w", err)
-	}
-	defer func() { _ = os.Remove(output.Name()) }()
-	defer func() { _ = output.Close() }()
+	var through time.Time
 
 	scanner := bufio.NewScanner(newContextReader(ctx, source))
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
@@ -478,10 +501,14 @@ func extractIndexContext(ctx context.Context, zipPath, indexPath string) error {
 	for range headerLines {
 		if !scanner.Scan() {
 			if err := scanner.Err(); err != nil {
-				return fmt.Errorf("read master.idx header: %w", err)
+				return time.Time{}, fmt.Errorf("read master.idx header: %w", err)
 			}
 
-			return errors.New("master.idx has fewer than 11 header lines")
+			return time.Time{}, errors.New("master.idx has fewer than 11 header lines")
+		}
+
+		if date, ok := strings.CutPrefix(scanner.Text(), "Last Data Received:"); ok {
+			through, _ = time.Parse("January 2, 2006", strings.TrimSpace(date))
 		}
 	}
 
@@ -493,28 +520,25 @@ func extractIndexContext(ctx context.Context, zipPath, indexPath string) error {
 			continue
 		}
 
-		if _, err := parseIndexLine(line); err != nil {
-			return fmt.Errorf("invalid master.idx row: %w", err)
+		record, err := parseIndexLine(line)
+		if err != nil {
+			return time.Time{}, fmt.Errorf("invalid master.idx row: %w", err)
 		}
 
-		if _, err := fmt.Fprintln(output, line); err != nil {
-			return fmt.Errorf("write index: %w", err)
+		if err := visit(record, line); err != nil {
+			return time.Time{}, err
 		}
 
 		rows++
 	}
 
 	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("read master.idx: %w", err)
+		return time.Time{}, fmt.Errorf("read master.idx: %w", err)
 	}
 
 	if rows == 0 {
-		return errors.New("master.idx contains no filings")
+		return time.Time{}, errors.New("master.idx contains no filings")
 	}
 
-	if err := output.Close(); err != nil {
-		return fmt.Errorf("close index: %w", err)
-	}
-
-	return os.Rename(output.Name(), indexPath)
+	return through, nil
 }

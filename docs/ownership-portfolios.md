@@ -4,21 +4,23 @@
 
 Processing owns one portfolio per reporting manager and quarter end.
 The CLI and web read the same committed positions, dollar treatment,
-warnings and filing links. A report can compare two quarters without
-opening submissions, selecting amendments or checking peer prices.
+warnings and filing links. Comparing 13F portfolios requires no raw
+13F submissions, amendment selection or new peer checks. The company
+report still reads the retained Schedule 13D/G and parsed financial
+filings for [percentages](ownership-scope.md#percentage-of-shares-outstanding).
 
-See [report usage](ownership-scope.md) and the [cost measurements][cost].
+See [report usage](ownership-scope.md), the [cost measurements][cost]
+and the [full replay baseline](../ownership-plan.md#full-replay-baseline).
 The ownership store remains on v1. Recreate an older ownership database
 and replay the cached inputs before switching workers and readers to
 this schema. The filing cache is independent of the database.
 
 ## Processing responsibilities
 
-Keep both existing paths. The worker processes retained files through
-`ProcessRetained`. Direct backfill uses `ProcessOne`. Both reach
-`parseAndSave` in [the importer][importer]. Keep XML parsing in
-`ownership` and the transactional work in [the ownership store][store].
-Ingest continues to acquire files. No new worker or service is needed.
+The worker processes retained files through `ProcessRetained`. Direct
+backfill uses `ProcessOne`. [Offline replay][replay] scans the local
+cache. All three reach `parseAndSave` in [the importer][importer].
+The ownership parser reads XML and [the store][store] owns transactions.
 
 Keep every cached submission byte-for-byte as received. Processing and
 replay must leave its hash unchanged. Retain the filed summary and row
@@ -229,6 +231,7 @@ terminal and CSV output. SEC submission remains a manual decision.
   confidential omissions.
 
 [cost]: ../ownership-plan.md#follow-up-c--portfolio-validation-during-processing
+[replay]: ownership-scope.md#replay-cached-filings
 [importer]: ../internal/edgar/ownership/importer/workflow.go
 [store]: ../internal/edgar/ownership/store/store.go
 [schema]: ../internal/edgar/ownership/store/sql/schema.sql

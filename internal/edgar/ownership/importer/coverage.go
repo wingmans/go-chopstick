@@ -1,9 +1,12 @@
 package importer
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,6 +14,7 @@ import (
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/ownership/store"
 	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
 // FamilyCoverage compares indexed accessions with raw files and current
@@ -82,23 +86,110 @@ func (c coverageByFamily) count(ctx context.Context, db *store.Store, directory 
 	return nil
 }
 
-func (c coverageByFamily) save(ctx context.Context, db *store.Store, cfg Config, started time.Time) error {
+// The stitched master preserves the SEC's row order. Compare all forms,
+// including days without a 13F, without keeping millions of rows in memory.
+type indexWindow struct {
+	first, last time.Time
+	quarters    map[time.Time]hash.Hash
+}
+
+func quarterStart(date time.Time) time.Time {
+	return time.Date(date.Year(), (date.Month()-1)/3*3+1, 1, 0, 0, 0, 0, time.UTC)
+}
+
+func (w *indexWindow) add(record sec.EdgarIndex) {
+	if w.quarters == nil {
+		w.quarters = make(map[time.Time]hash.Hash)
+	}
+
+	if w.first.IsZero() || record.DateFiled.Before(w.first) {
+		w.first = record.DateFiled
+	}
+
+	if record.DateFiled.After(w.last) {
+		w.last = record.DateFiled
+	}
+
+	q := quarterStart(record.DateFiled)
+	if w.quarters[q] == nil {
+		w.quarters[q] = sha256.New()
+	}
+
+	hashIndexRow(w.quarters[q], record)
+}
+
+func hashIndexRow(h hash.Hash, record sec.EdgarIndex) {
+	fmt.Fprintln(h, record.DateFiled.Format(time.DateOnly), record.FormType, record.FilingPath)
+}
+
+// A filing date alone cannot prove a publication window. Require matching
+// archives and a complete SEC header for every intervening quarter.
+func (w *indexWindow) verify(ctx context.Context, cfg Config) (time.Time, time.Time, error) {
+	from := quarterStart(w.first)
+	if cfg.FromDate.After(from) {
+		from = cfg.FromDate
+	}
+
+	var through time.Time
+
+	for q := quarterStart(w.first); !q.After(w.last); q = q.AddDate(0, 3, 0) {
+		name := fmt.Sprintf("%d-QTR%d.zip", q.Year(), (q.Month()-1)/3+1)
+		path := filepath.Join(filepath.Dir(cfg.MasterPath), "..", "index-zips", name)
+		h := sha256.New()
+
+		date, err := sec.ReadQuarterIndex(ctx, path, func(record sec.EdgarIndex, _ string) error {
+			if !record.DateFiled.Before(from) {
+				hashIndexRow(h, record)
+			}
+
+			return nil
+		})
+		if err != nil {
+			return time.Time{}, time.Time{}, err
+		}
+
+		end := q.AddDate(0, 3, -1)
+		if date.Before(q) || date.After(end) || (end.Before(w.last) && date.Before(end)) {
+			return time.Time{}, time.Time{}, fmt.Errorf("incomplete date range in %s", name)
+		}
+
+		if w.quarters[q] == nil || !bytes.Equal(w.quarters[q].Sum(nil), h.Sum(nil)) {
+			return time.Time{}, time.Time{}, fmt.Errorf("master index differs from %s", name)
+		}
+
+		through = date
+	}
+
+	if through.Before(w.last) || through.After(time.Now().UTC()) {
+		return time.Time{}, time.Time{}, errors.New("invalid master index cutoff")
+	}
+
+	return from, through, nil
+}
+
+func (c coverageByFamily) save(ctx context.Context, db *store.Store, cfg Config, started time.Time, window indexWindow) error {
+	institutional := c[ownership.FamilyInstitutional]
+	if institutional.Status == "complete" {
+		from, through, err := window.verify(ctx, cfg)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+
+			ctxlog.FromContext(ctx).Warn("13F index coverage unverified", "error", err)
+
+			institutional.Status = "partial"
+		} else {
+			window.first, window.last = from, through
+		}
+	}
+
 	now := time.Now().UTC()
 	for _, row := range c {
 		row.StartedAt, row.CompletedAt = started, now
-
-		switch {
-		case !cfg.FromDate.IsZero():
-			row.FromDate = cfg.FromDate.Format(time.DateOnly)
-		case cfg.FromYear != 0:
-			row.FromDate = fmt.Sprintf("%04d-01-01", cfg.FromYear)
-		default:
-			row.FromDate = ""
-		}
-
-		row.ThroughDate = now.Format(time.DateOnly)
-		if cfg.ToYear != 0 {
-			row.ThroughDate = fmt.Sprintf("%04d-12-31", cfg.ToYear)
+		if !window.first.IsZero() {
+			row.FromDate = window.first.Format(time.DateOnly)
+			row.ThroughDate = window.last.Format(time.DateOnly)
 		}
 
 		if err := db.SaveCoverage(ctx, row.Coverage); err != nil {

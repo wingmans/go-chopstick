@@ -20,8 +20,10 @@ Use EDGAR for disclosures and OpenFIGI for security identification. Keep
 daily prices outside this workflow. Defer N-PORT, commercial feeds, long
 historical charts and position-level storage optimizations.
 
-This is a proposal. The [current ownership scope](docs/ownership-scope.md)
-describes the existing parsers, import paths and automatic selection rules.
+This plan records design decisions, dated experiments and acceptance
+results. Use the [ownership guide](docs/ownership-scope.md) for current
+commands and reporting rules. The [architecture review](ownership-review.md)
+tracks open engineering work.
 
 ## First milestone — a two-quarter investor report
 
@@ -135,8 +137,8 @@ It checks both routes to the portfolio and the comparison counts above.
 The report reads all rows for the selected filings. This preserves distinct
 lines even when they share the identifiers used by the existing effective
 view. Missing baselines, partial disclosures and row count mismatches
-suppress movement labels. Comparisons use reported quantities without
-adjustment for splits or identifier changes.
+suppress movement labels. This first version used raw quantities.
+Step 14b added [corporate action checks](docs/ownership-corporate-actions.md).
 
 ### Step 3 results — additional investors, Q2 to Q3 2026
 
@@ -197,8 +199,8 @@ Review form and date changes and possible removals by accession. The
 weekly check leaves existing records in place.
 
 Offline fixtures cover missing publications, retries, duplicate CIK paths,
-late entries, quarter rollover and outbox deduplication. Live coverage
-measurement starts when ingest runs with these changes.
+late entries, quarter rollover and outbox deduplication. See the
+[measured Atom coverage](#measuring-atom-coverage).
 
 ### Step 5 results — market-wide ownership acquisition
 
@@ -1097,23 +1099,10 @@ current outcomes. Prioritizing changes time to the first report and
 adds preparation work. Completing all families still costs the full
 download volume.
 
-#### Next steps — manual run and verification
-
-1. **12c, operator terminal.** Follow the
-   [terminal steps](docs/ownership-scope.md#resume-queued-history).
-   Start NATS and the workers, verify the gateway and check
-   `./bin/chop status`. Let ingest transfer older batch selections before
-   judging the history queue. Record the output of
-   `./bin/chop ownership status --from-date 2026-06-30 --verbose`.
-   For the full run use `./bin/chop ownership resume`. Only the
-   operator starts history. Press Ctrl+C to pause.
-2. **12d, reconcile.** Let processing catch up, then run the
-   [acquisition checks](docs/ownership-scope.md#first-acquisition-checks).
-   Compare missing files, cached work and failures by accession against
-   this window. Track later publications separately. Keep the same June 30
-   start for Q2 to Q3 verification across quarter boundaries.
-
 ### Steps 12c and 12d — download and processing, 2026-12-27
+
+See [manual downloads](docs/ownership-scope.md#resume-queued-history)
+and [acquisition checks](docs/ownership-scope.md#first-acquisition-checks).
 
 All 44 download retries succeeded. The June 30 to December 23 filing
 window includes 2,041 accessions after the December 18 baseline. The
@@ -1476,11 +1465,108 @@ rolled back. The query plan changed from a table scan to an index search.
 The original build ran first. Filesystem caching and the mix of filings
 can affect the numbers. These timings exclude setup and downloads.
 
-**Rollout check.** Recreate the disposable ownership database and replay
-the retained inputs when ready. Measure replay time, database growth and
-report timings on both full quarters. The sample has fewer peers, so its
-comparison counts and timings cannot establish market-wide results.
-See [disclosure quality](docs/ownership-scope.md#disclosure-quality).
+**Replay step 5a — 13F peer validation, 2026-12-28.** The current
+replay checks a security again as managers file for the same quarter.
+An offline experiment kept filing reconciliation, amendment selection
+and share price calculation in each save. After loading the sample, it
+looked up peers once per quarter and CUSIP, compared each eligible
+position and decided each holdings portfolio once. It reused the same
+16-candidate limit, eligibility rules, median and valuation logic.
+
+| Work on the same 5,022 files | Per filing | One final pass |
+|---|---:|---:|
+| Replay including validation | 52.84 s | 37.29 s |
+| Time spent on peer checks and valuations | 18.95 s | 4.68 s |
+| Peer lookups | 240,911 | 29,208 |
+| Position comparisons attempted | 1,469,331 | 240,465 |
+| Portfolio valuation decisions | 6,186 | 771 |
+
+The timed runs used fresh temporary databases, one at a time, with the
+prototype first. Its 32.61 s load plus 4.68 s validation reduced elapsed
+time by 29% on this sample. Even without peer checks, successive blocks
+of 1,000 files took between 4.34 and 10.07 s. File counts alone make a
+poor estimate of the work remaining.
+
+All 702,272 rows across 16 tables matched apart from update timestamps.
+Of the 771 holdings portfolios, both runs used filed values for 735,
+estimated seven and withheld 29. Notices and missing baselines stayed
+separate. Foreign key checks passed.
+
+**Restart risk.** Forcing a rollback just before the final commit left
+all 4,826 processed filings in place with no completed peer checks.
+After reopening, replay reused every filing. Explicitly rerunning the
+final pass reproduced all 16 tables. A reader could see incomplete
+valuations in the meantime. A restart that only checks for new filings
+would skip the outstanding validation entirely.
+
+#### Replay step 5b — bounded batch design
+
+Proposed for offline replay only. The current command still commits
+each filing independently.
+Keep live processing and direct backfill on their existing paths. A
+reader must see either the previous committed portfolios or the complete
+new batch, including all changes to other managers' valuations.
+
+1. In `importer.Replay`, retain filename order and the existing
+   `NeedsImport` check. Parse outside the write transaction. Start the
+   benchmark with at most 32 parsed filings or 10,000 institutional
+   positions per batch. Flush before exceeding either limit and at the
+   end of the scan. Save an oversized filing alone. These are trial
+   limits, with no new settings.
+2. Reuse the store's `Save` logic inside one SQLite transaction. Keep
+   reconciliation, amendment selection and share prices per filing.
+   Defer only the peer checks. Collect the old and new manager-quarter
+   keys and the union of their previous and current quarter-CUSIP pairs.
+   Include removals and eligibility changes even if shares stay equal.
+3. Use the final rows in the transaction to look up peers once per pair.
+   Keep the existing 16-candidate rule. If every changed manager sorts
+   beyond a full candidate list, check only those changed holders.
+   Otherwise recheck all holders of that pair. Decide each rebuilt
+   holdings portfolio and each portfolio with changed comparisons once,
+   including portfolios that lost their last comparison. Commit together.
+4. On a parse failure or unsupported form, flush earlier filings first.
+   Use the existing `RecordOutcome` path so a replaced filing can lose
+   eligibility immediately. Keep unreadable header diagnostics and
+   continue scanning as today.
+
+Count processed filings only after commit. Hold 100% until the last
+batch commits. Cancellation or a storage error discards pending work
+and rolls back the open transaction. Rerunning skips committed successes
+and unsupported forms, retries failures and replays unfinished work.
+No checkpoint table or separate final pass is needed.
+
+**Before adoption.** Compare against per-filing replay on the 5a sample
+and a set of large managers with overlapping holdings. Measure elapsed
+time, peak memory and longest transaction. Check all 16 tables excluding
+update timestamps. Test a restatement across a batch boundary, removal
+of a peer, cancellation before commit and restart. Verify a second
+connection sees consistent results throughout. The 29% saving above
+applies only to the single final pass experiment.
+
+#### Replay step 5c — progress
+
+Removed the remaining-time estimate from progress and the final
+summary. Keep the [scan percentage, filing counts,
+throughput and elapsed time](docs/ownership-scope.md#replay-cached-filings).
+
+#### Full replay baseline
+
+On December 28 the operator ran `./bin/chop ownership replay` with
+per-filing commits. The run scanned **129,931 entries** and processed
+**121,931 filings** at **67.4 filings/s**, with zero reused and zero
+failed. The remaining 8,000 entries were outside the processed count.
+The summary does not identify them individually.
+
+| Elapsed | User CPU | System CPU | CPU utilisation |
+|---:|---:|---:|---:|
+| 30:08.09 | 941.09 s | 779.43 s | 95% |
+
+Use this run for the next full comparison. The 5a sample has fewer
+peers. Its speedup cannot be extrapolated to the full cache. Check
+database size, report timings and [disclosure quality][quality] separately.
+A successful replay alone cannot establish index coverage.
+
+[quality]: docs/ownership-scope.md#disclosure-quality
 
 ### Step 14a — Duquesne and 13F values, 2026-12-26
 
@@ -1714,29 +1800,10 @@ not added to the ownership database. The SEC inquiry has been sent.
 
 ## Reports
 
-**Investors.** Compare two consecutive reporting quarters by manager and
-security. Show shares, reported USD value, weight in the reported 13F
-portfolio and changes in shares. Highlight new, increased, reduced and
-no-longer-reported positions. Link to filings and show publication dates.
-Quarterly changes cannot establish trade dates. Flag unresolved splits
-or changes of security identity before classifying a change.
-
-Resolve restatements before applying subsequent NEW HOLDINGS amendments.
-Preserve distinct legitimate rows. Follow 13F-NT notices to the reporting
-manager where verified. Missing baselines, notices and incomplete reports
-cannot establish exits. Avoid counting the same portfolio twice.
-
-**Companies.** Rank managers by their latest reported shares through the
-selected quarter. Flag older positions. Use only the selected quarter for
-totals and distinct manager counts across all eligible rows. Exclude
-options and principal amounts. Flag possible shared-reporting overlap.
-Keep beneficial ownership, insider holdings and transactions separate.
-
-Use same-class XBRL shares outstanding for each position's reporting date.
-Allow an earlier observation up to 90 days old, label the estimate and
-show the denominator date. Withhold percentages when evidence is missing,
-ambiguous or affected by an unresolved split. Defer aggregate insider and
-free-float percentages.
+Use the [investor guide](docs/ownership-scope.md#investor-reports)
+and [company guide](docs/ownership-scope.md#institutional-holders)
+for current rules. Aggregate insider and free-float percentages remain
+deferred.
 
 ## Sizing and verification
 
@@ -1772,6 +1839,44 @@ from missing reports, and amendments and notices yield correct totals.
 Measure database growth and company and manager query times before adding
 indexes or precomputed summaries. Keep all stores on v1 and reuse the
 existing Go, SQLite, sqlc and templ stack.
+
+### Previous issuer selection policy
+
+The following measurements describe the former constituent filter.
+They provide a baseline for comparing the change in acquisition volume.
+
+#### Validation snapshot
+
+A partial `ownership.db` was compared with the 2022 through 2026
+master index before the clean rebuild. Parsed issuer relationships were the
+oracle, and candidate selection used only master-index rows.
+
+| Set | Family | Issuer filings | Selected | Missed | Recall |
+|---|---|---:|---:|---:|---:|
+| `us-gaap` | Form 4 | 249 | 249 | 0 | 100% |
+| `sp500` | Form 4 | 5,145 | 5,145 | 0 | 100% |
+| `sp500` | Schedule 13D | 4 | 4 | 0 | 100% |
+
+The partial database contained no parsed Schedule 13G issuer relationships and
+no Schedule 13D issuer relationships for `us-gaap`. Those cells could not be
+validated.
+
+Candidate precision in the parsed sample was 92.2% for `us-gaap` Form 4 and
+98.7% for `sp500` Form 4. Lower precision creates extra downloads but does not
+lose issuer data.
+
+#### Previous candidate counts
+
+The retained master index used for this assessment yielded these unique
+accession counts under the former index policy.
+
+| Set | Form 4/4A | Schedule 13D | Schedule 13G | Total |
+|---|---:|---:|---:|---:|
+| `us-gaap` | 8,402 | 86 | 523 | 9,011 |
+| `sp500` | 165,744 | 460 | 9,492 | 175,696 |
+
+These are safe candidate counts. Parsing determines the actual issuer and can
+identify false positives.
 
 ## Before completing the ownership feature
 
