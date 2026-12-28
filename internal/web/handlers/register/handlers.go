@@ -183,8 +183,15 @@ func (p registerPage) load(r *http.Request, view *registerpages.View) error {
 		view.ProfileTickers = view.Filer.ListingTickers(asOf)
 		if len(view.ProfileTickers) == 0 {
 			view.ProfileTickers, err = p.store.IndexTickers(ctx, view.Filer.CIK, asOf)
-			if err != nil && p.logger != nil {
-				p.logger.WarnContext(ctx, "load index tickers", "cik", view.Filer.CIK, "error", err)
+			if err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+
+				view.Notice = "Index ticker results may be incomplete."
+				if p.logger != nil {
+					p.logger.WarnContext(ctx, "load index tickers", "cik", view.Filer.CIK, "error", err)
+				}
 			}
 
 			view.FromIndex = len(view.ProfileTickers) > 0

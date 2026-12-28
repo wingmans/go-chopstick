@@ -39,6 +39,7 @@ covers the company and investor pages.
 | F3 | Resolve exact tickers and numeric queries alongside the explicit CIK on S-1 and S-1/A searches. Keep free-text filters. | [TestCatalogIssuerFilters](internal/web/handlers/filings/handlers_test.go) |
 | R1 | Return 503 for unavailable calendars and 404 only for missing events. Keep HTMX validation messages swappable. | [TestCalendarErrorResponses](internal/web/handlers/register/calendar_test.go) |
 | N1 | Share the regular-file size check across News, downloads and coverage. Offer retries for empty files and flag inspection failures. | [TestNewsCacheState](internal/web/handlers/news/handlers_test.go) and [TestDownloadRecoversEmptyFiling](internal/edgar/sec/filings_test.go) |
+| R2 | Keep successful index tickers visible and warn when fallback lookups fail. Confirmed listings still take precedence. | [TestRegisterTickerSearch](internal/web/handlers/register/handlers_test.go) |
 
 ## Findings
 

@@ -278,8 +278,10 @@ INSERT INTO index_members (snapshot_id, ticker, cik, name) VALUES
 	removed := requestServer(t, server, "/register?cik=0001067983&as_of=2026-12-05")
 	requireResponse(t, removed, "Berkshire Hathaway Inc.")
 
-	if strings.Contains(removed.Body.String(), "BRK-B") {
-		t.Fatal("profile used a superseded snapshot")
+	const warning = "Index ticker results may be incomplete."
+
+	if strings.Contains(removed.Body.String(), "BRK-B") || strings.Contains(removed.Body.String(), warning) {
+		t.Fatal("healthy empty lookup showed a superseded ticker or warning")
 	}
 
 	for _, path := range []string{
@@ -292,6 +294,33 @@ INSERT INTO index_members (snapshot_id, ticker, cik, name) VALUES
 	} {
 		requireResponse(t, requestServer(t, server, path), "No matching companies or stocks.")
 	}
+
+	// Break one ETF snapshot while the S&P 500 snapshot stays available.
+	dir := filepath.Join(root, "raw", "constituents", "russell1000")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "2026-12-04_bad.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	partial := requestServer(t, server, "/register?cik=0001067983&as_of=2026-12-04")
+	requireResponse(t, partial, "BRK-B", "From index snapshots", warning)
+
+	confirmed := requestServer(t, server, "/register?cik=0001652044&as_of=2026-12-04")
+	requireResponse(t, confirmed, "GOOGL")
+
+	if strings.Contains(confirmed.Body.String(), warning) {
+		t.Fatal("confirmed listings should bypass index fallback")
+	}
+
+	if _, err := db.ExecContext(t.Context(), "ALTER TABLE index_snapshots RENAME TO unavailable_snapshots"); err != nil {
+		t.Fatal(err)
+	}
+
+	unavailable := requestServer(t, server, "/register?cik=0001067983&as_of=2026-12-04")
+	requireResponse(t, unavailable, "Berkshire Hathaway Inc.", warning)
 }
 
 func seedRegister(t *testing.T, store register.Register) {
