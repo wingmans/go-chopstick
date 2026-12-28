@@ -98,7 +98,7 @@ func UniqueFormTypes(masterPath string) ([]string, error) {
 }
 
 // DownloadFiling downloads the raw submission referenced by one EdgarIndex.
-// Existing files are skipped.
+// Nonempty regular files are reused.
 func DownloadFiling(ctx context.Context, client *http.Client, cfg FilingDownloadConfig, record EdgarIndex) error {
 	downloader, err := NewFilingDownloader(client, cfg)
 	if err != nil {
@@ -134,9 +134,12 @@ func downloadReferencedFile(ctx context.Context, client edgarClient, cfg FilingD
 
 	requestURL := archiveURL(cfg.BaseURL, relativePath)
 
-	info, err := os.Stat(destination)
-	switch {
-	case err == nil && !info.IsDir():
+	size, err := rawFilingSize(destination)
+	if err != nil {
+		return err
+	}
+
+	if size > 0 {
 		if !cfg.Noop {
 			if err := normalizeExistingFile(destination); err != nil {
 				return err
@@ -151,10 +154,6 @@ func downloadReferencedFile(ctx context.Context, client edgarClient, cfg FilingD
 		)
 
 		return nil
-	case err == nil:
-		return fmt.Errorf("download destination is a directory: %s", destination)
-	case !errors.Is(err, os.ErrNotExist):
-		return fmt.Errorf("check downloaded file %s: %w", destination, err)
 	}
 
 	if cfg.Noop {
@@ -199,7 +198,8 @@ func downloadReferencedFile(ctx context.Context, client edgarClient, cfg FilingD
 		defer func() { _ = compressedBody.Close() }()
 	}
 
-	if _, err := io.Copy(temporary, body); err != nil {
+	written, err := io.Copy(temporary, body)
+	if err != nil {
 		_ = temporary.Close()
 
 		return fmt.Errorf("save %s: %w", destination, err)
@@ -207,6 +207,10 @@ func downloadReferencedFile(ctx context.Context, client edgarClient, cfg FilingD
 
 	if err := temporary.Close(); err != nil {
 		return fmt.Errorf("close temporary file %s: %w", destination, err)
+	}
+
+	if written == 0 {
+		return fmt.Errorf("empty filing from %s", requestURL)
 	}
 
 	if err := os.Rename(temporaryName, destination); err != nil {
@@ -280,6 +284,12 @@ func normalizeExistingFile(path string) error {
 		cleanup()
 
 		return fmt.Errorf("decompress existing filing %s: %w", path, err)
+	}
+
+	if written == 0 {
+		cleanup()
+
+		return fmt.Errorf("empty decompressed filing %s", path)
 	}
 
 	if written > maxNormalizedFilingSize {
@@ -360,7 +370,11 @@ func RawFilingSize(directory, filingPath string) (int64, error) {
 		return 0, err
 	}
 
-	info, err := os.Stat(path)
+	return rawFilingSize(path)
+}
+
+func rawFilingSize(path string) (int64, error) {
+	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return 0, nil
 	}

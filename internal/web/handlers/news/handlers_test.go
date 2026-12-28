@@ -23,7 +23,7 @@ const testAccession = "0001193125-26-027207"
 func TestNewsPageAndFeed(t *testing.T) {
 	t.Parallel()
 
-	mux := newsRoutes(t, nil, true)
+	mux := newsRoutes(t, t.TempDir(), nil, true)
 	page := httptest.NewRecorder()
 	mux.ServeHTTP(page, httptest.NewRequestWithContext(t.Context(), http.MethodGet, base.NewsPath, nil))
 
@@ -156,6 +156,44 @@ func TestNewsFiltersFilingCandidates(t *testing.T) {
 	}
 }
 
+func TestNewsCacheState(t *testing.T) {
+	root := t.TempDir()
+	mux := newsRoutes(t, root, nil, false)
+
+	check := func(action string) {
+		t.Helper()
+
+		record := httptest.NewRecorder()
+		mux.ServeHTTP(record, httptest.NewRequestWithContext(t.Context(), http.MethodGet, base.NewsPath, nil))
+		requireHTML(t, record, "Microsoft Corporation", ">"+action+"<")
+	}
+
+	check("Download")
+
+	path := filepath.Join(root, testAccession+".txt")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	check("Download")
+
+	if err := os.WriteFile(path, []byte("filing"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	check("View")
+
+	if err := os.Rename(path, path+".original"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Symlink(path+".original", path); err != nil {
+		t.Fatal(err)
+	}
+
+	check("Cache unavailable")
+}
+
 func TestDownloadAction(t *testing.T) {
 	t.Parallel()
 
@@ -166,7 +204,7 @@ func TestDownloadAction(t *testing.T) {
 
 		return nil
 	})
-	mux := newsRoutes(t, requester, false)
+	mux := newsRoutes(t, t.TempDir(), requester, false)
 	path := newspages.DownloadPrefix + testAccession
 
 	wrongMethod := httptest.NewRecorder()
@@ -201,10 +239,8 @@ func (fn downloadFunc) RequestDownload(ctx context.Context, accession string) er
 	return fn(ctx, accession)
 }
 
-func newsRoutes(t *testing.T, requester DownloadRequester, cached bool) *http.ServeMux {
+func newsRoutes(t *testing.T, root string, requester DownloadRequester, cached bool) *http.ServeMux {
 	t.Helper()
-
-	root := t.TempDir()
 
 	store, err := pollingstore.Initialize(t.Context(), filepath.Join(root, "polling.db"))
 	if err != nil {

@@ -20,6 +20,6 @@ type View struct {
 type Item struct {
 	pollingstore.Filing
 
-	Cached bool
-	Topic  string
+	Cached, CacheUnavailable bool
+	Topic                    string
 }

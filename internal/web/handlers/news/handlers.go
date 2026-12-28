@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"wingmans/chopstick/internal/edgar/sec"
@@ -94,17 +93,14 @@ func (s *Handler) index(w http.ResponseWriter, r *http.Request) {
 			sec.NewsCandidateForms(sec.IPOCandidates), sec.NewsCandidateForms(sec.SpinoffCandidates)),
 	}
 	for _, filing := range filings {
-		path, pathErr := sec.LocalFilingPath(s.filingsDir, filing.AccessionNumber+".txt")
-
-		var cached bool
-
-		if pathErr == nil {
-			info, statErr := os.Lstat(path)
-			cached = statErr == nil && info.Mode().IsRegular()
+		size, err := sec.RawFilingSize(s.filingsDir, filing.AccessionNumber+".txt")
+		if err != nil && s.logger != nil {
+			s.logger.WarnContext(r.Context(), "inspect news cache", "accession", filing.AccessionNumber, "error", err)
 		}
 
 		data.Items = append(data.Items, newspages.Item{
-			Filing: filing, Cached: cached, Topic: sec.NewsCandidateTopic(filing.FormType),
+			Filing: filing, Cached: size > 0, CacheUnavailable: err != nil,
+			Topic: sec.NewsCandidateTopic(filing.FormType),
 		})
 	}
 

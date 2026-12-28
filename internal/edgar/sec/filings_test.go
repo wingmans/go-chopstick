@@ -246,3 +246,57 @@ func TestDownloadFilingIgnoresLegacySynthesizedIndexPath(t *testing.T) {
 		t.Fatalf("legacy synthesized index was downloaded: %v", err)
 	}
 }
+
+func TestDownloadRecoversEmptyFiling(t *testing.T) {
+	dir := t.TempDir()
+	cfg := FilingDownloadConfig{Directory: dir, UserAgent: "Example contact@example.test"}
+	record := EdgarIndex{FilingPath: "edgar/data/1/filing.txt"}
+
+	path := filepath.Join(dir, "filing.txt")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	requests := 0
+	client := &http.Client{Transport: roundTripper(func(*http.Request) (*http.Response, error) {
+		requests++
+
+		body := ""
+		if requests > 1 {
+			body = "recovered"
+		}
+
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+
+	if err := DownloadFiling(t.Context(), client, cfg, record); err == nil {
+		t.Fatal("accepted an empty filing")
+	}
+
+	for range 2 {
+		if err := DownloadFiling(t.Context(), client, cfg, record); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "recovered" || requests != 2 {
+		t.Fatalf("filing=%q err=%v requests=%d", got, err, requests)
+	}
+
+	if err := os.Rename(path, path+".original"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Symlink(path+".original", path); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := DownloadFiling(t.Context(), client, cfg, record); err == nil || requests != 2 {
+		t.Fatalf("symlink err=%v requests=%d", err, requests)
+	}
+
+	if _, err := RawFilingSize(path+".original", "filing.txt"); err == nil {
+		t.Fatal("ignored cache inspection failure")
+	}
+}

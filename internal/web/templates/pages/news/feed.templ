@@ -60,7 +60,9 @@ templ Feed(renderCtx context.Context, data View) {
 								</div>
 							</div>
 							<div class="news-action">
-								if item.Cached {
+								if item.CacheUnavailable {
+									<span class="muted">Cache unavailable</span>
+								} else if item.Cached {
 									<a
 										class="button button-compact"
 										href={ templpkg.SafeURL(artifactviewer.URL(item.CIK, item.AccessionNumber)) }
