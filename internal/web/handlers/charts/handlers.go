@@ -42,7 +42,8 @@ func (d chartPage) page(w http.ResponseWriter, r *http.Request) {
 
 	search := d.search(ctx, r.URL.Query().Get("q"))
 
-	symbols := d.currencyPairs(ctx)
+	symbols, notice := d.currencyPairs(ctx)
+	view.CurrencyNotice = notice
 
 	w.Header().Set("Cache-Control", "no-store")
 	response.HTML(w, r, d.logger, status.httpStatus(), chartpages.Page(ctx, view, search, symbols))

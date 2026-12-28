@@ -41,6 +41,9 @@ templ Page(ctx context.Context, view View, search SearchResults, pairs []string)
 				</form>
 			</header>
 			<main class="module-content">
+				if view.CurrencyNotice != "" {
+					<p role="status">{ view.CurrencyNotice }</p>
+				}
 				if search.Notice != "" {
 					<p role="status">{ search.Notice }</p>
 				}

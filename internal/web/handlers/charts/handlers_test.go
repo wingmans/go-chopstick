@@ -311,8 +311,8 @@ func readChartAverages(t *testing.T, html string) ([]chart.MovingAverage, string
 	return averages, data
 }
 
-func TestChartsReadLocalReferenceRates(t *testing.T) {
-	root := t.TempDir()
+func seedChartRates(t *testing.T, root string) {
+	t.Helper()
 
 	path := filepath.Join(root, "forex.db")
 	if err := forex.Setup(t.Context(), path); err != nil {
@@ -334,6 +334,16 @@ func TestChartsReadLocalReferenceRates(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	var version int
+	if err := db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 1 {
+		t.Fatalf("forex database schema version = %d, error = %v", version, err)
+	}
+}
+
+func TestChartsReadLocalReferenceRates(t *testing.T) {
+	root := t.TempDir()
+	seedChartRates(t, root)
+
 	server := chartRoutes(root)
 	page := requestServer(t, server, "/charts?symbol=EUR%2FUSD&range=5D")
 	requireResponse(t, page, ">Currency</option>", ">Forex</button>", `href="/charts">Clear</a>`)
@@ -344,11 +354,6 @@ func TestChartsReadLocalReferenceRates(t *testing.T) {
 	rates := readChartPoints[chart.Rate](t, fragment.Body.String())
 	if len(rates) != 2 || rates[0].Date != "2026-11-13" || rates[1].Value != 1.20 {
 		t.Fatalf("unexpected ECB observations: %v", rates)
-	}
-
-	var version int
-	if err := db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 1 {
-		t.Fatalf("forex database schema version = %d, error = %v", version, err)
 	}
 }
 
@@ -393,5 +398,36 @@ func requireResponse(t *testing.T, record *httptest.ResponseRecorder, markers ..
 		if !strings.Contains(record.Body.String(), marker) {
 			t.Errorf("body missing %q: %s", marker, record.Body)
 		}
+	}
+}
+
+func TestCurrencyInventoryNotice(t *testing.T) {
+	for _, state := range []string{"absent", "empty", "corrupt", "populated"} {
+		t.Run(state, func(t *testing.T) {
+			root := chartMarketFixture(t)
+			path := filepath.Join(root, "forex.db")
+
+			switch state {
+			case "corrupt":
+				if err := os.WriteFile(path, []byte("invalid SQLite database"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			case "empty":
+				if err := forex.Setup(t.Context(), path); err != nil {
+					t.Fatal(err)
+				}
+			case "populated":
+				seedChartRates(t, root)
+			}
+
+			page := requestServer(t, chartRoutes(root), "/charts?symbol=AAPL")
+			requireResponse(t, page, "data-chart-points", "AAPL")
+
+			body := page.Body.String()
+			if strings.Contains(body, "Could not load currency pairs.") != (state == "corrupt") ||
+				strings.Contains(body, "EUR/USD") != (state == "populated") {
+				t.Errorf("wrong currency selector or notice for %s database", state)
+			}
+		})
 	}
 }

@@ -36,10 +36,14 @@ const (
 	plotUnavailable
 )
 
-func (d plotLoader) currencyPairs(ctx context.Context) []string {
+func (d plotLoader) currencyPairs(ctx context.Context) ([]string, string) {
 	pairs, err := forex.Inventory(ctx, d.forexDB)
-	if err != nil && !errors.Is(err, os.ErrNotExist) && d.logger != nil {
-		d.logger.DebugContext(ctx, "list currency pairs", "error", err)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		if d.logger != nil {
+			d.logger.WarnContext(ctx, "list currency pairs", "error", err)
+		}
+
+		return nil, "Could not load currency pairs."
 	}
 
 	symbols := make([]string, 0, len(pairs))
@@ -47,7 +51,7 @@ func (d plotLoader) currencyPairs(ctx context.Context) []string {
 		symbols = append(symbols, pair.Denomination+"/"+pair.Currency)
 	}
 
-	return symbols
+	return symbols, ""
 }
 
 func (d plotLoader) search(ctx context.Context, raw string) chartpages.SearchResults {

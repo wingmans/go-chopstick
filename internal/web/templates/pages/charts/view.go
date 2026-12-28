@@ -37,6 +37,7 @@ type View struct {
 	Chart            templ.ComponentFunc
 	Notice           string
 	ComparisonNotice string
+	CurrencyNotice   string
 }
 
 // Quote is a display-ready closing price.
