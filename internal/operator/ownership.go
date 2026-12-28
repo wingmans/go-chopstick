@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
@@ -80,7 +79,7 @@ func ReplayOwnership(ctx context.Context, output io.Writer, database, directory 
 
 func formatReplay(p ownershipimporter.ReplayProgress, elapsed time.Duration, entriesPerSecond float64) string {
 	if p.Total == 0 {
-		return "Ownership replay\n  No cache entries found."
+		return "Ownership replay  No cache entries found."
 	}
 
 	percent := 100 * float64(p.Scanned) / float64(p.Total)
@@ -103,22 +102,14 @@ func formatReplay(p ownershipimporter.ReplayProgress, elapsed time.Duration, ent
 		rate = float64(p.Processed) / elapsed.Seconds()
 	}
 
-	var out strings.Builder
-	fmt.Fprintln(&out, "Ownership replay")
-	fmt.Fprintf(&out, "  Progress    %9s / %s  (%.1f%%)\n", replayCount(p.Scanned), replayCount(p.Total), percent)
-	fmt.Fprintf(&out, "  Processed   %9s\n", replayCount(p.Processed))
-	fmt.Fprintf(&out, "  Reused      %9s\n", replayCount(p.Reused))
-	fmt.Fprintf(&out, "  Failed      %9s\n", replayCount(p.Failed))
-
+	var unsupported string
 	if p.Unsupported > 0 {
-		fmt.Fprintf(&out, "  Unsupported %9s\n", replayCount(p.Unsupported))
+		unsupported = "  unsupported " + replayCount(p.Unsupported)
 	}
 
-	fmt.Fprintf(&out, "  Throughput  %9.1f filings/sec\n", rate)
-	fmt.Fprintf(&out, "  Elapsed     %9s\n", replayTime(elapsed))
-	fmt.Fprintf(&out, "  ETA         %9s", eta)
-
-	return out.String()
+	return fmt.Sprintf("Replay %s/%s (%.1f%%)  processed %s  reused %s  failed %s%s  %.1f filings/s  elapsed %s  ETA %s",
+		replayCount(p.Scanned), replayCount(p.Total), percent, replayCount(p.Processed),
+		replayCount(p.Reused), replayCount(p.Failed), unsupported, rate, replayTime(elapsed), eta)
 }
 
 func replayCount(n int) string {

@@ -193,17 +193,13 @@ func (store *Store) Save(ctx context.Context, filing ownership.Filing) error {
 
 	queries := store.queries.WithTx(tx)
 
-	old, err := detachPortfolio(ctx, queries, filing.Accession)
+	old, err := clearPreviousFiling(ctx, queries, filing.Accession)
 	if err != nil {
 		return err
 	}
 
 	now := time.Now().UTC().Format(sqlite.TimestampLayout)
 	if err := upsertFiling(ctx, queries, filing, "processed", now); err != nil {
-		return err
-	}
-
-	if err := deleteFilingRows(ctx, queries, filing.Accession); err != nil {
 		return err
 	}
 
@@ -467,9 +463,25 @@ func upsertFiling(ctx context.Context, queries *dbgen.Queries, filing ownership.
 	return nil
 }
 
-func deleteFilingRows(ctx context.Context, queries *dbgen.Queries,
+// Check inside the write transaction. Only replacements need the old
+// portfolio's peer inputs and cleanup of previously normalized rows.
+func clearPreviousFiling(ctx context.Context, queries *dbgen.Queries,
 	accession string,
-) error {
+) (portfolioKey, error) {
+	_, err := queries.GetFilingStateByAccession(ctx, accession)
+	if errors.Is(err, sql.ErrNoRows) {
+		return portfolioKey{}, nil
+	}
+
+	if err != nil {
+		return portfolioKey{}, fmt.Errorf("check previous ownership filing %s: %w", accession, err)
+	}
+
+	old, err := detachPortfolio(ctx, queries, accession)
+	if err != nil {
+		return portfolioKey{}, err
+	}
+
 	deleteRows := []func(context.Context, string) error{
 		queries.DeleteOwnershipSecurityIdentifiers,
 		queries.DeleteInstitutionalPositions,
@@ -485,11 +497,11 @@ func deleteFilingRows(ctx context.Context, queries *dbgen.Queries,
 	}
 	for _, deleteRowsForAccession := range deleteRows {
 		if err := deleteRowsForAccession(ctx, accession); err != nil {
-			return fmt.Errorf("replace ownership rows for %s: %w", accession, err)
+			return portfolioKey{}, fmt.Errorf("replace ownership rows for %s: %w", accession, err)
 		}
 	}
 
-	return nil
+	return old, nil
 }
 
 func saveInstitutional(ctx context.Context, tx *sql.Tx, queries *dbgen.Queries,

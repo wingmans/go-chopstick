@@ -89,11 +89,12 @@ CREATE TABLE security_identifiers (
     identifier_value TEXT NOT NULL,
     source_accession TEXT NOT NULL,
     confidence TEXT NOT NULL,
+    -- Replacing a filing removes all identifiers for its accession.
     PRIMARY KEY (
+        source_accession,
         security_id,
         identifier_type,
-        identifier_value,
-        source_accession
+        identifier_value
     ),
     FOREIGN KEY (security_id) REFERENCES securities (id),
     FOREIGN KEY (source_accession) REFERENCES filings (accession)

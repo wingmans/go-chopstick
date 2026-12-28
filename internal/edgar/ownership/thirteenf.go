@@ -161,24 +161,17 @@ func parse13F(ctx context.Context, path string, documents []parser.SubmissionDoc
 			filing.InstitutionalPositions, positions...)
 	}
 
+	seen := make(map[string]bool, len(filing.InstitutionalPositions))
 	for _, position := range filing.InstitutionalPositions {
-		key := "cusip:" + position.CUSIP
-		found := false
-
-		for _, security := range filing.Securities {
-			if security.Key == key {
-				found = true
-
-				break
-			}
+		if seen[position.CUSIP] {
+			continue
 		}
 
-		if !found {
-			filing.Securities = append(filing.Securities, Security{
-				Key: key, Title: position.IssuerName,
-				Class: position.Class, Kind: "reported", CUSIP: position.CUSIP,
-			})
-		}
+		seen[position.CUSIP] = true
+		filing.Securities = append(filing.Securities, Security{
+			Key: "cusip:" + position.CUSIP, Title: position.IssuerName,
+			Class: position.Class, Kind: "reported", CUSIP: position.CUSIP,
+		})
 	}
 
 	return nil

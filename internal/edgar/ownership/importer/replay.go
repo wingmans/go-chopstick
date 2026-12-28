@@ -49,7 +49,21 @@ func Replay(ctx context.Context, db *store.Store, directory string, report func(
 			continue
 		}
 
-		if _, err := ownership.AccessionFromPath(name); err != nil {
+		accession, err := ownership.AccessionFromPath(name)
+		if err != nil {
+			continue
+		}
+
+		// The cache filename is enough to resume a completed accession.
+		needed, err := db.NeedsImport(ctx, accession, ownership.ParserVersion)
+		if err != nil {
+			return progress, err
+		}
+
+		if !needed {
+			progress.Selected++
+			progress.Reused++
+
 			continue
 		}
 
@@ -72,7 +86,9 @@ func Replay(ctx context.Context, db *store.Store, directory string, report func(
 
 		progress.Selected++
 
-		decision, _, err := ProcessRetained(ctx, db, directory, record)
+		outcome := filingOutcome(record, accession)
+
+		decision, _, err := parseAndSave(ctx, db, directory, record, outcome, Timings{})
 		if err != nil {
 			return progress, fmt.Errorf("replay %s: %w", name, err)
 		}

@@ -300,9 +300,11 @@ all dates, including filings absent from the local indexes. It ignores
 needed. Use `--cache-dir` and `--database` to override the local paths.
 
 Each filing commits independently. Press Ctrl+C to interrupt and rerun
-the command to resume. The next pass reuses completed outcomes for the
-current parser version and retries failures. Check stderr for unreadable
-headers and failed filings.
+the command to resume. Replay checks the accession in the filename
+before opening the submission. It skips completed outcomes for the
+current parser version and retries failures. This assumes retained files
+are immutable. Replay does not verify the contents of skipped files.
+Check stderr for unreadable headers and failed filings.
 
 At the default log level, replay reports progress on stderr about every
 10 seconds between files. The final summary goes to stdout. Progress

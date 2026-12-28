@@ -78,6 +78,14 @@ func TestReplayRetainedFilings(t *testing.T) {
 	writeCachedSubmission(t, cache, broken+".txt", broken)
 	writeCachedSubmission(t, cache, damaged+".txt", damaged)
 
+	// Completed and unsupported accessions must be reusable by filename
+	// alone. An attempt to reopen either header would fail this pass.
+	for _, accession := range []string{current, legacy} {
+		if err := os.Truncate(filepath.Join(cache, accession+".txt"), 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	got, err = Replay(ctx, db, cache, nil)
 	if err != nil || got.Scanned != 7 || got.Total != 7 || got.Summary != (Summary{Selected: 4, Processed: 2, Reused: 2}) {
 		t.Fatalf("resumed replay: %+v, %v", got, err)

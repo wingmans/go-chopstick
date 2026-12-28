@@ -167,6 +167,35 @@ func TestParse13F(t *testing.T) {
 	}
 }
 
+func TestParse13FRepeatedCUSIPKeepsPositionsAndFirstLabel(t *testing.T) {
+	t.Parallel()
+
+	const (
+		primary = `<edgarSubmission><headerData><submissionType>13F-HR</submissionType>
+</headerData><formData><coverPage><filingManager><name>Manager</name></filingManager>
+</coverPage></formData></edgarSubmission>`
+		table = `<informationTable>
+<infoTable><nameOfIssuer>First</nameOfIssuer><cusip>222222222</cusip></infoTable>
+<infoTable><nameOfIssuer>Second</nameOfIssuer><cusip>111111111</cusip></infoTable>
+<infoTable><nameOfIssuer>Other label</nameOfIssuer><cusip>222222222</cusip></infoTable>
+</informationTable>`
+	)
+
+	path := writeOwnershipSubmission(t, "13F-HR", "0000000001-26-000003",
+		testDocument{documentType: "13F-HR", filename: "primary.xml", content: primary},
+		testDocument{documentType: "INFORMATION TABLE", filename: "info.xml", content: table})
+
+	filing, err := Parse(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(filing.InstitutionalPositions) != 3 || len(filing.Securities) != 2 ||
+		filing.Securities[0].Title != "First" || filing.Securities[1].Title != "Second" {
+		t.Fatalf("positions or first-seen security order changed: %+v", filing)
+	}
+}
+
 func TestParse13FZeroEntryPlaceholder(t *testing.T) {
 	t.Parallel()
 

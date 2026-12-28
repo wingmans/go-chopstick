@@ -280,8 +280,7 @@ func ProcessRetained(ctx context.Context, store *ownershipstore.Store, directory
 func prepareOutcome(ctx context.Context, store *ownershipstore.Store,
 	record sec.EdgarIndex, reprocess bool, timings *Timings,
 ) (ownershipstore.Outcome, bool, error) {
-	form := ownership.NormalizeFormType(record.FormType)
-	if !ownership.RecognizesForm(form) {
+	if !ownership.RecognizesForm(record.FormType) {
 		return ownershipstore.Outcome{}, false, fmt.Errorf(
 			"form %q is not a recognized ownership form", record.FormType)
 	}
@@ -291,14 +290,7 @@ func prepareOutcome(ctx context.Context, store *ownershipstore.Store,
 		return ownershipstore.Outcome{}, false, err
 	}
 
-	family, _ := ownership.Family(form)
-
-	outcome := ownershipstore.Outcome{
-		Accession: accession, FormType: form, Family: family,
-		FilingDate:    record.DateFiled.Format("2006-01-02"),
-		SourcePath:    record.FilingPath,
-		ParserVersion: ownership.ParserVersion,
-	}
+	outcome := filingOutcome(record, accession)
 
 	if !reprocess {
 		started := time.Now()
@@ -317,6 +309,17 @@ func prepareOutcome(ctx context.Context, store *ownershipstore.Store,
 	}
 
 	return outcome, true, nil
+}
+
+func filingOutcome(record sec.EdgarIndex, accession string) ownershipstore.Outcome {
+	family, _ := ownership.Family(record.FormType)
+
+	return ownershipstore.Outcome{
+		Accession: accession, FormType: ownership.NormalizeFormType(record.FormType), Family: family,
+		FilingDate:    record.DateFiled.Format(time.DateOnly),
+		SourcePath:    record.FilingPath,
+		ParserVersion: ownership.ParserVersion,
+	}
 }
 
 func parseAndSave(ctx context.Context, store *ownershipstore.Store, directory string,

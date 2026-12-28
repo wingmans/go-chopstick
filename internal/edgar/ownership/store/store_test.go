@@ -156,6 +156,25 @@ func TestStoreSavesFilingIdempotently(t *testing.T) {
 	}
 }
 
+func TestReplaceFilingKeepsOtherIdentifierSources(t *testing.T) {
+	t.Parallel()
+
+	s := holderStore(t)
+	shared := position("111111111", "Shared")
+	saveHolderFiling(t, s, holderFiling("a", "300", unitPeriod, shared))
+	saveHolderFiling(t, s, holderFiling("b", "301", unitPeriod, shared))
+	saveHolderFiling(t, s, holderFiling("a", "300", unitPeriod, position("222222222", "New")))
+
+	var sources string
+
+	err := s.db.QueryRowContext(t.Context(), `
+		SELECT group_concat(source_accession || '=' || identifier_value, ',' ORDER BY source_accession)
+		FROM security_identifiers`).Scan(&sources)
+	if err != nil || sources != "a=222222222,b=111111111" {
+		t.Fatalf("identifier sources after replacement: %q, %v", sources, err)
+	}
+}
+
 func TestEffective13FRestatementAndAddedHoldings(t *testing.T) {
 	t.Parallel()
 

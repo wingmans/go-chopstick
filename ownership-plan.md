@@ -1452,6 +1452,30 @@ requests. Both showed 1,234 shares and a value mismatch. After replacing
 the accession, both showed 2,222 shares and cleared the mismatch. A new
 web server returned the same result. One stale manager stayed excluded.
 
+**Replay benchmark, 2026-12-28.** A fresh save skips replacement cleanup.
+The primary key on `security_identifiers` now starts with the source
+accession. SQLite uses it for replacement cleanup. The 13F parser tracks
+seen CUSIPs per filing and keeps the first label and all position rows.
+Resuming replay skips completed accessions before reading their headers.
+
+Two fresh databases used the same 5,022 cached files, sampled across
+the sorted filenames with selected 13F examples added. Both processed
+4,826 filings, including 929 institutional filings and 374,839 position
+rows. All 16 tables matched row for row apart from update timestamps.
+
+| Local replay | Before | After |
+|---|---:|---:|
+| Fresh database, one run each | 89.94 s | 55.80 s |
+| Completed database, median of three runs | 0.219 s | 0.069 s |
+
+For a separate replacement check, deleting one accession's 90 identifiers
+from 248,102 rows took 12.17 ms before and 0.15 ms after the key change.
+These are median statement times over 11 warm runs with each transaction
+rolled back. The query plan changed from a table scan to an index search.
+
+The original build ran first. Filesystem caching and the mix of filings
+can affect the numbers. These timings exclude setup and downloads.
+
 **Rollout check.** Recreate the disposable ownership database and replay
 the retained inputs when ready. Measure replay time, database growth and
 report timings on both full quarters. The sample has fewer peers, so its
