@@ -13,27 +13,33 @@ import (
 	"wingmans/chopstick/internal/platform/ctxlog"
 )
 
+// ReplayProgress counts all cache entries scanned, including non-ownership files.
+type ReplayProgress struct {
+	Summary
+
+	Scanned, Total int
+}
+
 // Replay reads the flat submission cache, including files acquired before
 // an index was available. A cache scan cannot establish index coverage.
-func Replay(ctx context.Context, db *store.Store, directory string) (Summary, error) {
-	var summary Summary
-
+func Replay(ctx context.Context, db *store.Store, directory string, report func(ReplayProgress)) (ReplayProgress, error) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
-		return summary, fmt.Errorf("read filing cache: %w", err)
+		return ReplayProgress{}, fmt.Errorf("read filing cache: %w", err)
 	}
 
+	progress := ReplayProgress{Total: len(entries)}
 	logger := ctxlog.FromContext(ctx)
 	last := time.Now()
 
 	for i, entry := range entries {
+		progress.Scanned = i
 		if err := ctx.Err(); err != nil {
-			return summary, err
+			return progress, err
 		}
 
-		if time.Since(last) >= 10*time.Second {
-			logger.Info("ownership replay", "scanned", i, "entries", len(entries),
-				"processed", summary.Processed, "reused", summary.Reused, "failed", summary.Failed)
+		if report != nil && time.Since(last) >= 10*time.Second {
+			report(progress)
 
 			last = time.Now()
 		}
@@ -50,12 +56,12 @@ func Replay(ctx context.Context, db *store.Store, directory string) (Summary, er
 		record, err := cachedRecord(ctx, directory, name)
 		if err != nil {
 			if ctx.Err() != nil {
-				return summary, ctx.Err()
+				return progress, ctx.Err()
 			}
 
 			logger.Warn("read cached submission", "file", name, "error", err)
 
-			summary.Failed++
+			progress.Failed++
 
 			continue
 		}
@@ -64,21 +70,22 @@ func Replay(ctx context.Context, db *store.Store, directory string) (Summary, er
 			continue
 		}
 
-		summary.Selected++
+		progress.Selected++
 
 		decision, _, err := ProcessRetained(ctx, db, directory, record)
 		if err != nil {
-			return summary, fmt.Errorf("replay %s: %w", name, err)
+			return progress, fmt.Errorf("replay %s: %w", name, err)
 		}
 
-		incrementSummary(&summary, decision)
+		incrementSummary(&progress.Summary, decision)
 	}
 
-	if summary.Failed > 0 {
-		return summary, &BatchError{Count: summary.Failed}
+	progress.Scanned = progress.Total
+	if progress.Failed > 0 {
+		return progress, &BatchError{Count: progress.Failed}
 	}
 
-	return summary, nil
+	return progress, nil
 }
 
 func cachedRecord(ctx context.Context, directory, name string) (sec.EdgarIndex, error) {

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
@@ -52,12 +54,89 @@ func ReplayOwnership(ctx context.Context, output io.Writer, database, directory 
 		return ownershipstore.SetupError(database, err)
 	}
 
-	summary, replayErr := ownershipimporter.Replay(ctx, db, directory)
+	started := time.Now()
+	last, scanned := started, 0
+	report := func(p ownershipimporter.ReplayProgress) {
+		now := time.Now()
+		// Use the recent scan speed for ETA so a fast pass over reused
+		// filings stops influencing it once new processing resumes.
+		speed := float64(p.Scanned-scanned) / now.Sub(last).Seconds()
+		ctxlog.FromContext(ctx).Info(formatReplay(p, now.Sub(started), speed))
+		last, scanned = now, p.Scanned
+	}
+
+	progress, replayErr := ownershipimporter.Replay(ctx, db, directory, report)
+	elapsed := time.Since(started)
+
 	closeErr := db.Close()
-	_, writeErr := fmt.Fprintf(output, "Ownership replay  processed %d  reused %d  unsupported %d  failed %d\n",
-		summary.Processed, summary.Reused, summary.Unsupported, summary.Failed)
+	if progress.Total == 0 && replayErr != nil {
+		return errors.Join(replayErr, closeErr)
+	}
+
+	_, writeErr := fmt.Fprintln(output, formatReplay(progress, elapsed, 0))
 
 	return errors.Join(replayErr, closeErr, writeErr)
+}
+
+func formatReplay(p ownershipimporter.ReplayProgress, elapsed time.Duration, entriesPerSecond float64) string {
+	if p.Total == 0 {
+		return "Ownership replay\n  No cache entries found."
+	}
+
+	percent := 100 * float64(p.Scanned) / float64(p.Total)
+	if p.Scanned < p.Total {
+		percent = min(percent, 99.9)
+	}
+
+	eta := "—"
+
+	switch {
+	case p.Scanned == p.Total:
+		eta = "00:00"
+	case entriesPerSecond > 0 && p.Processed > 0:
+		remaining := float64(p.Total-p.Scanned) / entriesPerSecond
+		eta = replayTime(max(time.Second, time.Duration(remaining*float64(time.Second))))
+	}
+
+	var rate float64
+	if elapsed > 0 {
+		rate = float64(p.Processed) / elapsed.Seconds()
+	}
+
+	var out strings.Builder
+	fmt.Fprintln(&out, "Ownership replay")
+	fmt.Fprintf(&out, "  Progress    %9s / %s  (%.1f%%)\n", replayCount(p.Scanned), replayCount(p.Total), percent)
+	fmt.Fprintf(&out, "  Processed   %9s\n", replayCount(p.Processed))
+	fmt.Fprintf(&out, "  Reused      %9s\n", replayCount(p.Reused))
+	fmt.Fprintf(&out, "  Failed      %9s\n", replayCount(p.Failed))
+
+	if p.Unsupported > 0 {
+		fmt.Fprintf(&out, "  Unsupported %9s\n", replayCount(p.Unsupported))
+	}
+
+	fmt.Fprintf(&out, "  Throughput  %9.1f filings/sec\n", rate)
+	fmt.Fprintf(&out, "  Elapsed     %9s\n", replayTime(elapsed))
+	fmt.Fprintf(&out, "  ETA         %9s", eta)
+
+	return out.String()
+}
+
+func replayCount(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+
+	return s
+}
+
+func replayTime(d time.Duration) string {
+	seconds := int64(d.Round(time.Second) / time.Second)
+	if seconds >= 3600 {
+		return fmt.Sprintf("%02d:%02d:%02d", seconds/3600, seconds/60%60, seconds%60)
+	}
+
+	return fmt.Sprintf("%02d:%02d", seconds/60, seconds%60)
 }
 
 func printOwnershipStatus(ctx context.Context, output io.Writer, cfg OwnershipConfig) error {

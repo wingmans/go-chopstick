@@ -302,8 +302,15 @@ needed. Use `--cache-dir` and `--database` to override the local paths.
 Each filing commits independently. Press Ctrl+C to interrupt and rerun
 the command to resume. The next pass reuses completed outcomes for the
 current parser version and retries failures. Check stderr for unreadable
-headers and failed filings. The final summary separates newly processed,
-reused, unsupported and failed files.
+headers and failed filings.
+
+At the default log level, replay reports progress on stderr about every
+10 seconds between files. The final summary goes to stdout. Progress
+counts all cache directory entries scanned, including unrelated files.
+It restarts at zero on each run. Throughput counts newly processed
+filings per second since this run began. ETA uses the most recent scan
+rate and shows a dash until a new filing has been processed. It can vary
+as the mix of filings changes.
 
 Replay cannot establish whether the cache contains every filing in a
 period. It leaves index coverage unchanged. Use
