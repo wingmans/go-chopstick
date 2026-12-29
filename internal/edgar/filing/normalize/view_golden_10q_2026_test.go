@@ -12,6 +12,11 @@ import (
 
 func TestGolden10Q2026ParsedCorpus(t *testing.T) {
 	var fixture struct {
+		Filings map[string]struct {
+			Ticker string `json:"ticker"`
+			Period string `json:"period"`
+			Assets string `json:"assets"`
+		} `json:"filings"`
 		Companies map[string]string `json:"companies"`
 		Concepts  []string          `json:"concepts"`
 	}
@@ -25,131 +30,72 @@ func TestGolden10Q2026ParsedCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for ticker, cik := range fixture.Companies {
-		t.Run(ticker, func(t *testing.T) {
-			paths, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "golden", "10q-2026", "*.txt"))
+	if len(fixture.Filings) != 24 {
+		t.Fatalf("expected 24 quarterly references, got %d", len(fixture.Filings))
+	}
+
+	// Periods come from the SEC headers. Assets are the unsegmented
+	// us-gaap:Assets USD facts at those dates in the original submissions.
+	paths, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "golden", "10q-2026", "*.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range paths {
+		accession := strings.TrimSuffix(filepath.Base(path), ".txt")
+
+		want, ok := fixture.Filings[accession]
+		if !ok {
+			t.Errorf("unexpected filing %s", accession)
+
+			continue
+		}
+
+		delete(fixture.Filings, accession)
+		t.Run(want.Ticker+"/"+accession, func(t *testing.T) {
+			submission, err := parser.ParseSubmission(t.Context(), path)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			if len(paths) == 0 {
-				t.Fatal("no parsed filing views found")
+			view, err := Build(submission)
+			if err != nil {
+				t.Fatal(err)
 			}
 
-			matched := 0
+			cik := fixture.Companies[want.Ticker]
+			if cik == "" || submission.Metadata.CIK != cik || submission.Metadata.FormType != "10-Q" ||
+				view.Metadata.CIK != cik || view.Metadata.Accession != accession ||
+				view.Metadata.FormType != "10-Q" || view.Metadata.ReportDate != strings.ReplaceAll(want.Period, "-", "") {
+				t.Fatalf("unexpected metadata %+v, want 10-Q for %s at %s", view.Metadata, cik, want.Period)
+			}
 
-			for _, path := range paths {
-				filing, err := parser.ParseSubmission(t.Context(), path)
-				if err != nil {
-					t.Fatal(err)
-				}
+			instant := findSummaryGroup(view.Summary, "Instant")
+			assets := findFactRow(t, instant.Rows, "assets")
 
-				if filing.Metadata.CIK != cik {
+			if got := assets.Values[want.Period].Value; got != want.Assets {
+				t.Errorf("assets at %s = %q, want %q", want.Period, got, want.Assets)
+			}
+
+			for _, concept := range fixture.Concepts {
+				if concept == "gross_profit" && (want.Ticker == "COST" || want.Ticker == "WMT") {
 					continue
 				}
 
-				view, err := Build(filing)
-				if err != nil {
-					t.Fatal(err)
-				}
-
-				if view.Metadata.FormType != "10-Q" ||
-					(!strings.HasPrefix(view.Metadata.ReportDate, "2025") && !strings.HasPrefix(view.Metadata.ReportDate, "2026")) {
+				if concept == "liabilities" && want.Ticker == "WMT" {
 					continue
 				}
 
-				matched++
-
-				for _, concept := range fixture.Concepts {
-					if concept == "gross_profit" && (ticker == "COST" || ticker == "WMT") {
-						continue
-					}
-
-					if concept == "liabilities" && ticker == "WMT" {
-						continue
-					}
-
-					if !viewHasConcept(view, concept) {
-						t.Errorf("%s %s: missing concept %q", view.Metadata.Accession, view.Metadata.ReportDate, concept)
-					}
+				if !viewHasConcept(view, concept) {
+					t.Errorf("missing concept %q", concept)
 				}
-			}
-
-			if matched == 0 {
-				t.Fatal("no fiscal-2026 10-Q views found")
 			}
 		})
 	}
-}
 
-func TestGolden10Q2026SubmissionPath(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "golden",
-		"golden-10-Q-2026-results.json"))
-	if err != nil {
-		t.Fatal(err)
+	for accession, want := range fixture.Filings {
+		t.Errorf("missing %s 10-Q %s for %s", want.Ticker, accession, want.Period)
 	}
-
-	var fixture struct {
-		Companies map[string]string `json:"companies"`
-	}
-	if err := json.Unmarshal(data, &fixture); err != nil {
-		t.Fatal(err)
-	}
-
-	paths, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "golden",
-		"10q-2026", "*.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	seen := map[string]int{}
-
-	for _, path := range paths {
-		filing, err := parser.ParseSubmission(t.Context(), path)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if !known10QCik(fixture.Companies, filing.Metadata.CIK) {
-			t.Fatalf("%s: unexpected CIK %q", path, filing.Metadata.CIK)
-		}
-
-		if filing.Metadata.FormType != "10-Q" {
-			t.Fatalf("%s: form type = %q, want 10-Q", path,
-				filing.Metadata.FormType)
-		}
-
-		view, err := Build(filing)
-		if err != nil {
-			t.Fatalf("%s: build view: %v", path, err)
-		}
-
-		if view.Metadata.FormType != "10-Q" || view.Metadata.CIK != filing.Metadata.CIK {
-			t.Fatalf("%s: invalid view metadata: %+v", path, view.Metadata)
-		}
-
-		if !hasSummaryGroup(view.Summary, "Instant") {
-			t.Fatalf("%s: 10-Q view has no Instant summary", path)
-		}
-
-		seen[filing.Metadata.CIK]++
-	}
-
-	for ticker, cik := range fixture.Companies {
-		if seen[cik] == 0 {
-			t.Errorf("%s (%s): no parsed 10-Q submissions", ticker, cik)
-		}
-	}
-}
-
-func known10QCik(companies map[string]string, cik string) bool {
-	for _, known := range companies {
-		if known == cik {
-			return true
-		}
-	}
-
-	return false
 }
 
 func viewHasConcept(view filing.View, key string) bool {

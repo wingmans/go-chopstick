@@ -37,11 +37,11 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 	const logo = `<svg xmlns="http://www.w3.org/2000/svg"/>`
 
 	logosDir := filepath.Join(root, "logos")
-	if err := os.Mkdir(logosDir, 0o755); err != nil {
+	if err := os.Mkdir(logosDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(logosDir, "0001652044.svg"), []byte(logo), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(logosDir, "0001652044.svg"), []byte(logo), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -133,9 +133,11 @@ func TestSecuritiesRegisterRoute(t *testing.T) {
 		t.Fatalf("logo content type = %q", got)
 	}
 
-	missingLogo := requestServer(t, server, "/register/logos/0000000041.svg")
-	if missingLogo.Code != http.StatusNotFound {
-		t.Fatalf("missing logo status = %d", missingLogo.Code)
+	for _, name := range []string{"0000000041.svg", "1652044.svg", "invalid.svg"} {
+		missingLogo := requestServer(t, server, "/register/logos/"+name)
+		if missingLogo.Code != http.StatusNotFound {
+			t.Errorf("logo %s status = %d", name, missingLogo.Code)
+		}
 	}
 
 	bySIC := requestServer(t, server, "/register?sic=7370&as_of=2026-12-04")

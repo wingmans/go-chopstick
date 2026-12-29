@@ -57,11 +57,11 @@ func TestIndexBrowser(t *testing.T) {
 	}
 
 	logosDir := filepath.Join(root, "logos")
-	if err := os.Mkdir(logosDir, 0o755); err != nil {
+	if err := os.Mkdir(logosDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(logosDir, "0001652044.svg"), []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(logosDir, "0001652044.svg"), []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

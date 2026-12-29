@@ -50,7 +50,14 @@ using that fixture for the implementation test.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST-03 / T1 | Medium | Open | [Test rules](../../AGENTS.md#tests) · [internal/edgar/filing/normalize/view_golden_10q_2026_test.go:29](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L29), [internal/edgar/filing/normalize/view_golden_10q_2026_test.go:99](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L99) | Both checks enumerate files that happen to exist. One remaining filing can satisfy the issuer check. The 24 files total 241,226,439 bytes and are parsed repeatedly. | Pin expected accessions, periods and distinctive values independently. Share one corpus traversal. Keep broad fixture relocation separate. | In an isolated fixture omit one expected quarter while retaining another for that issuer. Require the missing key, then restore and verify its known value. Do not delete fixtures or rewrite history. |
+| TEST-03 / T1 | Medium | Resolved | [Test rules](../../AGENTS.md#tests) · [internal/edgar/filing/normalize/view_golden_10q_2026_test.go:29](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L29), [internal/edgar/filing/normalize/view_golden_10q_2026_test.go:99](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L99) | Both checks enumerate files that happen to exist. One remaining filing can satisfy the issuer check. The 24 files total 241,226,439 bytes and are parsed repeatedly. | Pin expected accessions, periods and distinctive values independently. Share one corpus traversal. Keep broad fixture relocation separate. | In an isolated fixture omit one expected quarter while retaining another for that issuer. Require the missing key, then restore and verify its known value. Do not delete fixtures or rewrite history. |
+
+**TEST-03 · 2026-12-29.** The old submission check passed an isolated 23-file
+overlay with four WMT siblings. TestGolden10Q2026ParsedCorpus now fails that
+overlay only for 0000104169-25-000090 on 2025-04-30. The full normalize suite
+passed, including assets of 262372000000 USD. The manifest pins SEC header
+dates and raw unsegmented Assets values for all 24 accessions. Each file is
+parsed once. No fixture removed or relocated.
 
 ### Case verdicts
 

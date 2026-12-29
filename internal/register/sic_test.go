@@ -12,6 +12,31 @@ import (
 	"wingmans/chopstick/internal/platform/sqlite"
 )
 
+func TestSubmissionsZIPKeepsSECCamelCaseFields(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "submissions.zip")
+	writeSubmissionsZIP(t, path, `{
+ "cik":"1", "name":"Example", "entityType":"operating",
+ "sicDescription":"Software", "investorWebsite":"https://ir.example.org",
+ "fiscalYearEnd":"0630", "formerNames":[{"name":"Original"}],
+ "addresses":{"business":{"stateOrCountry":"CA","stateOrCountryDescription":"California",
+ "zipCode":"90210","countryCode":"US"}}
+ }`)
+
+	count, _, err := walkSubmissions(t.Context(), path, func(_ string, profile submissionFiler) error {
+		address := profile.Addresses.Business
+		if profile.EntityType != "operating" || profile.SICDescription != "Software" || profile.IRWebsite != "https://ir.example.org" ||
+			profile.FiscalYearEnd != "0630" || len(profile.FormerNames) != 1 || profile.FormerNames[0].Name != "Original" ||
+			address.RegionCode != "CA" || address.Region != "California" || address.PostalCode != "90210" || address.CountryCode != "US" {
+			t.Errorf("lost SEC fields: %+v", profile)
+		}
+
+		return nil
+	})
+	if err != nil || count != 1 {
+		t.Fatalf("read %d profiles: %v", count, err)
+	}
+}
+
 // Tests for handling failed SEC submissions and SIC imports.
 func TestFailedSubmissionsReplayPreservesSnapshot(t *testing.T) {
 	ctx := t.Context()

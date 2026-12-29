@@ -68,7 +68,7 @@ where the same command writes a report.
 - [ ] 06 · EDGAR-09, I3, I2
 - [x] 07 · F16, F6, F8, F7, F35
 - [x] 08 · F11, F13, F14, F18, F28, F29, F30, F31
-- [ ] 09 · TEST-03, ENG-01
+- [x] 09 · TEST-03, ENG-01
 - [ ] 10 · DOC-04, DOC-05, DOC-06, M12
 
 ### Filing identity and financial evidence
@@ -172,13 +172,32 @@ resets the budget before republishing. Preserve those distinct paths.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| ENG-01 | Medium | Open | [Configuration](../../.golangci.yml#L48) · [internal/register/submissions.go:24](../../internal/register/submissions.go#L24), [internal/web/handlers/register/handlers.go:66](../../internal/web/handlers/register/handlers.go#L66), [internal/web/handlers/charts/handlers.go:61](../../internal/web/handlers/charts/handlers.go#L61) | The lint command still exits nonzero. Blind snake_case edits can drop SEC fields. Static analyzer warnings alone do not demonstrate a behavioral defect. | Group by cause. Check fixture permissions separately from validated paths. Verify wire keys and request-context propagation before edits. Keep current configuration and avoid suppressions. | Rerun lint without fixes, compare diagnostics by file and rule, and assert SEC fixture values and rendered handler outcomes. Leave uncertain findings documented. |
+| ENG-01 | Medium | Triaged | [Configuration](../../.golangci.yml#L48) · [internal/register/submissions.go:24](../../internal/register/submissions.go#L24), [internal/web/handlers/register/handlers.go:66](../../internal/web/handlers/register/handlers.go#L66), [internal/web/handlers/charts/handlers.go:61](../../internal/web/handlers/charts/handlers.go#L61) | The lint command still exits nonzero. Blind snake_case edits can drop SEC fields. Static analyzer warnings alone do not demonstrate a behavioral defect. | Group by cause. Check fixture permissions separately from validated paths. Verify wire keys and request-context propagation before edits. Keep current configuration and avoid suppressions. | Rerun lint without fixes, compare diagnostics by file and rule, and assert SEC fixture values and rendered handler outcomes. Leave uncertain findings documented. |
 
-The 25 reports comprise eight tagliatelle, five gosec, four maintidx,
+**ENG-01 · 2026-12-29.** Triage complete. The Register, chart, logo and corpus
+tests passed. Lint still exits 1. The comparison below covers the current
+checkout without automatic fixes, new suppressions or configuration changes.
+
+The original 25 reports comprise eight tagliatelle, five gosec, four maintidx,
 two gochecknoglobals, two tparallel and one each of contextcheck,
 musttag, nonamedreturns and recvcheck. Ten earlier cleanup findings
 remain absent by category. No claim of an exact line-by-line historical
 lint comparison.
+
+#### ENG-01 comparison on December 29
+
+`golangci-lint run ./...` reported 181 issues before the fixture changes
+and 177 after. The original 25 are the audit baseline. The new runs used
+the same working tree for the comparison except for chunk 09 changes.
+
+| Cause | Current reports and disposition |
+| --- | --- |
+| SEC keys | Eight tagliatelle and one musttag in `register/submissions.go`. TestSubmissionsZIPKeepsSECCamelCaseFields checks the eight exact keys and untagged fiscalYearEnd through a ZIP. Preserve the wire names. |
+| Fixture permissions | Four gosec reports in Register handlers_test and indexes_test cleared with 0750 directories and 0600 SVG files. Both route suites passed. |
+| Paths and test setup | Three gosec remain. Register handlers.go requires exact normalized CIK before Stat. TestSecuritiesRegisterRoute serves an existing logo and rejects short, invalid and absent keys. This assumes a trusted local logos directory. Workflow submission_test.go runs fixed jq arguments with a temporary report. Web webserver_test.go uses a deliberately invalid address to test startup failure. |
+| Rendering | One contextcheck in charts/handlers.go. ComparisonMessage builds a component. response.HTML calls Render with r.Context(). TestChartsKeepPlotOnMissingComparison checked the notice, target and successful retry. No observed loss of context. |
+| Organization | Four maintidx in CLI, Register and route tests, two tparallel in News tests, two gochecknoglobals in SEC news.go, one nonamedreturns in Register search.go and one recvcheck in iShares equity.go remain. New reports cover receiver choice in maintenance/repair.go and funcorder there and in prices/internal/store/store.go. No failing behavior established. |
+| Formatting since baseline | 120 wsl_v5, 13 nlreturn, 13 lll and five gofumpt across earlier CLI, operator, filing, ingest, price and web changes. Largest whitespace clusters are workflow/submission_test.go (26), filings/handlers_test.go (15) and chop/daemon_test.go (11). Leave these for scoped follow-up. |
 
 ### Verification on December 29
 
