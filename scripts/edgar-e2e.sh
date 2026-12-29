@@ -38,12 +38,9 @@ if [[ ! -x "$CLI_PATH" ]]; then
 fi
 
 echo "Step 1: downloading indexes from $FROM_YEAR and stitching master.tsv"
-INDEX_ARGS=(--from-year "$FROM_YEAR" --stitch)
-if [[ "$REFRESH_LATEST" == "1" ]]; then
-  INDEX_ARGS+=(--refresh-latest)
-fi
-"$CLI_PATH" index \
-  "${INDEX_ARGS[@]}"
+INDEX_ARGS=(--from-year "$FROM_YEAR")
+[[ "$REFRESH_LATEST" != "1" ]] || INDEX_ARGS+=(--latest)
+"$CLI_PATH" index refresh "${INDEX_ARGS[@]}"
 
 test -s "$DATA_DIR/cache/indexes/master.tsv"
 
