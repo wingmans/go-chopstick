@@ -1,5 +1,20 @@
 # Repository audit · 2026-12-28
 
+## Sprint 3 · 2026-12-28
+
+Each probe below failed before its corresponding fix and passed after.
+At a324020 the strict suite passed in all 52 tested packages. Lint
+reported the same 25 remaining findings against the baseline of 35.
+Concurrent edits to cleanup-plan.md and engineering/design-goals.md
+were outside this work.
+
+| ID | Status | Commit | Verification |
+| --- | --- | --- | --- |
+| EDGAR-01 | Resolved | [997a975](https://github.com/wingmans/go-chopstick/commit/997a975) | Probe A failed for 10-K and historical Form 4. TestSelectionRedeliversAfterRejectedPublish now observes a failed drain and exactly one correctly routed selection with the original ID after capacity returns. |
+| EDGAR-02 | Resolved | [dd921ea](https://github.com/wingmans/go-chopstick/commit/dd921ea) | Probe B reused 20250131 and lost the dividend file. TestFailedReplacementCannotReusePriorProjection reads 20250201 in both SQLite views and JSON after retry, including forced replacement. Store rollback and warm reuse passed. |
+| EDGAR-03 | Resolved | [a324020](https://github.com/wingmans/go-chopstick/commit/a324020) | Probe C processed B, reused it locally and recorded no worker failure. TestIndexedFilingRejectsWrongCachedAccession and TestExtractionRecordsWrongAccessionAsFailure now reject B and verify recovery or failure reporting. |
+| TEST-01 | Resolved | [a324020](https://github.com/wingmans/go-chopstick/commit/a324020) | TestFilingWorkflowDownloadsFiltersAndReuses checks the selected key and FY2024 revenue 42 USD after first parse, warm reuse and forced processing, with one request. Canonical filer and arbitrary explicit filename checks passed. |
+
 ## Sprint 2 · 2026-12-28
 
 At c88ee13 the strict suite passed in all 52 tested packages. Lint
