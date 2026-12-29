@@ -100,6 +100,10 @@ func loadReusableFiling(ctx context.Context, destination, source string,
 		return missing, false, nil // Missing, damaged, and old-schema results are rebuilt.
 	}
 
+	if filing.ParserVersion != parser.ParserVersion {
+		return missing, false, nil
+	}
+
 	metadata := identity.Metadata
 	if filing.Metadata.Accession != metadata.Accession || filing.Metadata.CIK != metadata.CIK || filing.Metadata.FormType != metadata.FormType {
 		return missing, false, nil

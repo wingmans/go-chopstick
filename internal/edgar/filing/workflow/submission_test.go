@@ -138,7 +138,7 @@ func TestProcessingRetriesCompatibilityViewWrite(t *testing.T) {
 }
 
 func TestProcessingInvalidatesStaleResults(t *testing.T) {
-	for _, reason := range []string{"source", "parser", "schema", "corrupt", "identity", "status", "location"} {
+	for _, reason := range []string{"source", "marker", "parser", "schema", "corrupt", "identity", "status", "location"} {
 		t.Run(reason, func(t *testing.T) {
 			text := submissionText(testInstance, testInstanceFilename)
 			path := writeSubmission(t, text)
@@ -152,6 +152,10 @@ func TestProcessingInvalidatesStaleResults(t *testing.T) {
 			switch reason {
 			case "source":
 				if err := os.WriteFile(path, []byte(text+"\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			case "marker":
+				if err := os.Remove(path + ".fingerprint.json"); err != nil {
 					t.Fatal(err)
 				}
 			case "parser":
@@ -172,15 +176,18 @@ func TestProcessingInvalidatesStaleResults(t *testing.T) {
 			}
 
 			if reason == "corrupt" {
-				data = []byte("{")
+				data = append(data, '{')
 			}
 
 			if err := os.WriteFile(first.Path, data, 0o600); err != nil {
 				t.Fatal(err)
 			}
 
-			if err := os.Remove(path + ".fingerprint.json"); err != nil {
-				t.Fatal(err)
+			// A complete SQLite projection deliberately bypasses the JSON loader.
+			if reason != "source" && reason != "marker" {
+				root := t.TempDir()
+				initializeAnalysis(t, root)
+				cfg.AnalysisDBPath = filepath.Join(root, "analysis.db")
 			}
 
 			result, err := ProcessSubmission(t.Context(), path, cfg)
