@@ -58,19 +58,57 @@ evidence and commit when available in the [work log](#work-log).
 - [ ] Assign each open decision to A2–A6. Flag unresolved conflicts for
       review before promoting the affected rule.
 
+#### Report rendering (DOC-01, A2)
+
+**Guidance resolved.** The [CLI rules][cli-boundary] and the
+[architecture guide](docs/architecture.md#source-tree) agree that commands
+may print one-line confirmations. `internal/operator` formats tables and
+multi-line reports.
+
+The [status command][status-cmd] passes its output stream to
+[operator.Status][status-report]. The same command file prints the count
+for `chop failures retry` and still formats the `chop failures list` table.
+Track remaining code changes under F11, F14 and F16 in the [audit][doc01].
+
+#### Holder filing links (F12, A2)
+
+**Resolved.** Keep using `artifactviewer.URL` in verbose holder reports.
+The [CLI rules][cli-boundary] allow this dependency so both views link
+to the same filing.
+
 ### A2. Agree on design goals and architecture
 
 - [x] Record the preference for a navigable [package hierarchy][packages]
       using the existing membership sources as an example.
 - [x] Describe [feature ownership][features] and the direction of
       dependencies without prescribing extra packages or layers.
-- [ ] Incorporate the maintainer's application goals and record how to
-      resolve competing priorities in [design goals][goals].
-- [ ] In [architecture rules][architecture], identify who owns acquisition,
-      processing, persistence, reports, presentation and recovery.
-- [ ] Trace one filing through those boundaries and one calculation shared
-      by CLI and web. Verify both examples against the implementation.
-      Record outstanding proposals separately from accepted decisions.
+- [x] Record the maintainer's five-year [design goals][goals] and the
+      preference for correctness when evidence is incomplete.
+- [x] Agree when [comparative figures][comparatives] in a later filing
+      can support a calculation and how to identify their source.
+- [x] Agree how to display [conflicting figures][conflicts] and which
+      calculations to withhold pending verification.
+- [x] Record [offline operation and recovery][offline] for acquisition,
+      processing and the viewer.
+- [x] Record the long-term goal to keep downloading locally during an
+      archive outage and archive the files when storage returns.
+- [x] Record who decides when to retrieve [missing raw filings][missing]
+      during development and the longer-term automation goal.
+- [x] Record [retry and recovery][retry] for temporary failures and
+      operator review for repeatable input defects.
+- [x] Agree on [filing review][filing-review] closure after a clean replay
+      or explicit dismissal. Dismissal preserves the evidence warning.
+- [x] Record the preference for simple [report calculations][calculations]
+      and the maintainer's role in deciding design trade-offs.
+- [x] Record that the package owning a report coordinates reads across
+      stores. Verify the [holder report][examples] in the CLI and web.
+- [x] Record [local-first data access][outbound] and the requirement to
+      route all external HTTP requests through the shared Docker proxy
+      with provider-specific throttling rules.
+- [x] Identify who owns [acquisition, processing, storage and recovery][edgar].
+- [x] Trace one filing through those boundaries and verify it against the
+      implementation. Separate the [current retry behavior][retry] from
+      the agreed policy and longer-term proposals.
 
 ### A3. Agree on Go conventions
 
@@ -213,8 +251,37 @@ rewrites stay outside this sprint.
 | 2026-12-28 | A2 | Documented [package hierarchy][packages] and provider placement against the existing Go package tree. | Working tree based on `05c3d9b` |
 | 2026-12-28 | A2, A6 | Recorded [feature ownership][features] and a [test audit][tests] with an EDGAR workflow pilot. No tests were removed. | Working tree based on `05c3d9b` |
 | 2026-12-28 | A6 | Separated the [roadmap](roadmap/README.md) from engineering guidance and removed proposal and audit status lists from AGENTS.md. | Working tree based on `f42ce64` |
+| 2026-12-28 | A2 | Recorded the maintainer's [five-year goals][goals], including research, operational reliability and learning. Trade-offs and architecture remain under review. | Working tree based on `997a975` |
+| 2026-12-28 | A2 | Agreed to [warn and withhold](engineering/design-goals.md#correctness-when-evidence-is-incomplete) until missing inputs can be retrieved, parsed and verified. | Working tree based on `7ac9ae6` |
+| 2026-12-28 | A2 | Recorded [offline operation and recovery][offline]. Polling retries automatically. Downloads that exhaust their retry budget still need operator action. | Working tree based on `7ac9ae6` |
+| 2026-12-28 | A2 | Agreed to [keep downloading locally][offline] and archive later. The development cache and archive share a disk. | Working tree based on `7ac9ae6` |
+| 2026-12-28 | A2 | Agreed on [operator review of missing filings][missing] during development. Automatic requests are a future goal. | Working tree based on `7ac9ae6` |
+| 2026-12-28 | A2 | Recorded [report calculation guidance][calculations] and maintainer ownership of design trade-offs. Verified that CLI and web share the holder percentage calculation. | Working tree based on `7ac9ae6` |
+| 2026-12-28 | A2 | Agreed on [report ownership][features]. Traced both entry points through Register to the shared [holder calculation][examples]. | Working tree based on `7ac9ae6` |
+| 2026-12-28 | A2 | Confirmed [local-first data access][outbound] and the shared Docker proxy for all external HTTP requests. Verified the provider limits in [the proxy rules](infra/outbound.rules). | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Agreed on [backoff for temporary failures][retry]. Processing still uses a fixed delay. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Deferred [processing backoff][backoff] until the audit's final review so we can check which retry paths remain. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Agreed on [filing review][filing-review]. Dismissing a defect leaves dependent calculations withheld. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Accepted [verified comparative figures][comparatives] with visible sources. Comparing disclosures still requires both filings. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Agreed to show the older verified figure with a [conflict warning][conflicts] and identify both filings. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Deferred [historical portfolio simulation](roadmap/portfolio.md) design and implementation until after the repository audit. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Traced [a Microsoft 10-K][edgar] from discovery to display. Verified the local filing page, handoffs, failed replacement, retry and shared holder calculation with focused tests. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A1, A2 | Resolved [DOC-01](#report-rendering-doc-01-a2). Verified the output boundary against `chop status` and `chop failures retry`. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A1, A2 | Approved the shared viewer helper for [F12](#holder-filing-links-f12-a2). Verified CLI and web filing links. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Agreed on [joint filing labels][joint-filing] and documented both CIKs in code. EDGAR-06 remains open. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A1 | Kept the current [storage paths][storage-paths] for all five CLI proposals. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Recorded [maintainer approval][cik-approval] for every change to an existing ticker's CIK during development. M04 and M05 remain open. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Kept same-day snapshot rejection. Documented [manual correction and replay](docs/register.md#comparing-snapshots) for R1. | Working tree based on `7ac9ae6` |
+| 2026-12-29 | A2 | Agreed on [issuer succession evidence][cik-approval]. SYY verification and approval remain open under R1. | Working tree based on `7ac9ae6` |
 
+[cik-approval]: engineering/design-goals.md#conflicting-ticker-assignments
+[storage-paths]: engineering/audits/repository-audit-results.md#storage-path-decision
+[joint-filing]: engineering/audits/repository-audit-results.md#edgar-06-decision--2026-12-29
 [index]: engineering/README.md
+[cli-boundary]: engineering/cli-rules.md#1-thin-cli-boundary-cmdname
+[status-cmd]: cmd/chop/daemon.go
+[status-report]: internal/operator/status.go
+[doc01]: engineering/audits/repository-audit-results.md
 [reporting]: engineering/audits/README.md
 [strategy]: engineering/audits/README.md#review-strategy
 [evidence]: engineering/audits/ownership/README.md
@@ -222,8 +289,19 @@ rewrites stay outside this sprint.
 [exchanges]: roadmap/other-exchanges.md
 [sql]: engineering/README.md#audits
 [goals]: engineering/design-goals.md
+[comparatives]: engineering/design-goals.md#comparative-figures-in-later-filings
+[conflicts]: engineering/design-goals.md#conflicting-figures
+[offline]: engineering/design-goals.md#offline-operation-and-recovery
+[missing]: engineering/architecture-rules.md#missing-raw-filings
+[retry]: engineering/architecture-rules.md#retry-and-recovery
+[filing-review]: engineering/architecture-rules.md#filing-review
+[backoff]: TODO.md#i2-revisit-processing-retries-postponed
+[calculations]: engineering/architecture-rules.md#report-calculations
 [architecture]: engineering/architecture-rules.md
+[edgar]: engineering/architecture-rules.md#filing-ownership-and-recovery
 [features]: engineering/architecture-rules.md#feature-ownership
+[outbound]: engineering/architecture-rules.md#external-data-access
+[examples]: engineering/architecture-rules.md#current-examples
 [tests]: engineering/audits/test-audit.md
 [packages]: engineering/architecture-rules.md#package-hierarchy
 [go]: engineering/go-rules.md

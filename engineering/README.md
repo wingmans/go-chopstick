@@ -32,15 +32,19 @@ Use the [review strategy](audits/README.md#review-strategy) to scope
 each pass and the [audit reporting guide](audits/README.md#audit-reports)
 to prioritize findings and track regression checks across reviews.
 
+Start with the [repository audit and agent handoff][handoff]. It orders
+the open findings by dependency and links each chunk to its checks.
+
 | Review | Status |
 | --- | --- |
-| [CLI](audits/cli-iaudit.md) | [Findings](audits/cli-iaudit-findings.md) deferred for review |
-| [HTTP handlers](audits/handler-audit.md) | [All 11 findings resolved](audits/handler-audit-results.md) |
-| [Test effectiveness](audits/test-audit.md) | First review proposed for the [EDGAR filing workflow](../TODO.md#testing-and-taxonomy) |
+| [CLI](audits/cli-iaudit.md) | [December 29 recheck](audits/cli-iaudit-findings.md#december-29-recheck) covers both binaries. Start with F1. |
+| [HTTP handlers](audits/handler-audit.md) | [Route review](audits/handler-audit-results.md#december-29-route-review) retains earlier fixes and tracks annual evidence under I4. |
+| [Test effectiveness](audits/test-audit.md) | [Filing workflow and quarterly corpus](audits/test-audit-results.md) with case verdicts and follow-ups |
 | [Ownership evidence](audits/ownership/README.md) | Dated coverage checks, valuation review and Duquesne SEC inquiry |
-| [SQLite and sqlc](audits/database-audit.md) | The [repeat audit][repeat] accounts for all 27 [original findings][sql]. Two later consistency checks remain deferred under [D1][d1] and [D2][d2]. |
-| [Documentation](audits/documentation-audit-plan.md) | Original consolidation plan. See the [archive index](../zDocs/README.md) for the disposition of notes. |
+| [SQLite and sqlc](audits/database-audit.md) | [Store review](audits/database-follow-ups.md#december-29-store-review) tracks M05. The [repeat audit][repeat] accounts for all 27 [original findings][sql]. [D1][d1] and [D2][d2] remain deferred. |
+| [Documentation](audits/documentation-audit-plan.md) | [Guidance, links and backlog](audits/documentation-audit-results.md) and [archive index](../zDocs/README.md) |
 
+[handoff]: audits/repository-audit-results.md#agent-handoff
 [sql]: audits/database-audit-results.md
 [repeat]: audits/database-follow-ups.md#repeat-audit-on-2026-12-11
 [d1]: ../TODO.md#d1-review-chart-consistency-postponed

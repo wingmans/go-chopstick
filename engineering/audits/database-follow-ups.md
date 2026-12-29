@@ -1,5 +1,84 @@
 # Database follow-ups after iteration one
 
+## December 29 store review
+
+Working tree on `7ac9ae6`, including pending decisions. See the
+[run record](repository-audit-results.md#verification-on-december-29)
+for scope, exclusions and test limits.
+
+[Procedure](database-audit.md) · [Conventions](../database-conventions.md)
+· [Prior IDs][dec-prior]
+· [Agent queue](repository-audit-results.md#agent-handoff)
+
+Read all six entries in [sqlc.yaml](../../sqlc.yaml) and executed each
+current schema independently in memory with SQLite 3.55.0. The application
+uses [mattn/go-sqlite3](../../internal/platform/sqlite/existing.go#L16).
+The Python probes test SQL semantics only. No application database was
+used for them. Table counts exclude SQLite internals and the temporary
+ownership table. No schema or generated binding changed since the
+[previous store inventory][dec-stores].
+
+[dec-prior]: repository-audit-results.md#original-27-by-position-in-the-previous-list
+[dec-stores]: repository-audit-results.md#store-inventory-and-follow-ups
+
+| Category | Rating | High | Medium | Low | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| Naming and DDL | Pass | 0 | 0 | 0 | DB-N1–N5 retained. All 49 persistent tables are strict. Generic, natural and composite identifiers follow the current guide. |
+| Data model and constraints | Pass | 0 | 0 | 0 | DB-M1–M5 and M7–M8 retained, M6 superseded. Four ownership views. Empty schema foreign key checks had no violations. |
+| sqlc and repositories | Needs work | 1 | 0 | 0 | DB-Q1–Q5 and Q7–Q8 retained, Q6 accepted. M05 below applies the new issuer policy to the existing upsert. |
+| Connections and transactions | Pass for current requirements | 0 | 0 | 0 | DB-T1, T3–T4 and T6 retained. T2 and T5 accepted. D1 and D2 remain deferred. |
+
+### Issuer identity
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| M05 / P2 | High | Open | [Issuer decision](repository-audit-results.md#issuer-approval-decision) · [internal/ingest/prices/run.go:122](../../internal/ingest/prices/run.go#L122) → [internal/ingest/prices/internal/store/store.go:163](../../internal/ingest/prices/internal/store/store.go#L163) → [internal/ingest/prices/internal/store/sql/queries/prices.sql:15](../../internal/ingest/prices/internal/store/sql/queries/prices.sql#L15) | Registration overwrites CIK and name before fetch, repair or replay. Existing bars stay attached to the symbol. Both orders reproduced in memory. | Guard the stored mapping in the existing registration transaction. Preserve unchanged identities and exclude the conflicted symbol from subsequent work. Report it to the caller. No automatic issuer transition. | Extend [internal/ingest/prices/internal/store/store_test.go:12](../../internal/ingest/prices/internal/store/store_test.go#L12) with both orders, failed fetch, replay and repair. Preserve name, CIK, bars, actions and sync state. Keep approved succession distinct from an unapproved write. |
+
+Using the
+[market schema](../../internal/ingest/prices/internal/store/sql/schema.sql#L1),
+bind the named operands of `RegisterSecurity` twice to provider `yahoo`,
+symbol `SYY`, distinct names and the two CIKs. With `0000096021` first,
+the stored value became `0002134688`. Reversing the order left
+`0000096021`. Neither direction has approval.
+[R1](../../TODO.md#register-and-ownership)
+requires separate dated evidence. The SQL result says nothing about the
+real issuer succession.
+
+A separate test used [a temporary market store][market-fixture].
+Register SYY as “first”, save a November 20 close of 11, then register
+the other CIK as “second” an hour later. In both orders registration
+returned nil. Joining prices to securities on provider and symbol
+reported the same close of 11 under the second issuer. Preserve the
+[existing transition test][market-change] for an explicitly approved
+case. Its current inputs do not distinguish approval.
+
+[market-fixture]: ../../internal/ingest/prices/internal/store/store_test.go#L217
+[market-change]: ../../internal/ingest/prices/internal/store/store_test.go#L12
+
+### Other stores and prior decisions
+
+| Store | Tables / queries | Recheck |
+| --- | --- | --- |
+| Analysis | 4 / 12 | [Combined commit](../../internal/edgar/filing/store/store.go#L352) and rollback tests. Exact CIK lookup explains EDGAR-06. Resolve the caller's filing identity without relaxing unrelated lookups. |
+| Ownership | 16 / 59 | [Import session](../../internal/edgar/ownership/store/session.go#L15) owns the temporary table. Accession deduplication and the separate report read transaction remain. |
+| Polling | 4 / 21 | [Discovery](../../internal/ingest/edgar/polling/store/discoveries.go#L42) and outbox share a transaction. [Retry mutation](../../internal/ingest/edgar/polling/store/sql/queries/failures.sql#L20) returns the updated count. Resolution affects pending work only. |
+| Forex | 1 / 4 | [Pair and date](../../internal/ingest/forex/internal/store/sql/schema.sql#L1) and finite quote constraints retained. |
+| Market | 5 / 19 | [Security and bar keys](../../internal/ingest/prices/internal/store/sql/schema.sql#L10) explain why M05 can reattribute old observations. |
+| Register | 19 / 43 | [Snapshot commit](../../internal/register/sic.go#L289) and [calendar reconciliation](../../internal/register/calendar_write.go#L151) retained. Same-day conflicts remain rejected. |
+
+The project [pin](../../scripts/install-tools.sh#L7) is sqlc v1.31.1.
+Both `.tools/bin/sqlc compile` and `.tools/bin/sqlc diff` passed across
+158 named queries. The system version v1.32.0 produces unrelated drift,
+including argument order. Use the project binary. No generation needed.
+
+The [December 11 findings](#new-findings) and
+[calendar follow-up](#corporate-calendar-follow-up)
+remain reconciled. [D1](../../TODO.md#d1-review-chart-consistency-postponed)
+and [D2](../../TODO.md#d2-review-catalog-consistency-postponed) remain
+acceptable until a report requires one snapshot across separate reads.
+Keep v1, current transactions, setup-only WAL checks and existing pools.
+No new database ID, migration, lock or version check proposed.
+
 The [original audit](database-audit-results.md) records the findings before the
 schema changes.
 This note tracks the cleanup and its follow-up audit.

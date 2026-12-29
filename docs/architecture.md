@@ -30,9 +30,12 @@ enforce each app's private implementation boundary.
   server. The `site` package assembles its routes and owns the read-only
   analysis, polling, and ownership stores.
 - `internal/operator/maintenance` provisions stores, checks dependencies
-  and coordinates EDGAR backfill and rebuild. The CLI renders diagnostic
-  and daemon reports.
-  `internal/ingest/forex` selects pairs, resolves date windows, and runs sync
+  and coordinates EDGAR backfill and rebuild.
+- Under the [CLI rules](../engineering/cli-rules.md), commands can print
+  one-line confirmations. `internal/operator` formats tables and multi-line
+  reports. For example, `chop failures retry` prints the number requeued,
+  and `chop status` passes its output stream to `operator.Status`.
+- `internal/ingest/forex` selects pairs, resolves date windows, and runs sync
   and reprocess, reporting each completed pair to the CLI.
 - `internal/edgar/events` owns the shared JetStream contract and bindings.
   The rest of `internal/edgar` contains the shared SEC client, parsers,

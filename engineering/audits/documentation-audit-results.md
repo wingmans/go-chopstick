@@ -1,0 +1,104 @@
+# Documentation audit
+
+## December 29 review
+
+Working tree on `7ac9ae6`, including pending decisions. See the
+[run record](repository-audit-results.md#verification-on-december-29)
+for scope, exclusions and test limits.
+
+[Procedure](documentation-audit-plan.md#current-review-procedure) ·
+[Sprint 0](../../cleanup-plan.md) ·
+[Earlier inventory](repository-audit-results.md#a5a--disposition-of-all-36-docs)
+· [Handoff](repository-audit-results.md#agent-handoff)
+
+### Guidance, operator instructions and links
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| DOC-04 / A6a | Medium | Open | [Move procedure](documentation-audit-plan.md#current-review-procedure) · [roadmap/plan-multi-market.md:130](../../roadmap/plan-multi-market.md#L130) | The staged move left eight definitions pointing outside the repository. From roadmap, two parent steps overshoot the root. | In the move owner's patch, change only the local prefixes at 130–131, 135–137 and 139–141 to `../`. Leave external sources intact. | Resolve every definition from its new parent and check all eight files. Recheck the index links when the move is final. |
+| DOC-05 / A5 | Medium | Open | [docs/edgar/validation.md:64](../../docs/edgar/validation.md#L64) vs [scripts/edgar-e2e.sh:40](../../scripts/edgar-e2e.sh#L40), [scripts/taxonomy-validation.sh:11](../../scripts/taxonomy-validation.sh#L11), [scripts/taxonomy-validation.sh:79](../../scripts/taxonomy-validation.sh#L79), [scripts/taxonomy-validation.sh:523](../../scripts/taxonomy-validation.sh#L523) | The guide still warns of retired index options and a 2015 default. Both scripts use index refresh with 2016 and optional latest. This sends readers away from valid commands. | Correct the invocation and year note now. Keep the count warning until M03 is fixed. State the existing analysis DB prerequisite, which [internal/edgar/filing/workflow/persistence.go:102](../../internal/edgar/filing/workflow/persistence.go#L102) enforces. | Compare default, explicit year and latest arguments with [cmd/chop/config.go:31](../../cmd/chop/config.go#L31) and [cmd/chop/run.go:136](../../cmd/chop/run.go#L136). Use shell syntax checks and static argument inspection only. |
+| M12 / A5a | Low | Open | [Placement](../../AGENTS.md#documentation-placement) · [docs/architecture.md:8](../../docs/architecture.md#L8), [docs/index.md:76](../../docs/index.md#L76), [docs/edgar/json-benchmark.md:1](../../docs/edgar/json-benchmark.md#L1), [scripts/docs-pdf.sh:74](../../scripts/docs-pdf.sh#L74) | Engineering steps and dated measurements still share the operator chapters. | Work through the [36-file inventory](repository-audit-results.md#a5a--disposition-of-all-36-docs) in the batches below. Preserve user-visible behavior. | After each batch check incoming links, anchors, chapter list and ownership evidence. No deletion without reconciliation. |
+| DOC-06 / A6 | Low | Open | [Reporting](README.md#follow-up-and-repeat-audits) · [TODO.md:16](../../TODO.md#L16) for [P1](../../TODO.md#prices-cli) and [T3 and X1](../../TODO.md#testing-and-taxonomy) vs [Sprint 1](repository-audit-results.md#sprint-1--2026-12-28) | P1, the T3 invocation step and X1 still look undone. The old index also described the completed workflow review as a proposal. | The index now links this run. Reconcile just the proven steps in TODO, preserve M03 and TEST-05, and cross-link the dated CLI decisions. | Verify [cmd/chop/prices.go:22](../../cmd/chop/prices.go#L22), both script argument lists, T4 verdicts and the latest status for each historical ID. |
+
+Initial scan covered 96 Markdown files and 1,151 local destinations.
+Eight path misses, all in DOC-04. No additional broken local heading
+or out-of-range line anchor found by the scanner. It checks conventional
+inline and reference links and simple heading slugs. It cannot prove
+that a live line still contains the intended symbol. All 30 PDF inputs
+exist. No PDF build. A width screen flagged 16 non-table prose candidates
+in [the Russell note](../../zz-Russel.md). Rewrap retained prose on move.
+
+### A1 and A3 inventory
+
+This section supplies the source, destination and owner for the two
+[open A1 steps](../../cleanup-plan.md#a1-inventory-current-guidance).
+The [work log](../../cleanup-plan.md#work-log) controls decided policy.
+Draft guides stay drafts through the review.
+
+| Owner and target | Evidence, consequence and smallest action |
+| --- | --- |
+| A2 · [architecture](../architecture-rules.md#feature-ownership) | [docs/architecture.md:34](../../docs/architecture.md#L34) now agrees with [engineering/cli-rules.md:24](../../engineering/cli-rules.md#L24). DOC-01 resolved. A command can print a confirmation. Operator formats tables and reports. F11, F14 and F16 remain implementation work. F12 is settled by the [URL decision](repository-audit-results.md#f12-decision--2026-12-29). |
+| A3 · [Go guide](../go-rules.md) | [engineering/go-rules.md:6](../../engineering/go-rules.md#L6) fits ordinary functions and existing interfaces such as [internal/ingest/prices/sync.go:31](../../internal/ingest/prices/sync.go#L31). Clarify sequential feature work preserves supervised roles and shutdown waits at [internal/ingest/run.go:38](../../internal/ingest/run.go#L38) and [internal/process/run.go:53](../../internal/process/run.go#L53). New application locks still require an explicit request under [AGENTS.md:12](../../AGENTS.md#L12). |
+| A3 · [Go guide](../go-rules.md) | Link the lint configuration and CLI contract. [.golangci.yml:48](../../.golangci.yml#L48) excludes formatted writes and lines 24 and 41 disable error rules. A clean result cannot verify output, causes or cleanup required by [engineering/cli-rules.md:27](../../engineering/cli-rules.md#L27) and line 74. Keep explicit dependencies under CLI §2, including F35. |
+| A3 · [Go guide](../go-rules.md) | [.golangci.yml:35](../../.golangci.yml#L35) is a comment. The active line check is 150 at line 79. Formatting tools are at 120–124. Markdown uses 80 columns under [AGENTS.md:47](../../AGENTS.md#L47). Avoid duplicating thresholds or treating disabled function limits as requirements. Preserve SEC field spellings at [internal/register/submissions.go:24](../../internal/register/submissions.go#L24). |
+| A3 · [database conventions](../database-conventions.md#provisioning-and-transaction-boundaries) | [engineering/go-rules.md:11](../../engineering/go-rules.md#L11) allows some mixed reads. Preserve snapshot reads at [engineering/database-conventions.md:98](../../engineering/database-conventions.md#L98). Leave D1 and D2 deferred. The setup and v1 rules at [AGENTS.md:19](../../AGENTS.md#L19) stay in force. |
+| A4 · [handlers](../handler-rules.md) | Apply the [decision rule](handler-audit.md#decision-rule). Replace the draft question with shared report ownership and HTTP-only response mapping. Verify O4, O5, calendar R1 and News N2 from the [route review](handler-audit-results.md#december-29-route-review). |
+| A5 · [documentation](../documentation-rules.md) | Turn the review question at [engineering/documentation-rules.md:22](../../engineering/documentation-rules.md#L22) into a repeatable move check. Identify owner, current behavior, draft or historical status, incoming links, anchors, line targets and PDF entry. Keep one-off retirement work in A6a. |
+| A6 · [database audit](database-audit.md) | The generic key checklist at [engineering/audits/database-audit.md:45](../../engineering/audits/database-audit.md#L45) can flag accepted natural keys. Point to the precedence rule at line 100 beside the checklist. Apply [engineering/database-conventions.md:5](../../engineering/database-conventions.md#L5) and line 53 before opening findings. |
+| A6 · [index](../README.md#audits) | Preserve historical reports and link current rechecks. The original 11 handler fixes stand. The later News N2 fix and resolved CLI subset have independent dates. Check both incoming and outgoing ownership evidence links. |
+
+**Closure.** Record the inventory and assignments in the plan by linking
+this section. Both A1 steps can then close. A3's comparison is complete.
+Record it and clarify concurrency and explicit lock authority before
+promotion. No new maintainer choice blocks these steps. Leave A4, A5,
+A5a, A6, A6a, A7 and A8 open until their own checks pass.
+
+### Documentation batches
+
+1. **Current instructions.** Move the technical portions of architecture,
+   development and editor setup first. Keep setup prerequisites, service
+   availability and limitations discoverable from the operator index.
+   Update AGENTS, the engineering index and the PDF list together.
+2. **Dated evidence.** Split the five root evidence chapters and two
+   EDGAR evidence chapters identified in M12. Keep history accessible.
+   Recheck [ownership](../../docs/ownership-plan.md#post-replay-validation),
+   [seven findings](../../docs/ownership-review.md),
+   [the completed run](../../sunday-29-12-todo.md) and
+   [evidence](ownership/README.md). Later December verification in O1
+   remains separate.
+3. **Feature specifications.** Review the 12 operator guides, ten EDGAR
+   specifications, Russell and three mixed EDGAR chapters. Keep behavior,
+   errors and limitations. Preserve source policy and examples. Route
+   implementation, measurements and proposals to their owners.
+4. **Archive.** [A6a](../../cleanup-plan.md#a6a-retire-zdocs) lists 27
+   original files in 14 groups. The index now has 24 under `zDocs/`.
+   Three staged renames put `man-page.MD`, `plan-multi-market.md` and
+   `return-tracking.md` in roadmap. Reconcile those destinations first.
+   A rename is insufficient evidence of review. Leave the unrelated
+   portfolio file and existing staged changes to their owner.
+5. **Retirement and publication.** Track each former note against its
+   A6a row. Check TODO sources, calendar, validation, development,
+   the browser script and engineering references before retiring the
+   index last. Preserve historical names in dated records. Review new,
+   ignored and untracked files before any removal. Finish A7 and A8
+   separately. No files were retired, relocated or deleted by this audit.
+
+### Backlog coverage
+
+All 29 task headings at entry are accounted for here. These are task
+statuses, separate from authorization to implement a change.
+
+| Tasks | Disposition and revisit condition |
+| --- | --- |
+| P1, P2, R1 | Reconcile P1 under DOC-06. Implement M05 and M04 before any issuer reassignment. R1 needs dated evidence and maintainer approval. |
+| R2, O1, O2 | Effective dates need authoritative evidence. O1 awaits coverage through December 31. Revisit O2 when legacy formats are prioritized. |
+| RU1–RU4 | Remain postponed pending source coverage, identifiers and a validated comparison. |
+| M1, M2, D1, D2 | Trading sessions need a venue calendar. Stale membership and invalid prices need policy. Revisit read consistency only on demonstrated need. |
+| I1–I4 | Interactive priority remains backlog. I2, I3 and I4 are in the agent queue. |
+| C1–C3 | Completed-event correction requires a controlled path. Supplemental sources and continuous acquisition remain postponed. |
+| T1–T4 | TEST-03 and TEST-05 remain. T2 requires separate coordination after fixture work. T3 still needs M03. T4 has [case verdicts](test-audit-results.md#case-verdicts). |
+| X1, X2, PF1, CLI1 | Reconcile X1. The tuner, portfolio design and exit-code changes need separate scope. Preserve current exit behavior. |
+
+DOC-02 remains pinned to the prior snapshot. DOC-03 remains corrected at
+[Makefile:24](../../Makefile#L24) and [line 69](../../Makefile#L69).
+No historical findings were reopened.

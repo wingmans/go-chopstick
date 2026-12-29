@@ -18,9 +18,16 @@ call. When a CLI convention changes, update it here.
   local viewing must work without the gateway. Help, version and offline
   commands must work without network access or gateway credentials.
 - Keep command handlers thin. Delegate business decisions, storage queries,
-  data changes, retries, protocol payloads and report rendering to
-  application packages. Workers own reconnections and supervision.
-  Transactions and request-scoped resources stay with their owners.
+  data changes, retries and protocol payloads to application packages.
+  Workers own reconnections and supervision. Transactions and
+  request-scoped resources stay with their owners.
+- A command may print a one-line confirmation using a result it receives,
+  such as the number of failures requeued. For tables and multi-line
+  reports, pass the selected output writer to `internal/operator` for
+  formatting. Propagate write and flush errors in both cases.
+- In verbose holder reports, `internal/operator` uses the web viewer's
+  [artifactviewer.URL](../internal/web/components/artifactviewer/links.go)
+  so the CLI and web share CIK normalization and filing paths.
 
 ## 2. Structure and wiring
 

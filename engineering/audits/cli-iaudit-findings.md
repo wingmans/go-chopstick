@@ -1,3 +1,104 @@
+# CLI audit results
+
+## December 29 recheck
+
+Working tree on `7ac9ae6`, including pending decisions. See the
+[run record](repository-audit-results.md#verification-on-december-29)
+for scope, exclusions and test limits.
+
+[Procedure](cli-iaudit.md) · [Contract](../cli-rules.md) ·
+[Previous findings](#1-actionable-findings) ·
+[Handoff](repository-audit-results.md#agent-handoff)
+
+Compared the 64 Kong command declarations and 50 leaf handlers under
+[cmd/chop](../../cmd/chop/) with the [command table][cmdref]. All 50
+paths match. The extra documented price and forex names are aliases at
+[prices.go:30](../../cmd/chop/prices.go#L30) and
+[forex.go:48](../../cmd/chop/forex.go#L48). Also reviewed
+[chop-web](../../cmd/chop-web/main.go), [startup](../../cmd/internal/startup/),
+[service launch](../../setup-dev.sh#L196), [Air](../../.air.toml#L5),
+[Make](../../Makefile#L57) and the two validation scripts. This is a static
+dispatch and failure-path review. The initial listener restriction was
+cleared for the December 29 rerun documented in the run record above.
+
+[cmdref]: ../../docs/cli-reference.md#commands-and-parameters
+
+### Actionable findings
+
+The 14 open items below carry forward existing IDs. Each row gives the
+smallest useful acceptance check. Test commands with a temporary data
+root and explicit settings. Preserve aliases, exit codes and readiness.
+
+#### Safety and settings
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| F1 / M06 | High | Open | [CLI §3](../cli-rules.md#3-kong-and-command-compatibility) · [cmd/chop/cli.go:185](../../cmd/chop/cli.go#L185) → [cmd/chop/run.go:355](../../cmd/chop/run.go#L355) → [internal/operator/artifacts.go:25](../../internal/operator/artifacts.go#L25) | With a matching manifest and no confirmation the command returned success and removed the temporary bundle. | Require explicit confirmation before removal as in [cmd/chop/maintenance.go:30](../../cmd/chop/maintenance.go#L30). Update [docs/edgar/index.md:120](../../docs/edgar/index.md#L120) and [docs/cli-reference.md:31](../../docs/cli-reference.md#L31). | Temporary bundles only. Absent and false preserve both, true removes the matching bundle only. Reject a mismatched manifest. |
+| F18 / M09 | Medium | Open | [CLI §5](../cli-rules.md) · [cmd/chop/cli.go:198](../../cmd/chop/cli.go#L198), [internal/platform/outbound/client.go:18](../../internal/platform/outbound/client.go#L18) | Both defaults bind loopback port 8090. The default standalone viewer cannot start beside the gateway. | Use a separate viewer default, e.g. the existing 8091 example at [docs/edgar/index.md:116](../../docs/edgar/index.md#L116). Update [docs/cli-reference.md:87](../../docs/cli-reference.md#L87). | Compare defaults, preserve explicit address and loopback validation. Test simultaneous local listeners where permitted. |
+| F28 | Low | Open | [CLI §3](../cli-rules.md) · [cmd/chop/main.go:131](../../cmd/chop/main.go#L131), [cmd/internal/startup/startup.go:30](../../cmd/internal/startup/startup.go#L30) | A global option before `ingest run -help` bypasses the legacy service argument conversion. | Find the worker command after global flags, respecting values and the option terminator. | Compare help with and without leading verbosity and log flags for both workers. Ordinary leaf and positional arguments must stay unchanged. |
+| F29 | Low | Open | [CLI §3](../cli-rules.md) · [cmd/chop/register.go:71](../../cmd/chop/register.go#L71), [cmd/chop/constituents.go:75](../../cmd/chop/constituents.go#L75), [cmd/chop/daemon.go:123](../../cmd/chop/daemon.go#L123) | Invalid source or index can reach client setup first. List and retry now share stage validation. | Limit remaining work to checking source and supported index choices before client setup. Keep domain validation. | With a bad gateway, unknown choices must report the option error first. Keep supported sets, omitted defaults and stage behavior. |
+| F30 | Low | Open | [CLI §3](../cli-rules.md) · [cmd/chop/cli.go:42](../../cmd/chop/cli.go#L42), [cmd/chop/cli.go:54](../../cmd/chop/cli.go#L54), [cmd/chop/cli.go:90](../../cmd/chop/cli.go#L90), [cmd/chop/cli.go:116](../../cmd/chop/cli.go#L116) | History flags still repeat. Selection and coverage have distinct options and short names. | Share only identical historical settings. Leave command-specific confirmation, year and shorthands local. | Compare help, repeated flags and defaults for backfill, rebuild and coverage before and after. |
+| F31 | Low | Open | [CLI §5](../cli-rules.md) · [cmd/chop/prices.go:47](../../cmd/chop/prices.go#L47), [cmd/chop/prices.go:61](../../cmd/chop/prices.go#L61), [internal/ingest/prices/run.go:27](../../internal/ingest/prices/run.go#L27), [cmd/chop/run.go:85](../../cmd/chop/run.go#L85) | Kong repeats 25 and 2h. CLI paths repeat typed defaults. They can drift, and zero has separate meaning. | Source omitted defaults from existing values. Preserve explicit zero, current paths and direct-call semantics. | Check omitted, zero and positive limits and a custom data root. |
+
+**F1 reproduction.** In a test-owned temporary root, create a manifest
+with `generated_by` equal to `chopstick-edgar-artifacts`, CIK
+`0000000123` and accession `0000000123-24-000001` under those two
+directories. Parse [the clean command][clean-args] with those identifiers
+and the explicit temporary root. Invoke its Run method without a
+confirmation flag. It returned nil and the manifest was gone.
+[RemoveBundle][cleanup-target] checks target identity. Retain that check
+as well as the new confirmation guard.
+
+[clean-args]: ../../cmd/chop/main_test.go#L163
+[cleanup-target]: ../../internal/edgar/artifacts/artifacts.go#L159
+
+#### Operator results and diagnostics
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| F16 | Medium | Open | [CLI sections 1 and 4](../cli-rules.md) · [cmd/chop/ingest.go:56](../../cmd/chop/ingest.go#L56), [cmd/chop/forex.go:190](../../cmd/chop/forex.go#L190), [cmd/chop/register.go:51](../../cmd/chop/register.go#L51), [cmd/chop/daemon.go:64](../../cmd/chop/daemon.go#L64) | The ingest report returns the coverage error alone. Failed writes can look successful even on a one-line retry confirmation. | Send multi-line formatting to operator. Propagate write and flush failures for tables and confirmations. | A failing writer must fail each operation. Preserve ordinary totals and show that the underlying retry is not repeated on print failure. |
+| F6 | Medium | Open | [CLI §4](../cli-rules.md) · [internal/edgar/sec/edgar.go:120](../../internal/edgar/sec/edgar.go#L120), [internal/operator/workflows.go:43](../../internal/operator/workflows.go#L43), [internal/operator/workflows.go:130](../../internal/operator/workflows.go#L130), [internal/edgar/filing/workflow/summary.go:104](../../internal/edgar/filing/workflow/summary.go#L104) | Index plans are logged and filing summaries discarded. `--log=off` can hide requested preview results. | Pass typed results or a writer to the existing operator boundary for index refresh, filings and parse previews. | Capture separate streams with logging off. Check planned files or counts, no requests and unchanged files. |
+| F7 | Medium | Open | [CLI sections 1 and 4](../cli-rules.md) · [cmd/chop/daemon.go:98](../../cmd/chop/daemon.go#L98), [internal/ingest/commands.go:85](../../internal/ingest/commands.go#L85), [internal/ingest/commands.go:236](../../internal/ingest/commands.go#L236), [internal/ingest/edgar/index.go:147](../../internal/ingest/edgar/index.go#L147) | Import returns acceptance. Completion clears active progress. A quick dry run leaves no terminal counts or error in status. | Preserve the most recent preview outcome separately from the last committed import in daemon status. | Finish a short preview and a failing preview before polling. Verify both outcomes in turn and unchanged committed counts. |
+| F8 | Medium | Open | [CLI §4](../cli-rules.md) · [cmd/chop/ingest.go:79](../../cmd/chop/ingest.go#L79), [internal/ingest/prices/selection.go:113](../../internal/ingest/prices/selection.go#L113), [internal/ingest/prices/reprocess.go:40](../../internal/ingest/prices/reprocess.go#L40) | Status warnings and per-symbol progress share the result writer. Consumers get mixed streams. | Send warnings, errors and progress to diagnostics. Keep requested rows and final counts on stdout. | Split captured writers in [internal/ingest/prices/selection_test.go:78](../../internal/ingest/prices/selection_test.go#L78). Verify a conflict once, the remaining row and totals, including quiet logs. |
+| F35 | Medium | Open | [CLI §2](../cli-rules.md) · [cmd/chop/main.go:76](../../cmd/chop/main.go#L76), [internal/operator/commands.go:180](../../internal/operator/commands.go#L180), [internal/platform/ctxlog/ctxlog.go:51](../../internal/platform/ctxlog/ctxlog.go#L51) | Direct callers with ordinary contexts fall back to the default logger. | Pass the selected logger explicitly through the affected entrypoints. Keep cancellation in context. | With a plain context verify diagnostics reach the supplied writer only, including web and daemon destinations. |
+
+#### Command ownership
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| F11 | Medium | Open | [CLI sections 1 and 4](../cli-rules.md) · [cmd/chop/doctor.go:57](../../cmd/chop/doctor.go#L57), [cmd/chop/doctor.go:223](../../cmd/chop/doctor.go#L223), [cmd/chop/doctor_repair.go:29](../../cmd/chop/doctor_repair.go#L29) | Doctor owns storage walks, result counting and repair policy. A long walk has no cancellation check. | Move the scan and repair decisions to maintenance and terminal output to operator. Check cancellation during the walk. | Cancel a temporary-tree scan. Check prompt return, unchanged files in preview and failure totals. |
+| F13 | Medium | Open | [CLI §1](../cli-rules.md) · [cmd/chop/constituents.go:45](../../cmd/chop/constituents.go#L45), [cmd/chop/constituents.go:85](../../cmd/chop/constituents.go#L85), [cmd/chop/register_calendar.go:33](../../cmd/chop/register_calendar.go#L33) | CLI-specific choices determine which sources and issuers are processed. Direct callers can disagree. | Put source capabilities and enrichment in membership and shared calendar scope in Register. Retain CLI syntax validation. | Compare direct and command results for Nasdaq import-only, S&P, Russell and filtered calendar scope using fixtures. |
+| F14 | Medium | Open | [CLI §1](../cli-rules.md) · [cmd/chop/daemon.go:15](../../cmd/chop/daemon.go#L15), [cmd/chop/daemon.go:28](../../cmd/chop/daemon.go#L28), [cmd/chop/index_status.go:10](../../cmd/chop/index_status.go#L10), [cmd/internal/viewer/viewer.go:46](../../cmd/internal/viewer/viewer.go#L46) | Status delegates already. Failure tables, index reporting and request payloads remain in adapters. | Move message construction beside daemon operations and table formatting into operator. Keep one-line confirmations local. | Compare typed requests and failure tables including empty results, quarter gaps and write failures. Retain the viewer timeout. |
+
+### Previous findings checked
+
+The dated [sprint results](repository-audit-results.md#sprint-4--2026-12-28)
+and [F12 decision](repository-audit-results.md#f12-decision--2026-12-29)
+supersede the original findings below. No new CLI ID or reopening.
+
+| IDs | Recheck and disposition |
+| --- | --- |
+| F2, F3, F32 | Retain previous fixes. [Web exit](../../cmd/chop-web/main.go), [operator output](../../cmd/chop/main.go#L63) and [levels](../../cmd/internal/startup/startup.go#L12) preserve separate errors and precedence. |
+| F9, F10, F25, F27 | [Shutdown](../../internal/operator/artifacts_test.go#L12), [connection cancellation](../../internal/platform/transport/transport_test.go#L25), [rebuild](../../cmd/chop/service_rebuild_test.go) and [delivery](../../cmd/chop/selection_test.go) regression tests passed in the [December 29 rerun](repository-audit-results.md#verification-on-december-29). |
+| F12, F33 | [Shared URL](../cli-rules.md#1-thin-cli-boundary-cmdname) approved. Command help cleanup recorded in [Sprint 1](repository-audit-results.md#sprint-1--2026-12-28). |
+| F15, F19, F20, F22, F23 | Retain resume validation, failure bounds, index selection, forex code checks and offline previews. See [Sprint 2](repository-audit-results.md#sprint-2--2026-12-28) and [daemon validation](../../cmd/chop/daemon.go#L19). |
+| F21, F24, F36 | Batch cap, preserved error causes and cleanup fixes stand. Check [sync loop](../../internal/ingest/prices/sync.go#L106) and [maintenance](../../internal/operator/maintenance/backfill.go). |
+
+### Subcommand cleanup proposals
+
+| Current command | Action | Target | Reason |
+| --- | --- | --- | --- |
+| All 50 leaves and chop-web | Keep | Existing invocations | No merge justified. Preserve launcher flags, 0/1 exits and the readiness message. |
+
+### Hardcoded values missing overrides
+
+No findings. The
+[five storage proposals](repository-audit-results.md#storage-path-decision)
+remain declined until two commands need a shared custom location.
+F18 already has an override.
+
+## Original CLI review
+
 #### 1. Actionable Findings
 
 | ID | Severity | Rule Ref | Location (`file:line` / symbol) | Issue | Exact Action / Fix |

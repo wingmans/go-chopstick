@@ -194,6 +194,8 @@ func readEnvelope(ctx context.Context, source io.Reader, result *ParsedFiling) e
 func finishSubmissionMetadata(metadata *FilingMetadata) error {
 	metadata.Filers = readFilers(metadata.Header)
 	if len(metadata.Filers) > 0 {
+		// Store a joint filing once under the first FILER in the SEC header.
+		// The same accession can appear under several CIKs in the master index.
 		metadata.CIK = metadata.Filers[0].CIK
 	}
 

@@ -193,6 +193,10 @@ include a date, source URL, and 500–550 members for `sp500` or 100–110
 for `nasdaq100`. Identical snapshots can be replayed. Conflicting
 snapshots for the same date are rejected.
 
+During development, correct the dated JSON file in the archive, recreate
+`register.db`, then run `./bin/chop register reprocess`. Get the maintainer's
+approval before changing an existing ticker's CIK in the archive.
+
 During S&P 500 sync, a member missing both MIC and ISIN can inherit them
 from a single confirmed listing matching its CIK and normalized ticker
 on the snapshot date. Replay uses the identifiers in the archived file.

@@ -1,4 +1,307 @@
-# Repository audit · 2026-12-28
+# Repository audit
+
+## Agent handoff
+
+**December 29, 2026 · feat/cleanup · working tree on 7ac9ae6**
+
+Start with **CLI F1**. The cleanup command removed a temporary bundle
+without confirmation. Next protect issuer identity before price sync,
+then correct filing coverage and financial evidence. This queue supersedes
+the old suggested commit order. Historical tables below describe their
+own snapshots. An old “Open” row is insufficient reason to redo a fix.
+
+**31 open actions in 10 chunks.** Eight High, 17 Medium and six Low.
+No Critical finding. Counts use one ID per action, including gaps
+against recorded decisions. M06 and M09 are aliases. I2–I4 use their
+existing backlog IDs. CLI IDs here are separate from the historical
+HTTP IDs in the handler report.
+
+The [Sprint 0 plan](../../cleanup-plan.md) stays documentation-only.
+Implementation tasks below are separate assignments.
+
+### Instructions for the next agent
+
+> Take one assigned chunk below. Read [AGENTS](../../AGENTS.md), the
+> linked finding, its contract and the local working tree before editing.
+> Recheck the failure against current code. For each bug, show the
+> smallest failing case first, then make the smallest fix and verify the
+> caller-visible result. Keep independent fixes separate. Record the ID,
+> date, test result, remaining limits and commit if available in the
+> latest area entry. Check a chunk only after verifying every ID. If a
+> decision or unavailable environment blocks one item, record it and
+> continue with the next independent item. Leave unrelated work intact.
+
+Use local fixtures, temporary SQLite and permitted local listeners.
+No live acquisition, rebuild, backup, dependency, lock, migration,
+schema change, mass formatting, suppression or history rewrite is
+needed for this audit. Do not infer authorization for those operations
+from a queue entry. Check [CLI rules](../cli-rules.md) before command
+changes and [database conventions](../database-conventions.md) for stores.
+
+### Ordered work
+
+Each ID has one finding row with a source, correction and acceptance
+check in this report or its linked area. Arrows show dependencies.
+Chunk 05 needs the joint filing lookup from 03. Coordinate 07 and 08
+where the same command writes a report.
+
+| Chunk | Scope and order | Evidence and completion check |
+| --- | --- | --- |
+| 01 | **High** · F1 | [CLI safety](cli-iaudit-findings.md#safety-and-settings). Temporary bundle survives absent or false confirmation. Matching confirmed removal only. |
+| 02 | **High** · M05 → M04 | [Registration](database-follow-ups.md#issuer-identity) then [selection](#price-selection). Both set orders and separate runs preserve stored identity. Unaffected symbols finish. No SYY change. |
+| 03 | **High** · EDGAR-06, EDGAR-07 | [Filing identity](#filing-identity-and-financial-evidence). One joint accession resolves from either CIK. Alternating explicit inputs cannot reuse the wrong stored view. |
+| 04 | **High** · EDGAR-08, I4 | [Derived values](#filing-identity-and-financial-evidence) and [history](handler-audit-results.md#financial-evidence). Reject unverifiable operands, show evidence and both sources on conflict. |
+| 05 | **High then Medium** · M03, TEST-05 | [Validation](test-audit-results.md#selection-and-persistence). Follow EDGAR-06 for joint filings. An unrelated stored row must never prove success. |
+| 06 | **Medium** · EDGAR-09, I3 → I2 | [Recovery](#processing-and-recovery). Identify blocked output, preserve review through ACK, then handle transient delays. I2 was deferred until this final check. No retry code changed. |
+| 07 | **Medium** · F16 → F6, F8, F7, F35 | [CLI results](cli-iaudit-findings.md#operator-results-and-diagnostics). Test failed output, silent logging, separated streams, completed previews and caller-selected logging. |
+| 08 | **Medium then Low** · F11, F13, F14, F18, F28, F29, F30, F31 | [Command ownership](cli-iaudit-findings.md#command-ownership) and [settings](cli-iaudit-findings.md#safety-and-settings). Coordinate writer changes with 07. Preserve compatibility and current storage paths. |
+| 09 | **Medium** · TEST-03, ENG-01 | [Corpus](test-audit-results.md#quarterly-corpus) and [lint](#engineering-checks). Prove an omitted quarter fails. Triage remaining diagnostics by behavior. No corpus deletion. |
+| 10 | **Medium then Low** · DOC-04, DOC-05, DOC-06, M12 | [Documentation review](documentation-audit-results.md#guidance-operator-instructions-and-links). Coordinate the staged move with its owner. Reconcile the two scripts, statuses and chapter ownership. Follow [A1–A8](../../cleanup-plan.md#3-implementation-checklist) for publication. |
+
+#### Completion register
+
+- [ ] 01 · F1
+- [ ] 02 · M05, M04
+- [ ] 03 · EDGAR-06, EDGAR-07
+- [ ] 04 · EDGAR-08, I4
+- [ ] 05 · M03, TEST-05
+- [ ] 06 · EDGAR-09, I3, I2
+- [ ] 07 · F16, F6, F8, F7, F35
+- [ ] 08 · F11, F13, F14, F18, F28, F29, F30, F31
+- [ ] 09 · TEST-03, ENG-01
+- [ ] 10 · DOC-04, DOC-05, DOC-06, M12
+
+### Filing identity and financial evidence
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| EDGAR-06 | High | Open | [Joint filing decision](#edgar-06-decision--2026-12-29) · [internal/edgar/parser/submission_reader.go:194](../../internal/edgar/parser/submission_reader.go#L194), [internal/edgar/filing/report/inventory.go:72](../../internal/edgar/filing/report/inventory.go#L72), [internal/edgar/filing/store/sql/queries/filings.sql:52](../../internal/edgar/filing/store/sql/queries/filings.sql#L52) | Coverage missed an existing view for a co-filer. The joint filing fixture below returned one parsed for 456 and one missing for 123. | Resolve the exact accession to its canonical stored identity for coverage and evidence paths. Keep the selected identity. Always show accession. Label both CIKs when different. Preserve exact lookup elsewhere. | Extend [canonical filer](../../internal/edgar/filing/workflow/submission_test.go#L277) and [coverage](../../internal/edgar/filing/report/report_test.go#L234) with first filer 456 and co-filer 123. Both selections must find the same FY2024 revenue 42 USD and one stored view. Wrong accession must miss. |
+| EDGAR-07 | High | Open | [Reuse](../../docs/edgar/parser-xbrl-reader.md#L117) · [internal/edgar/parser/fingerprint.go:21](../../internal/edgar/parser/fingerprint.go#L21), [internal/edgar/filing/workflow/reuse.go:16](../../internal/edgar/filing/workflow/reuse.go#L16), [internal/edgar/filing/store/store.go:126](../../internal/edgar/filing/store/store.go#L126) | Two files for one accession have independent markers and one projection. Returning to file A reused B’s revenue 99 instead of 42. | Check that the current projection belongs to the supplied source before authorizing warm reuse. Use existing source identity fields, preserve the fast path and avoid schema changes. | Extend [reuse](../../internal/edgar/filing/workflow/submission_test.go#L76). Process A, B, A with revenue 42, 99, 42. Verify stored value and source after each pass and unchanged reuse on a fourth A. |
+| EDGAR-08 | High | Open | [Evidence rule](../design-goals.md#correctness-when-evidence-is-incomplete) · [internal/edgar/parser/submission_reader.go:502](../../internal/edgar/parser/submission_reader.go#L502), [internal/edgar/filing/normalize/units.go:19](../../internal/edgar/filing/normalize/units.go#L19), [internal/edgar/filing/normalize/statements.go:270](../../internal/edgar/filing/normalize/statements.go#L270) | Detail displayed 40.00% despite two missing-unit diagnostics. The ratio code only checked that the unit keys matched. | Withhold derived figures whose operands lack resolved, compatible units. Keep source facts and diagnostics visible. Apply the same check to [derived liabilities](../../internal/edgar/filing/normalize/statements.go#L148). | Extend [unit cases](../../internal/edgar/filing/normalize/units_test.go#L69) through Build and detail. Missing and unknown units suppress the affected calculation. Valid USD still yields 40.00%. |
+
+**EDGAR-06 reproduction.** Process the existing [joint 10-K][joint-test]
+with first filer 456 and co-filer 123. The stored row for 456 contained
+FY2024 revenue 42. Give [Build][report-build] one master row at a time
+for the same accession, form, filing date and path. Both runs expected
+one view. Selecting 456 produced one parsed view. Selecting 123
+produced zero parsed and one missing. No raw cache was supplied.
+
+[joint-test]: ../../internal/edgar/filing/workflow/submission_test.go#L277
+[report-build]: ../../internal/edgar/filing/report/report.go#L91
+
+**EDGAR-07 reproduction.** Start with two ordinary
+[explicit files](../../cmd/chop/run.go#L236) with the same CIK, form and
+accession in separate directories. Give them different revenue. The
+[first pass](../../internal/edgar/filing/workflow/persistence.go#L22)
+invalidates only that path's marker. B has no marker, so it writes its
+own and replaces the shared
+[SQLite row](../../internal/edgar/filing/store/sql/queries/filings.sql#L27)
+and [parsed destination](../../internal/edgar/parser/parsed_store.go#L35).
+A's original size, modification time and marker still match. The
+[status-only branch](../../internal/edgar/filing/workflow/reuse.go#L21)
+returns before checking the stored source location. This is distinct
+from EDGAR-02's failed replacement on one path. The temporary test
+observed processed 42, processed 99, then reused 99 with B's path when
+the caller selected A again.
+
+**EDGAR-08 reproduction.** Use an annual default context
+and mapped revenue 100 and gross profit 40, both referencing the same
+absent unit `u`. The parser records a partial instance. Both row keys
+end in `unknown:u`, so
+[ratioValues](../../internal/edgar/filing/normalize/statements.go#L279)
+finds a denominator. The
+[formula](../../internal/edgar/filing/taxonomy.json#L325)
+and [template](../../internal/web/templates/pages/filings/detail.templ#L49)
+produced 40.00% on the detail page for both fixtures. With USD the
+view was complete with zero diagnostics. Removing the unit declaration
+left a partial view with two `xbrl_reference` diagnostics. The workflow
+returned an error and the HTTP response still showed the margin.
+
+A separate missing-period control is
+[Microsoft's 10-K](../../golden/golden-results.json#L28). Equity covers
+2024 but liabilities start in 2025. Its 2024 liabilities-to-equity ratio
+must stay absent while independent revenue remains available.
+
+### Price selection
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| M04 / P2 | High | Open | [Price policy](../design-goals.md#conflicting-ticker-assignments) · [internal/ingest/prices/selection.go:69](../../internal/ingest/prices/selection.go#L69), [internal/ingest/prices/selection.go:104](../../internal/ingest/prices/selection.go#L104), [internal/ingest/prices/selection_test.go:92](../../internal/ingest/prices/selection_test.go#L92) | Selecting BF-A alone succeeded with one set. Adding a set with a different CIK for SYY returned zero symbols and a conflict error in either order. The existing test expects rejection. | For sync exclude all copies of a conflicted ticker, continue other symbols and report skipped names and count. Keep read-only status behavior. Apply M05 to separate runs. | Test both set orders, a repeated set, an unaffected explicit ticker, all-conflict selection and no conflicting writes. Keep the existing non-sync rejection cases. Update [market behavior](../../docs/market-inspection.md#L138) with the fix. |
+
+### Processing and recovery
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| EDGAR-09 | Medium | Open | [Missing files](../architecture-rules.md#missing-raw-filings) · [internal/edgar/filing/workflow/local.go:114](../../internal/edgar/filing/workflow/local.go#L114), [internal/process/internal/edgar/extraction.go:39](../../internal/process/internal/edgar/extraction.go#L39), [internal/edgar/filing/report/inventory.go:69](../../internal/edgar/filing/report/inventory.go#L69) | Indexed local processing debug-skips an absent file. A queued job retries the same path. A stored view can remain parsed, with no indication of which requested outputs need the raw file. | Identify the affected accession and blocked operation in the result or warning. Preserve independently supported projections, local-only processing and operator-controlled retrieval. | Extend [local processing](../../internal/edgar/filing/workflow/workflow_test.go#L307). Omit one source with and without an existing view. Verify a useful warning, no fetch and correct output for the survivor. |
+| I3 | Medium | Open | [Review decision](../architecture-rules.md#filing-review) · [internal/edgar/filing/workflow/submission.go:129](../../internal/edgar/filing/workflow/submission.go#L129), [internal/process/internal/edgar/extraction.go:49](../../internal/process/internal/edgar/extraction.go#L49), [internal/edgar/events/consumer.go:178](../../internal/edgar/events/consumer.go#L178) | A saved broken reference or malformed instance logs a warning then returns success. Failure resolution precedes ACK. The diagnostic persists but the operator has no outstanding review item. | Separate review from delivery failure using existing evidence. Close on verified clean replay or explicit dismissal. Preserve diagnostics and withholding on dismissal. | Follow [retained diagnostics](../../internal/edgar/filing/workflow/submission_test.go#L339) through queued processing, restart, reuse, dismissal and clean replay. Verify unrelated work drains. |
+| I2 | Medium | Open | [Retry policy](../architecture-rules.md#retry-and-recovery) · [internal/process/internal/edgar/extraction.go:27](../../internal/process/internal/edgar/extraction.go#L27), [internal/process/internal/edgar/ownership.go:27](../../internal/process/internal/edgar/ownership.go#L27), [internal/edgar/events/consumer.go:42](../../internal/edgar/events/consumer.go#L42), [internal/edgar/events/consumer.go:165](../../internal/edgar/events/consumer.go#L165) | Final check found both processing consumers leave RetryDelay unset. Ordinary failures wait one minute on every attempt. | After defect classification, use the existing delay hook for transient processing failures with bounded exponential backoff and jitter. Keep attempt limits, interrupted handoffs and operator retry after exhaustion. | Check delay bounds and cap without sleeping. Cover both consumers, cancellation, saved defects, exhaustion and successful replay. Preserve provider instructions and the prior failure until success. |
+
+Acquisition has its own [SEC delay](../../internal/edgar/sec/retry.go#L10)
+and [HTTP 429 handling](../../internal/platform/outbound/client.go#L180).
+Do not treat transport retries as processing retries. Ordinary acquisition
+errors still use one minute. The
+[selection handoff](../../internal/ingest/edgar/selection.go#L87)
+uses immediate redelivery on rejected publication.
+[Operator retry](../../internal/ingest/edgar/polling/failures.go#L13)
+resets the budget before republishing. Preserve those distinct paths.
+
+### Engineering checks
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| ENG-01 | Medium | Open | [Configuration](../../.golangci.yml#L48) · [internal/register/submissions.go:24](../../internal/register/submissions.go#L24), [internal/web/handlers/register/handlers.go:66](../../internal/web/handlers/register/handlers.go#L66), [internal/web/handlers/charts/handlers.go:61](../../internal/web/handlers/charts/handlers.go#L61) | The lint command still exits nonzero. Blind snake_case edits can drop SEC fields. Static analyzer warnings alone do not demonstrate a behavioral defect. | Group by cause. Check fixture permissions separately from validated paths. Verify wire keys and request-context propagation before edits. Keep current configuration and avoid suppressions. | Rerun lint without fixes, compare diagnostics by file and rule, and assert SEC fixture values and rendered handler outcomes. Leave uncertain findings documented. |
+
+The 25 reports comprise eight tagliatelle, five gosec, four maintidx,
+two gochecknoglobals, two tparallel and one each of contextcheck,
+musttag, nonamedreturns and recvcheck. Ten earlier cleanup findings
+remain absent by category. No claim of an exact line-by-line historical
+lint comparison.
+
+### Verification on December 29
+
+**Follow-up on December 29.** All 11 packages blocked in the first run
+passed on the same working tree with local listeners enabled. Go 1.27.5
+reported 190 passing top-level tests, no skips and exit status 0.
+Together the two runs cover all 53 packages with tests. The other 22
+have no tests. This closes the verification gap. The 31 actions in the
+[completion register](#completion-register) still need their own checks.
+
+The [CLI fixtures][test-broker] used a temporary local NATS process.
+The rerun used a separate temporary directory and build cache. To repeat
+the check from the repository root with local listeners permitted, run
+
+```sh
+GOPROXY=off GOTOOLCHAIN=local CHOPSTICK_UI_WARNINGS_AS_ERRORS=true \
+  go test -mod=readonly -count=1 -v \
+  ./cmd/chop ./cmd/internal/startup ./internal/edgar/sec \
+  ./internal/ingest/edgar ./internal/ingest/membership/internal/ishares \
+  ./internal/ingest/prices ./internal/ingest/prices/internal/yahoo \
+  ./internal/operator ./internal/operator/maintenance \
+  ./internal/platform/outbound ./internal/platform/transport
+```
+
+Check for 11 package results marked `ok` and no skipped tests. The CLI
+tests can skip JetStream cases when `.tools/bin/nats-server` is absent.
+
+[test-broker]: ../../cmd/chop/service_setup_test.go#L291
+
+#### Initial run
+
+Reviewed the working tree at `7ac9ae6` against the previous
+[repository pass](#scope-and-method) and the [reporting guide](README.md).
+At entry there were 683 tracked files, 430 tracked Go files including
+149 test files, 75 packages, 36 docs and 24 remaining archive files.
+No untracked files at entry. The two pending Go changes were comments
+about joint filings. Other pre-existing changes included the plan,
+TODO, guides, this report, the portfolio material and three staged
+roadmap moves. Application behavior was unchanged by this audit.
+
+| Pass | Checks and limits |
+| --- | --- |
+| Commands and lifetimes | [CLI recheck](cli-iaudit-findings.md#december-29-recheck). Static check of registration, settings, cancellation, report writers and callers. Historical CLI IDs through F36. 14 remain actionable. |
+| Ingest and process | Traced discovery, outbox, selection, serial acquisition, local extraction, replacement, reuse, diagnostic handling, retry and ACK. [A2 trace](../architecture-rules.md#filing-ownership-and-recovery). Ownership checks accession and form at [workflow.go:368](../../internal/edgar/ownership/importer/workflow.go#L368). |
+| Web | [Route table](handler-audit-results.md#coverage). 28 site patterns and three shared viewer registrations. Original eleven fixes retained plus N2. |
+| Storage and acquisition | [Store recheck](database-follow-ups.md#december-29-store-review). Six schemas, 49 strict tables, four views and 158 queries. In-memory SQL controls for M05, EDGAR-06 and M03. Pinned sqlc compile and diff passed. No provider completeness claims. |
+| Tests | [Case review](test-audit-results.md#case-verdicts). 16 workflow and two corpus cases. The wider suite was executed, without manual review of every assertion. |
+| Guidance and documentation | [Inventory](documentation-audit-results.md#a1-and-a3-inventory). Compared current guides, drafts, A1–A8, backlog and links. All 13 tracked shell scripts passed `bash -n`. Browser script passed `node --check`. No PDF or browser run. |
+
+**Eight high-priority findings.** Seven temporary Go tests failed
+on the expected assertions. CLI F1 used a disposable manifest. M05
+used a fresh market database and M04 used two set files. The remaining
+four extended the [workflow 10-K][fixture] with EDGAR-06, EDGAR-07,
+EDGAR-08 and [I4](handler-audit-results.md#financial-evidence).
+Each filing case used a fresh temporary analysis database. Direct
+requests to the handlers used `httptest.NewRecorder` without opening
+a port. Go overlays kept these cases outside the checkout. M03 was
+a separate in-memory SQL check of the script predicate.
+
+These observations are independent of the suite below. No permanent
+tests were added. Make the safeguards durable with each fix.
+
+[fixture]: ../../internal/edgar/filing/workflow/test_helpers_test.go#L12
+
+Commands used temporary caches and disabled module downloads. The strict
+suite exited nonzero. Of 75 packages, **42 passed, 11 were blocked by
+local listener permissions and 22 contained no tests**. The sandbox
+denied local test servers permission to open a listening socket. Nine
+packages stopped in `httptest` with `[::1]:0`. Two stopped at explicit
+`127.0.0.1:0` listeners in [operator tests][bind-http] and
+[transport tests][bind-tcp]. Port zero asks the OS for a free port.
+Each error was `bind: operation not permitted`. The package count
+includes multiple tests. The failures leave behavior unverified.
+
+Automatic approval review declined a rerun with loopback access and
+temporary writes under the earlier read-only scope. Prior sprint passes
+remain historical.
+
+[bind-http]: ../../internal/operator/artifacts_test.go#L18
+[bind-tcp]: ../../internal/platform/transport/transport_test.go#L15
+
+```sh
+CHOPSTICK_UI_WARNINGS_AS_ERRORS=true go test -mod=readonly -count=1 ./...
+golangci-lint run --timeout=4m ./...
+.tools/bin/sqlc compile
+.tools/bin/sqlc diff
+```
+
+A focused run passed 49 existing top-level tests in ten of the blocked
+packages. It covered CLI parsing and validation, settings, SEC indexes,
+retry timing, selection, membership parsing, price handling, reports,
+retained inputs and outbound client ownership. No listener was needed.
+Both transport cases require one. A package panic can prevent later
+cases from running, so the [follow-up](#verification-on-december-29)
+reran every test in all 11 packages.
+
+[Earlier updates](#sprint-4--2026-12-28) remain in force for the completed
+scope. EDGAR-01–05, M01–02, P1, N2, TEST-01, TEST-02, TEST-04, ENG-02
+and DOC-02–03 retain their recorded resolutions. DOC-01 and F12 were
+decided in the [work log](../../cleanup-plan.md#work-log). M06–M10 map
+to F1, F2, F23, F18 and F21 respectively. M11 was resolved with F27.
+The [backlog inventory](documentation-audit-results.md#backlog-coverage)
+lists deliberate deferrals separately, including D1 and D2.
+New IDs are EDGAR-07–09, TEST-05 and DOC-04–06. No prior resolution
+was reopened.
+
+### Decisions and limits
+
+- No new decision is required to start 01–05. R1 requires dated
+  succession evidence and explicit approval before changing a CIK.
+  Preserve the existing mapping while unresolved.
+- Before implementing durable dismissal in I3, confirm how an operator
+  should request it and where to remember it if existing storage cannot
+  represent it. Never treat acknowledging a delivery as dismissal.
+- Keep archive automation, automatic missing-file acquisition, portfolio
+  design, a changed exit contract and Git history work separate. Neither
+  the audit nor its reproduction instructions authorize live operations.
+- Generated internals, external services, live data quality, historical
+  measurements and broad UI redesign were excluded. The original
+  [seven ownership resolutions](../../docs/ownership-review.md) stand.
+  December coverage remains an
+  [O1 follow-up](../../TODO.md#register-and-ownership).
+
+## EDGAR-06 decision · 2026-12-29
+
+**Display agreed. Implementation open.** Always show the accession number.
+When the CIKs differ, label the index CIK **Selected company** and the
+storage CIK **Filed under**. When they match, show the CIK once.
+
+The [parser][joint-parser] stores a joint filing under the first filer
+in the SEC header. The [coverage lookup][joint-report] still uses the
+selected company's CIK. Verify that selecting either filer finds the same
+accession and reported value while preserving the selected company.
+
+[joint-parser]: ../../internal/edgar/parser/submission_reader.go
+[joint-report]: ../../internal/edgar/filing/report/inventory.go
+
+## F12 decision · 2026-12-29
+
+**Resolved.** The maintainer approved sharing `artifactviewer.URL` between
+verbose CLI holder reports and the web page. The [CLI rules][cli] record
+the decision. The [terminal][terminal-links] and [web][web-links] tests
+passed with the existing filing paths.
+
+[terminal-links]: ../../internal/operator/holders_test.go#L44
+[web-links]: ../../internal/web/site/ownership_integration_test.go#L269
 
 ## Sprint 4 · 2026-12-28
 
@@ -308,12 +611,11 @@ F12 question is lower priority than the resolved report parity problem.
 No subcommand merges or renames are justified. Retain the existing group
 defaults, service aliases, `-v`, exit codes and readiness message.
 
-#### Previously proposed overrides
+#### Storage path decision
 
-These five proposals from the [old review](cli-iaudit-findings.md) remain
-conditional on needing a shared custom layout. The concrete issue is a
-writer and reader using different paths. Keep current defaults. Decide on
-each pair before adding flags or settings.
+**Decided 2026-12-29.** Keep the current database and cache paths for all
+five cases from the [old review](cli-iaudit-findings.md). Revisit a path
+override only when two commands need to share a custom location.
 
 | Location | Current value | Candidate override | Default and check |
 | --- | --- | --- | --- |
@@ -618,16 +920,24 @@ The isolated regression probes here add no infrastructure.
 | Shell, archive and documentation | All 13 tracked shell files passed `bash -n`. `node --check zDocs/browser-debug-check.mjs` passed. All 30 PDF inputs exist. Checked nonarchive Markdown paths, heading targets and source line bounds. Two old out-of-range links under DOC-02. No PDF build or archived browser session. |
 | Negative controls | Go overlays exercised EDGAR-01, EDGAR-02 and N2. Scratch CLI and SQLite fixtures exercised EDGAR-03–06, M03 and M05. Failures describe the reviewed baseline. No probe was added to the suite. |
 
-### Decisions still needed
+### Issuer approval decision
 
-1. How should operators establish an issuer succession and amend an
-   existing same-day snapshot? Until then, avoid inferring succession
-   from feed order.
-2. For joint filings, should an issuer-filtered report expose both the
-   selected and canonical CIK? Preserve the accession in either case.
-3. Which custom storage layouts need cross-command support, and may the
-   terminal renderer use the shared viewer URL helper? These choices can
-   wait for the respective CLI review.
+**Decided 2026-12-29. Implementation open.** During development, the
+maintainer must approve every change to an existing ticker's CIK after
+verification of the issuer change and effective date. Until approval,
+preserve the mapping, warn and skip that ticker during price sync.
+Continue syncing unaffected tickers. Track M04 and M05 under [P2][prices].
+
+Keep rejecting conflicting snapshots for the same date. During development,
+the operator corrects the dated archive file manually and rebuilds Register
+from the cache. See [Register snapshot rules][snapshots].
+
+**Evidence agreed 2026-12-29.** Require a filing or official notice that
+names both companies, confirms the succession and gives the effective date.
+The shared accessions alone leave [SYY](../../TODO.md#register-and-ownership)
+unresolved. Verify the evidence before requesting maintainer approval.
+
+[snapshots]: ../../docs/register.md#comparing-snapshots
 
 ## Suggested commit order
 

@@ -1,6 +1,7 @@
 # Remaining work
 
 Each numbered item is one task. Use the checkboxes to track its steps.
+See the [audit handoff][audit] for dependencies and verification.
 
 - [Engineering documentation cleanup](cleanup-plan.md)
 - [Prices CLI](#prices-cli) and [market data](#database-and-market)
@@ -23,10 +24,12 @@ Each numbered item is one task. Use the checkboxes to track its steps.
 - [ ] For combined sets, warn about each conflicting ticker, skip it and
       continue syncing the remaining symbols.
 - [ ] List skipped tickers in the final summary.
-- [ ] For separate runs, guard against silently replacing a stored CIK
-      when a later set supplies a different one.
+- [ ] Check each incoming CIK against the stored mapping, even on separate
+      runs. Warn and skip the ticker until the maintainer approves the
+      change under [R1](#register-and-ownership).
 - [ ] Test `sp500` and `russell1000` together and separately in both orders
       using [SYY](#register-and-ownership). Verify issuer metadata survives.
+      Follow [M05][registration] before [M04][selection].
 
 ## Register and ownership
 
@@ -37,14 +40,23 @@ ticker directory listed Sysco Holdings Corp (`0002134688`). Both CIKs
 share the 2026-10-06 8-K (`0001104659-26-114079`) and 8-A12B
 (`0001104659-26-114102`). Register rejects conflicting same-day snapshots.
 
-- [ ] Verify the issuer transition and effective date before changing SYY.
-- [ ] Define how to distinguish issuer succession from ticker reuse.
-- [ ] Decide how to correct a date that already has a snapshot.
+During development, every change to an existing ticker's CIK requires
+[explicit maintainer approval][cik-approval]. This applies to replay too.
+
+- [ ] Verify the issuer transition and effective date, then obtain approval
+      before changing SYY.
+- [x] Require a filing or official notice naming both companies, confirming
+      succession and giving the effective date before treating a CIK change
+      as issuer succession.
+- [x] Keep rejecting same-day conflicts. Correct the dated archive file
+      manually and rebuild Register from the cache during development.
 - [ ] Resolve the S&P 500 sync conflict and verify that filing and price
       history remain intact.
 
 See `chop constituents sync --index sp500` on 2026-12-18 and
 [Register snapshot rules](docs/register.md#comparing-snapshots).
+
+[cik-approval]: engineering/design-goals.md#conflicting-ticker-assignments
 
 ### R2. Record index membership dates (postponed)
 
@@ -130,6 +142,33 @@ See [post-replay validation][s5].
 - [ ] Verify a request during a batch runs next and cached filings open
       immediately. See the [queue plan][s1].
 
+### I2. Revisit processing retries (postponed)
+
+- [x] The [December 29 check][recovery] found a fixed one-minute delay
+      in both financial and ownership processing.
+- [ ] Apply the [A2 retry rule][retry] to remaining temporary failures.
+      Verify that delays grow up to a cap and repeatable input defects
+      go to the operator for review.
+
+### I3. Keep filing defects open for review
+
+- [ ] Apply the [filing review rule][filing-review] to malformed XBRL and
+      [broken references][recovery]. Verify that saving and acknowledging
+      a message leave the review open until a clean replay or dismissal.
+- [ ] Verify that dismissal preserves the diagnostic and keeps dependent
+      calculations withheld while independently supported figures remain
+      visible.
+
+### I4. Show the source of each annual figure
+
+- [ ] Show which filing supplied each [annual figure][history]. Test the
+      [comparative figures rule][comparatives] with a missing 2024 10-K
+      and verified revenue for both years in the 2025 10-K. Show growth,
+      flag the missing filing and keep the risk comparison pending.
+- [ ] Test [conflicting figures][conflicts] for the same period. Keep the
+      older verified value visible, show the warning and both accession
+      numbers, and withhold growth that depends on the disputed value.
+
 ### C1. Correct completed calendar extractions (partial)
 
 - [ ] Provide a controlled correction path that preserves Register.
@@ -150,7 +189,7 @@ See [post-replay validation][s5].
 
 ### T1. Replace the large fixture corpus (partial)
 
-- [ ] Replace `golden/10q-2026` with focused fixtures.
+- [ ] Replace `golden/10q-2026` with [focused fixtures][corpus].
 - [ ] Move broad regression tests to an opt-in cache with pinned accessions
       and checksum verification. See the [original testing backlog][s8].
 
@@ -163,7 +202,7 @@ See [post-replay validation][s5].
 ### T3. Strengthen EDGAR end-to-end tests (partial)
 
 - [ ] Update obsolete index invocation flags in [the E2E script][s9].
-- [ ] Check filing views against expected accessions. A nonempty result
+- [ ] Check filing views against [expected accessions][validation]. A count
       alone is insufficient. See the [original testing backlog][s8].
 
 ### T4. Review EDGAR workflow tests (follow-up)
@@ -174,7 +213,7 @@ See [post-replay validation][s5].
 - [ ] Check whether a missing expected accession escapes detection when
       unrelated rows already exist. Use a small fixture with independently
       chosen accessions and a known filing value. Feed the result into T3.
-- [ ] Record keep, rewrite and delete recommendations with evidence. Identify
+- [ ] Record [case verdicts][cases] with evidence for each decision. Identify
       which failures need a workflow test before proposing any removals.
 
 ### X1. Update taxonomy validation (partial)
@@ -192,6 +231,12 @@ See [post-replay validation][s5].
 
 ## In the future
 
+### PF1. Design historical portfolio simulation after the audit
+
+- [ ] After the repository audit, review the [portfolio proposal][portfolio]
+      and agree on the scope and treatment of later corrections before
+      implementing historical simulation.
+
 ### CLI1. Review exit code compatibility (postponed)
 
 - [ ] Review script compatibility against the [current CLI rules][s14]
@@ -200,12 +245,25 @@ See [post-replay validation][s5].
       configuration, `130` for CLI interruption by SIGINT and `143` for
       SIGTERM. Keep graceful daemon shutdown at `0`.
 
+[audit]: engineering/audits/repository-audit-results.md#agent-handoff
+[registration]: engineering/audits/database-follow-ups.md#issuer-identity
+[selection]: engineering/audits/repository-audit-results.md#price-selection
+[recovery]: engineering/audits/repository-audit-results.md#processing-and-recovery
+[history]: engineering/audits/handler-audit-results.md#financial-evidence
+[corpus]: engineering/audits/test-audit-results.md#quarterly-corpus
+[validation]: engineering/audits/test-audit-results.md#selection-and-persistence
+[cases]: engineering/audits/test-audit-results.md#case-verdicts
+[portfolio]: roadmap/portfolio.md
 [s1]: zDocs/archive/priority-queue.md
 [s2]: zDocs/archive/corp-cal.md
 [s3]: zDocs/archive/plan-register-indexes.md
 [s4]: docs/ownership-scope.md#load-older-history-explicitly
 [s5]: docs/ownership-plan.md#post-replay-validation
 [s6]: engineering/audits/database-follow-ups.md#new-findings
+[retry]: engineering/architecture-rules.md#retry-and-recovery
+[filing-review]: engineering/architecture-rules.md#filing-review
+[comparatives]: engineering/design-goals.md#comparative-figures-in-later-filings
+[conflicts]: engineering/design-goals.md#conflicting-figures
 [catalog]: engineering/audits/database-follow-ups.md#corporate-calendar-follow-up
 [s7]: docs/market-inspection.md
 [s8]: https://github.com/wingmans/go-chopstick/blob/3040cdd3064ddfa9ee85b77a4a9be141154572f3/.docs/01-overview/todo.md

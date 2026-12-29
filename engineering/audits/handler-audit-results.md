@@ -1,5 +1,78 @@
 # HTTP handler audit results
 
+## December 29 route review
+
+Working tree on `7ac9ae6`, including pending decisions. See the
+[run record](repository-audit-results.md#verification-on-december-29)
+for scope, exclusions and test limits.
+
+[Decision rule](handler-audit.md#decision-rule) ·
+[Earlier fixes](#follow-up-on-december-28) ·
+[Agent queue](repository-audit-results.md#agent-handoff)
+
+Reviewed [site registration](../../internal/web/site/routes.go#L21),
+[web startup](../../cmd/internal/viewer/viewer.go#L39), the
+[standalone viewer](../../internal/operator/artifacts.go#L84) and
+handwritten handlers and templates. All web packages with tests passed.
+The [standalone listener test](../../internal/operator/artifacts_test.go#L12)
+passed both drain and timeout cases in the December 29 rerun. No browser,
+real downloads, generated internals or presentation redesign. This pass
+changed no code.
+
+### Financial evidence
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| I4 | High | Open | [Comparatives and conflicts](../design-goals.md#comparative-figures-in-later-filings) · GET `/companies/{cik}`, [company](../../internal/web/handlers/filings/handlers.go#L91) → [internal/edgar/filing/history.go:91](../../internal/edgar/filing/history.go#L91) → [internal/web/templates/pages/filings/company.templ:42](../../internal/web/templates/pages/filings/company.templ#L42) | The newest fact wins even if its view is partial. History retains the winning accession but renders only its value. The fixture below showed $110 and neither accession. | Filing history owns eligibility, conflict and source selection. Carry both sources on conflict. Web shows the source, missing original and warning. Keep the verified value and withhold disputed calculations. | Extend [internal/edgar/filing/history_test.go:8](../../internal/edgar/filing/history_test.go#L8) and [internal/web/handlers/filings/handlers_test.go:168](../../internal/web/handlers/filings/handlers_test.go#L168). Test a verified comparative without its original and a conflicting newer partial figure in both orders. Check both accession numbers and the rendered warning. |
+
+**I4 reproduction.** Using the [10-K fixture][history-input], store
+a complete filing dated January 31, 2025 reporting FY2024 revenue 100.
+For a second accession dated February 1, report 110 for the same year
+and unit. Include another revenue fact with a missing context. Processing
+returned an extraction error but persisted the partial view. A request
+to `/companies/123` through the registered routes and an in-memory
+recorder returned HTTP 200 and displayed **$110** without either
+accession. The missing context belonged to a separate fact. Partial
+status alone does not invalidate 110. The demonstrated gap is the lack
+of sources and a verification check on conflict. Keep 100 visible when
+110 cannot be verified. Retain 110 when independently verified.
+
+[history-input]: ../../internal/edgar/filing/workflow/test_helpers_test.go#L12
+
+The [current test](../../internal/edgar/filing/history_test.go#L10) uses
+complete views. Retain the valid newer-fact case. A missing original
+requires independent catalog evidence. Absent local views alone cannot
+establish that an issuer filed. The separate EDGAR-08 calculation issue
+also reaches filing detail. Count it once in the repository report.
+
+### Coverage
+
+| Feature | Routes traced | Handler files and prior IDs | Open | Limits |
+| --- | --- | --- | --- | --- |
+| Filings | 9 GET | [Dashboard, company, detail, API](../../internal/web/handlers/filings/handlers.go#L32), [raw and viewer](../../internal/web/handlers/filings/raw_handlers.go#L38). F1–F4 retained. | 1 | I4. Browser and live filings excluded. |
+| Charts | 2 GET | [Page and plot](../../internal/web/handlers/charts/handlers.go#L23). C1 and C2 retained. | 0 | D1 deferred. |
+| News | 2 GET, 1 POST | [Feed and download](../../internal/web/handlers/news/handlers.go#L47). N1 and N2 retained. | 0 | Local request boundary only. |
+| Ownership | 3 GET | [Directory, issuer, investor](../../internal/web/handlers/ownership/handlers.go#L39). O4 and O5 retained. | 0 | External coverage excluded. |
+| Register | 7 GET | [Search, logos, SIC, calendar, indexes](../../internal/web/handlers/register/handlers.go#L34). R1 and R2 retained. | 0 | D2 deferred. |
+| Status | 1 GET | [Status](../../internal/web/handlers/status/handlers.go#L15) | 0 | No running service probe. |
+| Assets | 3 GET | [Site](../../internal/web/site/routes.go#L42), [chart](../../internal/web/components/chart/chart.go#L27) | 0 | Static registration only. |
+| Shared viewer | 3 nested | [Files, assets, root](../../internal/web/components/artifactviewer/viewer.go#L143) | 0 | Same mux in both entrypoints, counted once outside the 28 site patterns. |
+
+No reopened handler findings. The original eleven resolutions stand,
+plus [N2](repository-audit-results.md#sprint-2--2026-12-28).
+[News](../../internal/web/handlers/news/handlers.go#L120) separates a
+missing filing, unavailable requester and store failure before enqueue.
+[Both response modes](../../internal/web/handlers/news/handlers_test.go#L236)
+cover 404, 503 and 500. After validation the request detaches cancellation
+for dispatch. The [viewer adapter](../../cmd/internal/viewer/viewer.go#L46)
+bounds that call to 12 seconds. The
+[calendar case](../../internal/web/handlers/register/calendar_test.go#L135)
+keeps unavailable and missing distinct.
+[Holder parity](../../internal/web/site/ownership_integration_test.go#L317)
+protects the shared calculation.
+
+## Original December 28 review
+
 | Review | Scope |
 | --- | --- |
 | Date | 2026-12-28 |

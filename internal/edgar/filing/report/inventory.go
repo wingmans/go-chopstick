@@ -66,6 +66,9 @@ func inspectFiling(
 		return result, nil
 	}
 
+	// Keep record.CIK as the selected company. A joint filing can be stored
+	// under another filer's CIK, so a miss here can hide a parsed filing.
+	// TODO(EDGAR-06): Match the exact accession and show both CIKs if they differ.
 	view, err := analysis.LoadFilingView(ctx, record.CIK, accession)
 	if err == nil {
 		result.Status = "parsed"
