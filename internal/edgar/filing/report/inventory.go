@@ -57,11 +57,13 @@ func inspectFiling(
 		size, err := sec.RawFilingSize(config.FilingsDir, record.FilingPath)
 		if err != nil {
 			result.Status = "source_error"
-
-			return result, nil
+		} else {
+			result.RawAvailable = size > 0
 		}
+	}
 
-		result.RawAvailable = size > 0
+	if result.Status == "source_error" {
+		return result, nil
 	}
 
 	view, err := analysis.LoadFilingView(ctx, record.CIK, accession)

@@ -235,23 +235,30 @@ func TestDownloadAction(t *testing.T) {
 
 func TestDownloadLookupFailuresNeverQueue(t *testing.T) {
 	root := t.TempDir()
+
 	store, err := pollingstore.Initialize(t.Context(), filepath.Join(root, "polling.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	requester := downloadFunc(func(context.Context, string) error {
 		t.Fatal("queued an unknown filing")
+
 		return nil
 	})
 	check := func(requester DownloadRequester, want int) {
 		t.Helper()
+
 		mux := http.NewServeMux()
 		NewHandler(store, root, requester, nil).Register(mux)
+
 		for _, hx := range []string{"", "true"} {
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, newspages.DownloadPrefix+testAccession, nil)
-			request.Header.Set("HX-Request", hx)
+			request.Header.Set("Hx-Request", hx)
+
 			response := httptest.NewRecorder()
 			mux.ServeHTTP(response, request)
+
 			if response.Code != want {
 				t.Errorf("HX-Request %q: status %d, want %d", hx, response.Code, want)
 			}
@@ -259,9 +266,11 @@ func TestDownloadLookupFailuresNeverQueue(t *testing.T) {
 	}
 	check(requester, http.StatusNotFound)
 	check(nil, http.StatusServiceUnavailable)
+
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
+
 	check(requester, http.StatusInternalServerError)
 }
 

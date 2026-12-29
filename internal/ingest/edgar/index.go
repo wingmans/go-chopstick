@@ -70,7 +70,7 @@ func (c *Config) Validate() error {
 }
 
 // ValidateSelection checks the requested files before dispatch or import.
-func (c Config) ValidateSelection() error {
+func (c *Config) ValidateSelection() error {
 	if c.Year < 0 || c.FromYear < 0 || c.ToYear < 0 {
 		return errors.New("index years cannot be negative")
 	}

@@ -591,8 +591,10 @@ func TestOperatorErrorSurvivesLogFiltering(t *testing.T) {
 
 func failedCommand(t *testing.T, args ...string) string {
 	t.Helper()
+
 	capture := func() *os.File {
 		t.Helper()
+
 		file, err := os.CreateTemp(t.TempDir(), "output")
 		if err != nil {
 			t.Fatal(err)
@@ -602,6 +604,7 @@ func failedCommand(t *testing.T, args ...string) string {
 
 		return file
 	}
+
 	stdout, stderr := os.Stdout, os.Stderr
 	defer func() { os.Stdout, os.Stderr = stdout, stderr }()
 
@@ -634,6 +637,7 @@ func TestResumeValidatesAttemptsBeforeGateway(t *testing.T) {
 	}
 
 	var model cli
+
 	parser, err := newParser(&model, testDefaults())
 	if err != nil {
 		t.Fatal(err)

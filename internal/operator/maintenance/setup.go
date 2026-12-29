@@ -100,8 +100,10 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 		return ConfigurationError(err)
 	}
 
-	var problems []string
-	var causes []error
+	var (
+		problems []string
+		causes   []error
+	)
 
 	missingStorage := false
 	resetRequired := false
@@ -129,6 +131,7 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 
 	if len(problems) != 0 {
 		report := infrastructureError(config, problems, missingStorage, nil)
+
 		report.Cause = errors.Join(causes...)
 		if resetRequired {
 			report.Hints = append(report.Hints,

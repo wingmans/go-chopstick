@@ -382,6 +382,7 @@ func TestExecuteSyncReturnsErrorForTickerFailure(t *testing.T) {
 			t.Errorf("summary missing %q: %s", want, output.String())
 		}
 	}
+
 	expired, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
 	defer cancel()
 

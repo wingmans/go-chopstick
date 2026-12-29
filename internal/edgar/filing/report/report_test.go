@@ -81,6 +81,7 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 	}
 
 	writeSourceFiling(t, root, "edgar/data/789019/0001193125-24-123456.txt")
+
 	report, err = Build(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -97,6 +98,7 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 
 	check := func(status string, requests int) {
 		t.Helper()
+
 		got, err := Build(t.Context(), cfg)
 		if err != nil {
 			t.Fatal(err)
@@ -118,7 +120,9 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 	}
 
 	check("source_error", 1)
+
 	cfg.FilingsDir = master // A file as parent makes the cache impossible to inspect.
+
 	check("source_error", 1)
 }
 
