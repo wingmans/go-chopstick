@@ -60,6 +60,7 @@ func (c *ingestStatusCLI) printStatus(ctx context.Context, defaults commandDefau
 	if err := c.printEDGARCoverage(ctx, defaults, out, now, verbose); err != nil {
 		return fmt.Errorf("EDGAR local index coverage unavailable: %w", err)
 	}
+
 	return nil
 }
 

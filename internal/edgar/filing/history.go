@@ -54,12 +54,15 @@ func historyProblem(view View, row FactSeries, value FactValue) string {
 	if value.Nil || value.ContextRef == "" {
 		return "missing fact or context"
 	}
+
 	if !ResolvedUnit(row.Unit) || (view.Counts.Status == "partial" && value.UnitRef == "") {
 		return "missing unit evidence"
 	}
+
 	if _, ok := new(big.Rat).SetString(value.Value); !ok {
 		return "invalid numeric value"
 	}
+
 	return ""
 }
 
@@ -163,21 +166,26 @@ func BuildCompanyHistory(views []View, cik string, catalog ...string) (CompanyHi
 			for _, year := range years {
 				candidates := values[year]
 				sort.Slice(candidates, func(i, j int) bool { return newerHistoryCandidate(candidates[i], candidates[j]) })
+
 				for _, candidate := range candidates {
 					if candidate.Problem != "" {
 						if row.Warnings[year] == "" {
 							row.Warnings[year] = "Unverified " + candidate.Accession + " · " + candidate.Problem
 						}
+
 						continue
 					}
+
 					if candidate.Derived && disputedOperand(statement, row.Key, row.Unit, year, candidate) {
 						row.Warnings[year] = "Calculation withheld pending review"
+
 						continue
 					}
 
 					row.Values[year] = candidate.Value
 					row.Sources[year] = candidate.Accession
 					row.Comparative[year] = len(candidate.ReportDate) >= 4 && candidate.ReportDate[:4] > year
+
 					break
 				}
 			}
@@ -198,6 +206,7 @@ func disputedOperand(statement historyRows, key, unit, year string, derived *his
 	if key == "liabilities" {
 		keys = append(keys, "liabilities_and_equity", "equity")
 	}
+
 	for _, operand := range keys {
 		for _, candidate := range statement[operand+"\x00"+unit][year] {
 			if candidate.Problem != "" && (candidate.Accession == derived.Accession || newerHistoryCandidate(candidate, derived)) {
@@ -205,6 +214,7 @@ func disputedOperand(statement historyRows, key, unit, year string, derived *his
 			}
 		}
 	}
+
 	return false
 }
 

@@ -41,6 +41,7 @@ func (c *constituentsSyncCLI) Run(ctx context.Context, runtime *commandRuntime) 
 	if err := options.Validate(); err != nil {
 		return err
 	}
+
 	client, err := runtime.secClient()
 	if err != nil {
 		return err

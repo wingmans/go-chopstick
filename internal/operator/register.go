@@ -10,6 +10,7 @@ import (
 
 func RegisterStatus(ctx context.Context, output io.Writer, store register.Register, source string) error {
 	out := bufio.NewWriter(output)
+
 	imports, err := store.SourceStatus(ctx, source)
 	if err != nil {
 		return err

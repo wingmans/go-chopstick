@@ -128,6 +128,7 @@ func Run(ctx context.Context, cfg Config, openClient func(context.Context) (*htt
 
 		if len(skipped) > 0 {
 			fmt.Fprintf(diagnostics, "Warning: skipped %d due to stored CIK conflicts: %s\n", len(skipped), strings.Join(skipped, ", "))
+
 			securities = slices.DeleteFunc(securities, func(s pricestore.Security) bool { return slices.Contains(skipped, s.Symbol) })
 		}
 	} else if err := store.RegisterSecurities(ctx, providerYahoo, securities, currentTime); err != nil {

@@ -47,14 +47,17 @@ func TestHistoryChecksPartialFactsInEitherOrder(t *testing.T) {
 	original := historyTestView("123", "older", "2025-01-31", "2024", "100")
 	later := historyTestView("123", "newer", "2025-02-01", "2024", "110")
 	later.Counts.Status = parser.ParsePartial
+
 	later.Diagnostics = []parser.ParseDiagnostic{{Code: "xbrl_reference", Message: "another fact has a missing context"}}
 	for _, views := range [][]View{{original, later}, {later, original}} {
 		for unit, want := range map[string]string{"": "100", "u": "110"} {
 			later.Statements.Income.Groups[0].Rows[0].Values["FY2024"] = FactValue{Value: "110", UnitRef: unit, ContextRef: "fy"}
+
 			history, err := BuildCompanyHistory(views, "123")
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			row := history.Statements[0].Rows[0]
 			if got := row.Values["2024"].Value; got != want {
 				t.Errorf("partial unit %q: got %s want %s", unit, got, want)

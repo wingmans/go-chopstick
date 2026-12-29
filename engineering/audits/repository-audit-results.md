@@ -77,6 +77,28 @@ Chunk 01 corresponds to `4472f88`.
 - [x] 09 · TEST-03, ENG-01
 - [x] 10 · DOC-04, DOC-05, DOC-06, M12
 
+**Follow-up queue · December 29.** The same verification and commit
+rules apply. See the [cleanup plan](../../cleanup-plan.md#4-review-order)
+for guide publication and [ENG-01](#engineering-checks) for lint.
+
+- [x] 11 · ENG-01 · Resolve the formatting reports.
+- [ ] 12 · ENG-01 · Review the remaining diagnostics individually.
+- [ ] 13 · P2, I4 · Reconcile the verified backlog steps.
+- [ ] 14 · A1, A2, A3 · Review architecture and Go guidance.
+- [ ] 15 · A4, A5 · Review handler and documentation guidance.
+- [ ] 16 · A6, A6a · Reconcile audits and retire the archive.
+- [ ] 17 · A7, A8 · Publish and verify the reviewed guides.
+
+#### Follow-up verification
+
+**11 · 2026-12-29.** ENG-01. At 0c1e4b4 lint returned 177 reports including 151
+formatting issues. Scoped edits in 33 Go files cleared all 120 wsl_v5, 13
+nlreturn, 13 lll and five gofumpt reports. A Go syntax tree comparison ignoring
+positions and normalizing string literals found no logic changes. Tests passed
+in 54 packages excluding the real NVIDIA smoke test. Focused tests and git diff
+--check passed. Lint still exits 1 with 27 reports. Wrapping
+TestCombinedPriceSelection exposed another maintidx warning for chunk 12.
+
 ### Filing identity and financial evidence
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
@@ -179,6 +201,10 @@ resets the budget before republishing. Preserve those distinct paths.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | ENG-01 | Medium | Triaged | [Configuration](../../.golangci.yml#L48) · [internal/register/submissions.go:24](../../internal/register/submissions.go#L24), [internal/web/handlers/register/handlers.go:66](../../internal/web/handlers/register/handlers.go#L66), [internal/web/handlers/charts/handlers.go:61](../../internal/web/handlers/charts/handlers.go#L61) | The lint command still exits nonzero. Blind snake_case edits can drop SEC fields. Static analyzer warnings alone do not demonstrate a behavioral defect. | Group by cause. Check fixture permissions separately from validated paths. Verify wire keys and request-context propagation before edits. Keep current configuration and avoid suppressions. | Rerun lint without fixes, compare diagnostics by file and rule, and assert SEC fixture values and rendered handler outcomes. Leave uncertain findings documented. |
+
+**ENG-01 · 2026-12-29 · chunk 11.** Formatting resolved. The
+[follow-up checks](#follow-up-verification) record the repeat lint
+counts and tests. Behavioral review follows in chunk 12.
 
 **ENG-01 · 2026-12-29.** Triage complete. The Register, chart, logo and corpus
 tests passed. Lint still exits 1. The comparison below covers the current

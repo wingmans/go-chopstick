@@ -127,6 +127,7 @@ func combineSets(cfg Config, names []string, out, diagnostics io.Writer) ([]memb
 
 					// Keep the ticker selectable for status and explicit sync filters.
 					combined[first.index] = member{Ticker: item.Ticker}
+
 					if cfg.Command == "sync" {
 						continue
 					}

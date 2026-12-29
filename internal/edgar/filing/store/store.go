@@ -318,6 +318,7 @@ func (s *Store) LoadIndexedFilingView(ctx context.Context, cik, accession string
 	if errors.Is(lookupErr, sql.ErrNoRows) {
 		return view, err
 	}
+
 	if lookupErr != nil {
 		return view, fmt.Errorf("resolve indexed accession %s: %w", accession, lookupErr)
 	}

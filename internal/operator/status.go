@@ -25,6 +25,7 @@ func indexPreview(p daemon.IndexImportStatus) string {
 	if p.Error != "" {
 		line += ": " + p.Error
 	}
+
 	return line
 }
 
@@ -48,6 +49,7 @@ func writeStatus(output io.Writer, status *daemon.Status, verbose bool) error {
 	if status.LastPreview != nil {
 		fmt.Fprintln(&report, indexPreview(*status.LastPreview))
 	}
+
 	if status.IndexImport != nil {
 		fmt.Fprintf(&report, "  %-22s%s (%s)\n", "index import",
 			status.IndexImport.State, status.IndexImport.Phase)

@@ -73,6 +73,7 @@ func (c *indexImportCLI) Run(ctx context.Context) error {
 	}
 
 	_, err = fmt.Fprintln(os.Stdout, "Index import accepted by ingest.\nUse 'chop status' to inspect pipeline progress.")
+
 	return err
 }
 

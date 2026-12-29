@@ -293,8 +293,10 @@ func TestArtifactsCleanRequiresConfirmationAndMatchingManifest(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			args := []string{"artifacts", "clean", "--artifacts-dir", root,
-				"--cik", cik, "--accession", target}
+			args := []string{
+				"artifacts", "clean", "--artifacts-dir", root,
+				"--cik", cik, "--accession", target,
+			}
 
 			parsed, err := parser.Parse(append(args, test.flags...))
 			if err != nil {
@@ -669,10 +671,12 @@ func TestOperatorErrorSurvivesLogFiltering(t *testing.T) {
 
 func failedCommand(t *testing.T, args ...string) string {
 	t.Helper()
+
 	code, out, diag := captureCommand(t, args...)
 	if code != 1 || out != "" {
 		t.Fatalf("%v: exit %d stdout %q", args, code, out)
 	}
+
 	return diag
 }
 

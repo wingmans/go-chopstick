@@ -192,25 +192,32 @@ func DownloadIndex(ctx context.Context, client *http.Client, output io.Writer, l
 	if err != nil {
 		return err
 	}
+
 	w := bufio.NewWriter(output)
+
 	for _, archive := range archives {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+
 		zipDir := cfg.ZipDirectory
 		if zipDir == "" {
 			zipDir = cfg.Directory
 		}
+
 		zip := filepath.Join(zipDir, strings.TrimSuffix(archive.FileName, ".tsv")+".zip")
 		fmt.Fprintf(w, "Would download %s to %s and extract %s\n", archive.URL, zip, filepath.Join(cfg.Directory, archive.FileName))
 	}
+
 	if cfg.Stitch {
 		path := cfg.MasterPath
 		if path == "" {
 			path = filepath.Join(cfg.Directory, "master.tsv")
 		}
+
 		fmt.Fprintf(w, "Would stitch indexes into %s\n", path)
 	}
+
 	return w.Flush()
 }
 

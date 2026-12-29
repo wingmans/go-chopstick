@@ -37,26 +37,36 @@ func TestAdminHandlerRejectsUnknownCommand(t *testing.T) {
 
 func TestFinishedPreviewVisibleAfterImportStops(t *testing.T) {
 	var logs bytes.Buffer
+
 	h := &adminHandler{config: indexCommandConfig(t), logger: slog.New(slog.NewTextHandler(&logs, nil))}
+
 	path := filepath.Join(filepath.Dir(h.config.MasterPath), "import-state.json")
 	if err := os.WriteFile(path, []byte(`{"version":1,"last":{"examined":73,"queued":42}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, failure := range []bool{false, true} {
 		h.importer = func(_ context.Context, c edgar.Config, _ *slog.Logger) error {
 			c.Progress(edgar.Progress{Files: 2, Examined: 17, Phase: "dry-run"})
+
 			if failure {
 				return errors.New("invalid quarter")
 			}
+
 			return nil
 		}
 		if _, err := h.startIndexImport(t.Context(), &daemon.IndexImportRequest{Latest: true, DryRun: true}); err != nil {
 			t.Fatal(err)
 		}
+
 		h.imports.Wait()
+
 		result := decodeResponse(t, h.Handle(t.Context(), encodeRequest(t, daemon.Request{Command: daemon.CommandIndexStatus}))).IndexStatus
 		if result == nil || result.ActiveImport != nil || result.LastPreview == nil || result.LastPreview.Examined != 17 ||
-			strings.Contains(result.LastPreview.Error, "invalid quarter") != failure || result.LastImport == nil || result.LastImport.Examined != 73 || result.LastImport.Queued != 42 {
+			strings.Contains(result.LastPreview.Error, "invalid quarter") != failure ||
+			result.LastImport == nil ||
+			result.LastImport.Examined != 73 ||
+			result.LastImport.Queued != 42 {
 			t.Fatalf("preview status: %+v", result)
 		}
 	}

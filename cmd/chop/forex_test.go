@@ -67,6 +67,7 @@ func TestForexStatusListsStoredPairsAndDateRanges(t *testing.T) {
 	if err := status.printStatus(t.Context(), brokenReport{}, time.Now(), true); !errors.Is(err, io.ErrClosedPipe) {
 		t.Errorf("forex write: %v", err)
 	}
+
 	var report bytes.Buffer
 	if err := status.printStatus(t.Context(), &report, time.Now(), false); err != nil {
 		t.Fatal(err)

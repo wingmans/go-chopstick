@@ -236,6 +236,7 @@ func (h *adminHandler) runIndexImport(ctx context.Context,
 	}
 
 	ctx = ctxlog.WithLogger(ctx, logger)
+
 	err := importer(ctx, config, logger)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		logger.Error("index import failed", "error", err)
@@ -247,13 +248,16 @@ func (h *adminHandler) runIndexImport(ctx context.Context,
 	if config.DryRun {
 		preview := *h.active
 		preview.State = "complete"
+
 		preview.UpdatedAt = time.Now().UTC()
 		if err != nil {
 			preview.State = "failed"
 			preview.Error = err.Error()
 		}
+
 		h.lastPreview = &preview
 	}
+
 	h.active = nil
 	h.mu.Unlock()
 }
@@ -278,6 +282,7 @@ func (h *adminHandler) updateIndexImport(progress edgar.Progress) {
 func (h *adminHandler) lastIndexPreview() *daemon.IndexImportStatus {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
 	return h.lastPreview
 }
 

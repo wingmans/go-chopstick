@@ -35,6 +35,7 @@ func PriceFreshness(output io.Writer, freshness prices.Freshness, now time.Time,
 
 func IndexCoverage(output io.Writer, set string, coverage ingest.IndexCoverage, verbose bool, filings *string) error {
 	out := bufio.NewWriter(output)
+
 	latest := "none"
 	if !coverage.LatestFiling.IsZero() {
 		latest = coverage.LatestFiling.Format(time.DateOnly)

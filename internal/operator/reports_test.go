@@ -23,6 +23,7 @@ func TestRegisterStatusFailsOnBrokenOutput(t *testing.T) {
 	if err := store.Setup(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := RegisterStatus(t.Context(), failedWriter{}, store, ""); !errors.Is(err, io.ErrClosedPipe) {
 		t.Fatalf("register status: %v", err)
 	}
@@ -30,7 +31,9 @@ func TestRegisterStatusFailsOnBrokenOutput(t *testing.T) {
 
 func TestIndexPreviewUsesCallerLoggerAndReportsWriteFailure(t *testing.T) {
 	var diagnostics bytes.Buffer
+
 	logger := slog.New(slog.NewTextHandler(&diagnostics, nil))
+
 	err := DownloadIndex(t.Context(), nil, failedWriter{}, logger, sec.Config{Directory: t.TempDir(), UserAgent: "test", Noop: true, SinceYear: 2025})
 	if !errors.Is(err, io.ErrClosedPipe) || !strings.Contains(diagnostics.String(), "starting SEC index refresh") {
 		t.Fatalf("preview: %v, diagnostics %s", err, &diagnostics)

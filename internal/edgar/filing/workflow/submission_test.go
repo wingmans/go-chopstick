@@ -113,6 +113,7 @@ func TestProcessingReuseAndForce(t *testing.T) {
 
 func TestAlternatingSourcesCannotReuseAnotherProjection(t *testing.T) {
 	cfg := processingConfig(t)
+
 	db, closeDB, err := getAnalysisStore(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +121,7 @@ func TestAlternatingSourcesCannotReuseAnotherProjection(t *testing.T) {
 	defer closeDB()
 
 	a := writeSubmission(t, submissionText(testInstance, testInstanceFilename))
+
 	b := writeSubmission(t, submissionText(strings.Replace(testInstance, ">42<", ">99<", 1), testInstanceFilename))
 	for _, step := range []struct{ path, value, action string }{
 		{a, "42", ActionProcessed}, {b, "99", ActionProcessed}, {a, "42", ActionProcessed}, {a, "42", ActionReused},
@@ -128,10 +130,12 @@ func TestAlternatingSourcesCannotReuseAnotherProjection(t *testing.T) {
 		if err != nil || got.Action != step.action {
 			t.Errorf("%s: %s %v", step.path, got.Action, err)
 		}
+
 		view, err := db.LoadFilingView(t.Context(), "123", "0000000123-24-000001")
 		if err != nil || view.SourcePath != step.path {
 			t.Errorf("source %s instead of %s: %v", view.SourcePath, step.path, err)
 		}
+
 		requireRevenue(t, view, step.value)
 	}
 }
@@ -333,38 +337,55 @@ func TestProcessingUsesCanonicalFilerAndRelativeSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer closeDB()
+
 	taxonomy, err := filingview.LoadTaxonomy("")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	root := filepath.Dir(cfg.Directory)
 	master := filepath.Join(root, "master.tsv")
+
 	for _, cik := range []string{"456", "123"} {
 		const accession = "0000000123-24-000001"
+
 		line := cik + "|Joint|10-K|2025-01-31|edgar/data/123/" + accession + ".txt|index.html\n"
 		if err := os.WriteFile(master, []byte(line), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		got, err := report.Build(t.Context(), report.Config{MasterPath: master, AnalysisDB: filepath.Join(root, "analysis.db"), ParsedDir: cfg.Directory, Taxonomy: taxonomy})
+
+		got, err := report.Build(t.Context(), report.Config{
+			MasterPath: master, AnalysisDB: filepath.Join(root, "analysis.db"),
+			ParsedDir: cfg.Directory, Taxonomy: taxonomy,
+		})
 		if err != nil || got.Summary.Parsed != 1 || len(got.Filings) != 1 {
 			t.Fatalf("selected %s: %+v %v", cik, got.Summary, err)
 		}
+
 		f := got.Filings[0]
-		if strings.TrimLeft(f.CIK, "0") != cik || f.Accession != accession || filepath.Dir(f.ParsedPath) != filepath.Dir(expected) || f.Metrics["revenue"] != "present" {
+		if strings.TrimLeft(f.CIK, "0") != cik ||
+			f.Accession != accession ||
+			filepath.Dir(f.ParsedPath) != filepath.Dir(expected) ||
+			f.Metrics["revenue"] != "present" {
 			t.Fatalf("selected %s: %+v", cik, f)
 		}
+
 		if (cik == "123" && f.FiledUnderCIK != "0000000456") || (cik == "456" && f.FiledUnderCIK != "") {
 			t.Fatalf("selected %s filed under %s", cik, f.FiledUnderCIK)
 		}
+
 		view, err := db.LoadIndexedFilingView(t.Context(), f.CIK, f.Accession)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		requireRevenue(t, view, "42")
 	}
+
 	if _, err := db.LoadIndexedFilingView(t.Context(), "123", "0000000123-24-000002"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("wrong accession: %v", err)
 	}
+
 	if _, err := db.LoadFilingView(t.Context(), "123", "0000000123-24-000001"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("exact lookup: %v", err)
 	}
@@ -444,17 +465,23 @@ func TestE2ECoverageRequiresTheSelectedAccession(t *testing.T) {
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Skip("EDGAR E2E requires jq")
 	}
+
 	cfg := processingConfig(t)
 	root := filepath.Dir(cfg.Directory)
 	master := filepath.Join(root, "master.tsv")
 	output := filepath.Join(root, "coverage.json")
+
 	taxonomy, err := filingview.LoadTaxonomy("")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	const accession = "0000000123-24-000001"
+
 	const row = "123|Example|10-K|2025-01-31|edgar/data/123/" + accession + ".txt\n"
+
 	source := submissionText(testInstance, testInstanceFilename)
+
 	other := strings.ReplaceAll(source, accession, "0000000123-24-000002")
 	if _, err := ProcessSubmission(t.Context(), writeSubmission(t, other), cfg); err != nil {
 		t.Fatal(err)
@@ -462,13 +489,16 @@ func TestE2ECoverageRequiresTheSelectedAccession(t *testing.T) {
 
 	check := func(records, want string) {
 		t.Helper()
+
 		if err := os.WriteFile(master, []byte(records), 0o600); err != nil {
 			t.Fatal(err)
 		}
+
 		got, err := report.Build(t.Context(), report.Config{MasterPath: master, AnalysisDB: filepath.Join(root, "analysis.db"), Taxonomy: taxonomy})
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if err := report.WriteJSON(output, got); err != nil {
 			t.Fatal(err)
 		}
@@ -484,11 +514,13 @@ func TestE2ECoverageRequiresTheSelectedAccession(t *testing.T) {
 	if _, err := ProcessSubmission(t.Context(), writeSubmission(t, source), cfg); err != nil {
 		t.Fatal(err)
 	}
+
 	db, closeDB, err := getAnalysisStore(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer closeDB()
+
 	checkRevenue(t, db)
 	check(row, "")
 }
@@ -498,6 +530,7 @@ func TestLocalProcessingContinuesAfterFailure(t *testing.T) {
 	good := writeSubmission(t, submissionText(testInstance, testInstanceFilename))
 
 	cfg := processingConfig(t)
+
 	db, closeDB, err := getAnalysisStore(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)

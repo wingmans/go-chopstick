@@ -24,6 +24,7 @@ func Serve(ctx context.Context, cfg web.Config, logger *slog.Logger) (err error)
 	}
 
 	ctx = ctxlog.WithLogger(ctx, logger)
+
 	application, err := site.Open(ctx, site.Config{
 		DataDir: cfg.DataDir.Root(), ParsedDir: cfg.ParsedDirectory,
 		AnalysisDB: cfg.AnalysisDB, OwnershipDB: cfg.OwnershipDB, PollingDB: cfg.PollingDB,
@@ -32,6 +33,7 @@ func Serve(ctx context.Context, cfg web.Config, logger *slog.Logger) (err error)
 	if err != nil {
 		return err
 	}
+
 	defer func() { err = errors.Join(err, application.Close()) }()
 
 	server := &http.Server{

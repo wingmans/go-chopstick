@@ -9,7 +9,6 @@ import (
 	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/operator"
-
 	"wingmans/chopstick/internal/platform/xerr"
 )
 

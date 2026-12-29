@@ -69,6 +69,7 @@ func inspectFiling(
 	view, err := analysis.LoadIndexedFilingView(ctx, record.CIK, accession)
 	if err == nil {
 		result.Status = "parsed"
+
 		selected, _ := constituents.NormalizeCIK(record.CIK)
 		if selected != view.Metadata.CIK {
 			result.FiledUnderCIK = view.Metadata.CIK

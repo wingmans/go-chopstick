@@ -66,6 +66,7 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 	if err := command.printStatus(t.Context(), environmentDefaults(), brokenReport{}, now, true); !errors.Is(err, io.ErrClosedPipe) {
 		t.Errorf("ingest write: %v", err)
 	}
+
 	var output bytes.Buffer
 	if err := command.printStatus(t.Context(), environmentDefaults(), &output, now, true); err != nil {
 		t.Fatal(err)

@@ -337,10 +337,18 @@ func TestIndexAndFilingPreviewsSkipGateway(t *testing.T) {
 	}
 
 	source := filepath.Join(root, "preview.txt")
-	const header = "<SEC-DOCUMENT>0000000123-24-000001.txt\n<SEC-HEADER>\nACCESSION NUMBER: 0000000123-24-000001\nCONFORMED SUBMISSION TYPE: 10-K\nCENTRAL INDEX KEY: 123\n</SEC-HEADER>\n"
+
+	const header = `<SEC-DOCUMENT>0000000123-24-000001.txt
+<SEC-HEADER>
+ACCESSION NUMBER: 0000000123-24-000001
+CONFORMED SUBMISSION TYPE: 10-K
+CENTRAL INDEX KEY: 123
+</SEC-HEADER>
+`
 	if err := os.WriteFile(source, []byte(header), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	for _, test := range []struct {
 		args []string
 		want string
@@ -354,6 +362,7 @@ func TestIndexAndFilingPreviewsSkipGateway(t *testing.T) {
 			t.Errorf("%v: exit %d out=%q diag=%q", test.args, code, out, diag)
 		}
 	}
+
 	if entries, err := os.ReadDir(root); err != nil || len(entries) != 2 {
 		t.Errorf("preview changed root: %v %v", entries, err)
 	}

@@ -97,6 +97,7 @@ func Run(args []string) int {
 		}
 
 		logger.Debug("Chop command error detail", "error", err)
+
 		if classified := operator.ClassifyError(ctx, err); startup.CancellationOnly(classified) {
 			logger.Info("shutdown requested")
 

@@ -80,14 +80,17 @@ func TestCombinedPriceSelection(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if strings.Count(diag.String(), "Warning: conflicting CIKs for BF-B") != 1 || !strings.Contains(diag.String(), `one ("0000000042")`) || !strings.Contains(diag.String(), `two ("0000000043")`) {
+		if strings.Count(diag.String(), "Warning: conflicting CIKs for BF-B") != 1 ||
+			!strings.Contains(diag.String(), `one ("0000000042")`) ||
+			!strings.Contains(diag.String(), `two ("0000000043")`) {
 			t.Errorf("diagnostics: %s", &diag)
 		}
+
 		if strings.Contains(output.String(), "Warning:") {
 			t.Errorf("diagnostic on stdout: %s", &output)
 		}
-		for _, want := range []string{
 
+		for _, want := range []string{
 			"BF-B bootstrap", "1 of 1 selected symbols require work",
 		} {
 			if !strings.Contains(output.String(), want) {
@@ -99,24 +102,34 @@ func TestCombinedPriceSelection(t *testing.T) {
 	for _, names := range [][]string{{"one", "two", "one"}, {"two", "one", "two"}} {
 		cfg.Sets = names
 		cfg.Tickers = []string{"BF.A", "BF.B"}
+
 		output.Reset()
 		diag.Reset()
+
 		got, err := loadSecurities(cfg, &output, &diag)
-		if err != nil || len(got) != 1 || got[0].Symbol != "BF-A" || !strings.Contains(diag.String(), "skipped 1") || !strings.Contains(diag.String(), "BF-B") {
+		if err != nil || len(got) != 1 || got[0].Symbol != "BF-A" ||
+			!strings.Contains(diag.String(), "skipped 1") || !strings.Contains(diag.String(), "BF-B") {
 			t.Errorf("mixed %v: %+v %s %v", names, got, &output, err)
 		}
+
 		cfg.Tickers = []string{"BF.A"}
 		if got, err := loadSecurities(cfg, io.Discard, io.Discard); err != nil || len(got) != 1 || got[0].Symbol != "BF-A" {
 			t.Errorf("unaffected: %+v %v", got, err)
 		}
+
 		cfg.Tickers = []string{"BF.B"}
+
 		output.Reset()
 		diag.Reset()
-		if err := Run(t.Context(), cfg, nil, &output, &diag, slog.New(slog.DiscardHandler), time.Now); err != nil || !strings.Contains(diag.String(), "skipped 1") {
+
+		if err := Run(t.Context(), cfg, nil, &output, &diag, slog.New(slog.DiscardHandler), time.Now); err != nil ||
+			!strings.Contains(diag.String(), "skipped 1") {
 			t.Errorf("conflicts only: %s %v", &output, err)
 		}
 	}
+
 	cfg.Sets = []string{"one", "two"}
+
 	cfg.Tickers = []string{"BF.A"}
 	for _, command := range []string{"fetch", "repair", "reprocess"} {
 		cfg.Command = command

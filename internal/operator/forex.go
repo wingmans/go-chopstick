@@ -13,6 +13,7 @@ import (
 
 func ForexStatus(ctx context.Context, output io.Writer, path string, filter forex.Config, now time.Time, verbose bool) error {
 	out := bufio.NewWriter(output)
+
 	report, err := forex.CheckPairs(ctx, path, filter, now)
 	if report.From == "" {
 		return err
@@ -46,6 +47,7 @@ func ForexStatus(ctx context.Context, output io.Writer, path string, filter fore
 
 func ForexSync(ctx context.Context, client *http.Client, output io.Writer, path, cache string, filter forex.Config, verbose bool) error {
 	out := bufio.NewWriter(output)
+
 	selected, err := forex.SyncPairs(ctx, client, path, cache, filter, time.Now(),
 		func(result forex.SyncResult) {
 			config := result.Config
@@ -67,6 +69,7 @@ func ForexSync(ctx context.Context, client *http.Client, output io.Writer, path,
 
 func ForexReprocess(ctx context.Context, output io.Writer, path, cache string, filter forex.Config) error {
 	out := bufio.NewWriter(output)
+
 	selected, err := forex.ReprocessPairs(ctx, path, cache, filter,
 		func(pair forex.Pair, stored int) {
 			fmt.Fprintf(out, "ECB reprocess %s/%s stored %d observations from retained XML\n", pair.Currency, pair.Denomination, stored)

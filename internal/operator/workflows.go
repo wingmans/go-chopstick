@@ -67,8 +67,10 @@ func processingResult(output io.Writer, noop bool, summary workflow.ProcessingSu
 	if !noop {
 		return err
 	}
+
 	_, writeErr := fmt.Fprintf(output, "EDGAR preview selected=%d planned=%d reused=%d failed=%d\n",
 		summary.Selected, summary.Planned, summary.Reused, summary.Failed)
+
 	return errors.Join(err, writeErr)
 }
 

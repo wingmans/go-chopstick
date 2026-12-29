@@ -457,17 +457,30 @@ func TestFilingDetailWithholdsCalculationsWithUnresolvedUnits(t *testing.T) {
 
 	mux := http.NewServeMux()
 	filings.Register(mux, db, nil, constituents.Set{}, nil)
+
 	for _, unit := range []string{"usd", "missing", ""} {
 		fact := func(concept, context, value string) parser.Fact {
-			return parser.Fact{Concept: parser.QName{Namespace: "http://fasb.org/us-gaap/2024", Local: concept}, ContextRef: context, Value: value, UnitRef: unit}
+			return parser.Fact{
+				Concept:    parser.QName{Namespace: "http://fasb.org/us-gaap/2024", Local: concept},
+				ContextRef: context, Value: value, UnitRef: unit,
+			}
 		}
+
 		source := &parser.ParsedFiling{
-			Metadata: parser.FilingMetadata{CIK: "123", Accession: "0000000123-25-000001", FormType: "10-K", ReportDate: "2024-12-31", FilingDate: "2025-01-31"},
-			Status:   parser.ParseComplete,
+			Metadata: parser.FilingMetadata{
+				CIK: "123", Accession: "0000000123-25-000001", FormType: "10-K",
+				ReportDate: "2024-12-31", FilingDate: "2025-01-31",
+			},
+			Status: parser.ParseComplete,
 			Instances: []parser.XBRLInstance{{
 				Contexts: []parser.FactContext{{ID: "fy", StartDate: "2024-01-01", EndDate: "2024-12-31"}, {ID: "end", Instant: "2024-12-31"}},
 				Units:    []parser.FactUnit{{ID: "usd", Measures: []parser.QName{{Local: "USD", Namespace: "http://www.xbrl.org/2003/iso4217"}}}},
-				Facts:    []parser.Fact{fact("Revenues", "fy", "100"), fact("GrossProfit", "fy", "40"), fact("LiabilitiesAndStockholdersEquity", "end", "150"), fact("StockholdersEquity", "end", "90")},
+				Facts: []parser.Fact{
+					fact("Revenues", "fy", "100"),
+					fact("GrossProfit", "fy", "40"),
+					fact("LiabilitiesAndStockholdersEquity", "end", "150"),
+					fact("StockholdersEquity", "end", "90"),
+				},
 			}},
 		}
 		if unit != "usd" {
@@ -479,17 +492,21 @@ func TestFilingDetailWithholdsCalculationsWithUnresolvedUnits(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if err := db.SaveFilingView(t.Context(), view); err != nil {
 			t.Fatal(err)
 		}
+
 		page := requestServer(t, mux, "/filings/123/"+source.Metadata.Accession).Body.String()
 		requireMarkers(t, page, "Revenue", "Gross profit")
+
 		if unit == "usd" {
 			requireMarkers(t, page, "40.00%", "DerivedLiabilities")
 		} else {
 			if strings.Contains(page, "40.00%") || strings.Contains(page, "DerivedLiabilities") {
 				t.Errorf("calculated with unresolved unit %q", unit)
 			}
+
 			if !strings.Contains(page, "Unresolved unit for revenue") {
 				t.Errorf("missing diagnostic for %q", unit)
 			}
@@ -500,34 +517,57 @@ func TestFilingDetailWithholdsCalculationsWithUnresolvedUnits(t *testing.T) {
 func TestCompanyHistoryShowsVerifiedComparativeAndConflictingSource(t *testing.T) {
 	ctx := t.Context()
 	root := t.TempDir()
+
 	db, err := filingstore.Initialize(ctx, filepath.Join(root, "analysis.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = db.Close() }()
+
 	catalog, err := pollingstore.Initialize(ctx, filepath.Join(root, "polling.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = catalog.Close() }()
+
 	const original = "0000000123-24-000001"
+
 	path := "edgar/data/123/" + original + ".txt"
-	if _, err := catalog.SaveDiscoveries(ctx, []events.Event{{EventID: "filing.discovered:" + original, AccessionNumber: original, CIK: "123", CompanyName: "Test", FormType: "10-K", FilingDate: "2024-01-31", FilingPath: path, FilingURL: "https://www.sec.gov/Archives/" + path}}); err != nil {
+	if _, err := catalog.SaveDiscoveries(ctx, []events.Event{{
+		EventID: "filing.discovered:" + original, AccessionNumber: original,
+		CIK: "123", CompanyName: "Test", FormType: "10-K", FilingDate: "2024-01-31",
+		FilingPath: path, FilingURL: "https://www.sec.gov/Archives/" + path,
+	}}); err != nil {
 		t.Fatal(err)
 	}
 
 	mux := http.NewServeMux()
 	filings.Register(mux, db, catalog, constituents.Set{}, nil)
+
 	for i, accession := range []string{"0000000123-25-000001", "0000000123-25-000002"} {
 		value := filingview.FactValue{Value: "100", ContextRef: "c", UnitRef: "u"}
 		status, date := parser.ParseComplete, "2025-01-31"
+
 		if i == 1 {
 			value.Value, value.UnitRef = "110", ""
 			status, date = parser.ParsePartial, "2025-02-01"
 		}
+
 		row := filingview.FactSeries{Key: "revenue", Unit: "USD", Concept: "Revenues", Values: map[string]filingview.FactValue{"FY2023": value}}
-		view := filingview.View{Metadata: filingview.Metadata{CIK: "123", Accession: accession, FormType: "10-K", FilingDate: date, ReportDate: "2024-12-31"},
-			Counts: filingview.Counts{Status: status}, Statements: filingview.Statements{Income: filingview.StatementView{Title: "Income statement", Groups: []filingview.SummaryGroup{{Title: "Fiscal year", Rows: []filingview.FactSeries{row}}}}}}
+
+		view := filingview.View{
+			Metadata: filingview.Metadata{
+				CIK: "123", Accession: accession, FormType: "10-K",
+				FilingDate: date, ReportDate: "2024-12-31",
+			},
+			Counts: filingview.Counts{Status: status},
+			Statements: filingview.Statements{Income: filingview.StatementView{
+				Title:  "Income statement",
+				Groups: []filingview.SummaryGroup{{Title: "Fiscal year", Rows: []filingview.FactSeries{row}}},
+			}},
+		}
 		if err := db.SaveFilingView(ctx, view); err != nil {
 			t.Fatal(err)
 		}

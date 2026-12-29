@@ -157,6 +157,7 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 	if strings.Contains(output.String(), "[1/2]") || !strings.Contains(output.String(), "Yahoo reprocess stored") {
 		t.Fatalf("unexpected result %s", &output)
 	}
+
 	output.Reset()
 	diag.Reset()
 
@@ -192,15 +193,19 @@ func TestPriceCommandsPreserveStoredIssuerAcrossRuns(t *testing.T) {
 			root := t.TempDir()
 			ctx := t.Context()
 			date := mustDate(t, "2026-10-23")
-			cfg := Config{Command: "reprocess", From: date, Through: date,
+
+			cfg := Config{
+				Command: "reprocess", From: date, Through: date,
 				ManifestPath: filepath.Join(root, "manifest.json"), DatabasePath: filepath.Join(root, "market.db"),
-				BatchDir: filepath.Join(root, "batches")}
+				BatchDir: filepath.Join(root, "batches"),
+			}
 			if err := Setup(ctx, cfg.DatabasePath, cfg.BatchDir); err != nil {
 				t.Fatal(err)
 			}
 
 			writeManifest := func(cik, name string) {
 				t.Helper()
+
 				const data = `{"name":"test","as_of":"2026-10-22","source":"test","members":[{"cik":%q,"ticker":"ABC","name":%q}]}`
 				if err := os.WriteFile(cfg.ManifestPath, fmt.Appendf(nil, data, cik, name), 0o600); err != nil {
 					t.Fatal(err)
@@ -208,6 +213,7 @@ func TestPriceCommandsPreserveStoredIssuerAcrossRuns(t *testing.T) {
 			}
 
 			writeManifest(first, "Original")
+
 			logger := slog.New(slog.DiscardHandler)
 			if err := Run(ctx, cfg, nil, io.Discard, io.Discard, logger, time.Now); err != nil {
 				t.Fatal(err)
@@ -219,7 +225,9 @@ func TestPriceCommandsPreserveStoredIssuerAcrossRuns(t *testing.T) {
 			}
 
 			defer func() { _ = db.Close() }()
+
 			original := pricestore.Security{Symbol: "ABC", Name: "Original", CIK: first}
+
 			item := pricestore.WorkItem{Provider: Provider, Security: original, Kind: pricestore.WorkBootstrap, From: date, Through: date}
 			if _, err := db.SaveSyncResult(ctx, item, []pricestore.Price{{Date: date, Close: 11, AdjustedClose: 10}},
 				[]pricestore.CorporateAction{{Date: date, Type: "dividend", Amount: 1, SourceID: "dividend:1"}}, date); err != nil {
@@ -237,6 +245,7 @@ func TestPriceCommandsPreserveStoredIssuerAcrossRuns(t *testing.T) {
 			}
 
 			writeManifest(second, "Other")
+
 			cfg.Through = date.AddDate(0, 0, 1)
 			for _, command := range []string{"fetch", "reprocess", "repair", "sync"} {
 				cfg.Command = command
