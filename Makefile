@@ -21,7 +21,7 @@ help:
 		'  serve-dev               Run chop-web with Air live reload' \
 		'  setup                   Start local dependencies and initialize Chopstick' \
 		'  test                    Run the Go test suite' \
-		'  lint                    Run golangci-lint with auto-fixes' \
+		'  lint                    Generate code and run golangci-lint' \
 		'  docs-pdf                Build the documentation PDF' \
 		'  clean                   Remove build artifacts' \
 		'' \
