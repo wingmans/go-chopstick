@@ -15,10 +15,31 @@ for scope, exclusions and test limits.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| DOC-04 / A6a | Medium | Open | [Move procedure](documentation-audit-plan.md#current-review-procedure) · [roadmap/plan-multi-market.md:130](../../roadmap/plan-multi-market.md#L130) | The staged move left eight definitions pointing outside the repository. From roadmap, two parent steps overshoot the root. | In the move owner's patch, change only the local prefixes at 130–131, 135–137 and 139–141 to `../`. Leave external sources intact. | Resolve every definition from its new parent and check all eight files. Recheck the index links when the move is final. |
-| DOC-05 / A5 | Medium | Open | [docs/edgar/validation.md:64](../../docs/edgar/validation.md#L64) vs [scripts/edgar-e2e.sh:40](../../scripts/edgar-e2e.sh#L40), [scripts/taxonomy-validation.sh:11](../../scripts/taxonomy-validation.sh#L11), [scripts/taxonomy-validation.sh:79](../../scripts/taxonomy-validation.sh#L79), [scripts/taxonomy-validation.sh:523](../../scripts/taxonomy-validation.sh#L523) | The guide still warns of retired index options and a 2015 default. Both scripts use index refresh with 2016 and optional latest. This sends readers away from valid commands. | Correct the invocation and year note now. Keep the count warning until M03 is fixed. State the existing analysis DB prerequisite, which [internal/edgar/filing/workflow/persistence.go:102](../../internal/edgar/filing/workflow/persistence.go#L102) enforces. | Compare default, explicit year and latest arguments with [cmd/chop/config.go:31](../../cmd/chop/config.go#L31) and [cmd/chop/run.go:136](../../cmd/chop/run.go#L136). Use shell syntax checks and static argument inspection only. |
-| M12 / A5a | Low | Open | [Placement](../../AGENTS.md#documentation-placement) · [docs/architecture.md:8](../../docs/architecture.md#L8), [docs/index.md:76](../../docs/index.md#L76), [docs/edgar/json-benchmark.md:1](../../docs/edgar/json-benchmark.md#L1), [scripts/docs-pdf.sh:74](../../scripts/docs-pdf.sh#L74) | Engineering steps and dated measurements still share the operator chapters. | Work through the [36-file inventory](repository-audit-results.md#a5a--disposition-of-all-36-docs) in the batches below. Preserve user-visible behavior. | After each batch check incoming links, anchors, chapter list and ownership evidence. No deletion without reconciliation. |
-| DOC-06 / A6 | Low | Open | [Reporting](README.md#follow-up-and-repeat-audits) · [TODO.md:16](../../TODO.md#L16) for [P1](../../TODO.md#prices-cli) and [T3 and X1](../../TODO.md#testing-and-taxonomy) vs [Sprint 1](repository-audit-results.md#sprint-1--2026-12-28) | P1, the T3 invocation step and X1 still look undone. The old index also described the completed workflow review as a proposal. | The index now links this run. Reconcile just the proven steps in TODO, preserve M03 and TEST-05, and cross-link the dated CLI decisions. | Verify [cmd/chop/prices.go:22](../../cmd/chop/prices.go#L22), both script argument lists, T4 verdicts and the latest status for each historical ID. |
+| DOC-04 / A6a | Medium | Resolved | [Move procedure](documentation-audit-plan.md#current-review-procedure) · [roadmap/plan-multi-market.md:130](../../roadmap/plan-multi-market.md#L130) | The staged move left eight definitions pointing outside the repository. From roadmap, two parent steps overshoot the root. | In the move owner's patch, change only the local prefixes at 130–131, 135–137 and 139–141 to `../`. Leave external sources intact. | Resolve every definition from its new parent and check all eight files. Recheck the index links when the move is final. |
+| DOC-05 / A5 | Medium | Resolved | [docs/edgar/validation.md:64](../../docs/edgar/validation.md#L64) vs [scripts/edgar-e2e.sh:40](../../scripts/edgar-e2e.sh#L40), [scripts/taxonomy-validation.sh:11](../../scripts/taxonomy-validation.sh#L11), [scripts/taxonomy-validation.sh:79](../../scripts/taxonomy-validation.sh#L79), [scripts/taxonomy-validation.sh:523](../../scripts/taxonomy-validation.sh#L523) | The guide still warns of retired index options and a 2015 default. Both scripts use index refresh with 2016 and optional latest. This sends readers away from valid commands. | Correct the invocation and year note now. Keep the count warning until M03 is fixed. State the existing analysis DB prerequisite, which [internal/edgar/filing/workflow/persistence.go:102](../../internal/edgar/filing/workflow/persistence.go#L102) enforces. | Compare default, explicit year and latest arguments with [cmd/chop/config.go:31](../../cmd/chop/config.go#L31) and [cmd/chop/run.go:136](../../cmd/chop/run.go#L136). Use shell syntax checks and static argument inspection only. |
+| M12 / A5a | Low | Resolved | [Placement](../../AGENTS.md#documentation-placement) · [docs/architecture.md:8](../architecture.md#L8), [docs/index.md:76](../../docs/index.md#L76), [docs/edgar/json-benchmark.md:1](json-benchmark.md#L1), [scripts/docs-pdf.sh:74](../../scripts/docs-pdf.sh#L74) | Engineering steps and dated measurements still share the operator chapters. | Work through the [36-file inventory](repository-audit-results.md#a5a--disposition-of-all-36-docs) in the batches below. Preserve user-visible behavior. | After each batch check incoming links, anchors, chapter list and ownership evidence. No deletion without reconciliation. |
+| DOC-06 / A6 | Low | Resolved | [Reporting](README.md#follow-up-and-repeat-audits) · [TODO.md:16](../../TODO.md#L16) for [P1](../../TODO.md#prices-cli) and [T3 and X1](../../TODO.md#testing-and-taxonomy) vs [Sprint 1](repository-audit-results.md#sprint-1--2026-12-28) | P1, the T3 invocation step and X1 still look undone. The old index also described the completed workflow review as a proposal. | The index now links this run. Reconcile just the proven steps in TODO, preserve M03 and TEST-05, and cross-link the dated CLI decisions. | Verify [cmd/chop/prices.go:22](../../cmd/chop/prices.go#L22), both script argument lists, T4 verdicts and the latest status for each historical ID. |
+
+**M12 · 2026-12-29.** Checked the 36 original chapters in batches below.
+Verified 26 PDF inputs, script syntax, local Markdown links, headings and line
+ranges. Updated 21 stale audit links after the earlier implementations.
+Historical line references were not exhaustively checked for symbol drift. No
+PDF generated or archive retired.
+
+**DOC-06 · 2026-12-29.** TestPriceSetSelection passed. Reconciled P1, T3, T4
+and X1 against help, the Sprint 1 results, recorded case verdicts and the chunk
+05 accession checks. Kept links to M03, TEST-05 and the CLI decisions. No new
+exit code policy.
+
+**DOC-05 · 2026-12-29.** The guide still claimed retired flags and 2015. Both
+scripts passed bash -n and static checks for 2016, a FROM_YEAR override and
+conditional --latest. Checked the CLI minimum and OpenExisting prerequisite.
+M03 was verified in chunk 05. No acquisition or script execution.
+
+**DOC-04 · 2026-12-29.** The move landed in 4ca1f1b. All eight local
+definitions initially missed. Correcting the parent directory and following the
+architecture move restored all eight. External URLs stayed unchanged. The
+roadmap index links the proposal.
 
 Initial scan covered 96 Markdown files and 1,151 local destinations.
 Eight path misses, all in DOC-04. No additional broken local heading
@@ -37,7 +58,7 @@ Draft guides stay drafts through the review.
 
 | Owner and target | Evidence, consequence and smallest action |
 | --- | --- |
-| A2 · [architecture](../architecture-rules.md#feature-ownership) | [docs/architecture.md:34](../../docs/architecture.md#L34) now agrees with [engineering/cli-rules.md:24](../../engineering/cli-rules.md#L24). DOC-01 resolved. A command can print a confirmation. Operator formats tables and reports. F11, F14 and F16 remain implementation work. F12 is settled by the [URL decision](repository-audit-results.md#f12-decision--2026-12-29). |
+| A2 · [architecture](../architecture-rules.md#feature-ownership) | [docs/architecture.md:34](../architecture.md#L34) now agrees with [engineering/cli-rules.md:24](../../engineering/cli-rules.md#L24). DOC-01 resolved. A command can print a confirmation. Operator formats tables and reports. F11, F14 and F16 remain implementation work. F12 is settled by the [URL decision](repository-audit-results.md#f12-decision--2026-12-29). |
 | A3 · [Go guide](../go-rules.md) | [engineering/go-rules.md:6](../../engineering/go-rules.md#L6) fits ordinary functions and existing interfaces such as [internal/ingest/prices/sync.go:31](../../internal/ingest/prices/sync.go#L31). Clarify sequential feature work preserves supervised roles and shutdown waits at [internal/ingest/run.go:38](../../internal/ingest/run.go#L38) and [internal/process/run.go:53](../../internal/process/run.go#L53). New application locks still require an explicit request under [AGENTS.md:12](../../AGENTS.md#L12). |
 | A3 · [Go guide](../go-rules.md) | Link the lint configuration and CLI contract. [.golangci.yml:48](../../.golangci.yml#L48) excludes formatted writes and lines 24 and 41 disable error rules. A clean result cannot verify output, causes or cleanup required by [engineering/cli-rules.md:27](../../engineering/cli-rules.md#L27) and line 74. Keep explicit dependencies under CLI §2, including F35. |
 | A3 · [Go guide](../go-rules.md) | [.golangci.yml:35](../../.golangci.yml#L35) is a comment. The active line check is 150 at line 79. Formatting tools are at 120–124. Markdown uses 80 columns under [AGENTS.md:47](../../AGENTS.md#L47). Avoid duplicating thresholds or treating disabled function limits as requirements. Preserve SEC field spellings at [internal/register/submissions.go:24](../../internal/register/submissions.go#L24). |
@@ -55,14 +76,36 @@ A5a, A6, A6a, A7 and A8 open until their own checks pass.
 
 ### Documentation batches
 
+**December 29 follow-up · M12.** The [inventory][chapters] covered 36
+chapters. The [functional index](../../docs/index.md) and the PDF chapter
+list now cover all 26 retained specifications. The [engineering index][eng]
+links the extracted material. Checks included incoming and outgoing links
+for the [completed run](../../sunday-29-12-todo.md), [plan][op], [seven
+findings][or] and [evidence](ownership/README.md). O1 still requires its
+separate coverage window.
+
+| Batch | Disposition |
+| --- | --- |
+| Three technical guides | Moved architecture, development and editor setup to engineering. Moved gateway lifecycle and chart test instructions with development. Kept service availability, setup requirements and command behavior in the functional guide. |
+| Five root and two EDGAR evidence chapters | Moved News sizing, import measurements, index benchmarks, ownership plan and review, JSON measurements and XBRL incidents under engineering/audits. Linked deferred index options from the roadmap. |
+| Twelve feature guides and Russell | Kept user workflows and report rules. Split out calendar evidence, 13F processing, acquisition checks and Russell integration notes. Kept exclusions, conflict behavior and RU1–RU4 links. |
+| Ten EDGAR guides and three mixed chapters | Kept form examples, parser limits, validation results, coverage rules and SEC references. Moved extraction outlines, encoding details and baseline evidence. Deferred profiles remain on the roadmap. |
+
+[chapters]: repository-audit-results.md#a5a--disposition-of-all-36-docs
+[eng]: ../README.md
+[op]: ownership/ownership-plan.md#post-replay-validation
+[or]: ownership/ownership-review.md
+
+The following list records the original batch plan.
+
 1. **Current instructions.** Move the technical portions of architecture,
    development and editor setup first. Keep setup prerequisites, service
    availability and limitations discoverable from the operator index.
    Update AGENTS, the engineering index and the PDF list together.
 2. **Dated evidence.** Split the five root evidence chapters and two
    EDGAR evidence chapters identified in M12. Keep history accessible.
-   Recheck [ownership](../../docs/ownership-plan.md#post-replay-validation),
-   [seven findings](../../docs/ownership-review.md),
+   Recheck [ownership](ownership/ownership-plan.md#post-replay-validation),
+   [seven findings](ownership/ownership-review.md),
    [the completed run](../../sunday-29-12-todo.md) and
    [evidence](ownership/README.md). Later December verification in O1
    remains separate.
@@ -84,6 +127,12 @@ A5a, A6, A6a, A7 and A8 open until their own checks pass.
    separately. No files were retired, relocated or deleted by this audit.
 
 ### Backlog coverage
+
+This table describes the entry snapshot. See the [completion register][done]
+for later fixes. The [case verdicts](test-audit-results.md#case-verdicts)
+record the T4 review.
+
+[done]: repository-audit-results.md#completion-register
 
 All 29 task headings at entry are accounted for here. These are task
 statuses, separate from authorization to implement a change.

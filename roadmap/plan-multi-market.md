@@ -127,15 +127,15 @@ an unavailable adjusted close. That work belongs with the quote feed.
 [Yahoo batch writer][yahoo-batch] · [Price schema][price-schema] ·
 [B3 quote specification][b3-quotes]
 
-[architecture]: ../../docs/architecture.md
-[ecb-replay]: ../../docs/ecb-ingest.md
+[architecture]: ../engineering/architecture.md
+[ecb-replay]: ../docs/ecb-ingest.md
 [cvm-dfp]: https://dados.cvm.gov.br/dataset/cia_aberta-doc-dfp
 [cvm-itr]: https://dados.cvm.gov.br/dataset/cia_aberta-doc-itr
 [b3-quotes]: https://www.b3.com.br/en_us/market-data-and-indices/data-services/market-data/historical-data/equities/historical-quote-data/
-[outbound]: ../../internal/platform/outbound/client.go
-[extraction]: ../../internal/process/internal/edgar/extraction.go
-[filing-schema]: ../../internal/edgar/filing/store/sql/schema.sql
+[outbound]: ../internal/platform/outbound/client.go
+[extraction]: ../internal/process/internal/edgar/extraction.go
+[filing-schema]: ../internal/edgar/filing/store/sql/schema.sql
 [ecb-brl]: https://data.ecb.europa.eu/data/datasets/EXR/EXR.D.BRL.EUR.SP00.A
-[fx-schema]: ../../internal/ingest/forex/internal/store/sql/schema.sql
-[yahoo-batch]: ../../internal/ingest/prices/batch.go
-[price-schema]: ../../internal/ingest/prices/internal/store/sql/schema.sql
+[fx-schema]: ../internal/ingest/forex/internal/store/sql/schema.sql
+[yahoo-batch]: ../internal/ingest/prices/batch.go
+[price-schema]: ../internal/ingest/prices/internal/store/sql/schema.sql

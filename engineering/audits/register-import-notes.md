@@ -32,4 +32,4 @@ were proposed. The importer reports snapshot results. These milestones
 are proposals, as is extending full Register-style replay to other groups.
 Prices replay still selects securities through a manifest or named set.
 
-See [Register](register.md) for the current workflow.
+See [Register](../../docs/register.md) for the current workflow.

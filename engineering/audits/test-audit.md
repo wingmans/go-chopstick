@@ -65,4 +65,4 @@ the original. Use isolated fixtures. Record any unverified claim.
 [parser]: ../../internal/edgar/parser/submission_reader_test.go#L383
 [workflow]: ../../internal/edgar/filing/workflow/workflow_test.go#L32
 [parity]: ../../internal/web/site/ownership_integration_test.go#L317
-[t3]: ../../TODO.md#t3-strengthen-edgar-end-to-end-tests-partial
+[t3]: ../../TODO.md#t3-strengthen-edgar-end-to-end-tests-verified

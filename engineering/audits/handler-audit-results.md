@@ -106,7 +106,7 @@ The findings below describe the original snapshot. Track fixes here.
 | O4 | [Prepare both holder reports together](../../internal/register/ownership.go#L238) and [render terminal output separately](../../internal/operator/holders.go). | [Calendar failures, stale holdings and cancellation](../../internal/web/site/ownership_integration_test.go#L317) |
 | O5 | [Reconcile corporate actions in Register](../../internal/register/investor_actions.go). | [Event rules](../../internal/register/investor_actions_test.go) and [investor comparisons](../../internal/web/site/ownership_integration_test.go#L387) |
 
-The [replay comparison](../../docs/ownership-plan.md#post-replay-validation)
+The [replay comparison](ownership/ownership-plan.md#post-replay-validation)
 covers the company and investor pages.
 
 ## Handler fixes
@@ -208,13 +208,13 @@ Standard mux redirects and method responses are implicit.
 | GET | `/ownership` | [directory](../../internal/web/handlers/ownership/handlers.go#L43) → selected companies and local managers | [ListInvestors](../../internal/edgar/ownership/store/investor.go#L71) |
 | GET | `/ownership/companies/{cik}` | [company](../../internal/web/handlers/ownership/handlers.go#L106) → selected set, holders, disclosures and coverage | [CLI holders](../../cmd/chop/holders.go#L24) accepts a CIK independently of the set |
 | GET | `/ownership/investors/{cik}` | [investor](../../internal/web/handlers/ownership/handlers.go#L78) → completed quarter pair check → investorActions | [LoadInvestorReport](../../internal/edgar/ownership/store/investor.go#L87) returns the base comparison |
-| GET | `/register` | [serve](../../internal/web/handlers/register/handlers.go#L98) → [load](../../internal/web/handlers/register/handlers.go#L137) → dated lookup, profile or search page | [Register report](../../cmd/chop/register.go#L89) shares the securities load, then computes coverage |
+| GET | `/register` | [serve](../../internal/web/handlers/register/handlers.go#L98) → [load](../../internal/web/handlers/register/handlers.go#L137) → dated lookup, profile or search page | [Register report](../../internal/operator/register.go#L11) shares the securities load, then computes coverage |
 | GET | `/register/logos/{file}` | [serveLogo](../../internal/web/handlers/register/handlers.go#L43) → canonical CIK, SVG, sandbox and nosniff | HTTP only |
 | GET | `/register/sic-options` | [sicOptions](../../internal/web/handlers/register/handlers.go#L81) | [SICOptions](../../internal/register/sic.go#L442) |
 | GET | `/register/calendar` | [calendarReport](../../internal/web/handlers/register/calendar.go#L34) → filter, page or HTMX fragment | [CalendarReport](../../internal/register/calendar_report.go#L36) also supplies ownership |
 | GET | `/register/calendar/{event_id}` | [calendarEvidence](../../internal/web/handlers/register/calendar.go#L60) | [CalendarEvidence](../../internal/register/calendar_report.go#L74) |
 | GET | `/register/indexes` | [indexes](../../internal/web/handlers/register/indexes.go#L18) → definitions | [Indexes](../../internal/register/indexes.go#L26) |
-| GET | `/register/indexes/{index}` | [indexes](../../internal/web/handlers/register/indexes.go#L25) → history, CIK grouping, prefix search and pagination | [IndexHistory](../../internal/register/indexes.go#L98) also used by [constituents sync](../../cmd/chop/constituents.go#L104) |
+| GET | `/register/indexes/{index}` | [indexes](../../internal/web/handlers/register/indexes.go#L25) → history, CIK grouping, prefix search and pagination | [IndexHistory](../../internal/register/indexes.go#L98) also used by [constituents sync](../../internal/operator/constituents.go#L28) |
 | GET | `/status` | [Inline handler](../../internal/web/handlers/status/handlers.go#L15) passes News availability | [CLI status](../../internal/operator/status.go#L15) queries live ingest. Different purpose |
 | GET | `/assets/chart/chart.js` | [RegisterAssets](../../internal/web/components/chart/chart.go#L27) strips chart prefix, serves embedded file | HTTP only |
 | GET | `/assets/chart/chart.css` | [RegisterAssets](../../internal/web/components/chart/chart.go#L28) uses same file server | HTTP only |

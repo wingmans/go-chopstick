@@ -110,7 +110,7 @@ never enter the source data or peer comparisons. Shares, changes and
 See the [Duquesne review][valuation].
 
 [units]: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f
-[valuation]: ownership-plan.md#step-14a--duquesne-and-13f-values-2026-12-26
+[valuation]: ../engineering/audits/ownership/ownership-plan.md#step-14a--duquesne-and-13f-values-2026-12-26
 
 ## Disclosure quality
 
@@ -398,30 +398,10 @@ reaches 100 rows.
    Compare the dates with the daily publications and check for failures
    beyond the latest index. An empty outbox alone cannot prove coverage.
    Separate absent raw files from cached filings awaiting processing.
-2. Confirm all eight [acceptance filings][fixtures] have a
-   cached submission and a processed outcome. Check the filing links in
-   the investor reports. For Q2 and Q3 2026, verify the following under
-   `/ownership/investors/{cik}`.
-   - Pershing (`2026053`) has 16 September positions. Check the June
-     amendment and confirm the notice (`1336528`) leads to the same
-     positions. Hertz appears separately as no longer reported.
-   - Berkshire (`1067983`) has 30 September positions. Apple appears once
-     with 227,917,808 shares and unchanged quantity.
-   - Duquesne (`1536411`) has 65 September positions. Both quarters warn
-     about value discrepancies. Share changes remain visible, with USD
-     values and weights withheld.
-3. Check the report periods and any newer amendments before comparing
-   results. The pages show the latest quarter. For the fixed reference
-   periods, run the offline tests below. Record raw bytes and SQLite size
-   after processing settles. Check that another pass over unchanged
-   inputs leaves accession counts and reports stable.
+2. Check the filing links and report periods against the selected window.
+   For the fixed Q2 and Q3 2026 examples, see the [acquisition checks][checks].
 
-```sh
-go test -mod=readonly -count=1 ./internal/web/site \
-  -run '^Test(Pershing|Berkshire|Duquesne)InvestorReport$'
-```
-
-[fixtures]: ownership-plan.md#step-13a--investor-reports-2026-12-27
+[checks]: ../engineering/audits/ownership/acquisition.md
 
 ### Load older history explicitly
 
@@ -470,4 +450,4 @@ Use [verbose status](#check-coverage) to inspect local inputs separately.
 
 For the former constituent filter, see the [historical baseline][former].
 
-[former]: ownership-plan.md#previous-issuer-selection-policy
+[former]: ../engineering/audits/ownership/ownership-plan.md#previous-issuer-selection-policy

@@ -72,9 +72,8 @@ mkdir -p "$(dirname "$OUTPUT")"
 
 "$PANDOC_BIN" \
   docs/index.md \
-  docs/architecture.md \
-  docs/development.md \
-  engineering/database-conventions.md \
+  docs/cheat-sheet.md \
+  docs/cli-reference.md \
   docs/outbound-gateway.md \
   docs/edgar/index.md \
   docs/edgar/sec-xml-encoding.md \
@@ -82,7 +81,6 @@ mkdir -p "$(dirname "$OUTPUT")"
   docs/edgar/10-Q.md \
   docs/edgar/8-K.md \
   docs/edgar/parser-xbrl-reader.md \
-  docs/edgar/xbrl-parsing-error-fix.md \
   docs/edgar/filing-view.md \
   docs/edgar/dividends.md \
   docs/edgar/taxonomy.md \
@@ -90,16 +88,14 @@ mkdir -p "$(dirname "$OUTPUT")"
   docs/edgar/taxonomy-linter.md \
   docs/edgar/validation.md \
   docs/ownership-scope.md \
+  docs/ownership-corporate-actions.md \
+  docs/ownership-portfolios.md \
   docs/news.md \
   docs/register.md \
   docs/calendar.md \
   docs/market-inspection.md \
+  docs/russel.md \
   docs/ecb-ingest.md \
-  docs/templ-vscode.md \
-  docs/master-index-performance.md \
-  docs/edgar/json-benchmark.md \
-  docs/register-import-notes.md \
-  docs/ipo-spinoff-sizing.md \
   docs/edgar/sec.md \
   --from=gfm \
   --toc \

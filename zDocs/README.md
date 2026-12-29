@@ -16,10 +16,10 @@ The [archive](archive/) retains original discussions after consolidation.
 | `register.md` and `plan-register-indexes.md` | [Register](../docs/register.md) |
 | `ownership.md` and `ownership-plan.md` | [Ownership](../docs/ownership-scope.md) |
 | [SQL audit](../engineering/audits/database-audit.md), [results](../engineering/audits/database-audit-results.md) and [follow-ups](../engineering/audits/database-follow-ups.md) | [Database conventions](../engineering/database-conventions.md) |
-| `daemon-pipeline-plan.md` | [Current service boundaries](../docs/architecture.md) |
+| `daemon-pipeline-plan.md` | [Current service boundaries](../engineering/architecture.md) |
 
 The [browser check](browser-debug-check.mjs) remains at its original path.
-Review its [environment assumptions](../docs/development.md#browser-smoke-check)
+Review its [environment assumptions][browser-smoke-check]
 before use.
 
 ## Unverified proposals
@@ -40,3 +40,5 @@ Implemented portions are covered by the maintained guides.
   format, and News classification notes describe possible extensions.
 - The proxy follow-up targets a separate checkout. The ticker viewer
   specification describes routes that differ from the shipped Charts UI.
+
+[browser-smoke-check]: ../engineering/development.md#browser-smoke-check

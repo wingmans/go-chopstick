@@ -11,23 +11,8 @@ The default registry is stored in
 behavior independent of the process working directory. The loader also
 accepts an explicit JSON path for experiments and manually trimmed registries.
 
-The registry has both a schema version and a taxonomy version. Changes must be
-reviewed and committed like code because they can change displayed values and
-comparisons.
-
-## Storage Decision
-
-The taxonomy is application configuration and is version-controlled with the
-code that interprets it.
-
-The taxonomy does not belong beside golden filings. The directory boundaries
-are:
-
-- `internal/edgar/filing/taxonomy.json`: shipped default taxonomy;
-- `golden/`: test filings and expected results;
-- `data/sets/`: constituent memberships;
-- `data/parsed/`: generated parsed results;
-- `data/cache/filings/`: pristine downloaded filings.
+Registry and taxonomy versions identify the rules used to produce
+displayed metrics.
 
 Experimental or manually trimmed registries can be stored elsewhere and
 selected explicitly with `--taxonomy`:
@@ -112,7 +97,7 @@ margin. The registry maps source concepts to metrics; ratio definitions name
 their inputs and formula. The [identity checks](data-quality.md) compare
 inputs without changing reported values.
 
-## Industry-Grade Direction
+## Reproducibility
 
 The foundation is considered reliable when mappings are deterministic,
 units and periods are validated, dimensional facts are separated, source

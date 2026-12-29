@@ -1,10 +1,7 @@
 # Local submission parser and XBRL reader
 
-The [filing workflow](../../internal/edgar/filing/workflow/) coordinates
-selection, downloads, local parsing, and persistence. The
-[parser](../../internal/edgar/parser/) reads local bytes without fetching
-schemas or other resources. The workflow applies
-[taxonomy mappings](taxonomy.md) after parsing.
+The parser reads local submissions without fetching schemas or other
+resources. [Taxonomy mappings](taxonomy.md) apply after parsing.
 
 ## Usage
 
@@ -79,8 +76,13 @@ the instance once and does not merge the inline HTML representation.
 
 The reader handles US-ASCII declarations. After strict XML parsing fails,
 reviewed legacy patterns can be normalized in memory. The original
-filing remains unchanged. See [diagnostics](xbrl-parsing-error-fix.md)
+filing remains unchanged. See [diagnostics][incident]
 and the [malformed fixtures][fixtures].
+
+ASCII and UTF-8 declarations are supported. An unknown XML encoding
+produces an extraction diagnostic. See the [incident record][incident].
+
+[incident]: ../../engineering/audits/xbrl-parsing-error-fix.md
 
 ## Extraction results
 
@@ -120,7 +122,7 @@ JSON can restore a missing view. Missing or damaged parsed results then
 require extraction. Check identity, source location and checksum,
 parser and schema versions, and extraction status when investigating
 reuse. Permission failures are reported. See [reuse decisions][reuse]
-and the [JSON benchmark](json-benchmark.md).
+and the [JSON benchmark](../../engineering/audits/json-benchmark.md).
 
 [reuse]: ../../internal/edgar/filing/workflow/reuse.go
 [fixtures]: ../../internal/edgar/parser/testdata/malformed-xbrl/README.md
@@ -131,9 +133,3 @@ and the [JSON benchmark](json-benchmark.md).
   for instance structure and document-local context/unit references.
 - [SEC webmaster FAQ](https://www.sec.gov/about/webmaster-frequently-asked-questions)
   for complete-submission header and document-format guidance.
-- Design inspiration: [palafrank/edgar folder.go](https://github.com/palafrank/edgar/blob/master/folder.go)
-  and [filing.go](https://github.com/palafrank/edgar/blob/master/filing.go).
-  No runtime dependency on that library is planned.
-- Consult SEC EDGAR documentation when format behavior is ambiguous; document
-  assumptions and limitations rather than inferring universal rules from the
-  three fixtures.

@@ -46,7 +46,7 @@ accession. An amendment has its own accession.
 
 Weekly reconciliation catches additional filings and flags possible
 corrections and removals for review. Find the reports in
-`cache/indexes/daily/`. The [ownership plan](ownership-plan.md)
+`cache/indexes/daily/`. The [ownership plan][ownership-plan]
 explains the coverage counts.
 
 Filter `/news` by topic, company, CIK, form, or date. A cached submission
@@ -57,7 +57,7 @@ even when the financial parser does not support the form.
 
 A parent 8-K or final [424B4 prospectus][ipo-example] can supply additional
 evidence. The [Calendar](calendar.md) uses separate extraction rules.
-See [candidate storage estimates](ipo-spinoff-sizing.md) for the assumptions
+See [candidate storage estimates][ipo-spinoff-sizing] for the assumptions
 behind the December 2026 disk measurements.
 
 [s1]: https://www.sec.gov/about/forms/forms-1.pdf
@@ -66,3 +66,6 @@ behind the December 2026 disk measurements.
 [manual]: https://www.sec.gov/about/divisions-offices/division-corporation-finance/financial-reporting-manual/frm-topic-1
 [spin-example]: https://www.sec.gov/Archives/edgar/data/2132873/000119312526381915/d127770d1012ba.htm
 [ipo-example]: https://www.sec.gov/Archives/edgar/data/2058707/000119312526334997/d40469d424b4.htm
+
+[ownership-plan]: ../engineering/audits/ownership/ownership-plan.md
+[ipo-spinoff-sizing]: ../engineering/audits/ipo-spinoff-sizing.md

@@ -105,6 +105,6 @@ The main ownership rules are:
 Start with the [operator guide](docs/index.md),
 [engineering guidance](engineering/README.md), [roadmap](roadmap/README.md)
 or [remaining work](TODO.md).
-See the [architecture guide](docs/architecture.md),
+See the [architecture guide](engineering/architecture.md),
 [outbound gateway guide](docs/outbound-gateway.md), and
 [ECB ingest guide](docs/ecb-ingest.md) for details.

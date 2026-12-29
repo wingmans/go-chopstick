@@ -208,7 +208,7 @@ This prevents an added identifier from appearing as a membership change
 and lets a single share class enter or leave independently. Dates mark the
 first observed change. Official effective dates require separate evidence.
 
-See the [Register import measurements](register-import-notes.md) for a
+See the [Register import measurements][register-import-notes] for a
 dated example of snapshot size and the trade-offs of filtering filers.
 
 ## Russell holdings
@@ -261,3 +261,5 @@ Russell sync writes only raw JSON. It leaves the Register database, archive
 and published sets untouched.
 [Price commands](market-inspection.md#russell-holdings) read the latest
 verified snapshot for each requested fund directly.
+
+[register-import-notes]: ../engineering/audits/register-import-notes.md

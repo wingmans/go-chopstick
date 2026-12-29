@@ -18,6 +18,11 @@ The [cheat sheet][preview] shows how to preview the 11d accession list.
 
 Treat CIKs, CUSIPs and accession numbers as text when opening the CSVs.
 
-[plan]: ../../../docs/ownership-plan.md
+See the [seven findings](ownership-review.md), [processing checks][checks]
+and [first acquisition sample](acquisition.md). Later coverage verification
+remains [separate](../../../TODO.md#register-and-ownership).
+
+[checks]: portfolio-processing.md
+[plan]: ownership-plan.md
 [spec]: ../../../docs/ownership-scope.md
 [preview]: ../../../docs/cheat-sheet.md#targeted-quarterly-filings

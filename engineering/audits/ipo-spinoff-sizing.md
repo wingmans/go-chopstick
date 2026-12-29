@@ -6,7 +6,7 @@ local News catalog. The full estimate includes the 90-day window.
 
 ## Candidate coverage
 
-News identifies [IPO and spin-off candidates](news.md) by form.
+News identifies [IPO and spin-off candidates](../../docs/news.md) by form.
 Ingest discovers all six forms and downloads them on demand. A candidate
 filing alone does not establish an IPO or spin-off date.
 

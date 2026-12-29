@@ -185,7 +185,7 @@ describe how to handle gaps that retries alone cannot resolve.
 
 [task]: ../cleanup-plan.md#a2-agree-on-design-goals-and-architecture
 [correctness]: design-goals.md#correctness-when-evidence-is-incomplete
-[current]: ../docs/architecture.md
+[current]: architecture.md
 [cli]: cli-rules.md#1-thin-cli-boundary-cmdname
 [gateway]: ../docs/outbound-gateway.md#policy
 [client]: ../internal/platform/outbound/client.go

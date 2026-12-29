@@ -379,7 +379,7 @@ resolving its securities and listings using evidence from that market.
 [cbs-sbi]: https://www.cbs.nl/en-gb/our-services/methods/classifications/activiteiten/standard-industrial-classifications
 [13f]: https://www.sec.gov/rules-regulations/staff-guidance/official-list-section-13f-securities
 [nport]: https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets
-[architecture]: ../../docs/architecture.md#edgar-handoff
+[architecture]: ../../engineering/architecture.md#edgar-handoff
 [forex]: ../../docs/ecb-ingest.md#synchronization-and-freshness
 [prices]: ../../docs/market-inspection.md
 [dividend-dates]: https://www.investor.gov/introduction-investing/investing-basics/glossary/ex-dividend-dates-when-are-you-entitled-stock-and

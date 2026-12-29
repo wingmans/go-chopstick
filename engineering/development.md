@@ -1,7 +1,7 @@
 # Development and recovery
 
 Start with the [checkout instructions](../README.md#development) and the
-[operator guide](index.md). Use `make serve-dev` for Air reloads and
+[operator guide](../docs/index.md). Use `make serve-dev` for Air reloads and
 [the pinned Templ executable](templ-vscode.md) for editor diagnostics.
 Build, test and lint targets generate Templ and sqlc output. Check
 generated diffs before committing. For error classification and wrapped
@@ -55,7 +55,7 @@ running. Stop ingest and process, and stop web until the log reports
 ./bin/chop rebuild edgar --confirm --set us-gaap --from-year 2022
 ```
 
-Restart [the services](index.md#development). Run `chop failures list`.
+Restart [the services][services-and-prerequisites]. Run `chop failures list`.
 Offline replay cannot restore missing inputs. For example, one
 S&P 500 cache held 502 of 503 symbols and lacked HUBB. A subsequent
 `chop prices sync --set sp500 --max-symbols 0` can fill missing coverage
@@ -91,3 +91,112 @@ changed markup or fixture data as needing investigation.
 `edgar-project-guide.pdf`. The [script](../scripts/docs-pdf.sh) uses
 Homebrew to install missing Pandoc or BasicTeX dependencies. Use `OUTPUT`
 for another destination.
+
+## Local services
+
+Follow the [checkout instructions](../README.md#development) to install
+tools and the pilot set before provisioning local dependencies.
+
+```bash
+make setup
+```
+
+Start each service in its own terminal:
+
+```bash
+./bin/chop ingest run
+./bin/chop process run
+./bin/chop-web
+```
+
+When upgrading, run `make build` and update launch scripts. Replace
+`chop-ingest` and `chop-process` with the worker commands above. Replace
+the old `constituents` executable with `chop constituents` and include
+the operation, for example `chop constituents sync`. Existing worker log
+and lock filenames stay the same.
+
+Use `chop status` to query a running ingest worker. Use `chop ingest status`
+to inspect local coverage while the worker is stopped.
+
+For web development, install Air and run `make serve-dev` in place of
+`./bin/chop-web`. Air regenerates Templ output and restarts the site when
+Go, template, or asset files change. Open `http://127.0.0.1:8083/` with the
+default web settings.
+
+Use `make nats-status`, `make nats-stop`, and `make nats-reset` to inspect or
+manage the project-local development instance. Reset requires NATS to be
+stopped.
+
+`make setup` starts local NATS, runs `./bin/chop setup` to create all
+application databases and JetStream resources, and tries to start the
+outbound gateway. Repeat setup after a local reset. With externally managed
+NATS, run `./bin/chop setup` against the configured server.
+
+## Chart development
+
+The reusable control in `internal/web/components/chart` accepts ordered OHLCV
+bars, daily prices, daily rates, or a pair of aligned series for comparison. It
+renders the time-range picker from the ranges and URLs supplied by the host
+page. Each `<price-chart>` element initializes when added to the page and
+cleans up when removed.
+
+Set `--price-chart-primary`, `--price-chart-reference`, or
+`--price-chart-height` on an ancestor in the host stylesheet to theme the
+chart. The artifact viewer has its own stylesheet and uses
+`--viewer-text`, `--viewer-surface`, and `--viewer-accent` for theming.
+
+Run the chart interaction test with Chrome or Chromium installed locally:
+
+```bash
+CHOP_CHART_BROWSER=1 go test ./internal/web/components/chart -run TestChartInBrowser
+```
+
+## Make targets
+
+Make targets cover source-code lifecycle operations and the local NATS and
+outbound-gateway infrastructure. Application administration and data
+workflows belong to the executables rather than Make.
+
+## Custom data roots
+
+For a custom root, export `CHOP_DATA_DIR` before using Make or development
+scripts. Those scripts read the shell environment and default to `data/`.
+Check the target directory with `bash reset-dev.sh --noop` before a reset.
+
+## Development lifecycle
+
+The gateway source checkout defaults to:
+
+```text
+../go-proxy-app/throttling
+```
+
+Override `CHOP_GATEWAY_DIR` when the checkout is elsewhere. Manage it with:
+
+```bash
+make gateway-start
+make gateway-status
+make gateway-stop
+make gateway-reset
+```
+
+`make gateway-reset` replaces the local credentials and rebuilds the proxy.
+No gateway username or password needs to be configured manually.
+
+`make gateway-stop` leaves the container in place. `make gateway-start`
+reuses it when the policy and image tag match. A new container can use an
+existing local image.
+
+## Gateway clients
+
+Production callers supply gateway-backed clients to provider packages.
+Tests can supply a local fixture client. SEC download code no longer
+creates a client when the caller omits one.
+
+## Verification
+
+The `go-proxy-app` test policy uses `example.com`; automated rate-limit tests
+do not generate a burst against SEC. Before running a real workflow, use
+`make gateway-status` to confirm that the gateway container is healthy.
+
+[services-and-prerequisites]: ../docs/index.md#services-and-prerequisites

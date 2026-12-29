@@ -20,67 +20,14 @@ A human reviewer stays in the loop for every quality-improvement loop:
 This keeps validation output useful as evidence without letting one noisy run
 rewrite the project's definition of correct behavior.
 
-The manually cross-checked company values are kept in
-[`golden/manual-checks.json`](../../golden/manual-checks.json). This is the
-approved baseline for the five-company, two-year spot check. Its source
-labels, fiscal periods, signs, and values were checked by a human and are
-enforced by `scripts/manual-checks.sh`.
+The [review record][baseline] identifies the accepted exceptions for the
+19-company sample and links to the manually checked examples. Exceptions
+apply only to the cited evidence. Missing consolidated facts remain gaps.
 
-## Current Golden-19 Acceptance Boundary
+[baseline]: ../../engineering/audits/taxonomy-baseline.md
 
-Run `20260919T092015Z` is the current accepted 19-company baseline:
-
-- 205/205 expected 10-K filings parsed;
-- zero processing or compact-lint failures;
-- zero unexplained hard core gaps;
-- 18 filings still report a missing core metric, all with reviewed evidence or
-  an accepted source limitation.
-
-The remaining gaps are accepted for the current top-level aggregate goal:
-
-- diluted EPS may be absent when the filing exposes only dimensional/basic EPS
-  evidence; the dimensional facts remain preserved in `filing.json`;
-- Caterpillar may report a broader consolidated cash concept instead of the
-  narrow cash concept;
-- the identified Linde filing has no consolidated revenue or investing
-  cash-flow fact available for the selected period.
-
-This acceptance does not mean the taxonomy is complete. It means these cases
-do not block the current product goal of reliable consolidated company-level
-metrics. New parser or taxonomy changes must continue to pass the manual
-baseline and must not increase unexplained hard core gaps.
-
-## Code Review Discipline
-
-Go code and tests should satisfy `exhaustruct_v5`. Struct literals should list
-every field, including intentional zero values. This makes new fields visible
-at compile and lint time so callers choose whether the value should be
-populated, empty, or nil.
-
-## Deferred Coverage Profiles
-
-Validation runs may eventually need company or industry profiles, for example
-to mark generic industrial metrics as not applicable for banks, insurers, or
-REITs. That layer is intentionally deferred for now.
-
-The current quality loop should first use the simpler tools already in place:
-taxonomy mappings, `core` versus `industry_sensitive` coverage tiers, parser
-fixes, malformed fixtures, and human-readable validation summaries. Those
-tools keep missing metrics visible without requiring the project to maintain a
-second source of truth for each company's business model.
-
-Profiles can be reconsidered after several golden-set iterations if
-industry-specific noise still blocks useful review. If added later, profiles
-should be explicit metadata rather than hard-coded CIK checks, and they should
-only affect coverage interpretation. They must not change source facts, compact
-statement values, taxonomy aliases, or ratios.
-
-The Prologis/REIT investigation showed the trade-off clearly: a profile could
-move absent industrial metrics such as gross profit, cost of revenue, current
-assets/current liabilities, and capital expenditures out of the missing queue.
-That made the summary cleaner, but introduced company classification work and
-the risk of hiding real misses too early. For now, keep those metrics in the
-`industry_sensitive` review lane instead of adding a profile layer.
+The report separates industry-sensitive metrics without applying
+issuer-specific profiles.
 
 ## Unit Normalization
 

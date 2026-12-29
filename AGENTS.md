@@ -69,7 +69,7 @@ Do not add `//nolint` to suppress lint warnings without permission.
 
 ## Engineering guidance
 
-Use the [architecture guide](docs/architecture.md) for service and package
+Use the [architecture guide][architecture] for service and package
 responsibilities. See the [engineering index](engineering/README.md) for
 the current guides and audit procedures.
 
@@ -110,3 +110,5 @@ Choose the applicable [audit procedure](engineering/README.md#audits).
 [strategy]: engineering/audits/README.md#review-strategy
 [safeguards]: engineering/audits/README.md#regression-safeguards
 [http-checks]: engineering/audits/handler-audit.md#decision-rule
+
+[architecture]: engineering/architecture.md

@@ -23,7 +23,7 @@ evidence and commit when available in the [work log](#work-log).
 ### A0. Establish the document locations
 
 - [x] Identify the [operator guide](docs/index.md) and the description of
-      [current architecture](docs/architecture.md) for the A5a review.
+      [current architecture](engineering/architecture.md) for the A5a review.
 - [x] Collect existing guidance and audits in [engineering][index].
       Keep proposals in the separate [roadmap](roadmap/README.md).
 - [x] Create the five draft guides listed below. Give each a purpose,
@@ -61,7 +61,7 @@ evidence and commit when available in the [work log](#work-log).
 #### Report rendering (DOC-01, A2)
 
 **Guidance resolved.** The [CLI rules][cli-boundary] and the
-[architecture guide](docs/architecture.md#source-tree) agree that commands
+[architecture guide][source-tree] agree that commands
 may print one-line confirmations. `internal/operator` formats tables and
 multi-line reports.
 
@@ -142,16 +142,16 @@ the PDF chapter list as material moves.
 - [x] Move nine CSV files, the accession list and the complete Duquesne
       inquiry to [ownership audit evidence][evidence]. Check the files
       against the originals and update the 11d preview command.
-- [ ] Move package structure and technical architecture to engineering.
+- [x] Move package structure and technical architecture to engineering.
       Keep the service behavior visible to operators in the functional
       specifications. Update the architecture links in AGENTS.md and A6a.
-- [ ] Move development, editor setup, recovery procedures and deployment
+- [x] Move development, editor setup, recovery procedures and deployment
       instructions into engineering guides. Keep the CLI reference and
       documented command behavior in the functional specifications.
-- [ ] Separate dated benchmarks, sizing, import measurements and incident
+- [x] Separate dated benchmarks, sizing, import measurements and incident
       reports from the EDGAR, News and Register specifications. Preserve
       the evidence under engineering and put proposals on the roadmap.
-- [ ] Review the remaining feature guides for implementation details,
+- [x] Review the remaining feature guides for implementation details,
       test recipes and operational procedures. Verify that readers can
       still find each moved section through the appropriate index.
 
@@ -164,7 +164,7 @@ the PDF chapter list as material moves.
       and documentation audits. Track one regression safeguard per
       confirmed bug.
 - [x] Add [test review criteria][tests] and record the first proposed
-      workflow review in [T4](TODO.md#t4-review-edgar-workflow-tests-follow-up).
+      workflow review in [T4](TODO.md#t4-review-edgar-workflow-tests-verified).
 - [x] Preserve the [SQLite and sqlc audit][sql] with its results and
       follow-up review. Link the two deferred checks to D1 and D2.
 - [x] Move proposals, including cache work and [Graphviewer extraction][graph],
@@ -172,7 +172,7 @@ the PDF chapter list as material moves.
 - [ ] Check each entry in the [engineering index][index] against its
       source. Preserve the CLI findings as deferred and the handler fixes
       as resolved.
-- [ ] Check links to the ownership plan and review from the audit trail.
+- [x] Check links to the ownership plan and review from the audit trail.
       Preserve historical context without reopening completed findings.
 
 ### A6a. Retire zDocs
@@ -186,7 +186,7 @@ Keep uncertain proposals open for a decision until resolved.
 | Done | Files | Review and destination |
 | --- | --- | --- |
 | [ ] | `archive/corp-cal.md`, `unverified/zzz-corporate-calendar.md` | Preserve pilot evidence and source limitations in [Calendar](docs/calendar.md). Keep proposed work in C1–C3. |
-| [ ] | `archive/daemon-pipeline-plan.md`, `unverified/plan2.md`, `unverified/architecture-diagram-to-be-v4.svg` | Check the [service boundaries](docs/architecture.md). Drop obsolete layouts and commands after reconciling useful decisions. |
+| [ ] | `archive/daemon-pipeline-plan.md`, `unverified/plan2.md`, `unverified/architecture-diagram-to-be-v4.svg` | Check the [service boundaries](engineering/architecture.md). Drop obsolete layouts and commands after reconciling useful decisions. |
 | [ ] | `archive/ipo-spinoff.md`, `unverified/news-classification.md` | Verify [News](docs/news.md) covers candidate selection. Review classification ideas separately as proposals. |
 | [ ] | `archive/ownership-plan.md`, `archive/ownership.md` | Check disclosure semantics and limitations against the [ownership guide](docs/ownership-scope.md). Preserve unique evidence and distinguish the root ownership plan. |
 | [ ] | `archive/plan-register-indexes.md`, `archive/register.md`, `unverified/plan-register.md`, `unverified/register-consolidation-plan.md` | Reconcile identity, succession and membership dates with [Register](docs/register.md) and R1–R2. |
@@ -197,7 +197,7 @@ Keep uncertain proposals open for a decision until resolved.
 | [ ] | `unverified/return-tracking.md`, `unverified/viewer-spec.md` | Separate portfolio calculations from [Graphviewer][graph]. Review candidate features and discard obsolete routes. |
 | [ ] | `unverified/taxonomy-tuner.md`, `unverified/taxonomy-validation-report.md` | Retain verified report behavior in [validation](docs/edgar/validation.md). Preserve proposed tuner evidence and review requirements under X2. |
 | [ ] | `unverified/babushka.md`, `unverified/go-proxy-app-followup.md`, `unverified/man-page.MD` | Verify the HTMX fix, gateway requirements and current CLI references. Separate external requests from Chopstick work and remove obsolete examples. |
-| [ ] | `browser-debug-check.mjs` | Move the browser check to `scripts/`, update [development instructions](docs/development.md#browser-smoke-check) and verify with `node --check`. |
+| [ ] | `browser-debug-check.mjs` | Move the browser check to `scripts/`, update [development instructions](engineering/development.md#browser-smoke-check) and verify with `node --check`. |
 | [ ] | `README.md` | Reconcile the index last. Replace incoming links, remove the index and retire the empty directory. |
 
 Update links in TODO.md, the operator guides and engineering guidance as
@@ -237,6 +237,16 @@ CLI fixes, cache implementation, unrelated refactors and Git history
 rewrites stay outside this sprint.
 
 ## Work log
+
+**December 29, 2026 · audit chunk 10.** [M12 and DOC-04–06][m12]
+record the functional chapter review, link repairs and verified backlog
+steps. The 26 functional chapters are indexed in the PDF input list.
+The [engineering index](engineering/README.md) links the extracted guides
+and evidence. The ownership links retain the historical seven findings
+and the separate O1 coverage question. No archive retirement, new policy
+or draft promotion. A6a, A7 and A8 remain separate.
+
+[m12]: engineering/audits/documentation-audit-results.md#documentation-batches
 
 | Date | Task | Outcome and evidence | Revision |
 | --- | --- | --- | --- |
@@ -311,3 +321,5 @@ rewrites stay outside this sprint.
 [handlers]: engineering/audits/handler-audit.md#decision-rule
 [fixes]: engineering/audits/handler-audit-results.md
 [documentation]: engineering/audits/documentation-audit-plan.md
+
+[source-tree]: engineering/architecture.md#source-tree

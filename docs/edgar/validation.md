@@ -70,14 +70,19 @@ the numeric evidence.
   check rejects an empty selection and lists each accession without a
   usable view for the requested set, forms and years. See
   `validation/edgar-e2e.json` under the data root.
-- Both E2E and [taxonomy validation](../../scripts/taxonomy-validation.sh)
-  invoke retired index options. The latter also defaults to 2015, before
-  the 2016 minimum for index refresh. Use the commands above for local
-  reports. To refresh the index, run `chop index refresh --from-year 2022`.
-  Add `--latest` to refresh the latest quarter.
-- For prior runs, compare core gaps with the [reviewed exceptions][gaps].
-  The [data quality guide](data-quality.md) records the dated 19-company
-  baseline and explains tolerated differences.
+- E2E and [taxonomy validation](../../scripts/taxonomy-validation.sh)
+  both require an existing `analysis.db` for processing. Initialize it
+  with `chop setup --analysis` before the first run. Both scripts run
+  `chop index refresh --from-year 2016` by default. Refresh stitches
+  the master index automatically. Set `FROM_YEAR=2022` to start in 2022.
+  The minimum year is 2016. Set `REFRESH_LATEST=1` to add `--latest`.
+- Compare core gaps with the [reviewed exceptions][gaps] and
+  [19-company baseline](../../engineering/audits/taxonomy-baseline.md).
+
+Taxonomy validation reports `RED` for processing, coverage, taxonomy
+or quality failures. `REVIEW` means operational checks passed with
+unexplained hard core gaps. `GREEN` means the checks passed without
+unexplained hard core gaps. A reviewed exception can still be present.
 
 [corpus]: ../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go
 [gaps]: ../../golden/taxonomy-validation-exceptions.json

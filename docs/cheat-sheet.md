@@ -186,7 +186,8 @@ and during replay. Rerun the corresponding sync to resume.
 ```
 
 If two sets disagree on a stock's CIK, status warns and counts the symbol
-once. Resolve the conflict before running a combined sync or replay.
+once. Sync skips the conflicting symbol and continues. Resolve the
+conflict before replaying the combined sets.
 
 ## 4. Process local data
 

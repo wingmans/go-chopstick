@@ -8,11 +8,11 @@ runs operator commands and starts either worker as a foreground process.
 - `chop-web` serves local views and filing artifacts over HTTP.
 
 Future options for accelerating large index scans are recorded in the
-[master index performance note](master-index-performance.md).
+[master index performance note][master-index-performance].
 All external HTTP requests use the mandatory local
 [outbound gateway](outbound-gateway.md).
 Package ownership and dependency direction are described in the
-[architecture guide](architecture.md). The `chop forex` commands are
+[architecture guide][architecture]. The `chop forex` commands are
 documented in the [ECB ingest guide](ecb-ingest.md).
 See the [database conventions](../engineering/database-conventions.md)
 for key names, missing values, and numeric units.
@@ -26,10 +26,11 @@ rows pending for the next run.
 ## Guides
 
 - [CLI commands and parameters](cli-reference.md)
-- [Development, reset and replay](development.md) and
-  [Templ diagnostics](templ-vscode.md)
+- [Quick start](cheat-sheet.md) and [local setup][local]
 - [EDGAR ingestion, parsing and validation](edgar/index.md)
-- [Ownership](ownership-scope.md) and [News](news.md)
+- [Ownership](ownership-scope.md), [portfolios](ownership-portfolios.md),
+  [corporate actions](ownership-corporate-actions.md) and [News](news.md)
+- [Russell holdings](russel.md) and [gateway policy](outbound-gateway.md)
 - [Register and stock indexes](register.md) and [Calendar](calendar.md)
 - [Market data](market-inspection.md) and [exchange rates](ecb-ingest.md)
 - [Remaining work](../TODO.md)
@@ -44,9 +45,8 @@ See the [CLI specification][settings] for settings precedence and
 
 Use [`.env.example`](../.env.example) as a starting point for local settings.
 
-For a custom root, export `CHOP_DATA_DIR` before using Make or development
-scripts. Those scripts read the shell environment and default to `data/`.
-Check the target directory with `bash reset-dev.sh --noop` before a reset.
+Set `CHOP_DATA_DIR` in the shell to use a custom root consistently
+across commands and development scripts.
 
 ### Retired environment variables
 
@@ -73,45 +73,14 @@ the application silently uses the next available source or compiled default.
 | `CHOP_FOREX_END_PERIOD` | `ECB_END_PERIOD` |
 | `CHOP_FOREX_OUTPUT` | `ECB_OUTPUT` |
 
-## Development
+## Services and prerequisites
 
-Follow the [checkout instructions](../README.md#development) to install
-tools and the pilot set before provisioning local dependencies.
+Before starting workers, install the [pilot set and dependencies][local].
+Run `chop setup` against the configured NATS server. Start the ingest
+worker, processing worker and web application separately. Each runs in
+the foreground. The default web address is `http://127.0.0.1:8083/`.
 
-```bash
-make setup
-```
-
-Start each service in its own terminal:
-
-```bash
-./bin/chop ingest run
-./bin/chop process run
-./bin/chop-web
-```
-
-When upgrading, run `make build` and update launch scripts. Replace
-`chop-ingest` and `chop-process` with the worker commands above. Replace
-the old `constituents` executable with `chop constituents` and include
-the operation, for example `chop constituents sync`. Existing worker log
-and lock filenames stay the same.
-
-Use `chop status` to query a running ingest worker. Use `chop ingest status`
-to inspect local coverage while the worker is stopped.
-
-For web development, install Air and run `make serve-dev` in place of
-`./bin/chop-web`. Air regenerates Templ output and restarts the site when
-Go, template, or asset files change. Open `http://127.0.0.1:8083/` with the
-default web settings.
-
-Use `make nats-status`, `make nats-stop`, and `make nats-reset` to inspect or
-manage the project-local development instance. Reset requires NATS to be
-stopped.
-
-`make setup` starts local NATS, runs `./bin/chop setup` to create all
-application databases and JetStream resources, and tries to start the
-outbound gateway. Repeat setup after a local reset. With externally managed
-NATS, run `./bin/chop setup` against the configured server.
+[local]: ../engineering/development.md#local-services
 
 To initialize one database without NATS, run `chop setup` with one of
 `--polling`, `--analysis`, `--ownership`, `--market`, `--forex`, or
@@ -151,11 +120,11 @@ See [ownership scope](ownership-scope.md) and [News](news.md).
 Use another terminal for application commands:
 
 ```bash
-go run ./cmd/chop doctor
-go run ./cmd/chop status
-go run ./cmd/chop failures list
-go run ./cmd/chop failures retry --stage download
-go run ./cmd/chop failures retry --stage ownership
+./bin/chop doctor
+./bin/chop status
+./bin/chop failures list
+./bin/chop failures retry --stage download
+./bin/chop failures retry --stage ownership
 ```
 
 Backfill and rebuild drain the pipeline queues directly. Stop both workers
@@ -163,8 +132,8 @@ before either command. `chop-web` can keep serving
 committed data during backfill.
 
 ```bash
-go run ./cmd/chop backfill
-go run ./cmd/chop rebuild edgar --confirm
+./bin/chop backfill
+./bin/chop rebuild edgar --confirm
 ```
 
 Backfill reports each sequential stage, elapsed time, quarterly-index progress,
@@ -183,9 +152,9 @@ Atom poller belongs to `chop ingest run`. Submit a quarterly-index import to
 ingest through the control CLI:
 
 ```bash
-go run ./cmd/chop index import --latest --dry-run
-go run ./cmd/chop index import --year 2025
-go run ./cmd/chop index status
+./bin/chop index import --latest --dry-run
+./bin/chop index import --year 2025
+./bin/chop index status
 ```
 
 The command returns after ingest accepts the import. Use `chop status`
@@ -210,8 +179,8 @@ local cache. It does not require the complete SEC history. A development
 instance can deliberately retain only three or four years:
 
 ```bash
-go run ./cmd/chop index refresh --from-year 2023
-go run ./cmd/chop index import --from-year 2023 --to-year 2026
+./bin/chop index refresh --from-year 2023
+./bin/chop index import --from-year 2023 --to-year 2026
 ```
 
 Year selectors bound source history. `CHOP_EDGAR_SET` and
@@ -276,28 +245,10 @@ keeps its zoom and pan when the window changes size. On short screens the
 page scrolls so the plot stays readable.
 
 See the [market data guide](market-inspection.md) for setup and sync.
-The reusable control in `internal/web/components/chart` accepts ordered OHLCV
-bars, daily prices, daily rates, or a pair of aligned series for comparison. It
-renders the time-range picker from the ranges and URLs supplied by the host
-page. Each `<price-chart>` element initializes when added to the page and
-cleans up when removed.
-
-Set `--price-chart-primary`, `--price-chart-reference`, or
-`--price-chart-height` on an ancestor in the host stylesheet to theme the
-chart. The artifact viewer has its own stylesheet and uses
-`--viewer-text`, `--viewer-surface`, and `--viewer-accent` for theming.
-
-Run the chart interaction test with Chrome or Chromium installed locally:
-
-```bash
-CHOP_CHART_BROWSER=1 go test ./internal/web/components/chart -run TestChartInBrowser
-```
-
 ## Boundaries
 
-The control CLI does not mutate a running application's SQLite files. Live
-status and failure operations use the command contract in
-`internal/ingest/daemon` over local TCP. The ingest worker listens at
+Live status and failure operations use local TCP. The ingest worker
+listens at
 `127.0.0.1:8084` by default. Override the address with
 `CHOP_INGEST_COMMAND_ADDRESS` or `--command-address`.
 
@@ -315,6 +266,5 @@ outcomes to processing. Processing reads raw filings from disk and builds
 the SQLite views served by web. News requests downloads through the
 local ingest command endpoint.
 
-Make targets cover source-code lifecycle operations and the local NATS and
-outbound-gateway infrastructure. Application administration and data
-workflows belong to the executables rather than Make.
+[master-index-performance]: ../engineering/audits/master-index-performance.md
+[architecture]: ../engineering/architecture.md

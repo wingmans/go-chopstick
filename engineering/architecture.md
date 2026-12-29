@@ -31,7 +31,7 @@ enforce each app's private implementation boundary.
   analysis, polling, and ownership stores.
 - `internal/operator/maintenance` provisions stores, checks dependencies
   and coordinates EDGAR backfill and rebuild.
-- Under the [CLI rules](../engineering/cli-rules.md), commands can print
+- Under the [CLI rules](cli-rules.md), commands can print
   one-line confirmations. `internal/operator` formats tables and multi-line
   reports. For example, `chop failures retry` prints the number requeued,
   and `chop status` passes its output stream to `operator.Status`.
@@ -100,7 +100,7 @@ databases only.
 - `chop-web` requires polling, analysis, and ownership at startup. It opens
   market, forex, and Register on demand.
 
-News reads the polling catalog directly. The [Register](register.md)
+News reads the polling catalog directly. The [Register](../docs/register.md)
 stores SEC profiles, securities, dated index membership, and calendar
 observations. Its calendar extraction runs through the CLI.
 `chop constituents` coordinates index acquisition, import and replay.
@@ -138,4 +138,4 @@ and ownership completion events refer to retained submissions. An
 on-demand download of a form outside both parsers ends at the cache.
 See the [event definitions](../internal/edgar/events/nats.go).
 
-See the [operator guide](index.md) for setup and startup commands.
+See the [operator guide](../docs/index.md) for setup and startup commands.

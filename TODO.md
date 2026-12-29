@@ -13,11 +13,13 @@ See the [audit handoff][audit] for dependencies and verification.
 
 ## Prices CLI
 
-### P1. Make price sets discoverable (follow-up)
+### P1. Make price sets discoverable (verified)
 
-- [ ] Show the repeatable `--set` flag in `chop prices --help`.
-- [ ] List `sp500`, `nasdaq100`, `russell1000` and `russell2500`.
-- [ ] Include `chop prices sync --set sp500 --set russell1000` as an example.
+See the [Sprint 1 checks][sprint1] and [CLI recheck][decisions].
+
+- [x] Show the repeatable `--set` flag in `chop prices --help`.
+- [x] List `sp500`, `nasdaq100`, `russell1000` and `russell2500`.
+- [x] Include `chop prices sync --set sp500 --set russell1000` as an example.
 
 ### P2. Keep price sync running through CIK conflicts (follow-up)
 
@@ -199,28 +201,32 @@ See [post-replay validation][s5].
 - [ ] Coordinate removal of the historical corpus before rewriting shared
       branches. See the [original testing backlog][s8].
 
-### T3. Strengthen EDGAR end-to-end tests (partial)
+### T3. Strengthen EDGAR end-to-end tests (verified)
 
-- [ ] Update obsolete index invocation flags in [the E2E script][s9].
-- [ ] Check filing views against [expected accessions][validation]. A count
+[Sprint 1][sprint1] fixed both index callers (M01 and M02). Chunk 05
+verified [M03 and TEST-05][validation] with local fixtures. Live
+acquisition was outside those checks.
+
+- [x] Update obsolete index invocation flags in [the E2E script][s9].
+- [x] Check filing views against [expected accessions][validation]. A count
       alone is insufficient. See the [original testing backlog][s8].
 
-### T4. Review EDGAR workflow tests (follow-up)
+### T4. Review EDGAR workflow tests (verified)
 
-- [ ] Apply the [test audit](engineering/audits/test-audit.md) to filing
+- [x] Apply the [test audit](engineering/audits/test-audit.md) to filing
       selection, processing, persistence and reuse. Leave parser internals
       out of this first pass.
-- [ ] Check whether a missing expected accession escapes detection when
+- [x] Check whether a missing expected accession escapes detection when
       unrelated rows already exist. Use a small fixture with independently
       chosen accessions and a known filing value. Feed the result into T3.
-- [ ] Record [case verdicts][cases] with evidence for each decision. Identify
+- [x] Record [case verdicts][cases] with evidence for each decision. Identify
       which failures need a workflow test before proposing any removals.
 
-### X1. Update taxonomy validation (partial)
+### X1. Update taxonomy validation (verified)
 
-- [ ] Use `index refresh` with automatic stitching in the
+- [x] Use `index refresh` with automatic stitching in the
       [validation script][s10]. Pass `--latest` when requested.
-- [ ] Set the default start year no earlier than 2016.
+- [x] Set the default start year no earlier than 2016.
 
 ### X2. Build the external taxonomy tuner (missing)
 
@@ -245,6 +251,8 @@ See [post-replay validation][s5].
       configuration, `130` for CLI interruption by SIGINT and `143` for
       SIGTERM. Keep graceful daemon shutdown at `0`.
 
+[sprint1]: engineering/audits/repository-audit-results.md#sprint-1--2026-12-28
+[decisions]: engineering/audits/cli-iaudit-findings.md#previous-findings-checked
 [audit]: engineering/audits/repository-audit-results.md#agent-handoff
 [registration]: engineering/audits/database-follow-ups.md#issuer-identity
 [selection]: engineering/audits/repository-audit-results.md#price-selection
@@ -258,7 +266,7 @@ See [post-replay validation][s5].
 [s2]: zDocs/archive/corp-cal.md
 [s3]: zDocs/archive/plan-register-indexes.md
 [s4]: docs/ownership-scope.md#load-older-history-explicitly
-[s5]: docs/ownership-plan.md#post-replay-validation
+[s5]: engineering/audits/ownership/ownership-plan.md#post-replay-validation
 [s6]: engineering/audits/database-follow-ups.md#new-findings
 [retry]: engineering/architecture-rules.md#retry-and-recovery
 [filing-review]: engineering/architecture-rules.md#filing-review

@@ -9,7 +9,7 @@ For files already on disk, use [offline replay][replay].
 
 - [x] 12c and 12d — Download and process the [selected history][run].
 - [x] Review holder reports, history downloads and corporate actions.
-      Track fixes in the [ownership review](docs/ownership-review.md).
+      Track fixes in the [ownership review][ownership-review].
 - [x] Consolidate the operating instructions and update the plan links.
 - [x] Record the sent [Duquesne inquiry][duquesne-review].
 
@@ -23,11 +23,13 @@ For files already on disk, use [offline replay][replay].
 - [x] 14c — Verify both cached [Handelsbanken filings][handelsbanken]
       without creating positions or inferring exits.
 
-[handelsbanken]: docs/ownership-plan.md#handelsbanken-parsing-errors
+[handelsbanken]: engineering/audits/ownership/ownership-plan.md#handelsbanken-parsing-errors
 [replay]: docs/ownership-scope.md#replay-cached-filings
-[run]: docs/ownership-plan.md#steps-12c-and-12d--download-and-processing-2026-12-27
+[run]: engineering/audits/ownership/ownership-plan.md#steps-12c-and-12d--download-and-processing-2026-12-27
 
 [duquesne-review]: engineering/audits/ownership/duquesne-13f/README.md
 [ownership-13b-post]: engineering/audits/ownership/ownership-13b-post.csv
 [ownership-13b]: engineering/audits/ownership/ownership-13b.csv
 [ownership-14a1]: engineering/audits/ownership/ownership-14a1.csv
+
+[ownership-review]: engineering/audits/ownership/ownership-review.md

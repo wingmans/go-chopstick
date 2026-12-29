@@ -1,7 +1,7 @@
 # EDGAR ingestion and filing analysis
 
 See the [operator guide](../index.md) for service startup, backfill, and
-rebuild. [Architecture](../architecture.md) describes event delivery.
+rebuild. [Architecture][architecture] describes event delivery.
 [News](../news.md), [Calendar](../calendar.md), and
 [ownership](../ownership-scope.md) have distinct selection rules.
 
@@ -135,15 +135,7 @@ A preview with `--noop` prints the index plan or filing counts even with
 `chop index status` retain the most recent preview counts or error until
 ingest restarts. The last committed import stays separate.
 
-Use `chop status` and `chop failures list` for live operation. For a local
-check with the default data root, inspect the catalog and rejected entries.
-
-```sh
-sqlite3 -readonly data/polling.db \
-  'SELECT COUNT(*), MAX(processed_at) FROM processed_accessions;'
-sqlite3 -readonly data/polling.db \
-  'SELECT received_at, title, reason FROM dead_letters ORDER BY id DESC LIMIT 20;'
-```
+Use `chop status` and `chop failures list` for live operation.
 
 See [Atom encoding and accession normalization](sec-xml-encoding.md)
 and [SEC references](sec.md).
@@ -152,8 +144,11 @@ and [SEC references](sec.md).
 
 - [10-K](10-K.md), [10-Q](10-Q.md), and [8-K](8-K.md) fixture walkthroughs
 - [Parsing and XBRL](parser-xbrl-reader.md) and
-  [legacy extraction diagnostics](xbrl-parsing-error-fix.md)
+  [legacy extraction diagnostics][xbrl-parsing-error-fix]
 - [Compact views](filing-view.md), [dividends](dividends.md), and
-  [JSON benchmark](json-benchmark.md)
+  [JSON benchmark](../../engineering/audits/json-benchmark.md)
 - [Taxonomy](taxonomy.md), [data quality](data-quality.md),
   [lint and coverage](taxonomy-linter.md), and [validation](validation.md)
+
+[architecture]: ../../engineering/architecture.md
+[xbrl-parsing-error-fix]: ../../engineering/audits/xbrl-parsing-error-fix.md

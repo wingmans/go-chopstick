@@ -36,35 +36,16 @@ Chopstick owns [the gateway policy](../infra/outbound.rules).
 - English Wikipedia receives five requests per second.
 - `www.ishares.com` has a separate limit of one request per second.
 - `api.openfigi.com` has a separate limit of 25 requests per minute for
-  the keyless [mapping pilot](ownership-plan.md#security-identification).
+  the keyless [mapping pilot][security-identification].
 - Every other destination is rejected.
 
 Add a destination to the policy before adding application code that contacts
 it. Restart the gateway with `make gateway-start` to apply a policy change.
 
-## Development lifecycle
+## Availability
 
-The gateway source checkout defaults to:
-
-```text
-../go-proxy-app/throttling
-```
-
-Override `CHOP_GATEWAY_DIR` when the checkout is elsewhere. Manage it with:
-
-```bash
-make gateway-start
-make gateway-status
-make gateway-stop
-make gateway-reset
-```
-
-`make gateway-reset` replaces the local credentials and rebuilds the proxy.
-No gateway username or password needs to be configured manually.
-
-`make gateway-stop` leaves the container in place. `make gateway-start`
-reuses it when the policy and image tag match. A new container can use an
-existing local image.
+See [gateway setup](../engineering/development.md#development-lifecycle)
+for the external checkout, start and stop commands, and credential reset.
 
 `make setup` tries to start the gateway. `chop ingest run` checks gateway
 health and credentials in the background. The independent `chop-web` service can
@@ -87,7 +68,7 @@ or authentication errors.
 
 ## Request path
 
-The concrete client in `internal/platform/outbound` preserves the intended
+The client preserves the intended
 upstream host, path, query, method, body, and headers while connecting to the
 local gateway. The gateway validates the host, reserves a rate-limit slot,
 and creates the HTTPS connection to the upstream service.
@@ -97,12 +78,4 @@ backoff and jitter. It respects `Retry-After` up to the configured maximum
 delay. If retries are exhausted, the final `429` response is returned to the
 calling workflow.
 
-Production callers supply gateway-backed clients to provider packages.
-Tests can supply a local fixture client. SEC download code no longer
-creates a client when the caller omits one.
-
-## Verification
-
-The `go-proxy-app` test policy uses `example.com`; automated rate-limit tests
-do not generate a burst against SEC. Before running a real workflow, use
-`make gateway-status` to confirm that the gateway container is healthy.
+[security-identification]: ../engineering/audits/ownership/ownership-plan.md#security-identification

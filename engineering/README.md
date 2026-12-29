@@ -5,12 +5,32 @@ work. The [operator guide](../docs/index.md) explains how to run Chopstick.
 
 ## Current guidance
 
-- [Architecture](../docs/architecture.md) describes service boundaries,
+- [Architecture](architecture.md) describes service boundaries,
   package responsibilities and the flow of filings through the system.
+- [Development](development.md) covers local services, recovery, gateway
+  setup and chart tests. See [Templ diagnostics](templ-vscode.md) for editor
+  setup.
+- [EDGAR implementation notes](edgar-notes.md) cover the example
+  submissions, polling diagnostics and registry storage.
 - [CLI rules](cli-rules.md) cover command structure, settings, compatibility,
   output and exit codes.
 - [Database conventions](database-conventions.md) cover keys, units, sqlc,
   provisioning and transactions.
+
+## Measurements and incident records
+
+- [Index scans](audits/master-index-performance.md) and
+  [News sizing](audits/ipo-spinoff-sizing.md)
+- [Register imports](audits/register-import-notes.md),
+  [calendar pilot](audits/calendar-pilot.md) and
+  [Russell integration](audits/russell-integration.md)
+- [Taxonomy reviews](audits/taxonomy-baseline.md)
+- [13F processing](audits/ownership/portfolio-processing.md) and
+  [reference checks](audits/ownership/acquisition.md)
+- [Ownership replay](audits/ownership/ownership-plan.md) and
+  [seven findings](audits/ownership/ownership-review.md)
+- [EDGAR JSON benchmark](audits/json-benchmark.md) and
+  [XBRL incidents](audits/xbrl-parsing-error-fix.md)
 
 ## Draft guides
 
@@ -37,13 +57,14 @@ the open findings by dependency and links each chunk to its checks.
 
 | Review | Status |
 | --- | --- |
-| [CLI](audits/cli-iaudit.md) | [December 29 recheck](audits/cli-iaudit-findings.md#december-29-recheck) covers both binaries. Start with F1. |
-| [HTTP handlers](audits/handler-audit.md) | [Route review](audits/handler-audit-results.md#december-29-route-review) retains earlier fixes and tracks annual evidence under I4. |
+| [CLI](audits/cli-iaudit.md) | [December 29 recheck](audits/cli-iaudit-findings.md#december-29-recheck) covers both binaries. See the [completion register][done]. |
+| [HTTP handlers](audits/handler-audit.md) | [Route review](audits/handler-audit-results.md#december-29-route-review) retains earlier fixes and records the I4 evidence checks. |
 | [Test effectiveness](audits/test-audit.md) | [Filing workflow and quarterly corpus](audits/test-audit-results.md) with case verdicts and follow-ups |
 | [Ownership evidence](audits/ownership/README.md) | Dated coverage checks, valuation review and Duquesne SEC inquiry |
-| [SQLite and sqlc](audits/database-audit.md) | [Store review](audits/database-follow-ups.md#december-29-store-review) tracks M05. The [repeat audit][repeat] accounts for all 27 [original findings][sql]. [D1][d1] and [D2][d2] remain deferred. |
+| [SQLite and sqlc](audits/database-audit.md) | [Store review](audits/database-follow-ups.md#december-29-store-review) records the M05 guard. The [repeat audit][repeat] accounts for all 27 [original findings][sql]. [D1][d1] and [D2][d2] remain deferred. |
 | [Documentation](audits/documentation-audit-plan.md) | [Guidance, links and backlog](audits/documentation-audit-results.md) and [archive index](../zDocs/README.md) |
 
+[done]: audits/repository-audit-results.md#completion-register
 [handoff]: audits/repository-audit-results.md#agent-handoff
 [sql]: audits/database-audit-results.md
 [repeat]: audits/database-follow-ups.md#repeat-audit-on-2026-12-11

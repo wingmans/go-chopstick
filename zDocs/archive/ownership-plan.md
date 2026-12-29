@@ -555,7 +555,7 @@ Acceptance criteria:
 ### Operational manageability follow-up
 
 The cross-system requirements and architecture decision are maintained in
-[Operations and runtime manageability](../../docs/architecture.md).
+[Operations and runtime manageability](../../engineering/architecture.md).
 
 The current `make dev` experience is not sufficiently understandable. It
 starts multiple long-lived roles and interleaves Atom discovery, selection,

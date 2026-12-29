@@ -1,15 +1,7 @@
 # SEC XML encoding
 
-The SEC `getcurrent` Atom feed may declare `ISO-8859-1` encoding. Go's XML
-decoder does not handle non-UTF-8 encodings by default and returns:
-
-```text
-xml: encoding "ISO-8859-1" declared but Decoder.CharsetReader is nil
-```
-
-The polling fetcher configures `xml.Decoder.CharsetReader` with
-`golang.org/x/net/html/charset` so the declared encoding is converted while
-the feed is decoded.
+The polling worker accepts an SEC `getcurrent` Atom feed that declares
+`ISO-8859-1`. It converts that encoding while reading the feed.
 
 ## Accession URL format
 
