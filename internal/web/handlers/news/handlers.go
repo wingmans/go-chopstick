@@ -2,10 +2,10 @@ package news
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"wingmans/chopstick/internal/edgar/sec"
@@ -133,7 +133,7 @@ func (s *Handler) requestDownload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_, err := s.store.GetFiling(r.Context(), accession)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, os.ErrNotExist) {
 		http.NotFound(w, r)
 
 		return
