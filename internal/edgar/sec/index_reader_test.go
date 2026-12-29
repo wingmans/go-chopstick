@@ -2,52 +2,11 @@ package sec
 
 import (
 	"errors"
-	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
-
-func TestReadMasterTSVByFormType(t *testing.T) {
-	masterPath := filepath.Join("..", "..", "data", "master.tsv")
-
-	file, err := os.Open(masterPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			t.Skipf("master index not available at %s", masterPath)
-		}
-
-		t.Fatalf("open %s: %v", masterPath, err)
-	}
-
-	defer func() { _ = file.Close() }()
-
-	formType := "10-K"
-	reader := NewIndexReader(file, IndexFilter{
-		CIK:       "",
-		CIKs:      nil,
-		FormTypes: []string{formType},
-		Year:      0,
-		FromYear:  0,
-		ToYear:    0,
-	})
-
-	for {
-		record, err := reader.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-
-		if err != nil {
-			t.Fatalf("read %s: %v", masterPath, err)
-		}
-
-		fmt.Printf("%+v\n", record)
-	}
-}
 
 func TestIndexReaderReadsAndFiltersRecords(t *testing.T) {
 	source := strings.NewReader(strings.Join([]string{
