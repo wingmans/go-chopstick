@@ -19,6 +19,11 @@ type pricesCLI struct {
 	Repair    pricesRepairCLI    `cmd:"" help:"Queue a price range for repair"`
 }
 
+func (pricesCLI) Help() string {
+	return "Repeat --set to combine sp500, nasdaq100, russell1000 and russell2500.\n\n" +
+		"Example: chop prices sync --set sp500 --set russell1000"
+}
+
 type pricesOptions struct {
 	priceStorageOptions `embed:""`
 
