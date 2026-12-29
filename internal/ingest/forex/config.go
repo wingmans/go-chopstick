@@ -24,12 +24,12 @@ func IsCurrencyCode(value string) bool {
 
 // Validate checks that the configuration contains supported values.
 func (cfg Config) Validate() error {
-	if cfg.Currency == "" {
-		return errors.New("currency is required")
+	if !IsCurrencyCode(cfg.Currency) {
+		return errors.New("currency must be a three-letter code")
 	}
 
-	if cfg.CurrencyDenom == "" {
-		return errors.New("currency denomination is required")
+	if !IsCurrencyCode(cfg.CurrencyDenom) {
+		return errors.New("currency denomination must be a three-letter code")
 	}
 
 	switch cfg.Output {
