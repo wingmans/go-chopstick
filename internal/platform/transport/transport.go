@@ -32,14 +32,15 @@ func (s *Server) Start(
 		return fmt.Errorf("failed to bind transport: %w", err)
 	}
 
+	return serve(ctx, listener, handler)
+}
+
+func serve(ctx context.Context, listener net.Listener, handler func([]byte) []byte) error {
 	var handlers sync.WaitGroup
 	defer handlers.Wait()
 
-	go func() {
-		<-ctx.Done()
-
-		_ = listener.Close()
-	}()
+	stop := context.AfterFunc(ctx, func() { _ = listener.Close() })
+	defer stop()
 
 	for {
 		connection, acceptErr := listener.Accept()
@@ -51,19 +52,22 @@ func (s *Server) Start(
 			continue
 		}
 
-		handlers.Go(func() { handleConnection(connection, handler) })
+		handlers.Go(func() { handleConnection(ctx, connection, handler) })
 	}
 }
 
-func handleConnection(connection net.Conn, handler func([]byte) []byte) {
+func handleConnection(ctx context.Context, connection net.Conn, handler func([]byte) []byte) {
 	defer func() { _ = connection.Close() }()
+
+	stop := context.AfterFunc(ctx, func() { _ = connection.Close() })
+	defer stop()
 
 	if err := connection.SetDeadline(time.Now().Add(15 * time.Second)); err != nil {
 		return
 	}
 
 	request, err := io.ReadAll(io.LimitReader(connection, 64*1024))
-	if err != nil {
+	if err != nil || ctx.Err() != nil {
 		return
 	}
 
@@ -85,6 +89,18 @@ func Exchange(ctx context.Context, address string, payload []byte) ([]byte, erro
 	}
 	defer func() { _ = connection.Close() }()
 
+	stop := context.AfterFunc(ctx, func() { _ = connection.Close() })
+	defer stop()
+
+	response, err := exchange(ctx, connection, payload)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+
+	return response, err
+}
+
+func exchange(ctx context.Context, connection net.Conn, payload []byte) ([]byte, error) {
 	if deadline, ok := ctx.Deadline(); ok {
 		if err := connection.SetDeadline(deadline); err != nil {
 			return nil, fmt.Errorf("set request deadline: %w", err)
