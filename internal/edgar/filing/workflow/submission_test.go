@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -439,14 +440,76 @@ func TestProcessingRetainsDiagnosticResults(t *testing.T) {
 	}
 }
 
+func TestE2ECoverageRequiresTheSelectedAccession(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("EDGAR E2E requires jq")
+	}
+	cfg := processingConfig(t)
+	root := filepath.Dir(cfg.Directory)
+	master := filepath.Join(root, "master.tsv")
+	output := filepath.Join(root, "coverage.json")
+	taxonomy, err := filingview.LoadTaxonomy("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const accession = "0000000123-24-000001"
+	const row = "123|Example|10-K|2025-01-31|edgar/data/123/" + accession + ".txt\n"
+	source := submissionText(testInstance, testInstanceFilename)
+	other := strings.ReplaceAll(source, accession, "0000000123-24-000002")
+	if _, err := ProcessSubmission(t.Context(), writeSubmission(t, other), cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(records, want string) {
+		t.Helper()
+		if err := os.WriteFile(master, []byte(records), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := report.Build(t.Context(), report.Config{MasterPath: master, AnalysisDB: filepath.Join(root, "analysis.db"), Taxonomy: taxonomy})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := report.WriteJSON(output, got); err != nil {
+			t.Fatal(err)
+		}
+
+		msg, err := exec.CommandContext(t.Context(), "jq", "-e", "-f", "../../../../scripts/edgar-e2e.jq", output).CombinedOutput()
+		if (err != nil) != (want != "") || !strings.Contains(string(msg), want) {
+			t.Fatalf("validation: %s %v, want %q", msg, err, want)
+		}
+	}
+	check("", "empty selection")
+	check(row, accession)
+
+	if _, err := ProcessSubmission(t.Context(), writeSubmission(t, source), cfg); err != nil {
+		t.Fatal(err)
+	}
+	db, closeDB, err := getAnalysisStore(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+	checkRevenue(t, db)
+	check(row, "")
+}
+
 func TestLocalProcessingContinuesAfterFailure(t *testing.T) {
 	bad := writeSubmission(t, "not a submission")
 	good := writeSubmission(t, submissionText(testInstance, testInstanceFilename))
 
-	summary, err := ProcessLocalSubmissions(t.Context(), []string{bad, good}, processingConfig(t))
+	cfg := processingConfig(t)
+	db, closeDB, err := getAnalysisStore(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+
+	summary, err := ProcessLocalSubmissions(t.Context(), []string{bad, good}, cfg)
 	if err == nil || summary.Selected != 2 || summary.Failed != 1 || summary.Processed != 1 {
 		t.Fatalf("summary=%+v error=%v", summary, err)
 	}
+
+	checkRevenue(t, db)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

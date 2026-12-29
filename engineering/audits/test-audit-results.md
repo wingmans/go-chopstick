@@ -22,8 +22,19 @@ manual review of every test elsewhere were outside T4.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| M03 / T3 | High | Open | [Expected population](../../docs/edgar/validation.md) · [scripts/edgar-e2e.sh:65](../../scripts/edgar-e2e.sh#L65), [internal/edgar/filing/report/report.go:162](../../internal/edgar/filing/report/report.go#L162) | The final check accepts any row. In memory, one unrelated accession passed the count while the selected accession returned zero. | Derive the expected accessions independently from the chosen master rows, set, forms and years. Check each against stored views and report misses. Handle joint filers with EDGAR-06. | Fixture with A expected and only B stored must fail naming A. Add A with known revenue 42 USD and retain B. Verify success. An empty population cannot prove a successful E2E run. |
-| TEST-05 / T4 | Medium | Open | [Observable outcomes](../../AGENTS.md#tests) · [internal/edgar/filing/workflow/workflow_test.go:301](../../internal/edgar/filing/workflow/workflow_test.go#L301), [internal/edgar/filing/workflow/workflow_test.go:334](../../internal/edgar/filing/workflow/workflow_test.go#L334), [internal/edgar/filing/workflow/submission_test.go:374](../../internal/edgar/filing/workflow/submission_test.go#L374) | Continuation and local reuse tests check counts only. A valid neighboring row could satisfy a weaker check of nonempty storage. | Keep failure and reuse assertions. Reuse [checkRevenue](../../internal/edgar/filing/workflow/workflow_test.go#L33) on the surviving accession. Seed unrelated data in one case. | Demonstrate failure with the selected projection omitted while unrelated B remains, then pass on the good result. Preserve cancellation checks. |
+| M03 / T3 | High | Resolved | [Expected population](../../docs/edgar/validation.md) · [scripts/edgar-e2e.sh:65](../../scripts/edgar-e2e.sh#L65), [internal/edgar/filing/report/report.go:162](../../internal/edgar/filing/report/report.go#L162) | The final check accepts any row. In memory, one unrelated accession passed the count while the selected accession returned zero. | Derive the expected accessions independently from the chosen master rows, set, forms and years. Check each against stored views and report misses. Handle joint filers with EDGAR-06. | Fixture with A expected and only B stored must fail naming A. Add A with known revenue 42 USD and retain B. Verify success. An empty population cannot prove a successful E2E run. |
+| TEST-05 / T4 | Medium | Resolved | [Observable outcomes](../../AGENTS.md#tests) · [internal/edgar/filing/workflow/workflow_test.go:301](../../internal/edgar/filing/workflow/workflow_test.go#L301), [internal/edgar/filing/workflow/workflow_test.go:334](../../internal/edgar/filing/workflow/workflow_test.go#L334), [internal/edgar/filing/workflow/submission_test.go:374](../../internal/edgar/filing/workflow/submission_test.go#L374) | Continuation and local reuse tests check counts only. A valid neighboring row could satisfy a weaker check of nonempty storage. | Keep failure and reuse assertions. Reuse [checkRevenue](../../internal/edgar/filing/workflow/workflow_test.go#L33) on the surviving accession. Seed unrelated data in one case. | Demonstrate failure with the selected projection omitted while unrelated B remains, then pass on the good result. Preserve cancellation checks. |
+
+**TEST-05 · 2026-12-29.** With only the unrelated projection present,
+checkRevenue failed naming the missing accession. After processing the survivor
+the continuation, local reuse and cancellation tests passed. Used temporary
+fixtures only.
+
+**M03 · 2026-12-29.** The old count accepted unrelated B.
+TestE2ECoverageRequiresTheSelectedAccession now checks empty selection, missing
+A with B present, and success with both stored and revenue 42 USD. Workflow and
+report tests plus Bash syntax passed. Temporary SQLite and jq only, no live
+E2E.
 
 The SQL control used the current
 [analysis schema](../../internal/edgar/filing/store/sql/schema.sql#L1),

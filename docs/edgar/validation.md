@@ -66,8 +66,10 @@ the numeric evidence.
 - The [quarterly regression test][corpus] still reads `golden/10q-2026/`
   in the ordinary suite. Small fixtures isolate individual parser rules.
   See the [fixture backlog](../../TODO.md#testing-and-taxonomy).
-- [EDGAR E2E](../../scripts/edgar-e2e.sh) currently checks for a nonempty
-  filing view table. It does not verify the exact expected accessions.
+- [EDGAR E2E](../../scripts/edgar-e2e.sh) requires `jq`. Its final coverage
+  check rejects an empty selection and lists each accession without a
+  usable view for the requested set, forms and years. See
+  `validation/edgar-e2e.json` under the data root.
 - Both E2E and [taxonomy validation](../../scripts/taxonomy-validation.sh)
   invoke retired index options. The latter also defaults to 2015, before
   the 2016 minimum for index refresh. Use the commands above for local

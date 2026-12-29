@@ -284,6 +284,11 @@ func TestFilingWorkflowNoopLeavesMissingAndCompressedSourcesUntouched(t *testing
 
 func TestFilingWorkflowContinuesAfterDownloadFailure(t *testing.T) {
 	download, processing := workflowConfig(t)
+	db, closeDB, err := getAnalysisStore(t.Context(), processing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
 	master := writeSubmission(t, "123|Example|10-K|2024-01-01|0000000123-24-000002.txt\n"+
 		"123|Example|10-K|2024-01-01|0000000123-24-000001.txt\n")
 
@@ -309,6 +314,7 @@ func TestFilingWorkflowContinuesAfterDownloadFailure(t *testing.T) {
 	if err == nil || summary.Selected != 2 || summary.Failed != 1 || summary.Processed != 1 {
 		t.Fatalf("summary=%+v error=%v", summary, err)
 	}
+	checkRevenue(t, db)
 }
 
 func TestProcessLocalFilingsProcessesAvailableUnprocessedRecords(t *testing.T) {
@@ -338,13 +344,27 @@ func TestProcessLocalFilingsProcessesAvailableUnprocessedRecords(t *testing.T) {
 		Year: 2024, FromYear: 0, ToYear: 0,
 	}
 
+	db, closeDB, err := getAnalysisStore(t.Context(), processing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+
+	other := strings.ReplaceAll(submissionText(testInstance, testInstanceFilename), "0000000123-24-000001", "0000000123-24-000003")
+	if _, err := ProcessSubmission(t.Context(), writeSubmission(t, other), processing); err != nil {
+		t.Fatal(err)
+	}
+
 	first, err := ProcessLocalFilings(t.Context(), master, filings, processing, filter)
 	if err != nil || first.Selected != 1 || first.Processed != 1 {
 		t.Fatalf("first=%+v error=%v", first, err)
 	}
 
+	checkRevenue(t, db)
+
 	second, err := ProcessLocalFilings(t.Context(), master, filings, processing, filter)
 	if err != nil || second.Selected != 1 || second.Reused != 1 {
 		t.Fatalf("second=%+v error=%v", second, err)
 	}
+	checkRevenue(t, db)
 }

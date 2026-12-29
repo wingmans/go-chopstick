@@ -28,6 +28,8 @@ cd "$ROOT_DIR"
 export CHOP_LOG_LEVEL=debug
 export CHOP_DATA_DIR="$DATA_DIR"
 
+command -v jq >/dev/null || { echo "error: jq is required for validation" >&2; exit 1; }
+
 echo "Preparing US-GAAP coverage constituent set"
 mkdir -p "$DATA_DIR/sets"
 cp golden/us-gaap.json "$DATA_DIR/sets/us-gaap.json"
@@ -44,7 +46,9 @@ INDEX_ARGS=(--from-year "$FROM_YEAR")
 
 test -s "$DATA_DIR/cache/indexes/master.tsv"
 
+COVERAGE_FORMS=()
 for form_type in "${FORM_TYPES[@]}"; do
+	COVERAGE_FORMS+=(--form-type "$form_type")
 	echo "Downloading and processing $form_type filings from $FROM_YEAR onward"
 	"$CLI_PATH" filings \
 		--set "$SET_NAME" \
@@ -52,20 +56,9 @@ for form_type in "${FORM_TYPES[@]}"; do
 		--from-year "$FROM_YEAR"
 done
 
-if [[ ! -s "$DATA_DIR/analysis.db" ]]; then
-  echo "error: analysis database was not produced" >&2
-	exit 1
-fi
-
-if ! command -v sqlite3 >/dev/null 2>&1; then
-  echo "error: sqlite3 is required to inspect analysis.db" >&2
-  exit 1
-fi
-
-if [[ "$(sqlite3 "$DATA_DIR/analysis.db" \
-  'SELECT COUNT(*) FROM filing_views;')" -eq 0 ]]; then
-  echo "error: analysis database contains no filing views" >&2
-  exit 1
-fi
+REPORT="$DATA_DIR/validation/edgar-e2e.json"
+"$CLI_PATH" coverage --set "$SET_NAME" --from-year "$FROM_YEAR" \
+	"${COVERAGE_FORMS[@]}" --out "$REPORT"
+jq -e -f scripts/edgar-e2e.jq "$REPORT" >/dev/null
 
 echo "EDGAR end-to-end test completed"

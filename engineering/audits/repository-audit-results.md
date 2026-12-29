@@ -64,7 +64,7 @@ where the same command writes a report.
 - [x] 02 · M05, M04
 - [x] 03 · EDGAR-06, EDGAR-07
 - [x] 04 · EDGAR-08, I4
-- [ ] 05 · M03, TEST-05
+- [x] 05 · M03, TEST-05
 - [ ] 06 · EDGAR-09, I3, I2
 - [ ] 07 · F16, F6, F8, F7, F35
 - [ ] 08 · F11, F13, F14, F18, F28, F29, F30, F31
