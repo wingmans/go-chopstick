@@ -79,6 +79,7 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 	if report.Acquisition[0].Kind != "filings" || report.Acquisition[1].Kind != "index" {
 		t.Fatalf("unexpected acquisition order: %+v", report.Acquisition)
 	}
+
 	writeSourceFiling(t, root, "edgar/data/789019/0001193125-24-123456.txt")
 	report, err = Build(t.Context(), cfg)
 	if err != nil {
@@ -88,6 +89,37 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 	if report.Summary.Expected != 1 || report.Summary.Downloaded != 1 || report.Summary.Unparsed != 1 {
 		t.Fatalf("raw filing counted incorrectly: %+v", report.Summary)
 	}
+
+	path := report.Filings[0].SourcePath
+	if err := os.Truncate(path, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(status string, requests int) {
+		t.Helper()
+		got, err := Build(t.Context(), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got.Summary.Downloaded != 0 || got.Filings[0].Status != status || len(got.Acquisition) != requests ||
+			(requests == 2 && got.Acquisition[0].Kind != "filings") {
+			t.Errorf("want %s and %d requests, got %+v", status, requests, got)
+		}
+	}
+	check("missing", 2)
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	check("source_error", 1)
+	cfg.FilingsDir = master // A file as parent makes the cache impossible to inspect.
+	check("source_error", 1)
 }
 
 type expectedCoverageFixture struct {
