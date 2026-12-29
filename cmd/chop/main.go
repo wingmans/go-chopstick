@@ -65,7 +65,13 @@ func Run(args []string) int {
 		output = os.Stdout
 	}
 
-	level := env.LogLevel(model.Log, worker && model.Verbose)
+	level, err := env.LogLevel(model.Log, worker && model.Verbose)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+
+		return 1
+	}
+
 	logger := ctxlog.New(output, level)
 	ctx := ctxlog.WithLogger(context.Background(), logger)
 

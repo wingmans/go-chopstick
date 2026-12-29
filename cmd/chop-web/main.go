@@ -64,7 +64,14 @@ func run(args []string) int {
 		return 1
 	}
 
-	logger := ctxlog.New(os.Stdout, env.LogLevel(model.Log, model.Verbose))
+	level, err := env.LogLevel(model.Log, model.Verbose)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+
+		return 1
+	}
+
+	logger := ctxlog.New(os.Stdout, level)
 
 	ctx, stop := signal.NotifyContext(ctxlog.WithLogger(context.Background(), logger), os.Interrupt, syscall.SIGTERM)
 	defer stop()

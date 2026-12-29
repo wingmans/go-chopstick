@@ -2,21 +2,28 @@
 package startup
 
 import (
+	"errors"
 	"slices"
 	"strings"
 )
 
 // LogLevel keeps worker verbosity separate from detailed operator reports.
-func (env Environment) LogLevel(level *string, debug bool) string {
+func (env Environment) LogLevel(level *string, debug bool) (string, error) {
 	if debug {
-		return "debug"
+		return "debug", nil
 	}
 
 	if level != nil {
-		return *level
+		return *level, nil
 	}
 
-	return env.Value("CHOP_LOG_LEVEL", "info")
+	value := strings.ToLower(env.Value("CHOP_LOG_LEVEL", "info"))
+	switch value {
+	case "critical", "error", "warn", "warning", "info", "debug", "trace", "off":
+		return value, nil
+	default:
+		return "", errors.New("invalid CHOP_LOG_LEVEL")
+	}
 }
 
 // ServiceArgs preserves the single-dash long flags accepted by Go's flag package.
