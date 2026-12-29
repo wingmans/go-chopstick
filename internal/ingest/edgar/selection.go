@@ -85,7 +85,7 @@ func RunSelection(ctx context.Context, bus *events.NATS, cfg SelectionConfig,
 
 			subject := events.SubjectFor(target, event.FormType)
 			if err := bus.Publish(ctx, subject, event.EventID, payload); err != nil {
-				return "", err
+				return events.Deferred, err
 			}
 
 			return "selected", nil
