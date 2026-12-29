@@ -130,6 +130,11 @@ bundle and leaves raw and parsed files in place.
 
 ## Polling diagnostics
 
+A preview with `--noop` prints the index plan or filing counts even with
+`--log=off`. After `chop index import --dry-run`, `chop status` and
+`chop index status` retain the most recent preview counts or error until
+ingest restarts. The last committed import stays separate.
+
 Use `chop status` and `chop failures list` for live operation. For a local
 check with the default data root, inspect the catalog and rejected entries.
 

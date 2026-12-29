@@ -40,9 +40,9 @@ func TestCombinedPriceSelection(t *testing.T) {
 		DatabasePath: appdata.Dir(root).Path("market.db"), BatchDir: appdata.Dir(root).Path("batches"),
 	}
 
-	var output bytes.Buffer
+	var output, diag bytes.Buffer
 
-	got, err := loadSecurities(cfg, &output)
+	got, err := loadSecurities(cfg, &output, &diag)
 	if err != nil || len(got) != 3 || got[0].Symbol != "BF-B" || got[1].Symbol != "BF-A" || got[2].Symbol != "^NDX" ||
 		!strings.Contains(output.String(), "unique stocks=2, overlapping entries=2, benchmarks=1") {
 		t.Fatalf("merged securities %+v, output %s, err=%v", got, &output, err)
@@ -50,7 +50,7 @@ func TestCombinedPriceSelection(t *testing.T) {
 
 	cfg.Tickers = []string{"BF.A"}
 
-	got, err = loadSecurities(cfg, io.Discard)
+	got, err = loadSecurities(cfg, io.Discard, io.Discard)
 	if err != nil || len(got) != 1 || got[0].Symbol != "BF-A" {
 		t.Fatalf("filtered securities %+v err=%v", got, err)
 	}
@@ -68,19 +68,26 @@ func TestCombinedPriceSelection(t *testing.T) {
 	for _, names := range [][]string{{"one", "two"}, {"two", "one"}} {
 		status.Sets = names
 
-		got, err := loadSecurities(status, io.Discard)
+		got, err := loadSecurities(status, io.Discard, io.Discard)
 		if err != nil || len(got) != 1 || got[0].Symbol != "BF-B" || got[0].CIK != "" || got[0].Name != "" {
 			t.Fatalf("status chose an issuer for %v: %+v err=%v", names, got, err)
 		}
 
 		output.Reset()
+		diag.Reset()
 
-		if err := Run(t.Context(), status, nil, &output, slog.New(slog.DiscardHandler), time.Now); err != nil {
+		if err := Run(t.Context(), status, nil, &output, &diag, slog.New(slog.DiscardHandler), time.Now); err != nil {
 			t.Fatal(err)
 		}
 
+		if strings.Count(diag.String(), "Warning: conflicting CIKs for BF-B") != 1 || !strings.Contains(diag.String(), `one ("0000000042")`) || !strings.Contains(diag.String(), `two ("0000000043")`) {
+			t.Errorf("diagnostics: %s", &diag)
+		}
+		if strings.Contains(output.String(), "Warning:") {
+			t.Errorf("diagnostic on stdout: %s", &output)
+		}
 		for _, want := range []string{
-			"Warning: conflicting CIKs for BF-B", `one ("0000000042")`, `two ("0000000043")`,
+
 			"BF-B bootstrap", "1 of 1 selected symbols require work",
 		} {
 			if !strings.Contains(output.String(), want) {
@@ -93,17 +100,19 @@ func TestCombinedPriceSelection(t *testing.T) {
 		cfg.Sets = names
 		cfg.Tickers = []string{"BF.A", "BF.B"}
 		output.Reset()
-		got, err := loadSecurities(cfg, &output)
-		if err != nil || len(got) != 1 || got[0].Symbol != "BF-A" || !strings.Contains(output.String(), "skipped 1") || !strings.Contains(output.String(), "BF-B") {
+		diag.Reset()
+		got, err := loadSecurities(cfg, &output, &diag)
+		if err != nil || len(got) != 1 || got[0].Symbol != "BF-A" || !strings.Contains(diag.String(), "skipped 1") || !strings.Contains(diag.String(), "BF-B") {
 			t.Errorf("mixed %v: %+v %s %v", names, got, &output, err)
 		}
 		cfg.Tickers = []string{"BF.A"}
-		if got, err := loadSecurities(cfg, io.Discard); err != nil || len(got) != 1 || got[0].Symbol != "BF-A" {
+		if got, err := loadSecurities(cfg, io.Discard, io.Discard); err != nil || len(got) != 1 || got[0].Symbol != "BF-A" {
 			t.Errorf("unaffected: %+v %v", got, err)
 		}
 		cfg.Tickers = []string{"BF.B"}
 		output.Reset()
-		if err := Run(t.Context(), cfg, nil, &output, slog.New(slog.DiscardHandler), time.Now); err != nil || !strings.Contains(output.String(), "skipped 1") {
+		diag.Reset()
+		if err := Run(t.Context(), cfg, nil, &output, &diag, slog.New(slog.DiscardHandler), time.Now); err != nil || !strings.Contains(diag.String(), "skipped 1") {
 			t.Errorf("conflicts only: %s %v", &output, err)
 		}
 	}
@@ -112,7 +121,7 @@ func TestCombinedPriceSelection(t *testing.T) {
 	for _, command := range []string{"fetch", "repair", "reprocess"} {
 		cfg.Command = command
 
-		err := Run(t.Context(), cfg, nil, io.Discard, slog.New(slog.DiscardHandler), time.Now)
+		err := Run(t.Context(), cfg, nil, io.Discard, io.Discard, slog.New(slog.DiscardHandler), time.Now)
 		if err == nil || !strings.Contains(err.Error(), "conflicting CIKs for BF-B in one") {
 			t.Errorf("%s should reject conflicting issuers, got %v", command, err)
 		}
@@ -126,7 +135,7 @@ func TestCombinedPriceSelection(t *testing.T) {
 	} {
 		cfg.Sets = []string{"one", test.name}
 
-		err := Run(t.Context(), cfg, nil, io.Discard, slog.New(slog.DiscardHandler), time.Now)
+		err := Run(t.Context(), cfg, nil, io.Discard, io.Discard, slog.New(slog.DiscardHandler), time.Now)
 		if err == nil || !strings.Contains(err.Error(), test.problem) {
 			t.Errorf("sets %v: %v", cfg.Sets, err)
 		}

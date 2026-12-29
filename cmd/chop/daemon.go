@@ -61,9 +61,9 @@ func (c *failuresRetryCLI) Run(ctx context.Context) error {
 		return err
 	}
 
-	fmt.Printf("Requeued %d %s failure(s)\n", response.Retried, c.Stage)
+	_, err = fmt.Fprintf(os.Stdout, "Requeued %d %s failure(s)\n", response.Retried, c.Stage)
 
-	return nil
+	return err
 }
 
 func (c *indexImportCLI) Run(ctx context.Context) error {
@@ -99,10 +99,8 @@ func (c *indexImportCLI) Run(ctx context.Context) error {
 		return errors.New("ingest did not accept the index import")
 	}
 
-	fmt.Println("Index import accepted by ingest.")
-	fmt.Println("Use 'chop status' to inspect pipeline progress.")
-
-	return nil
+	_, err = fmt.Fprintln(os.Stdout, "Index import accepted by ingest.\nUse 'chop status' to inspect pipeline progress.")
+	return err
 }
 
 func (c *indexStatusCLI) Run(ctx context.Context) error {

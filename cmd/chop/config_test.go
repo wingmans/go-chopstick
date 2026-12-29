@@ -247,6 +247,28 @@ func TestIndexAndFilingPreviewsSkipGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	source := filepath.Join(root, "preview.txt")
+	const header = "<SEC-DOCUMENT>0000000123-24-000001.txt\n<SEC-HEADER>\nACCESSION NUMBER: 0000000123-24-000001\nCONFORMED SUBMISSION TYPE: 10-K\nCENTRAL INDEX KEY: 123\n</SEC-HEADER>\n"
+	if err := os.WriteFile(source, []byte(header), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"index", "refresh", "--from-year=2025"}, "2025-QTR1"},
+		{[]string{"filings", "--cik=123"}, "planned=1"},
+		{[]string{"parse", "--file", source}, "planned=1"},
+	} {
+		code, out, diag := captureCommand(t, append(test.args, "--noop", "--log=off")...)
+		if code != 0 || !strings.Contains(out, test.want) || diag != "" {
+			t.Errorf("%v: exit %d out=%q diag=%q", test.args, code, out, diag)
+		}
+	}
+	if entries, err := os.ReadDir(root); err != nil || len(entries) != 2 {
+		t.Errorf("preview changed root: %v %v", entries, err)
+	}
+
 	for _, args := range [][]string{
 		{"index", "refresh", "--from-year=2025", "--log=error"},
 		{"filings", "--cik=123", "--log=error"},

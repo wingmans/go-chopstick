@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"database/sql"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,6 +64,9 @@ func TestForexStatusListsStoredPairsAndDateRanges(t *testing.T) {
 	options := forexOptions{Database: path, From: new("2026-11-20"), To: new("2026-11-24")}
 	status := forexStatusCLI{forexOptions: options}
 
+	if err := status.printStatus(t.Context(), brokenReport{}, time.Now(), true); !errors.Is(err, io.ErrClosedPipe) {
+		t.Errorf("forex write: %v", err)
+	}
 	var report bytes.Buffer
 	if err := status.printStatus(t.Context(), &report, time.Now(), false); err != nil {
 		t.Fatal(err)

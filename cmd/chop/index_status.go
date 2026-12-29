@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/operator"
 )
 
 func renderIndexStatus(status daemon.IndexStatusResponse) {
@@ -39,6 +40,10 @@ func renderIndexStatus(status daemon.IndexStatusResponse) {
 		fmt.Printf("  %-22sfiles=%d examined=%d queued=%d "+
 			"duplicates=%d\n", "last result", len(last.Files),
 			last.Examined, last.Queued, last.Duplicates)
+	}
+
+	if status.LastPreview != nil {
+		fmt.Println(operator.IndexPreview(*status.LastPreview))
 	}
 
 	if status.ActiveImport != nil {

@@ -3,12 +3,15 @@ package operator
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"time"
 	"wingmans/chopstick/internal/edgar/filing/workflow"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/appdata"
-	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/register"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
@@ -27,8 +30,8 @@ type ParseConfig struct {
 	Reprocess  bool
 }
 
-// Parse processes local filing submissions.
-func Parse(ctx context.Context, cfg ParseConfig) error {
+// parse processes local filing submissions.
+func parse(ctx context.Context, output io.Writer, cfg ParseConfig) error {
 	dir := cfg.DataDir
 
 	processing := workflow.ProcessingConfig{
@@ -40,16 +43,16 @@ func Parse(ctx context.Context, cfg ParseConfig) error {
 		Noop:             cfg.Noop,
 	}
 	if len(cfg.Files) > 0 {
-		_, err := workflow.ProcessLocalSubmissions(
+		summary, err := workflow.ProcessLocalSubmissions(
 			ctx,
 			cfg.Files,
 			processing,
 		)
 
-		return err
+		return processingResult(output, cfg.Noop, summary, err)
 	}
 
-	_, err := workflow.ProcessLocalFilings(
+	summary, err := workflow.ProcessLocalFilings(
 		ctx,
 		cfg.MasterPath,
 		dir.Path("cache", "filings"),
@@ -57,7 +60,16 @@ func Parse(ctx context.Context, cfg ParseConfig) error {
 		cfg.Filter,
 	)
 
-	return err
+	return processingResult(output, cfg.Noop, summary, err)
+}
+
+func processingResult(output io.Writer, noop bool, summary workflow.ProcessingSummary, err error) error {
+	if !noop {
+		return err
+	}
+	_, writeErr := fmt.Fprintf(output, "EDGAR preview selected=%d planned=%d reused=%d failed=%d\n",
+		summary.Selected, summary.Planned, summary.Reused, summary.Failed)
+	return errors.Join(err, writeErr)
 }
 
 // CoverageConfig selects inputs for a coverage report.
@@ -75,7 +87,7 @@ type CoverageConfig struct {
 }
 
 // Coverage builds and writes a filing coverage report.
-func Coverage(ctx context.Context, cfg CoverageConfig) error {
+func Coverage(ctx context.Context, logger *slog.Logger, cfg CoverageConfig) error {
 	taxonomy, err := filingview.LoadTaxonomy("")
 	if err != nil {
 		return err
@@ -102,7 +114,7 @@ func Coverage(ctx context.Context, cfg CoverageConfig) error {
 		return err
 	}
 
-	ctxlog.FromContext(ctx).Info("EDGAR coverage report written",
+	logger.Info("EDGAR coverage report written",
 		"path", cfg.OutputPath,
 		"expected", report.Summary.Expected,
 		"downloaded", report.Summary.Downloaded,
@@ -116,10 +128,10 @@ func Coverage(ctx context.Context, cfg CoverageConfig) error {
 	return nil
 }
 
-// ProcessFilings downloads and processes selected filings.
-func ProcessFilings(
+// processFilings downloads and processes selected filings.
+func processFilings(
 	ctx context.Context,
-	client *http.Client,
+	client *http.Client, output io.Writer,
 	dir appdata.Dir,
 	masterPath string,
 	analysisDB string,
@@ -127,7 +139,7 @@ func ProcessFilings(
 	filter sec.IndexFilter,
 	reprocess bool,
 ) error {
-	_, err := workflow.ProcessFilings(
+	summary, err := workflow.ProcessFilings(
 		ctx,
 		client,
 		masterPath,
@@ -143,7 +155,7 @@ func ProcessFilings(
 		filter,
 	)
 
-	return err
+	return processingResult(output, config.Noop, summary, err)
 }
 
 // ImportOwnership runs the finite ownership import workflow.

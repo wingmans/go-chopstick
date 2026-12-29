@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/web"
 	"wingmans/chopstick/internal/web/site"
 )
@@ -22,6 +23,7 @@ func Serve(ctx context.Context, cfg web.Config, logger *slog.Logger) (err error)
 		return errors.New("polling database path is required")
 	}
 
+	ctx = ctxlog.WithLogger(ctx, logger)
 	application, err := site.Open(ctx, site.Config{
 		DataDir: cfg.DataDir.Root(), ParsedDir: cfg.ParsedDirectory,
 		AnalysisDB: cfg.AnalysisDB, OwnershipDB: cfg.OwnershipDB, PollingDB: cfg.PollingDB,

@@ -28,6 +28,7 @@ func Run(ctx context.Context, cfg Config, server *transport.Server, client *http
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
+	ctx = ctxlog.WithLogger(ctx, logger)
 	admin := &adminHandler{config: cfg, startedAt: time.Now().UTC(), logger: logger}
 	acquisition := edgar.SubmissionConfig{
 		Directory: cfg.FilingsDirectory, UserAgent: cfg.UserAgent,

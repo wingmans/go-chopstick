@@ -12,6 +12,7 @@ import (
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/edgar"
 	"wingmans/chopstick/internal/ingest/edgar/polling"
+	"wingmans/chopstick/internal/platform/ctxlog"
 
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 
@@ -19,13 +20,14 @@ import (
 )
 
 type adminHandler struct {
-	config    Config
-	startedAt time.Time
-	logger    *slog.Logger
-	mu        sync.Mutex
-	active    *daemon.IndexImportStatus
-	importer  func(context.Context, edgar.Config, *slog.Logger) error
-	imports   sync.WaitGroup
+	config      Config
+	startedAt   time.Time
+	logger      *slog.Logger
+	mu          sync.Mutex
+	active      *daemon.IndexImportStatus
+	lastPreview *daemon.IndexImportStatus
+	importer    func(context.Context, edgar.Config, *slog.Logger) error
+	imports     sync.WaitGroup
 }
 
 // Handle decodes one local CLI command and delegates it to application logic.
@@ -82,7 +84,7 @@ func (h *adminHandler) indexStatus() (*daemon.IndexStatusResponse, error) {
 		AvailablePeriods: inventory.AvailablePeriods,
 		MissingPeriods:   inventory.MissingPeriods,
 		ImportedPeriods:  inventory.ImportedPeriods,
-		ActiveImport:     h.activeIndexImport(),
+		ActiveImport:     h.activeIndexImport(), LastPreview: h.lastIndexPreview(),
 	}
 
 	if inventory.LastImport != nil {
@@ -142,7 +144,7 @@ func (h *adminHandler) status(ctx context.Context) (daemon.Status, error) {
 			OutboxPublished: stats.OutboxPublished, Failures: stats.Failures,
 		},
 		StreamMessages: stream.State.Msgs, StreamBytes: stream.State.Bytes,
-		Consumers: nil, IndexImport: h.activeIndexImport(),
+		Consumers: nil, IndexImport: h.activeIndexImport(), LastPreview: h.lastIndexPreview(),
 	}
 
 	for _, durable := range []string{
@@ -233,6 +235,7 @@ func (h *adminHandler) runIndexImport(ctx context.Context,
 		importer = edgar.RunIndex
 	}
 
+	ctx = ctxlog.WithLogger(ctx, logger)
 	err := importer(ctx, config, logger)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		logger.Error("index import failed", "error", err)
@@ -241,6 +244,16 @@ func (h *adminHandler) runIndexImport(ctx context.Context,
 	}
 
 	h.mu.Lock()
+	if config.DryRun {
+		preview := *h.active
+		preview.State = "complete"
+		preview.UpdatedAt = time.Now().UTC()
+		if err != nil {
+			preview.State = "failed"
+			preview.Error = err.Error()
+		}
+		h.lastPreview = &preview
+	}
 	h.active = nil
 	h.mu.Unlock()
 }
@@ -260,6 +273,12 @@ func (h *adminHandler) updateIndexImport(progress edgar.Progress) {
 	h.active.Examined = progress.Examined
 	h.active.Queued = progress.Queued
 	h.active.Duplicates = progress.Duplicates
+}
+
+func (h *adminHandler) lastIndexPreview() *daemon.IndexImportStatus {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.lastPreview
 }
 
 func (h *adminHandler) activeIndexImport() *daemon.IndexImportStatus {

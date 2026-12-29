@@ -669,6 +669,15 @@ func TestOperatorErrorSurvivesLogFiltering(t *testing.T) {
 
 func failedCommand(t *testing.T, args ...string) string {
 	t.Helper()
+	code, out, diag := captureCommand(t, args...)
+	if code != 1 || out != "" {
+		t.Fatalf("%v: exit %d stdout %q", args, code, out)
+	}
+	return diag
+}
+
+func captureCommand(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
 
 	capture := func() *os.File {
 		t.Helper()
@@ -692,7 +701,7 @@ func failedCommand(t *testing.T, args ...string) string {
 	code := Run(args)
 
 	output, err := os.ReadFile(out.Name())
-	if err != nil || code != 1 || len(output) != 0 {
+	if err != nil {
 		t.Fatalf("%v: exit %d stdout %q read error %v", args, code, output, err)
 	}
 
@@ -701,7 +710,7 @@ func failedCommand(t *testing.T, args ...string) string {
 		t.Fatal(err)
 	}
 
-	return string(message)
+	return code, string(output), string(message)
 }
 
 func TestResumeValidatesAttemptsBeforeGateway(t *testing.T) {

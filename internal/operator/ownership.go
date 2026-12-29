@@ -7,11 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
 	"wingmans/chopstick/internal/edgar/ownership"
-	"wingmans/chopstick/internal/platform/ctxlog"
 
 	ownershipimporter "wingmans/chopstick/internal/edgar/ownership/importer"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
@@ -34,7 +34,7 @@ func runOwnership(ctx context.Context, client *http.Client, output io.Writer, cf
 	return errors.Join(err, writeErr)
 }
 
-func ReplayOwnership(ctx context.Context, output io.Writer, database, directory string) error {
+func ReplayOwnership(ctx context.Context, output io.Writer, logger *slog.Logger, database, directory string) error {
 	db, err := ownershipstore.OpenExisting(ctx, database)
 	if err != nil {
 		return ownershipstore.SetupError(database, err)
@@ -42,7 +42,7 @@ func ReplayOwnership(ctx context.Context, output io.Writer, database, directory 
 
 	started := time.Now()
 	report := func(p ownershipimporter.ReplayProgress) {
-		ctxlog.FromContext(ctx).Info(formatReplay(p, time.Since(started)))
+		logger.Info(formatReplay(p, time.Since(started)))
 	}
 
 	progress, replayErr := ownershipimporter.Replay(ctx, db, directory, report)

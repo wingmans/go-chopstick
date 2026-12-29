@@ -52,7 +52,7 @@ func TestPriceStatusRequiresProvisionedDatabase(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 
-	err := Run(t.Context(), cfg, nil, io.Discard, logger, time.Now)
+	err := Run(t.Context(), cfg, nil, io.Discard, io.Discard, logger, time.Now)
 	if err == nil || !strings.Contains(err.Error(), "./bin/chop setup --market --database '") {
 		t.Fatalf("status error = %v", err)
 	}
@@ -118,11 +118,11 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 		t.Fatal(err)
 	}
 
-	var output bytes.Buffer
+	var output, diag bytes.Buffer
 
 	logger := slog.New(slog.DiscardHandler)
 	for range 2 {
-		if err := Run(t.Context(), cfg, nil, &output, logger, time.Now); err != nil {
+		if err := Run(t.Context(), cfg, nil, &output, &diag, logger, time.Now); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -131,7 +131,7 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 		"[1/2] MSFT: stored 1 prices and 1 corporate actions (1 CSV batches)",
 		"[2/2] AAPL: no retained rows in the selected dates",
 	} {
-		if strings.Count(output.String(), line) != 2 {
+		if strings.Count(diag.String(), line) != 2 {
 			t.Fatalf("expected progress on both runs for %q: %s", line, &output)
 		}
 	}
@@ -154,7 +154,11 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 		t.Fatalf("reprocess changed online coverage: %+v, %v", work, err)
 	}
 
+	if strings.Contains(output.String(), "[1/2]") || !strings.Contains(output.String(), "Yahoo reprocess stored") {
+		t.Fatalf("unexpected result %s", &output)
+	}
 	output.Reset()
+	diag.Reset()
 
 	cfg.Command, cfg.From = "sync", from
 
@@ -164,11 +168,11 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 		t.Fatal(err)
 	}
 
-	if err := Run(t.Context(), cfg, nil, &output, logger, time.Now); err != nil {
+	if err := Run(t.Context(), cfg, nil, &output, &diag, logger, time.Now); err != nil {
 		t.Fatal(err)
 	}
 
-	if !strings.Contains(output.String(), "skipped 1 due to stored CIK conflicts: AAPL") {
+	if !strings.Contains(diag.String(), "skipped 1 due to stored CIK conflicts: AAPL") {
 		t.Errorf("missing issuer warning: %s", &output)
 	}
 
@@ -205,7 +209,7 @@ func TestPriceCommandsPreserveStoredIssuerAcrossRuns(t *testing.T) {
 
 			writeManifest(first, "Original")
 			logger := slog.New(slog.DiscardHandler)
-			if err := Run(ctx, cfg, nil, io.Discard, logger, time.Now); err != nil {
+			if err := Run(ctx, cfg, nil, io.Discard, io.Discard, logger, time.Now); err != nil {
 				t.Fatal(err)
 			}
 
@@ -237,11 +241,11 @@ func TestPriceCommandsPreserveStoredIssuerAcrossRuns(t *testing.T) {
 			for _, command := range []string{"fetch", "reprocess", "repair", "sync"} {
 				cfg.Command = command
 
-				var out bytes.Buffer
+				var out, diag bytes.Buffer
 
-				err := Run(ctx, cfg, nil, &out, logger, time.Now)
+				err := Run(ctx, cfg, nil, &out, &diag, logger, time.Now)
 				if command == "sync" {
-					if err != nil || !strings.Contains(out.String(), "skipped 1") || !strings.Contains(out.String(), "ABC") {
+					if err != nil || !strings.Contains(diag.String(), "skipped 1") || !strings.Contains(diag.String(), "ABC") {
 						t.Errorf("sync: %s %v", &out, err)
 					}
 				} else if err == nil || !strings.Contains(err.Error(), "ABC") {
@@ -320,13 +324,13 @@ func TestPriceSetsIncludeBenchmarks(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		got, err := loadSecurities(Config{DataDir: appdata.Dir(root), ManifestPath: test.path}, io.Discard)
+		got, err := loadSecurities(Config{DataDir: appdata.Dir(root), ManifestPath: test.path}, io.Discard, io.Discard)
 		if err != nil || !slices.Equal(got, test.want) {
 			t.Fatalf("%s securities = %+v, %v", test.path, got, err)
 		}
 	}
 
-	got, err := loadSecurities(Config{ManifestPath: DefaultManifest, Tickers: []string{"^GSPC", "^NDX"}}, io.Discard)
+	got, err := loadSecurities(Config{ManifestPath: DefaultManifest, Tickers: []string{"^GSPC", "^NDX"}}, io.Discard, io.Discard)
 	if err != nil || !slices.Equal(got, []pricestore.Security{sp500, ndx}) {
 		t.Fatalf("benchmark selection = %+v, %v", got, err)
 	}

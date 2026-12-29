@@ -30,7 +30,7 @@ func SetManifestPath(root appdata.Dir, name string) (string, error) {
 	return path, nil
 }
 
-func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
+func loadSecurities(cfg Config, out, diagnostics io.Writer) ([]pricestore.Security, error) {
 	var all []member
 
 	source := cfg.ManifestPath
@@ -54,7 +54,7 @@ func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
 
 		var err error
 
-		all, err = combineSets(cfg, names, out)
+		all, err = combineSets(cfg, names, out, diagnostics)
 		if err != nil {
 			return nil, err
 		}
@@ -85,7 +85,7 @@ func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
 		})
 
 		if len(skipped) > 0 {
-			fmt.Fprintf(out, "Warning: skipped %d due to CIK conflicts across sets: %s\n", len(skipped), strings.Join(skipped, ", "))
+			fmt.Fprintf(diagnostics, "Warning: skipped %d due to CIK conflicts across sets: %s\n", len(skipped), strings.Join(skipped, ", "))
 		}
 	}
 
@@ -96,7 +96,7 @@ func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
 
 // Preserve set and member order. The first set supplies the display name
 // when later sets identify the same security.
-func combineSets(cfg Config, names []string, out io.Writer) ([]member, error) {
+func combineSets(cfg Config, names []string, out, diagnostics io.Writer) ([]member, error) {
 	type origin struct {
 		set, cik string
 		index    int
@@ -131,7 +131,7 @@ func combineSets(cfg Config, names []string, out io.Writer) ([]member, error) {
 						continue
 					}
 
-					fmt.Fprintf(out, "Warning: %v. Checking Yahoo coverage by symbol only.\n", conflict)
+					fmt.Fprintf(diagnostics, "Warning: %v. Checking Yahoo coverage by symbol only.\n", conflict)
 				}
 
 				if item.CIK != "" {

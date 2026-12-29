@@ -10,7 +10,7 @@ import (
 	pricestore "wingmans/chopstick/internal/ingest/prices/internal/store"
 )
 
-func reprocessPrices(ctx context.Context, output io.Writer, store *pricestore.Store,
+func reprocessPrices(ctx context.Context, output, diagnostics io.Writer, store *pricestore.Store,
 	batches *csvBatchStore, securities []pricestore.Security, cfg config, now func() time.Time,
 ) error {
 	var failures error
@@ -37,11 +37,11 @@ func reprocessPrices(ctx context.Context, output io.Writer, store *pricestore.St
 		case err != nil:
 			failures = errors.Join(failures, fmt.Errorf("reprocess %s: %w", security.Symbol, err))
 			if cfg.verbose {
-				fmt.Fprintf(output, "[%d/%d] %s: failed: %v\n", index+1, len(securities), security.Symbol, err)
+				fmt.Fprintf(diagnostics, "[%d/%d] %s: failed: %v\n", index+1, len(securities), security.Symbol, err)
 			}
 		case priceCount+actionCount == 0:
 			if cfg.verbose {
-				fmt.Fprintf(output, "[%d/%d] %s: no retained rows in the selected dates\n", index+1, len(securities), security.Symbol)
+				fmt.Fprintf(diagnostics, "[%d/%d] %s: no retained rows in the selected dates\n", index+1, len(securities), security.Symbol)
 			}
 		default:
 			symbols++
@@ -50,7 +50,7 @@ func reprocessPrices(ctx context.Context, output io.Writer, store *pricestore.St
 			actions += actionCount
 
 			if cfg.verbose {
-				fmt.Fprintf(output, "[%d/%d] %s: stored %d prices and %d corporate actions (%d CSV batches)\n",
+				fmt.Fprintf(diagnostics, "[%d/%d] %s: stored %d prices and %d corporate actions (%d CSV batches)\n",
 					index+1, len(securities), security.Symbol, priceCount, actionCount, len(data.Paths))
 			}
 		}

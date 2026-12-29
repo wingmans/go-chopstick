@@ -25,6 +25,14 @@ func Status(ctx context.Context, output io.Writer, address string, verbose bool)
 	return writeStatus(output, response.Status, verbose)
 }
 
+func IndexPreview(p daemon.IndexImportStatus) string {
+	line := fmt.Sprintf("  %-22s%s files=%d examined=%d queued=%d duplicates=%d", "last preview", p.State, p.Files, p.Examined, p.Queued, p.Duplicates)
+	if p.Error != "" {
+		line += ": " + p.Error
+	}
+	return line
+}
+
 func writeStatus(output io.Writer, status *daemon.Status, verbose bool) error {
 	var report strings.Builder
 
@@ -42,6 +50,9 @@ func writeStatus(output io.Writer, status *daemon.Status, verbose bool) error {
 		fmt.Fprintf(&report, "  %-22s%d\n", "stream bytes", status.StreamBytes)
 	}
 
+	if status.LastPreview != nil {
+		fmt.Fprintln(&report, IndexPreview(*status.LastPreview))
+	}
 	if status.IndexImport != nil {
 		fmt.Fprintf(&report, "  %-22s%s (%s)\n", "index import",
 			status.IndexImport.State, status.IndexImport.Phase)

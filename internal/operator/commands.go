@@ -1,10 +1,12 @@
 package operator
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -174,15 +176,42 @@ type TaxonomyConfig struct {
 }
 
 // DownloadIndex downloads and stitches SEC quarterly indexes.
-func DownloadIndex(ctx context.Context, client *http.Client,
+func DownloadIndex(ctx context.Context, client *http.Client, output io.Writer, logger *slog.Logger,
 	cfg sec.Config,
 ) error {
-	logger := ctxlog.FromContext(ctx)
+	ctx = ctxlog.WithLogger(ctx, logger)
 	logger.Info("starting SEC index refresh",
 		"from_year", cfg.SinceYear, "directory", cfg.Directory,
 		"stitch", cfg.Stitch, "noop", cfg.Noop)
 
-	return sec.DownloadIndex(ctx, client, cfg)
+	if !cfg.Noop {
+		return sec.DownloadIndex(ctx, client, cfg)
+	}
+
+	archives, err := cfg.Archives()
+	if err != nil {
+		return err
+	}
+	w := bufio.NewWriter(output)
+	for _, archive := range archives {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		zipDir := cfg.ZipDirectory
+		if zipDir == "" {
+			zipDir = cfg.Directory
+		}
+		zip := filepath.Join(zipDir, strings.TrimSuffix(archive.FileName, ".tsv")+".zip")
+		fmt.Fprintf(w, "Would download %s to %s and extract %s\n", archive.URL, zip, filepath.Join(cfg.Directory, archive.FileName))
+	}
+	if cfg.Stitch {
+		path := cfg.MasterPath
+		if path == "" {
+			path = filepath.Join(cfg.Directory, "master.tsv")
+		}
+		fmt.Fprintf(w, "Would stitch indexes into %s\n", path)
+	}
+	return w.Flush()
 }
 
 // DownloadFilingsConfig selects a finite filing download and parse workflow.
@@ -197,10 +226,10 @@ type DownloadFilingsConfig struct {
 }
 
 // DownloadFilings runs the finite filing workflow.
-func DownloadFilings(ctx context.Context, client *http.Client,
+func DownloadFilings(ctx context.Context, client *http.Client, output io.Writer, logger *slog.Logger,
 	cfg DownloadFilingsConfig,
 ) error {
-	logger := ctxlog.FromContext(ctx)
+	ctx = ctxlog.WithLogger(ctx, logger)
 	logger.Info("starting EDGAR filing workflow",
 		"master", cfg.MasterPath, "directory", cfg.Download.Directory,
 		"cik", cfg.Filter.CIK, "set", cfg.SetName,
@@ -209,13 +238,13 @@ func DownloadFilings(ctx context.Context, client *http.Client,
 		"from_year", cfg.Filter.FromYear, "to_year", cfg.Filter.ToYear,
 		"noop", cfg.Download.Noop, "reprocess", cfg.Reprocess)
 
-	return ProcessFilings(ctx, client, cfg.DataDir, cfg.MasterPath, cfg.AnalysisDB,
+	return processFilings(ctx, client, output, cfg.DataDir, cfg.MasterPath, cfg.AnalysisDB,
 		cfg.Download, cfg.Filter, cfg.Reprocess)
 }
 
 // ProcessSubmissions runs the finite local parsing workflow.
-func ProcessSubmissions(ctx context.Context, cfg ParseConfig) error {
-	logger := ctxlog.FromContext(ctx)
+func ProcessSubmissions(ctx context.Context, output io.Writer, logger *slog.Logger, cfg ParseConfig) error {
+	ctx = ctxlog.WithLogger(ctx, logger)
 	logger.Info("starting EDGAR parse workflow",
 		"master", cfg.MasterPath, "cik", cfg.Filter.CIK,
 		"set_members", len(cfg.Filter.CIKs),
@@ -223,7 +252,7 @@ func ProcessSubmissions(ctx context.Context, cfg ParseConfig) error {
 		"from_year", cfg.Filter.FromYear, "to_year", cfg.Filter.ToYear,
 		"noop", cfg.Noop, "reprocess", cfg.Reprocess)
 
-	return Parse(ctx, cfg)
+	return parse(ctx, output, cfg)
 }
 
 // BuildFilter resolves constituent and year selections into an index filter.
@@ -309,9 +338,6 @@ func ClassifyError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
-
-	logger := ctxlog.FromContext(ctx)
-	logger.Debug("Chop command error detail", "error", err.Error())
 
 	if _, ok := errors.AsType[*xerr.Error](err); ok {
 		return err

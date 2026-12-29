@@ -147,7 +147,7 @@ func (c *indexRefreshCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 		defer client.CloseIdleConnections()
 	}
 
-	return operator.DownloadIndex(ctx, client, sec.Config{
+	return operator.DownloadIndex(ctx, client, os.Stdout, runtime.Logger, sec.Config{
 		Directory:     runtime.DataDir.Path("cache", "indexes", "quarterly"),
 		ZipDirectory:  runtime.DataDir.Path("cache", "index-zips"),
 		MasterPath:    runtime.DataDir.Path("cache", "indexes", "master.tsv"),
@@ -190,7 +190,7 @@ func (c *filingsCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		defer client.CloseIdleConnections()
 	}
 
-	return operator.DownloadFilings(ctx, client,
+	return operator.DownloadFilings(ctx, client, os.Stdout, runtime.Logger,
 		operator.DownloadFilingsConfig{
 			DataDir:    runtime.DataDir,
 			MasterPath: runtime.DataDir.Path("cache", "indexes", "master.tsv"),
@@ -249,7 +249,7 @@ func (c *parseCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		return err
 	}
 
-	return operator.ProcessSubmissions(ctx, operator.ParseConfig{
+	return operator.ProcessSubmissions(ctx, os.Stdout, runtime.Logger, operator.ParseConfig{
 		DataDir:    runtime.DataDir,
 		Files:      c.Files,
 		MasterPath: runtime.DataDir.Path("cache", "indexes", "master.tsv"),
@@ -270,7 +270,7 @@ func (c *coverageCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		return err
 	}
 
-	return operator.Coverage(ctx, operator.CoverageConfig{
+	return operator.Coverage(ctx, runtime.Logger, operator.CoverageConfig{
 		MasterPath: c.Master, IndexesDir: c.IndexesDir,
 		FilingsDir: c.FilingsDir, ParsedDir: c.ParsedDir,
 		AnalysisDB: c.AnalysisDB, OutputPath: c.Output,
@@ -320,8 +320,8 @@ func (c *ownershipBackfillCLI) Run(ctx context.Context, runtime *commandRuntime)
 		})
 }
 
-func (c *ownershipReplayCLI) Run(ctx context.Context) error {
-	return operator.ReplayOwnership(ctx, os.Stdout, c.Database, c.CacheDir)
+func (c *ownershipReplayCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	return operator.ReplayOwnership(ctx, os.Stdout, runtime.Logger, c.Database, c.CacheDir)
 }
 
 func (c *ownershipStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {

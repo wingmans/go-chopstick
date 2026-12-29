@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,10 @@ import (
 	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/platform/appdata"
 )
+
+type brokenReport struct{}
+
+func (brokenReport) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
 func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 	root := t.TempDir()
@@ -58,6 +63,9 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 
 	now := time.Date(2026, time.November, 2, 23, 0, 0, 0, time.UTC) // Monday before the New York cutoff.
 
+	if err := command.printStatus(t.Context(), environmentDefaults(), brokenReport{}, now, true); !errors.Is(err, io.ErrClosedPipe) {
+		t.Errorf("ingest write: %v", err)
+	}
 	var output bytes.Buffer
 	if err := command.printStatus(t.Context(), environmentDefaults(), &output, now, true); err != nil {
 		t.Fatal(err)
@@ -183,7 +191,7 @@ EDGAR (test, 2026-QTR4):
 	}
 
 	if !strings.Contains(output.String(), "Target 2026-11-02") ||
-		!strings.Contains(output.String(), "EDGAR local index coverage unavailable:") {
+		strings.Contains(output.String(), "EDGAR local index coverage unavailable:") {
 		t.Fatalf("partial report after cutoff:\n%s", &output)
 	}
 }

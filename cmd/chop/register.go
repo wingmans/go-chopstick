@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/register"
 )
 
@@ -38,34 +39,7 @@ func (d commandDefaults) localRegister() register.Register {
 }
 
 func (c *registerStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	imports, err := runtime.localRegister().SourceStatus(ctx, c.Source)
-	if err != nil {
-		return err
-	}
-
-	if len(imports) == 0 {
-		fmt.Println("No SEC snapshots recorded.")
-	}
-
-	for _, snapshot := range imports {
-		fmt.Printf("%s %s: %d records", snapshot.Source, snapshot.ObservedOn, snapshot.RowCount)
-
-		if snapshot.SyncedAt.Valid {
-			fmt.Printf(", downloaded %s", snapshot.SyncedAt.String)
-		}
-
-		if snapshot.ImportedAt.Valid {
-			fmt.Printf(", imported %s", snapshot.ImportedAt.String)
-		}
-
-		if snapshot.LastError.Valid {
-			fmt.Printf(", error: %s", snapshot.LastError.String)
-		}
-
-		fmt.Println()
-	}
-
-	return nil
+	return operator.RegisterStatus(ctx, os.Stdout, runtime.localRegister(), c.Source)
 }
 
 func (c *registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
@@ -93,11 +67,11 @@ func (c *registerReportCLI) Run(ctx context.Context, runtime *commandRuntime) er
 	}
 
 	result := securities.Coverage()
-	fmt.Printf("As of %s: %d securities, %d confirmed, %d candidate-only, "+
+	_, err = fmt.Fprintf(os.Stdout, "As of %s: %d securities, %d confirmed, %d candidate-only, "+
 		"%d conflicting candidates, %d unresolved\n", securities.AsOf,
 		result.Total, result.Confirmed, result.Candidates, result.Conflicts, result.Unresolved)
 
-	return nil
+	return err
 }
 
 type registerMapOwnershipCLI struct {

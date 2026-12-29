@@ -85,16 +85,21 @@ func QuarterlyArchives(sinceYear int, now time.Time, baseURL string) ([]Archive,
 	return archives, nil
 }
 
-// DownloadIndex downloads and extracts all requested quarterly indexes.
-func DownloadIndex(ctx context.Context, client *http.Client, cfg Config) error {
+// Archives validates a refresh and lists its quarterly downloads.
+func (cfg Config) Archives() ([]Archive, error) {
 	if strings.TrimSpace(cfg.UserAgent) == "" {
-		return errors.New("user agent is required")
+		return nil, errors.New("user agent is required")
 	}
 
 	if cfg.Directory == "" {
-		return errors.New("directory is required")
+		return nil, errors.New("directory is required")
 	}
 
+	return QuarterlyArchives(cfg.SinceYear, time.Now(), cfg.BaseURL)
+}
+
+// DownloadIndex downloads and extracts all requested quarterly indexes.
+func DownloadIndex(ctx context.Context, client *http.Client, cfg Config) error {
 	edgarClient := newEDGARClientWithGate(client, cfg.UserAgent,
 		cfg.RequestGate)
 
@@ -102,7 +107,7 @@ func DownloadIndex(ctx context.Context, client *http.Client, cfg Config) error {
 		cfg.BaseURL = DefaultBaseURL
 	}
 
-	archives, err := QuarterlyArchives(cfg.SinceYear, time.Now(), cfg.BaseURL)
+	archives, err := cfg.Archives()
 	if err != nil {
 		return err
 	}
@@ -118,19 +123,6 @@ func DownloadIndex(ctx context.Context, client *http.Client, cfg Config) error {
 	}
 
 	if cfg.Noop {
-		logger := ctxlog.FromContext(ctx)
-		for _, archive := range archives {
-			logger.Info("would download EDGAR index archive",
-				"url", archive.URL,
-				"zip_path", filepath.Join(zipDirectory, strings.TrimSuffix(archive.FileName, ".tsv")+".zip"),
-				"index_path", filepath.Join(cfg.Directory, archive.FileName),
-			)
-		}
-
-		if cfg.Stitch {
-			logger.Info("would stitch EDGAR indexes", "directory", cfg.Directory, "master_path", masterPath)
-		}
-
 		return nil
 	}
 

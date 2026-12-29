@@ -2,14 +2,14 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"strings"
 	"time"
 	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/ingest/forex"
-	"wingmans/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/operator"
+
 	"wingmans/chopstick/internal/platform/xerr"
 )
 
@@ -61,35 +61,7 @@ func (c *forexStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error
 }
 
 func (c *forexStatusCLI) printStatus(ctx context.Context, out io.Writer, now time.Time, verbose bool) error {
-	report, err := forex.CheckPairs(ctx, c.Database, c.filter(), now)
-	if report.From == "" {
-		return err
-	}
-
-	fmt.Fprintf(out, "ECB forex\n  weekday gaps checked %s through %s\n", report.From, report.Through)
-
-	for index, series := range report.Series {
-		if index > 0 {
-			fmt.Fprintln(out)
-		}
-
-		fmt.Fprintf(out, "  %s/%s\n    %s through %s\n    stored %d\n    possible gaps %d\n",
-			series.Currency, series.Denomination, series.First, series.Latest, series.Observations, len(series.Coverage.Missing))
-
-		if verbose {
-			fmt.Fprintf(out, "    Observations in window %d\n", series.Coverage.Stored)
-
-			for _, date := range series.Coverage.Missing {
-				fmt.Fprintf(out, "      Missing %s\n", date)
-			}
-		}
-	}
-
-	if err == nil && len(report.Series) == 0 {
-		fmt.Fprintln(out, "  No matching currency pairs stored")
-	}
-
-	return err
+	return operator.ForexStatus(ctx, out, c.Database, c.filter(), now, verbose)
 }
 
 func (c *forexSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
@@ -103,35 +75,11 @@ func (c *forexSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	}
 	defer client.CloseIdleConnections()
 
-	selected, err := forex.SyncPairs(ctx, client, c.Database, c.CacheDir, filter, time.Now(),
-		func(result forex.SyncResult) {
-			config := result.Config
-			fmt.Printf("ECB sync %s/%s stored %d observations\n", config.Currency, config.CurrencyDenom, result.Stored)
-			printForexCoverage(os.Stdout, config, result.Coverage, runtime.Verbose)
-
-			if result.History != nil {
-				history := result.History
-				fmt.Printf("  Full history %s through %s (%d observations)\n",
-					history.First, history.Latest, history.Observations)
-			}
-		})
-	if err == nil && selected == 0 {
-		fmt.Println("No matching ECB pairs stored. Use --currency to start a new pair.")
-	}
-
-	return err
+	return operator.ForexSync(ctx, client, os.Stdout, c.Database, c.CacheDir, filter, runtime.Verbose)
 }
 
 func (c *forexReprocessCLI) Run(ctx context.Context) error {
-	selected, err := forex.ReprocessPairs(ctx, c.Database, c.CacheDir, c.filter(),
-		func(pair forex.Pair, stored int) {
-			fmt.Printf("ECB reprocess %s/%s stored %d observations from retained XML\n", pair.Currency, pair.Denomination, stored)
-		})
-	if err == nil && selected == 0 {
-		fmt.Println("No matching ECB pairs in the retained cache.")
-	}
-
-	return err
+	return operator.ForexReprocess(ctx, os.Stdout, c.Database, c.CacheDir, c.filter())
 }
 
 func (c *forexExportCLI) Run(ctx context.Context, runtime *commandRuntime) error {
@@ -146,7 +94,7 @@ func (c *forexExportCLI) Run(ctx context.Context, runtime *commandRuntime) error
 	}
 	defer client.CloseIdleConnections()
 
-	ctxlog.FromContext(ctx).DebugContext(ctx, "exporting ECB rates", "currency", config.Currency,
+	runtime.Logger.DebugContext(ctx, "exporting ECB rates", "currency", config.Currency,
 		"denomination", config.CurrencyDenom, "from", config.StartPeriod, "through", config.EndPeriod)
 
 	return forex.Export(ctx, client, config, os.Stdout)
@@ -184,23 +132,5 @@ func (o forexOptions) filter() forex.Config {
 	return forex.Config{
 		Currency: o.Currency, CurrencyDenom: o.CurrencyDenom,
 		StartPeriod: valueOrEmpty(o.From), EndPeriod: valueOrEmpty(o.To), Output: "text",
-	}
-}
-
-func printForexCoverage(out io.Writer, config forex.Config, coverage forex.Coverage, verbose bool) {
-	latest := coverage.Latest
-	if latest == "" {
-		latest = "none"
-	}
-
-	fmt.Fprintf(out, "ECB forex (%s/%s):\n  Checked %s through %s\n  Latest through target %s\n",
-		config.Currency, config.CurrencyDenom, config.StartPeriod, config.EndPeriod, latest)
-	fmt.Fprintf(out, "  Observations in checked window %d\n  Possible missing dates in window %d\n",
-		coverage.Stored, len(coverage.Missing))
-
-	if verbose {
-		for _, date := range coverage.Missing {
-			fmt.Fprintf(out, "    %s\n", date)
-		}
 	}
 }

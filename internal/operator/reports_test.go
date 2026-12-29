@@ -5,15 +5,37 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 	"wingmans/chopstick/internal/edgar/parser"
+	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/register"
 
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 )
+
+func TestRegisterStatusFailsOnBrokenOutput(t *testing.T) {
+	store := register.At(t.TempDir())
+	if err := store.Setup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterStatus(t.Context(), failedWriter{}, store, ""); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("register status: %v", err)
+	}
+}
+
+func TestIndexPreviewUsesCallerLoggerAndReportsWriteFailure(t *testing.T) {
+	var diagnostics bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&diagnostics, nil))
+	err := DownloadIndex(t.Context(), nil, failedWriter{}, logger, sec.Config{Directory: t.TempDir(), UserAgent: "test", Noop: true, SinceYear: 2025})
+	if !errors.Is(err, io.ErrClosedPipe) || !strings.Contains(diagnostics.String(), "starting SEC index refresh") {
+		t.Fatalf("preview: %v, diagnostics %s", err, &diagnostics)
+	}
+}
 
 func TestArtifactListWriter(t *testing.T) {
 	t.Parallel()

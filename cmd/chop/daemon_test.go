@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -69,6 +71,49 @@ func TestSubmitIndexImportSendsTypedRequest(t *testing.T) {
 
 	if err := <-serverErr; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRetryReportsBrokenOutputAfterOneRequest(t *testing.T) {
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	request := make(chan daemon.Request, 1)
+	go func() {
+		defer close(request)
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		_ = listener.Close()
+		var got daemon.Request
+		if json.NewDecoder(conn).Decode(&got) != nil {
+			return
+		}
+		request <- got
+		_, _ = io.WriteString(conn, `{"retried":1}`)
+	}()
+
+	closed, err := os.CreateTemp(t.TempDir(), "closed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := closed.Close(); err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	defer func() { os.Stdout = stdout }()
+	os.Stdout = closed
+
+	cmd := failuresRetryCLI{Stage: "process", CommandAddress: listener.Addr().String()}
+	if err := cmd.Run(t.Context()); !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("retry error: %v", err)
+	}
+	if got := <-request; got.Command != daemon.CommandRetryFailures || got.Stage != "process" {
+		t.Fatalf("request: %+v", got)
 	}
 }
 

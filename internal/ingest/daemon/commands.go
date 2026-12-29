@@ -60,6 +60,7 @@ type IndexImportResponse struct {
 
 // IndexStatusResponse describes local index inventory and import coverage.
 type IndexStatusResponse struct {
+	LastPreview      *IndexImportStatus  `json:"last_preview,omitempty"`
 	Directory        string              `json:"directory"`
 	MasterPath       string              `json:"master_path"`
 	MasterState      string              `json:"master_state"`
@@ -98,6 +99,7 @@ type ConsumerStatus struct {
 
 // IndexImportStatus is the currently running index import, when present.
 type IndexImportStatus struct {
+	Error      string    `json:"error,omitempty"`
 	State      string    `json:"state"`
 	Phase      string    `json:"phase"`
 	StartedAt  time.Time `json:"started_at"`
@@ -110,6 +112,7 @@ type IndexImportStatus struct {
 
 // Status is the live state reported by the ingest worker.
 type Status struct {
+	LastPreview    *IndexImportStatus `json:"last_preview,omitempty"`
 	StartedAt      time.Time          `json:"started_at"`
 	HTTPAddress    string             `json:"http_address"`
 	Pipeline       PipelineStats      `json:"pipeline"`

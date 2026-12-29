@@ -123,7 +123,7 @@ func normalizePriceTickers(values []string) []string {
 func runPrices(ctx context.Context, runtime *commandRuntime, cfg prices.Config) error {
 	cfg.DataDir = runtime.DataDir
 
-	return prices.Run(ctx, cfg, runtime.yahooClient, os.Stdout, runtime.Logger, time.Now)
+	return prices.Run(ctx, cfg, runtime.yahooClient, os.Stdout, os.Stderr, runtime.Logger, time.Now)
 }
 
 // Yahoo sync can finish entirely from retained batches. Resolve the gateway

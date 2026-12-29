@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -9,6 +8,7 @@ import (
 	"time"
 	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/ingest/prices"
+	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/platform/appdata"
 )
 
@@ -53,33 +53,14 @@ func (c *ingestStatusCLI) printStatus(ctx context.Context, defaults commandDefau
 		return err
 	}
 
-	fmt.Fprintf(out, "Ingest status as of %s\n", now.Format(time.DateOnly))
-
-	if verbose {
-		fmt.Fprintln(out)
+	if err := operator.PriceFreshness(out, freshness, now, verbose); err != nil {
+		return err
 	}
 
-	if verbose {
-		fmt.Fprintf(out, "Yahoo prices (%s)\n", freshness.Manifest)
-		fmt.Fprintf(out, "  Target %s, latest stored %s\n", freshness.Target, cmp.Or(freshness.Latest, "none"))
-		fmt.Fprintf(out, "  Symbols: %d current, %d behind, %d without observations\n",
-			freshness.Current, freshness.Behind, freshness.NoObservations)
-		fmt.Fprintf(out, "  Possible gaps: %d symbol-days (%s through %s, weekday estimate)\n",
-			freshness.PossibleGaps, freshness.GapStart, freshness.Target)
-	} else {
-		fmt.Fprintf(out, "Yahoo prices (%s):\n  Latest %s\n  Weekday target %s\n"+
-			"  Current %d\n  Behind %d\n  Without observations %d\n",
-			freshness.Manifest, cmp.Or(freshness.Latest, "none"), freshness.Target, freshness.Current, freshness.Behind, freshness.NoObservations)
+	if err := c.printEDGARCoverage(ctx, defaults, out, now, verbose); err != nil {
+		return fmt.Errorf("EDGAR local index coverage unavailable: %w", err)
 	}
-
-	fmt.Fprintln(out)
-
-	edgarErr := c.printEDGARCoverage(ctx, defaults, out, now, verbose)
-	if edgarErr != nil {
-		fmt.Fprintf(out, "EDGAR local index coverage unavailable: %v\n", edgarErr)
-	}
-
-	return edgarErr
+	return nil
 }
 
 func (c *ingestStatusCLI) printEDGARCoverage(ctx context.Context, defaults commandDefaults, out io.Writer, now time.Time, verbose bool) error {
@@ -98,67 +79,5 @@ func (c *ingestStatusCLI) printEDGARCoverage(ctx context.Context, defaults comma
 		return err
 	}
 
-	latest := "none"
-	if !coverage.LatestFiling.IsZero() {
-		latest = coverage.LatestFiling.Format(time.DateOnly)
-	}
-
-	missing := coverage.Indexed - coverage.Downloaded
-	if !verbose {
-		fmt.Fprintf(out, "EDGAR (%s, %s):\n  Missing locally %d\n  Downloaded %d of %d\n  Latest indexed %s\n",
-			config.SetName, coverage.Quarter, missing, coverage.Downloaded, coverage.Indexed, latest)
-
-		if coverage.MasterState != "current" {
-			fmt.Fprintf(out, "  Master index %s\n", coverage.MasterState)
-		}
-
-		if !coverage.QuarterCached {
-			fmt.Fprintln(out, "  Quarter file missing")
-		}
-
-		return nil
-	}
-
-	quarterCache := "missing"
-	if coverage.QuarterCached {
-		quarterCache = "present"
-	}
-
-	fmt.Fprintf(out, "EDGAR local index coverage (%s, %s, automatic forms)\n", config.SetName, coverage.Quarter)
-	fmt.Fprintf(out, "  Master index %s relative to local cache, quarter file %s, latest filing %s\n",
-		coverage.MasterState, quarterCache, latest)
-	fmt.Fprintf(out, "  Filings: %d indexed, %d downloaded, %d missing locally\n",
-		coverage.Indexed, coverage.Downloaded, missing)
-
-	if c.Filings != nil {
-		printIndexFilings(out, coverage.Filings, *c.Filings)
-	}
-
-	return nil
-}
-
-func printIndexFilings(out io.Writer, filings []ingest.IndexedFiling, selection string) {
-	fmt.Fprintf(out, "\n  Filing list (%s)\n", selection)
-
-	shown := 0
-
-	for _, filing := range filings {
-		status := "missing"
-		if filing.Downloaded {
-			status = "downloaded"
-		}
-
-		if selection != "all" && selection != status {
-			continue
-		}
-
-		fmt.Fprintf(out, "  %-10s %s  %-15s %s  %s\n", status, filing.DateFiled.Format(time.DateOnly),
-			filing.FormType, filing.CompanyName, filing.FilingPath)
-
-		shown++
-	}
-
-	if shown == 0 {
-		fmt.Fprintln(out, "  No matching filings.")
-	}
+	return operator.IndexCoverage(out, config.SetName, coverage, verbose, c.Filings)
 }
