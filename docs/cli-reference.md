@@ -84,7 +84,7 @@ operator reports and enables debug logging on services.
 
 | Command or group | Selection rules and common defaults |
 | --- | --- |
-| `artifacts` | `extract` needs `--all`, `--document` or `--type`. The viewer listens on `127.0.0.1:8090`. |
+| `artifacts` | `extract` needs `--all`, `--document` or `--type`. The viewer listens on `127.0.0.1:8091`. |
 | `backfill`, `rebuild edgar` | Supply `--set` or configure `CHOP_EDGAR_SET`. Financial history starts in 2016 by default. Use `--from-date` for ownership history. |
 | `constituents` | `sync` defaults to `sp500`. Use `russell1000` and/or `russell2500` separately from `sp500`. Only `sp500` accepts `--output` and `--wikipedia-url`. Replay accepts `sp500` and `nasdaq100`. |
 | `failures` | Stages are `download`, `process` and `ownership`. The list limit defaults to 50. |

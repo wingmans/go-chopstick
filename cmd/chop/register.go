@@ -43,6 +43,10 @@ func (c *registerStatusCLI) Run(ctx context.Context, runtime *commandRuntime) er
 }
 
 func (c *registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
+	if err := register.ValidateSource(c.Source); err != nil {
+		return err
+	}
+
 	cache := runtime.DataDir.Path("cache", "register", "sec")
 	userAgent := runtime.UserAgent
 

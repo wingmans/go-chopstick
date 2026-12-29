@@ -158,3 +158,52 @@ func Send(
 
 	return response, nil
 }
+
+func PipelineStatus(ctx context.Context, address string) (*Status, error) {
+	response, err := Send(ctx, address, Request{Command: CommandStatus})
+	if err == nil && response.Status == nil {
+		return nil, errors.New("ingest returned an empty status")
+	}
+
+	return response.Status, err
+}
+
+func ListFailures(ctx context.Context, address, stage string, limit int) ([]Failure, error) {
+	response, err := Send(ctx, address, Request{Command: CommandListFailures, Stage: stage, Limit: limit})
+
+	return response.Failures, err
+}
+
+func RetryFailures(ctx context.Context, address, stage string) (int, error) {
+	response, err := Send(ctx, address, Request{Command: CommandRetryFailures, Stage: stage})
+
+	return response.Retried, err
+}
+
+func ImportIndex(ctx context.Context, address string, selection IndexImportRequest) error {
+	response, err := Send(ctx, address, Request{Command: CommandImportIndex, IndexImport: &selection})
+	if err != nil {
+		return err
+	}
+
+	if response.IndexImport == nil || !response.IndexImport.Accepted {
+		return errors.New("ingest did not accept the index import")
+	}
+
+	return nil
+}
+
+func IndexStatus(ctx context.Context, address string) (*IndexStatusResponse, error) {
+	response, err := Send(ctx, address, Request{Command: CommandIndexStatus})
+	if err == nil && response.IndexStatus == nil {
+		return nil, errors.New("ingest returned an empty index status")
+	}
+
+	return response.IndexStatus, err
+}
+
+func RequestDownload(ctx context.Context, address, accession string) error {
+	_, err := Send(ctx, address, Request{Command: CommandDownload, Accession: accession})
+
+	return err
+}

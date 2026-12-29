@@ -1,22 +1,24 @@
-package main
+package operator
 
 import (
+	"bufio"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/ingest/daemon"
-	"wingmans/chopstick/internal/operator"
 )
 
-func renderIndexStatus(status daemon.IndexStatusResponse) {
-	fmt.Println("Chop index status")
-	fmt.Println()
-	fmt.Printf("  %-22s%s\n", "quarterly cache", status.Directory)
-	fmt.Printf("  %-22s%s\n", "available periods",
+func WriteIndexStatus(output io.Writer, status daemon.IndexStatusResponse) error {
+	out := bufio.NewWriter(output)
+	fmt.Fprintln(out, "Chop index status")
+	fmt.Fprintln(out)
+	fmt.Fprintf(out, "  %-22s%s\n", "quarterly cache", status.Directory)
+	fmt.Fprintf(out, "  %-22s%s\n", "available periods",
 		periodSummary(status.AvailablePeriods))
-	fmt.Printf("  %-22s%s\n", "missing periods",
+	fmt.Fprintf(out, "  %-22s%s\n", "missing periods",
 		listOrNone(status.MissingPeriods))
-	fmt.Printf("  %-22s%s (%s)\n", "master index",
+	fmt.Fprintf(out, "  %-22s%s (%s)\n", "master index",
 		status.MasterPath, status.MasterState)
 
 	imported := periodSummary(status.ImportedPeriods)
@@ -24,7 +26,7 @@ func renderIndexStatus(status daemon.IndexStatusResponse) {
 		imported = "none recorded"
 	}
 
-	fmt.Printf("  %-22s%s\n", "imported periods", imported)
+	fmt.Fprintf(out, "  %-22s%s\n", "imported periods", imported)
 
 	if status.LastImport != nil {
 		last := status.LastImport
@@ -34,26 +36,28 @@ func renderIndexStatus(status daemon.IndexStatusResponse) {
 			selection = last.Files
 		}
 
-		fmt.Printf("  %-22s%s\n", "last committed",
+		fmt.Fprintf(out, "  %-22s%s\n", "last committed",
 			last.CommittedAt.Format(time.RFC3339))
-		fmt.Printf("  %-22s%s\n", "last selection", listOrNone(selection))
-		fmt.Printf("  %-22sfiles=%d examined=%d queued=%d "+
+		fmt.Fprintf(out, "  %-22s%s\n", "last selection", listOrNone(selection))
+		fmt.Fprintf(out, "  %-22sfiles=%d examined=%d queued=%d "+
 			"duplicates=%d\n", "last result", len(last.Files),
 			last.Examined, last.Queued, last.Duplicates)
 	}
 
 	if status.LastPreview != nil {
-		fmt.Println(operator.IndexPreview(*status.LastPreview))
+		fmt.Fprintln(out, indexPreview(*status.LastPreview))
 	}
 
 	if status.ActiveImport != nil {
 		active := status.ActiveImport
-		fmt.Printf("  %-22s%s (%s)\n", "active import",
+		fmt.Fprintf(out, "  %-22s%s (%s)\n", "active import",
 			active.State, active.Phase)
-		fmt.Printf("  %-22sfiles=%d examined=%d queued=%d "+
+		fmt.Fprintf(out, "  %-22sfiles=%d examined=%d queued=%d "+
 			"duplicates=%d\n", "active progress", active.Files, active.Examined,
 			active.Queued, active.Duplicates)
 	}
+
+	return out.Flush()
 }
 
 func periodSummary(periods []string) string {
@@ -102,4 +106,23 @@ func listOrNone(values []string) string {
 	}
 
 	return strings.Join(values, ", ")
+}
+
+func WriteFailures(output io.Writer, rows []daemon.Failure) error {
+	out := bufio.NewWriter(output)
+	if len(rows) == 0 {
+		fmt.Fprintln(out, "No unresolved pipeline failures.")
+
+		return out.Flush()
+	}
+
+	fmt.Fprintf(out, "%-10s %-22s %-8s %-19s %s\n", "STAGE", "ACCESSION", "ATTEMPTS", "LAST FAILURE", "ERROR")
+
+	for _, row := range rows {
+		fmt.Fprintf(out, "%-10s %-22s %-8d %-19s %s\n", row.Stage,
+			row.AccessionNumber, row.Attempts,
+			row.LastFailedAt.Format(time.RFC3339), row.LastError)
+	}
+
+	return out.Flush()
 }

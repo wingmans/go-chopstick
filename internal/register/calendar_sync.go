@@ -13,9 +13,11 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/calendar"
 	"wingmans/chopstick/internal/edgar/parser"
 	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 
@@ -25,6 +27,36 @@ import (
 type CalendarScope struct {
 	From, MasterPath, PollingDB, CacheDir string
 	CIKs                                  []string
+}
+
+// NewCalendarScope selects set members and explicit issuers for every calendar operation.
+func NewCalendarScope(dir appdata.Dir, from, setName string, extra []string) (CalendarScope, error) {
+	name := strings.TrimSpace(setName)
+	if filepath.Base(name) != name || filepath.Ext(name) != "" {
+		return CalendarScope{}, errors.New("--set must be a set name")
+	}
+
+	set, err := constituents.LoadJSON(dir.Path("sets", name+".json"))
+	if err != nil {
+		return CalendarScope{}, err
+	}
+
+	ciks := set.CIKs()
+
+	for _, item := range extra {
+		cik, err := constituents.NormalizeCIK(item)
+		if err != nil {
+			return CalendarScope{}, err
+		}
+
+		ciks = append(ciks, cik)
+	}
+
+	return CalendarScope{
+		From: from, CIKs: ciks, CacheDir: dir.Path("cache", "filings"),
+		MasterPath: dir.Path("cache", "indexes", "master.tsv"),
+		PollingDB:  dir.Path("polling.db"),
+	}, nil
 }
 
 type calendarFiling struct {

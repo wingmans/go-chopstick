@@ -9,6 +9,36 @@ import (
 	"wingmans/chopstick/internal/ingest/daemon"
 )
 
+func TestIndexGapsAndFailureTables(t *testing.T) {
+	status := daemon.IndexStatusResponse{AvailablePeriods: []string{"2025-QTR4", "2026-QTR1"}, ImportedPeriods: []string{"2025-QTR2", "2025-QTR4"}}
+
+	var out strings.Builder
+	if err := WriteIndexStatus(&out, status); err != nil ||
+		!strings.Contains(out.String(), "2025-QTR4 through 2026-QTR1") || !strings.Contains(out.String(), "2025-QTR2, 2025-QTR4") {
+		t.Errorf("index: %s %v", &out, err)
+	}
+
+	if err := WriteIndexStatus(failedWriter{}, status); !errors.Is(err, io.ErrClosedPipe) {
+		t.Errorf("index write: %v", err)
+	}
+
+	for _, rows := range [][]daemon.Failure{nil, {{Stage: "process", AccessionNumber: "0000000123-26-000001", LastError: "broken input"}}} {
+		out.Reset()
+
+		if err := WriteFailures(&out, rows); err != nil {
+			t.Fatal(err)
+		}
+
+		if (len(rows) == 0) != strings.Contains(out.String(), "No unresolved") || (len(rows) > 0) != strings.Contains(out.String(), "broken input") {
+			t.Errorf("failures: %s", &out)
+		}
+
+		if err := WriteFailures(failedWriter{}, rows); !errors.Is(err, io.ErrClosedPipe) {
+			t.Errorf("failure table write: %v", err)
+		}
+	}
+}
+
 func TestStatusQueues(t *testing.T) {
 	t.Parallel()
 

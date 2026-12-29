@@ -20,6 +20,7 @@ import (
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 
+	appconfig "wingmans/chopstick/internal/config"
 	operator "wingmans/chopstick/internal/operator"
 )
 
@@ -73,29 +74,33 @@ func commandDefaultsFromEnvironment(env startup.Environment) commandDefaults {
 }
 
 func (d commandDefaults) vars(version string) map[string]string {
+	cfg := appconfig.Defaults(d.DataDir)
+
 	return map[string]string{
-		"version":          version,
-		"from_year":        d.FromYear,
-		"set":              d.Set,
-		"nats_url":         d.NATSURL,
-		"user_agent":       d.UserAgent,
-		"base_url":         d.BaseURL,
-		"command_address":  d.CommandAddress,
-		"http_address":     d.HTTPAddress,
-		"polling_db":       d.DataDir.Path("polling.db"),
-		"analysis_db":      d.DataDir.Path("analysis.db"),
-		"ownership_db":     d.DataDir.Path("ownership.db"),
-		"market_db":        d.DataDir.Path("market.db"),
-		"forex_db":         d.DataDir.Path("forex.db"),
-		"forex_cache_dir":  d.DataDir.Path("cache", "forex", "ecb"),
-		"market_batch_dir": d.DataDir.Path("market", "yahoo", "batches"),
-		"market_manifest":  prices.DefaultManifest,
-		"master":           d.DataDir.Path("cache", "indexes", "master.tsv"),
-		"indexes_dir":      d.DataDir.Path("cache", "indexes", "quarterly"),
-		"index_zips":       d.DataDir.Path("cache", "index-zips"),
-		"filings_dir":      d.DataDir.Path("cache", "filings"),
-		"parsed_dir":       d.DataDir.Path("parsed"),
-		"artifacts_dir":    d.DataDir.Path("tmp", "artifacts"),
+		"version":            version,
+		"from_year":          d.FromYear,
+		"set":                d.Set,
+		"nats_url":           d.NATSURL,
+		"user_agent":         d.UserAgent,
+		"base_url":           d.BaseURL,
+		"command_address":    d.CommandAddress,
+		"http_address":       d.HTTPAddress,
+		"polling_db":         cfg.PollingDB,
+		"analysis_db":        cfg.AnalysisDB,
+		"ownership_db":       cfg.OwnershipDB,
+		"price_max_symbols":  strconv.Itoa(prices.DefaultMaxSymbols),
+		"price_sync_timeout": prices.DefaultSyncTimeout.String(),
+		"market_db":          d.DataDir.Path("market.db"),
+		"forex_db":           d.DataDir.Path("forex.db"),
+		"forex_cache_dir":    d.DataDir.Path("cache", "forex", "ecb"),
+		"market_batch_dir":   d.DataDir.Path("market", "yahoo", "batches"),
+		"market_manifest":    prices.DefaultManifest,
+		"master":             cfg.MasterPath,
+		"indexes_dir":        cfg.IndexDirectory,
+		"index_zips":         cfg.IndexZipDirectory,
+		"filings_dir":        cfg.FilingsDirectory,
+		"parsed_dir":         cfg.ParsedDirectory,
+		"artifacts_dir":      d.DataDir.Path("tmp", "artifacts"),
 		"coverage_output": d.DataDir.Path(
 			"validation", "coverage-report.json"),
 	}

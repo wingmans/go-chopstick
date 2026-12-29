@@ -4,68 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/platform/appdata"
 )
-
-func TestPathSizeAndFormatBytes(t *testing.T) {
-	directory := t.TempDir()
-
-	path := filepath.Join(directory, "payload")
-	if err := os.WriteFile(path, make([]byte, 1536), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	bytes, err := pathSize(directory)
-	if err != nil {
-		t.Fatalf("pathSize returned error: %v", err)
-	}
-
-	if bytes != 1536 {
-		t.Fatalf("pathSize = %d, want 1536", bytes)
-	}
-
-	if got := formatBytes(bytes); got != "1.5 KiB" {
-		t.Fatalf("formatBytes = %q, want %q", got, "1.5 KiB")
-	}
-}
-
-func TestDoctorStorageShowsConfiguredPathsAndAlignedSizes(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
-
-	config, err := environmentDefaults().configForSet(new(""))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	config.AnalysisDB = environmentDefaults().DataDir.Path("custom analysis.db")
-	if err := os.WriteFile(config.AnalysisDB, make([]byte, 1536), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	var output bytes.Buffer
-	printStorageUsage(&output, config)
-
-	lines := strings.Split(strings.TrimRight(output.String(), "\n"), "\n")
-	for _, line := range lines[2:] {
-		if len(line) != len(lines[1]) {
-			t.Errorf("storage size column is not aligned: %q", line)
-		}
-	}
-
-	report := output.String()
-	for _, want := range []string{config.AnalysisDB, "1.5 KiB", "not created"} {
-		if !strings.Contains(report, want) {
-			t.Errorf("storage report missing %q:\n%s", want, report)
-		}
-	}
-
-	if strings.Contains(report, "1536 bytes") {
-		t.Errorf("storage report includes a raw byte count:\n%s", report)
-	}
-}
 
 func TestDoctorRepairDryRunReportsSettingsSeparately(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
@@ -75,7 +18,7 @@ func TestDoctorRepairDryRunReportsSettingsSeparately(t *testing.T) {
 	config.NATSURL = "nats://127.0.0.1:0"
 
 	var output bytes.Buffer
-	if err := runDoctorRepair(t.Context(), &output, config, true, true, settingsErr); err == nil {
+	if err := operator.DoctorRepair(t.Context(), &output, config, true, true, settingsErr); err == nil {
 		t.Fatal("expected invalid settings to block repair")
 	}
 

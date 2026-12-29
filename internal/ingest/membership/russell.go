@@ -25,18 +25,9 @@ func RussellFunds() []ishares.Fund {
 
 // SyncRussell archives enriched ETF holdings separately from Register membership.
 func SyncRussell(ctx context.Context, client *http.Client, dir appdata.Dir, indexes []string, tickerURL, userAgent string, out io.Writer) error {
-	funds := make([]ishares.Fund, 0, len(indexes))
-	for i, index := range indexes {
-		fund, err := ishares.Lookup(index)
-		if err != nil {
-			return err
-		}
-
-		if slices.Contains(indexes[:i], index) {
-			return fmt.Errorf("repeated index %q", index)
-		}
-
-		funds = append(funds, fund)
+	funds, err := russellSelection(indexes)
+	if err != nil {
+		return err
 	}
 
 	issuers, err := russellIssuers(ctx, client, tickerURL, userAgent)
@@ -177,4 +168,22 @@ func (content russellContent) digest() (string, error) {
 	}
 
 	return fmt.Sprintf("%x", sha256.Sum256(encoded)), nil
+}
+
+func russellSelection(indexes []string) ([]ishares.Fund, error) {
+	funds := make([]ishares.Fund, 0, len(indexes))
+	for i, index := range indexes {
+		fund, err := ishares.Lookup(index)
+		if err != nil {
+			return nil, err
+		}
+
+		if slices.Contains(indexes[:i], index) {
+			return nil, fmt.Errorf("repeated index %q", index)
+		}
+
+		funds = append(funds, fund)
+	}
+
+	return funds, nil
 }

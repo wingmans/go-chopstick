@@ -67,7 +67,7 @@ where the same command writes a report.
 - [x] 05 · M03, TEST-05
 - [ ] 06 · EDGAR-09, I3, I2
 - [x] 07 · F16, F6, F8, F7, F35
-- [ ] 08 · F11, F13, F14, F18, F28, F29, F30, F31
+- [x] 08 · F11, F13, F14, F18, F28, F29, F30, F31
 - [ ] 09 · TEST-03, ENG-01
 - [ ] 10 · DOC-04, DOC-05, DOC-06, M12
 

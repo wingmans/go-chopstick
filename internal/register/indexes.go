@@ -73,23 +73,12 @@ func (r Register) FillIndexIdentifiers(ctx context.Context, set *constituents.Se
 		return err
 	}
 
-	type identity struct{ cik, ticker string }
-
-	byIdentity := make(map[identity][]dbgen.ListConfirmedIndexIdentifiersRow)
-
-	for _, row := range rows {
-		key := identity{row.CIK, constituents.NormalizeTicker(row.Ticker)}
-		byIdentity[key] = append(byIdentity[key], row)
+	confirmed := make([]constituents.Member, len(rows))
+	for i, row := range rows {
+		confirmed[i] = constituents.Member{CIK: row.CIK, Ticker: row.Ticker, ISIN: row.ISIN.String, MIC: row.MIC}
 	}
 
-	for i := range set.Members {
-		member := &set.Members[i]
-
-		matches := byIdentity[identity{member.CIK, constituents.NormalizeTicker(member.Ticker)}]
-		if len(matches) == 1 && member.ISIN == "" && member.MIC == "" {
-			member.ISIN, member.MIC = matches[0].ISIN.String, matches[0].MIC
-		}
-	}
+	membership.FillIndexIdentifiers(set, confirmed)
 
 	return nil
 }

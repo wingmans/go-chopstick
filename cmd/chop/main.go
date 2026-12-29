@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 	"wingmans/chopstick/cmd/internal/startup"
@@ -129,8 +131,19 @@ func argsWithDefaultHelp(args []string) []string {
 		return []string{"--help"}
 	}
 
-	if len(args) >= 2 && (args[0] == "process" || args[0] == "ingest") && args[1] == "run" {
-		return startup.ServiceArgs(args)
+	for i := 0; i+1 < len(args); i++ {
+		switch {
+		case args[i] == "--log":
+			i++
+
+			continue
+		case args[i] == "--verbose" || strings.HasPrefix(args[i], "--verbose=") || strings.HasPrefix(args[i], "--log="):
+			continue
+		case (args[i] == "process" || args[i] == "ingest") && args[i+1] == "run":
+			return slices.Concat(args[:i], startup.ServiceArgs(args[i:]))
+		}
+
+		break
 	}
 
 	if (args[0] == "forex" || args[0] == "constituents") && (len(args) == 1 || len(args) == 2 && args[1] == "-?") {

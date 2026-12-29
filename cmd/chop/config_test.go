@@ -10,9 +10,98 @@ import (
 	"time"
 	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/outbound"
 
 	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
 )
+
+func TestServiceFlagsAfterGlobalOptions(t *testing.T) {
+	for _, worker := range []string{"ingest", "process"} {
+		for _, prefix := range [][]string{{"--verbose"}, {"--log", "info"}, {"--log=error", "--verbose"}} {
+			args := slices.Concat(prefix, []string{worker, "run", "-help"})
+			if code, out, diag := captureCommand(t, args...); code != 0 || !strings.Contains(out, worker+" run") {
+				t.Errorf("%v: %d %s", args, code, diag)
+			}
+		}
+	}
+
+	for _, args := range [][]string{{"--log", "ingest", "run", "-help"}, {"--", "ingest", "run", "-help"}, {"constituents", "import", "-help"}} {
+		if !slices.Equal(args, argsWithDefaultHelp(args)) {
+			t.Errorf("rewrote %v", args)
+		}
+	}
+}
+
+func TestInvalidSyncChoicesBeforeGateway(t *testing.T) {
+	t.Setenv(outbound.GatewayURLEnv, "invalid")
+
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"register", "sync", "--source=unknown"}, "--source"},
+		{[]string{"constituents", "sync", "--index=unknown"}, "index"},
+		{[]string{"constituents", "sync", "--index=nasdaq100"}, "import"},
+	} {
+		if got := failedCommand(t, test.args...); !strings.Contains(got, test.want) || strings.Contains(got, outbound.GatewayURLEnv) {
+			t.Errorf("%v: %s", test.args, got)
+		}
+	}
+}
+
+func TestViewerAndPriceDefaults(t *testing.T) {
+	defaults := testDefaults()
+	defaults.DataDir = appdata.Dir(t.TempDir())
+
+	for _, test := range []struct {
+		flags   []string
+		limit   int
+		timeout time.Duration
+	}{
+		{nil, 25, 2 * time.Hour},
+		{[]string{"--max-symbols=0", "--sync-timeout=0"}, 0, 0},
+		{[]string{"--max-symbols=7", "--sync-timeout=1m"}, 7, time.Minute},
+	} {
+		var model cli
+
+		parser, err := newParser(&model, defaults)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := parser.Parse(append([]string{"prices", "sync"}, test.flags...)); err != nil {
+			t.Fatal(err)
+		}
+
+		got := model.Prices.Sync
+		if got.MaxSymbols != test.limit || got.SyncTimeout != test.timeout || got.BatchDir != defaults.DataDir.Path("market", "yahoo", "batches") {
+			t.Errorf("sync %+v", got)
+		}
+	}
+
+	for _, address := range []string{"", "127.0.0.1:17999"} {
+		var model cli
+
+		parser, err := newParser(&model, defaults)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		args := []string{"artifacts", "serve", "--cik=123", "--accession=a"}
+		if address != "" {
+			args = append(args, "--address="+address)
+		}
+
+		if _, err := parser.Parse(args); err != nil {
+			t.Fatal(err)
+		}
+
+		got := model.Artifacts.Serve.Address
+		if "http://"+got == outbound.DefaultGatewayURL || (address != "" && address != got) || (address == "" && got != "127.0.0.1:8091") {
+			t.Errorf("viewer address %s", got)
+		}
+	}
+}
 
 func TestConfigFromEnvironment(t *testing.T) {
 	root := t.TempDir()

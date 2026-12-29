@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/edgar"
 	"wingmans/chopstick/internal/operator"
@@ -25,28 +24,12 @@ func (c *failuresListCLI) Run(ctx context.Context) error {
 		return err
 	}
 
-	response, err := daemon.Send(ctx, c.CommandAddress, daemon.Request{
-		Command: daemon.CommandListFailures, Stage: c.Stage, Limit: c.Limit,
-	})
+	rows, err := daemon.ListFailures(ctx, c.CommandAddress, c.Stage, c.Limit)
 	if err != nil {
 		return err
 	}
 
-	if len(response.Failures) == 0 {
-		fmt.Println("No unresolved pipeline failures.")
-
-		return nil
-	}
-
-	fmt.Printf("%-10s %-22s %-8s %-19s %s\n", "STAGE", "ACCESSION", "ATTEMPTS", "LAST FAILURE", "ERROR")
-
-	for _, row := range response.Failures {
-		fmt.Printf("%-10s %-22s %-8d %-19s %s\n", row.Stage,
-			row.AccessionNumber, row.Attempts,
-			row.LastFailedAt.Format(time.RFC3339), row.LastError)
-	}
-
-	return nil
+	return operator.WriteFailures(os.Stdout, rows)
 }
 
 func (c *failuresRetryCLI) Run(ctx context.Context) error {
@@ -54,14 +37,12 @@ func (c *failuresRetryCLI) Run(ctx context.Context) error {
 		return err
 	}
 
-	response, err := daemon.Send(ctx, c.CommandAddress, daemon.Request{
-		Command: daemon.CommandRetryFailures, Stage: c.Stage,
-	})
+	retried, err := daemon.RetryFailures(ctx, c.CommandAddress, c.Stage)
 	if err != nil {
 		return err
 	}
 
-	_, err = fmt.Fprintf(os.Stdout, "Requeued %d %s failure(s)\n", response.Retried, c.Stage)
+	_, err = fmt.Fprintf(os.Stdout, "Requeued %d %s failure(s)\n", retried, c.Stage)
 
 	return err
 }
@@ -84,19 +65,11 @@ func (c *indexImportCLI) Run(ctx context.Context) error {
 		file = absolute
 	}
 
-	response, err := daemon.Send(ctx, c.CommandAddress, daemon.Request{
-		Command: daemon.CommandImportIndex,
-		IndexImport: &daemon.IndexImportRequest{
-			File: file, Latest: c.Latest, Year: c.Year,
-			FromYear: c.FromYear, ToYear: c.ToYear, DryRun: c.DryRun,
-		},
+	err := daemon.ImportIndex(ctx, c.CommandAddress, daemon.IndexImportRequest{
+		File: file, Latest: c.Latest, Year: c.Year, FromYear: c.FromYear, ToYear: c.ToYear, DryRun: c.DryRun,
 	})
 	if err != nil {
 		return err
-	}
-
-	if response.IndexImport == nil || !response.IndexImport.Accepted {
-		return errors.New("ingest did not accept the index import")
 	}
 
 	_, err = fmt.Fprintln(os.Stdout, "Index import accepted by ingest.\nUse 'chop status' to inspect pipeline progress.")
@@ -104,18 +77,12 @@ func (c *indexImportCLI) Run(ctx context.Context) error {
 }
 
 func (c *indexStatusCLI) Run(ctx context.Context) error {
-	response, err := daemon.Send(ctx, c.CommandAddress, daemon.Request{Command: daemon.CommandIndexStatus})
+	status, err := daemon.IndexStatus(ctx, c.CommandAddress)
 	if err != nil {
 		return err
 	}
 
-	if response.IndexStatus == nil {
-		return errors.New("ingest returned an empty index status")
-	}
-
-	renderIndexStatus(*response.IndexStatus)
-
-	return nil
+	return operator.WriteIndexStatus(os.Stdout, *status)
 }
 
 func validateFailureStage(stage string, required bool) error {

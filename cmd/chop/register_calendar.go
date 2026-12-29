@@ -2,13 +2,8 @@ package main
 
 import (
 	"context"
-	"errors"
 	"os"
-	"path/filepath"
-	"strings"
-	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/sec"
-	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/register"
 )
 
@@ -30,36 +25,8 @@ type calendarScopeCLI struct {
 	CIKs []string `help:"Include another issuer CIK. Repeatable"            name:"cik"`
 }
 
-func (c calendarScopeCLI) scope(dir appdata.Dir) (register.CalendarScope, error) {
-	name := strings.TrimSpace(c.Set)
-	if filepath.Base(name) != name || filepath.Ext(name) != "" {
-		return register.CalendarScope{}, errors.New("--set must be a set name")
-	}
-
-	set, err := constituents.LoadJSON(dir.Path("sets", name+".json"))
-	if err != nil {
-		return register.CalendarScope{}, err
-	}
-
-	ciks := set.CIKs()
-	for _, item := range c.CIKs {
-		cik, err := constituents.NormalizeCIK(item)
-		if err != nil {
-			return register.CalendarScope{}, err
-		}
-
-		ciks = append(ciks, cik)
-	}
-
-	return register.CalendarScope{
-		From: c.From, CIKs: ciks, CacheDir: dir.Path("cache", "filings"),
-		MasterPath: dir.Path("cache", "indexes", "master.tsv"),
-		PollingDB:  dir.Path("polling.db"),
-	}, nil
-}
-
 func (c *calendarSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	scope, err := calendarScopeCLI(*c).scope(runtime.DataDir)
+	scope, err := register.NewCalendarScope(runtime.DataDir, c.From, c.Set, c.CIKs)
 	if err != nil {
 		return err
 	}
@@ -83,7 +50,7 @@ func (c *calendarSyncCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 }
 
 func (c *calendarReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	scope, err := calendarScopeCLI(*c).scope(runtime.DataDir)
+	scope, err := register.NewCalendarScope(runtime.DataDir, c.From, c.Set, c.CIKs)
 	if err != nil {
 		return err
 	}
@@ -92,7 +59,7 @@ func (c *calendarReprocessCLI) Run(ctx context.Context, runtime *commandRuntime)
 }
 
 func (c *calendarStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	scope, err := calendarScopeCLI(*c).scope(runtime.DataDir)
+	scope, err := register.NewCalendarScope(runtime.DataDir, c.From, c.Set, c.CIKs)
 	if err != nil {
 		return err
 	}

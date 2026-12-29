@@ -34,11 +34,34 @@ root and explicit settings. Preserve aliases, exit codes and readiness.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | F1 / M06 | High | Resolved | [CLI §3](../cli-rules.md#3-kong-and-command-compatibility) · [cmd/chop/cli.go:185](../../cmd/chop/cli.go#L185) → [cmd/chop/run.go:355](../../cmd/chop/run.go#L355) → [internal/operator/artifacts.go:25](../../internal/operator/artifacts.go#L25) | With a matching manifest and no confirmation the command returned success and removed the temporary bundle. | Require explicit confirmation before removal as in [cmd/chop/maintenance.go:30](../../cmd/chop/maintenance.go#L30). Update [docs/edgar/index.md:120](../../docs/edgar/index.md#L120) and [docs/cli-reference.md:31](../../docs/cli-reference.md#L31). | [Cleanup regression][clean-test] passed on 2026-12-29. See results below. |
-| F18 / M09 | Medium | Open | [CLI §5](../cli-rules.md) · [cmd/chop/cli.go:198](../../cmd/chop/cli.go#L198), [internal/platform/outbound/client.go:18](../../internal/platform/outbound/client.go#L18) | Both defaults bind loopback port 8090. The default standalone viewer cannot start beside the gateway. | Use a separate viewer default, e.g. the existing 8091 example at [docs/edgar/index.md:116](../../docs/edgar/index.md#L116). Update [docs/cli-reference.md:87](../../docs/cli-reference.md#L87). | Compare defaults, preserve explicit address and loopback validation. Test simultaneous local listeners where permitted. |
-| F28 | Low | Open | [CLI §3](../cli-rules.md) · [cmd/chop/main.go:131](../../cmd/chop/main.go#L131), [cmd/internal/startup/startup.go:30](../../cmd/internal/startup/startup.go#L30) | A global option before `ingest run -help` bypasses the legacy service argument conversion. | Find the worker command after global flags, respecting values and the option terminator. | Compare help with and without leading verbosity and log flags for both workers. Ordinary leaf and positional arguments must stay unchanged. |
-| F29 | Low | Open | [CLI §3](../cli-rules.md) · [cmd/chop/register.go:71](../../cmd/chop/register.go#L71), [cmd/chop/constituents.go:75](../../cmd/chop/constituents.go#L75), [cmd/chop/daemon.go:123](../../cmd/chop/daemon.go#L123) | Invalid source or index can reach client setup first. List and retry now share stage validation. | Limit remaining work to checking source and supported index choices before client setup. Keep domain validation. | With a bad gateway, unknown choices must report the option error first. Keep supported sets, omitted defaults and stage behavior. |
-| F30 | Low | Open | [CLI §3](../cli-rules.md) · [cmd/chop/cli.go:42](../../cmd/chop/cli.go#L42), [cmd/chop/cli.go:54](../../cmd/chop/cli.go#L54), [cmd/chop/cli.go:90](../../cmd/chop/cli.go#L90), [cmd/chop/cli.go:116](../../cmd/chop/cli.go#L116) | History flags still repeat. Selection and coverage have distinct options and short names. | Share only identical historical settings. Leave command-specific confirmation, year and shorthands local. | Compare help, repeated flags and defaults for backfill, rebuild and coverage before and after. |
-| F31 | Low | Open | [CLI §5](../cli-rules.md) · [cmd/chop/prices.go:47](../../cmd/chop/prices.go#L47), [cmd/chop/prices.go:61](../../cmd/chop/prices.go#L61), [internal/ingest/prices/run.go:27](../../internal/ingest/prices/run.go#L27), [cmd/chop/run.go:85](../../cmd/chop/run.go#L85) | Kong repeats 25 and 2h. CLI paths repeat typed defaults. They can drift, and zero has separate meaning. | Source omitted defaults from existing values. Preserve explicit zero, current paths and direct-call semantics. | Check omitted, zero and positive limits and a custom data root. |
+| F18 / M09 | Medium | Resolved | [CLI §5](../cli-rules.md) · [cmd/chop/cli.go:198](../../cmd/chop/cli.go#L198), [internal/platform/outbound/client.go:18](../../internal/platform/outbound/client.go#L18) | Both defaults bind loopback port 8090. The default standalone viewer cannot start beside the gateway. | Use a separate viewer default, e.g. the existing 8091 example at [docs/edgar/index.md:116](../../docs/edgar/index.md#L116). Update [docs/cli-reference.md:87](../../docs/cli-reference.md#L87). | Compare defaults, preserve explicit address and loopback validation. Test simultaneous local listeners where permitted. |
+| F28 | Low | Resolved | [CLI §3](../cli-rules.md) · [cmd/chop/main.go:131](../../cmd/chop/main.go#L131), [cmd/internal/startup/startup.go:30](../../cmd/internal/startup/startup.go#L30) | A global option before `ingest run -help` bypasses the legacy service argument conversion. | Find the worker command after global flags, respecting values and the option terminator. | Compare help with and without leading verbosity and log flags for both workers. Ordinary leaf and positional arguments must stay unchanged. |
+| F29 | Low | Resolved | [CLI §3](../cli-rules.md) · [cmd/chop/register.go:71](../../cmd/chop/register.go#L71), [cmd/chop/constituents.go:75](../../cmd/chop/constituents.go#L75), [cmd/chop/daemon.go:123](../../cmd/chop/daemon.go#L123) | Invalid source or index can reach client setup first. List and retry now share stage validation. | Limit remaining work to checking source and supported index choices before client setup. Keep domain validation. | With a bad gateway, unknown choices must report the option error first. Keep supported sets, omitted defaults and stage behavior. |
+| F30 | Low | Resolved | [CLI §3](../cli-rules.md) · [cmd/chop/cli.go:42](../../cmd/chop/cli.go#L42), [cmd/chop/cli.go:54](../../cmd/chop/cli.go#L54), [cmd/chop/cli.go:90](../../cmd/chop/cli.go#L90), [cmd/chop/cli.go:116](../../cmd/chop/cli.go#L116) | History flags still repeat. Selection and coverage have distinct options and short names. | Share only identical historical settings. Leave command-specific confirmation, year and shorthands local. | Compare help, repeated flags and defaults for backfill, rebuild and coverage before and after. |
+| F31 | Low | Resolved | [CLI §5](../cli-rules.md) · [cmd/chop/prices.go:47](../../cmd/chop/prices.go#L47), [cmd/chop/prices.go:61](../../cmd/chop/prices.go#L61), [internal/ingest/prices/run.go:27](../../internal/ingest/prices/run.go#L27), [cmd/chop/run.go:85](../../cmd/chop/run.go#L85) | Kong repeats 25 and 2h. CLI paths repeat typed defaults. They can drift, and zero has separate meaning. | Source omitted defaults from existing values. Preserve explicit zero, current paths and direct-call semantics. | Check omitted, zero and positive limits and a custom data root. |
+
+**F31 · 2026-12-29.** Kong repeated price limits and storage paths.
+TestViewerAndPriceDefaults passed for omitted, zero and positive settings and a
+custom root. Typed defaults now supply shared paths and limits. Direct price
+calls are unchanged.
+
+**F30 · 2026-12-29.** Backfill and rebuild duplicated identical settings. A
+temporary Go overlay checked both old and shared definitions for help flags,
+defaults, rebuild-only confirmation and repeated coverage forms. Both passed.
+CLI tests also passed without the overlay.
+
+**F29 · 2026-12-29.** TestInvalidSyncChoicesBeforeGateway first reported
+gateway errors for unknown sources and indexes. Both now report selection
+errors first. Supported sets and stage checks passed locally.
+
+**F28 · 2026-12-29.** TestServiceFlagsAfterGlobalOptions reproduced both
+workers rejecting -help after logging flags. Worker help and unchanged
+positional, terminator and ordinary arguments passed the CLI suite.
+
+**F18 · 2026-12-29.** TestViewerAndPriceDefaults first found port 8090. The
+viewer now defaults to 8091 and honors overrides. A test listener bound 8091
+while 8090 was occupied. The existing process was left alone. No live service
+startup.
 
 **F1 reproduction.** In a test-owned temporary root, create a manifest
 with `generated_by` equal to `chopstick-edgar-artifacts`, CIK
@@ -100,9 +123,24 @@ now pass. The local listener accepted one retry before the confirmation failed.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| F11 | Medium | Open | [CLI sections 1 and 4](../cli-rules.md) · [cmd/chop/doctor.go:57](../../cmd/chop/doctor.go#L57), [cmd/chop/doctor.go:223](../../cmd/chop/doctor.go#L223), [cmd/chop/doctor_repair.go:29](../../cmd/chop/doctor_repair.go#L29) | Doctor owns storage walks, result counting and repair policy. A long walk has no cancellation check. | Move the scan and repair decisions to maintenance and terminal output to operator. Check cancellation during the walk. | Cancel a temporary-tree scan. Check prompt return, unchanged files in preview and failure totals. |
-| F13 | Medium | Open | [CLI §1](../cli-rules.md) · [cmd/chop/constituents.go:45](../../cmd/chop/constituents.go#L45), [cmd/chop/constituents.go:85](../../cmd/chop/constituents.go#L85), [cmd/chop/register_calendar.go:33](../../cmd/chop/register_calendar.go#L33) | CLI-specific choices determine which sources and issuers are processed. Direct callers can disagree. | Put source capabilities and enrichment in membership and shared calendar scope in Register. Retain CLI syntax validation. | Compare direct and command results for Nasdaq import-only, S&P, Russell and filtered calendar scope using fixtures. |
-| F14 | Medium | Open | [CLI §1](../cli-rules.md) · [cmd/chop/daemon.go:15](../../cmd/chop/daemon.go#L15), [cmd/chop/daemon.go:28](../../cmd/chop/daemon.go#L28), [cmd/chop/index_status.go:10](../../cmd/chop/index_status.go#L10), [cmd/internal/viewer/viewer.go:46](../../cmd/internal/viewer/viewer.go#L46) | Status delegates already. Failure tables, index reporting and request payloads remain in adapters. | Move message construction beside daemon operations and table formatting into operator. Keep one-line confirmations local. | Compare typed requests and failure tables including empty results, quarter gaps and write failures. Retain the viewer timeout. |
+| F11 | Medium | Resolved | [CLI sections 1 and 4](../cli-rules.md) · [cmd/chop/doctor.go:57](../../cmd/chop/doctor.go#L57), [cmd/chop/doctor.go:223](../../cmd/chop/doctor.go#L223), [cmd/chop/doctor_repair.go:29](../../cmd/chop/doctor_repair.go#L29) | Doctor owns storage walks, result counting and repair policy. A long walk has no cancellation check. | Move the scan and repair decisions to maintenance and terminal output to operator. Check cancellation during the walk. | Cancel a temporary-tree scan. Check prompt return, unchanged files in preview and failure totals. |
+| F13 | Medium | Resolved | [CLI §1](../cli-rules.md) · [cmd/chop/constituents.go:45](../../cmd/chop/constituents.go#L45), [cmd/chop/constituents.go:85](../../cmd/chop/constituents.go#L85), [cmd/chop/register_calendar.go:33](../../cmd/chop/register_calendar.go#L33) | CLI-specific choices determine which sources and issuers are processed. Direct callers can disagree. | Put source capabilities and enrichment in membership and shared calendar scope in Register. Retain CLI syntax validation. | Compare direct and command results for Nasdaq import-only, S&P, Russell and filtered calendar scope using fixtures. |
+| F14 | Medium | Resolved | [CLI §1](../cli-rules.md) · [cmd/chop/daemon.go:15](../../cmd/chop/daemon.go#L15), [cmd/chop/daemon.go:28](../../cmd/chop/daemon.go#L28), [cmd/chop/index_status.go:10](../../cmd/chop/index_status.go#L10), [cmd/internal/viewer/viewer.go:46](../../cmd/internal/viewer/viewer.go#L46) | Status delegates already. Failure tables, index reporting and request payloads remain in adapters. | Move message construction beside daemon operations and table formatting into operator. Keep one-line confirmations local. | Compare typed requests and failure tables including empty results, quarter gaps and write failures. Retain the viewer timeout. |
+
+**F14 · 2026-12-29.** Adapters built requests and printed failure and index
+tables. Daemon helpers now own payloads. Local command tests and
+TestIndexGapsAndFailureTables passed for empty results, gaps and failed writes.
+The viewer keeps its 12-second timeout.
+
+**F13 · 2026-12-29.** Source choices and calendar filters lived in command
+handlers. Direct selection checks and command tests passed for Nasdaq
+import-only, S&P publication, Russell fixtures, set members and extra CIKs.
+Register supplies confirmed rows for membership enrichment. No live sources.
+
+**F11 · 2026-12-29.** The canceled temporary scan initially succeeded. Doctor
+now checks cancellation during the walk. Doctor tests passed for storage, two
+failures and two warnings, and a blocked preview with no database created. No
+real repairs.
 
 ### Previous findings checked
 

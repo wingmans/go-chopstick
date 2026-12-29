@@ -2,16 +2,10 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"io"
 	"os"
-	"slices"
-	"text/tabwriter"
 	"wingmans/chopstick/internal/constituents"
-	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/membership"
-	"wingmans/chopstick/internal/register"
+	"wingmans/chopstick/internal/operator"
 )
 
 type constituentsCLI struct {
@@ -39,88 +33,21 @@ type constituentsReprocessCLI struct {
 }
 
 func (c *constituentsListCLI) Run() error {
-	return printConstituentSources(os.Stdout)
-}
-
-func printConstituentSources(out io.Writer) error {
-	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "INDEX\tSOURCE\tOPERATIONS\tDESTINATION")
-
-	for _, index := range register.Indexes() {
-		if index.ETF {
-			fmt.Fprintf(w, "%s\t%s %s + SEC\tsync\traw/constituents/\n", index.ID, index.Provider, index.YahooTicker)
-
-			continue
-		}
-
-		source, operations := "Reviewed JSON", "import, reprocess"
-		if index.ID == "sp500" {
-			source, operations = "Wikipedia + SEC", "sync, import, reprocess"
-		}
-
-		fmt.Fprintf(w, "%s\t%s\t%s\tRegister + sets\n", index.ID, source, operations)
-	}
-
-	return w.Flush()
+	return operator.ConstituentSources(os.Stdout)
 }
 
 func (c *constituentsSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	userAgent := runtime.UserAgent
-
-	tickerURL := c.TickerURL
-	if tickerURL == "" {
-		tickerURL = sec.DefaultCompanyTickersURL
+	options := membership.SyncOptions{Indexes: c.Indexes, Output: c.Output, WikipediaURL: c.WikipediaURL, TickerURL: c.TickerURL}
+	if err := options.Validate(); err != nil {
+		return err
 	}
-
-	if slices.Contains(c.Indexes, "nasdaq100") {
-		return errors.New("use chop constituents import <snapshot> for nasdaq100")
-	}
-
 	client, err := runtime.secClient()
 	if err != nil {
 		return err
 	}
 	defer client.CloseIdleConnections()
 
-	if len(c.Indexes) > 0 && !slices.Contains(c.Indexes, "sp500") {
-		if c.Output != nil || c.WikipediaURL != nil {
-			return errors.New("--output and --wikipedia-url apply only to S&P 500 sync")
-		}
-
-		return membership.SyncRussell(ctx, client, runtime.DataDir, c.Indexes, tickerURL, userAgent, os.Stdout)
-	}
-
-	if len(c.Indexes) > 1 {
-		return errors.New("select sp500 once, separately from Russell indexes")
-	}
-
-	wikipediaURL := membership.DefaultWikipediaURL
-	if c.WikipediaURL != nil {
-		wikipediaURL = *c.WikipediaURL
-	}
-
-	store := runtime.localRegister()
-
-	history, err := store.IndexHistory(ctx, "sp500", "")
-	if err != nil {
-		return fmt.Errorf("load latest S&P 500 snapshot: %w", err)
-	}
-
-	set, err := membership.FetchSP500(ctx, client, wikipediaURL, tickerURL, userAgent, history.Snapshot)
-	if err != nil {
-		return err
-	}
-
-	if err := store.FillIndexIdentifiers(ctx, &set); err != nil {
-		return fmt.Errorf("resolve Register identifiers: %w", err)
-	}
-
-	var output string
-	if c.Output != nil {
-		output = *c.Output
-	}
-
-	return store.ImportIndex(ctx, set, output, os.Stdout)
+	return operator.SyncConstituents(ctx, client, runtime.DataDir, options, runtime.UserAgent, os.Stdout)
 }
 
 func (c *constituentsImportCLI) Run(ctx context.Context, runtime *commandRuntime) error {

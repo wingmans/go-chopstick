@@ -100,8 +100,8 @@ limit across processes.
 ## Document inspection
 
 For a locally parsed filing, substitute its CIK and accession in these
-examples. The standalone viewer defaults to the same port as the outbound
-gateway. Choose another loopback port when both are running.
+examples. The standalone viewer listens on `127.0.0.1:8091` by default.
+Use `--address` to choose another loopback address.
 
 ```sh
 go run ./cmd/chop artifacts list \
@@ -113,7 +113,7 @@ go run ./cmd/chop artifacts extract \
   --accession 0001213900-26-111193 \
   --type EX-99.1 --type GRAPHIC
 
-go run ./cmd/chop artifacts serve --address 127.0.0.1:8091 \
+go run ./cmd/chop artifacts serve \
   --cik 0001898496 \
   --accession 0001213900-26-111193
 

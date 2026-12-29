@@ -37,6 +37,13 @@ func secSources(source string) ([]string, error) {
 	}
 }
 
+// ValidateSource checks an optional source before client setup.
+func ValidateSource(source string) error {
+	_, err := secSources(source)
+
+	return err
+}
+
 // ImportStatus describes one stored SEC snapshot and its import state.
 type ImportStatus struct {
 	Source     string

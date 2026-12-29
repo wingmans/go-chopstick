@@ -2,7 +2,6 @@ package operator
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -13,19 +12,15 @@ import (
 
 // Status reports the live ingest worker's pipeline and queues.
 func Status(ctx context.Context, output io.Writer, address string, verbose bool) error {
-	response, err := daemon.Send(ctx, address, daemon.Request{Command: daemon.CommandStatus})
+	status, err := daemon.PipelineStatus(ctx, address)
 	if err != nil {
 		return err
 	}
 
-	if response.Status == nil {
-		return errors.New("ingest returned an empty status")
-	}
-
-	return writeStatus(output, response.Status, verbose)
+	return writeStatus(output, status, verbose)
 }
 
-func IndexPreview(p daemon.IndexImportStatus) string {
+func indexPreview(p daemon.IndexImportStatus) string {
 	line := fmt.Sprintf("  %-22s%s files=%d examined=%d queued=%d duplicates=%d", "last preview", p.State, p.Files, p.Examined, p.Queued, p.Duplicates)
 	if p.Error != "" {
 		line += ": " + p.Error
@@ -51,7 +46,7 @@ func writeStatus(output io.Writer, status *daemon.Status, verbose bool) error {
 	}
 
 	if status.LastPreview != nil {
-		fmt.Fprintln(&report, IndexPreview(*status.LastPreview))
+		fmt.Fprintln(&report, indexPreview(*status.LastPreview))
 	}
 	if status.IndexImport != nil {
 		fmt.Fprintf(&report, "  %-22s%s (%s)\n", "index import",

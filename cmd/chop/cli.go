@@ -40,9 +40,13 @@ type ownershipDateCLI struct {
 }
 
 type backfillCLI struct {
+	historicalOptions `embed:""`
+}
+
+type historicalOptions struct {
 	ownershipDateCLI `embed:""`
 
-	Set      string `default:"${set}"       help:"Constituent set to discover"  placeholder:"name"`
+	Set      string `default:"${set}"       help:"Constituent set to process"   placeholder:"name"`
 	FromYear string `default:"${from_year}" help:"First filing year to include" placeholder:"year"`
 	NATSURL  string `default:"${nats_url}"  help:"NATS server URL"              name:"nats-url"    placeholder:"url"`
 }
@@ -52,12 +56,9 @@ type rebuildCLI struct {
 }
 
 type rebuildEdgarCLI struct {
-	ownershipDateCLI `embed:""`
+	historicalOptions `embed:""`
 
-	Set      string `default:"${set}"                                  help:"Constituent set to rebuild"   placeholder:"name"`
-	FromYear string `default:"${from_year}"                            help:"First filing year to restore" placeholder:"year"`
-	NATSURL  string `default:"${nats_url}"                             help:"NATS server URL"              name:"nats-url"    placeholder:"url"`
-	Confirm  bool   `help:"Confirm removal of rebuildable EDGAR state"`
+	Confirm bool `help:"Confirm removal of rebuildable EDGAR state"`
 }
 
 type indexCLI struct {
@@ -197,7 +198,7 @@ type artifactExtractCLI struct {
 type artifactServeCLI struct {
 	artifactOptions `embed:""`
 
-	Address string `default:"127.0.0.1:8090" help:"Viewer listen address; loopback only" placeholder:"host:port"`
+	Address string `default:"127.0.0.1:8091" help:"Viewer listen address; loopback only" placeholder:"host:port"`
 }
 
 type taxonomyOptions struct {

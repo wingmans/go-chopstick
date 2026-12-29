@@ -3,10 +3,14 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/ingest/membership"
+	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/register"
 )
 
 func TestConstituentsListOffline(t *testing.T) {
@@ -23,7 +27,7 @@ func TestConstituentsListOffline(t *testing.T) {
 	}
 
 	var out strings.Builder
-	if err := printConstituentSources(&out); err != nil {
+	if err := operator.ConstituentSources(&out); err != nil {
 		t.Fatal(err)
 	}
 
@@ -88,6 +92,37 @@ func TestConstituentsUnsupportedOperations(t *testing.T) {
 	} {
 		if code := Run(append([]string{"constituents"}, args...)); code == 0 {
 			t.Errorf("accepted %v", args)
+		}
+	}
+}
+
+func TestCalendarScopeKeepsSetMembersAndExplicitIssuers(t *testing.T) {
+	dir := appdata.Dir(t.TempDir())
+	writeIngestFixture(t, dir.Path("sets", "example.json"), `{
+ "name":"example","as_of":"2026-10-01","source":"fixture",
+ "members":[{"cik":"0000000001","ticker":"AAA","name":"Example"}]
+ }`)
+
+	scope, err := register.NewCalendarScope(dir, "2026-01-01", "example", []string{"2", "3"})
+	if err != nil || !slices.Equal(scope.CIKs, []string{"0000000001", "0000000002", "0000000003"}) {
+		t.Fatalf("scope: %+v, %v", scope, err)
+	}
+
+	t.Setenv(appdata.EnvName, dir.Root())
+
+	for _, command := range []string{"sync", "reprocess", "status"} {
+		code, _, msg := captureCommand(t, "register", "calendar", command, "--from=2026-01-01", "--set=example", "--cik=2", "--cik=bad")
+		if code == 0 || !strings.Contains(msg, "CIK") {
+			t.Errorf("%s: %s", command, msg)
+		}
+	}
+}
+
+func TestDirectSyncRejectsImportOnlyAndUnsupportedIndexes(t *testing.T) {
+	for _, index := range []string{"nasdaq100", "unknown", "sp500", "russell1000", "russell2500"} {
+		opts := membership.SyncOptions{Indexes: []string{index}}
+		if err := opts.Validate(); (err != nil) != (index == "nasdaq100" || index == "unknown") {
+			t.Errorf("%s: %v", index, err)
 		}
 	}
 }

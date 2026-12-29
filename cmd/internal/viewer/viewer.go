@@ -49,9 +49,5 @@ func (r downloadRequester) RequestDownload(ctx context.Context, accession string
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 
-	_, err := daemon.Send(ctx, r.address, daemon.Request{
-		Command: daemon.CommandDownload, Accession: accession,
-	})
-
-	return err
+	return daemon.RequestDownload(ctx, r.address, accession)
 }
