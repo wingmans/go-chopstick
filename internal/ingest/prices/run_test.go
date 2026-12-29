@@ -382,6 +382,13 @@ func TestExecuteSyncReturnsErrorForTickerFailure(t *testing.T) {
 			t.Errorf("summary missing %q: %s", want, output.String())
 		}
 	}
+	expired, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
+	defer cancel()
+
+	err = executeSync(expired, io.Discard, logger, store, batches, &yahooFetcher{client: client}, securities, cfg)
+	if !errors.Is(err, ErrSyncIncomplete) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("sync timeout lost a cause: %v", err)
+	}
 }
 
 func yahooFixture(symbol string, timestamps []int64) string {

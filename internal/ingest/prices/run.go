@@ -256,9 +256,8 @@ func executeSync(
 
 	if errors.Is(err, context.DeadlineExceeded) {
 		return fmt.Errorf(
-			"%w: %d symbols still require work",
-			ErrSyncIncomplete,
-			summary.Pending,
+			"%w: %d symbols still require work: %w",
+			ErrSyncIncomplete, summary.Pending, err,
 		)
 	}
 

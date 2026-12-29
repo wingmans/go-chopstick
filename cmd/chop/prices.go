@@ -143,7 +143,7 @@ func (d commandDefaults) yahooClient(ctx context.Context) (*http.Client, error) 
 
 func gatewayError(address string, err error) error {
 	report := &xerr.PreflightError{
-		Title: "Outbound gateway is unavailable", Problems: []string{err.Error()},
+		Title: "Outbound gateway is unavailable", Problems: []string{err.Error()}, Cause: err,
 	}
 
 	if address == "" || address == outbound.DefaultGatewayURL {

@@ -37,7 +37,7 @@ func Setup(ctx context.Context, config appconfig.Config) error {
 		}
 
 		report := &xerr.PreflightError{
-			Title: "Chopstick setup failed", Problems: []string{err.Error()},
+			Title: "Chopstick setup failed", Problems: []string{err.Error()}, Cause: err,
 			Hints: []string{"Inspect the configured dependencies:", "  " + doctorCommand(config)},
 		}
 		if sqlite.NeedsReset(err) {
@@ -101,12 +101,14 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 	}
 
 	var problems []string
+	var causes []error
 
 	missingStorage := false
 	resetRequired := false
 
 	for _, database := range databases(config) {
 		if err := openAndClose(ctx, database.path, database.open); err != nil {
+			causes = append(causes, err)
 			problems = append(problems, fmt.Sprintf("%s SQLite database at %s: %v",
 				database.label, database.path, err))
 			missingStorage = missingStorage || sqlite.NeedsSetup(err)
@@ -117,6 +119,7 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 	for _, directory := range []string{config.FilingsDirectory, config.ParsedDirectory} {
 		info, err := os.Stat(directory)
 		if err != nil {
+			causes = append(causes, err)
 			problems = append(problems, fmt.Sprintf("data directory %s: %v", directory, err))
 			missingStorage = missingStorage || sqlite.NeedsSetup(err)
 		} else if !info.IsDir() {
@@ -126,6 +129,7 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 
 	if len(problems) != 0 {
 		report := infrastructureError(config, problems, missingStorage, nil)
+		report.Cause = errors.Join(causes...)
 		if resetRequired {
 			report.Hints = append(report.Hints,
 				"After an authorized reset, provision the databases and JetStream:",
@@ -151,7 +155,7 @@ func infrastructureError(config appconfig.Config, problems []string, needsSetup 
 	natsErr error,
 ) *xerr.PreflightError {
 	report := &xerr.PreflightError{
-		Title: "Chopstick infrastructure check failed", Problems: problems,
+		Title: "Chopstick infrastructure check failed", Problems: problems, Cause: natsErr,
 	}
 
 	localNATS := config.NATSURL == events.DefaultURL
@@ -224,7 +228,7 @@ func checkNATS(ctx context.Context, address string) error {
 // ConfigurationError formats a configuration blocker for the operator.
 func ConfigurationError(err error) error {
 	return &xerr.PreflightError{
-		Title: "Chopstick configuration is invalid", Problems: []string{err.Error()},
+		Title: "Chopstick configuration is invalid", Problems: []string{err.Error()}, Cause: err,
 		Hints: []string{
 			"Correct the setting shown above, then verify your configuration:",
 			"  ./bin/chop doctor",

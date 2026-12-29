@@ -30,6 +30,18 @@ import (
 	"github.com/nats-io/nats.go"
 )
 
+func TestPreflightPreservesCauses(t *testing.T) {
+	cause := errors.New("connection refused")
+	if !errors.Is(gatewayError("", cause), cause) {
+		t.Fatal("gateway check lost the connection failure")
+	}
+
+	config := appconfig.Defaults(appdata.Dir(t.TempDir()))
+	if err := maintenance.CheckInfrastructure(t.Context(), config); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing storage lost its cause: %v", err)
+	}
+}
+
 func TestSetupProvisionsWithoutStartupCreatingResources(t *testing.T) {
 	dir := appdata.Dir(t.TempDir())
 
