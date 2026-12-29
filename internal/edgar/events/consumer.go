@@ -62,7 +62,7 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 		return err
 	}
 
-	for {
+	for ctx.Err() == nil {
 		messages, err := subscription.Fetch(1, nats.MaxWait(time.Second))
 		if errors.Is(err, nats.ErrTimeout) {
 			if ctx.Err() != nil {
@@ -94,6 +94,10 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 		}
 
 		message := messages[0]
+		if err := ctx.Err(); err != nil {
+			return errors.Join(err, message.Nak())
+		}
+
 		stats.scanned++
 
 		var event Event
@@ -194,6 +198,8 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 			return err
 		}
 	}
+
+	return ctx.Err()
 }
 
 type consumerStats struct {

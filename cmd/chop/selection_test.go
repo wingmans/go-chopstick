@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"testing"
+	"time"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/ingest/edgar"
 
@@ -92,5 +95,68 @@ func TestSelectionRedeliversAfterRejectedPublish(t *testing.T) {
 				t.Fatalf("selection %+v, header %v, error %v", selected, msg.Header, err)
 			}
 		})
+	}
+}
+
+func TestCanceledConsumerLeavesMixedBacklogForNextRun(t *testing.T) {
+	ctx := t.Context()
+
+	url := startTestJetStream(t)
+	if err := events.Provision(ctx, url); err != nil {
+		t.Fatal(err)
+	}
+
+	bus, err := events.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.CloseImmediately()
+
+	sub, err := events.Subscribe(bus, events.DiscoverySubject+".>", events.SelectionDurable)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	valid, err := json.Marshal(events.Event{FilingDate: "2025-01-31"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	old, err := json.Marshal(events.Event{FilingDate: "2010-01-31"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, data := range [][]byte{valid, []byte("{"), []byte("{}"), old, valid} {
+		if err := bus.Publish(ctx, events.SubjectFor(events.DiscoverySubject, "10-K"), "", data); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	run, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	handled := 0
+	cfg := events.ConsumeConfig{Stage: "selection", Drain: true, MinFilingYear: 2016}
+
+	err = events.Consume(run, sub, slog.New(slog.DiscardHandler), cfg, func(*nats.Msg, events.Event) (string, error) {
+		handled++
+
+		cancel()
+
+		return "done", nil
+	})
+	if !errors.Is(err, context.Canceled) || handled != 1 {
+		t.Errorf("handled %d events: %v", handled, err)
+	}
+
+	next, err := events.Subscribe(bus, events.DiscoverySubject+".>", events.SelectionDurable)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	remaining, err := next.Fetch(4, nats.MaxWait(time.Second))
+	if err != nil || len(remaining) != 4 {
+		t.Fatalf("next consumer got %d of 4 unstarted messages: %v", len(remaining), err)
 	}
 }
