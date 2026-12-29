@@ -60,7 +60,7 @@ where the same command writes a report.
 
 #### Completion register
 
-- [ ] 01 · F1
+- [x] 01 · F1
 - [ ] 02 · M05, M04
 - [ ] 03 · EDGAR-06, EDGAR-07
 - [ ] 04 · EDGAR-08, I4

@@ -117,7 +117,7 @@ go run ./cmd/chop artifacts serve --address 127.0.0.1:8091 \
   --cik 0001898496 \
   --accession 0001213900-26-111193
 
-go run ./cmd/chop artifacts clean \
+go run ./cmd/chop artifacts clean --confirm \
   --cik 0001898496 \
   --accession 0001213900-26-111193
 ```
@@ -125,7 +125,8 @@ go run ./cmd/chop artifacts clean \
 Extraction preserves filenames for HTML references, decodes graphics,
 and limits a bundle to 300 MiB. The viewer filters documents by name,
 type, and graphics. Arrow keys navigate visible results. Cleanup requires
-a matching generated manifest and leaves raw and parsed files in place.
+`--confirm` and a matching generated manifest. It removes only the selected
+bundle and leaves raw and parsed files in place.
 
 ## Polling diagnostics
 

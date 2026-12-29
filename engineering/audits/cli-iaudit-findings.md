@@ -25,7 +25,7 @@ cleared for the December 29 rerun documented in the run record above.
 
 ### Actionable findings
 
-The 14 open items below carry forward existing IDs. Each row gives the
+The 14 items below carry forward existing IDs. Each row gives the
 smallest useful acceptance check. Test commands with a temporary data
 root and explicit settings. Preserve aliases, exit codes and readiness.
 
@@ -33,7 +33,7 @@ root and explicit settings. Preserve aliases, exit codes and readiness.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| F1 / M06 | High | Open | [CLI §3](../cli-rules.md#3-kong-and-command-compatibility) · [cmd/chop/cli.go:185](../../cmd/chop/cli.go#L185) → [cmd/chop/run.go:355](../../cmd/chop/run.go#L355) → [internal/operator/artifacts.go:25](../../internal/operator/artifacts.go#L25) | With a matching manifest and no confirmation the command returned success and removed the temporary bundle. | Require explicit confirmation before removal as in [cmd/chop/maintenance.go:30](../../cmd/chop/maintenance.go#L30). Update [docs/edgar/index.md:120](../../docs/edgar/index.md#L120) and [docs/cli-reference.md:31](../../docs/cli-reference.md#L31). | Temporary bundles only. Absent and false preserve both, true removes the matching bundle only. Reject a mismatched manifest. |
+| F1 / M06 | High | Resolved | [CLI §3](../cli-rules.md#3-kong-and-command-compatibility) · [cmd/chop/cli.go:185](../../cmd/chop/cli.go#L185) → [cmd/chop/run.go:355](../../cmd/chop/run.go#L355) → [internal/operator/artifacts.go:25](../../internal/operator/artifacts.go#L25) | With a matching manifest and no confirmation the command returned success and removed the temporary bundle. | Require explicit confirmation before removal as in [cmd/chop/maintenance.go:30](../../cmd/chop/maintenance.go#L30). Update [docs/edgar/index.md:120](../../docs/edgar/index.md#L120) and [docs/cli-reference.md:31](../../docs/cli-reference.md#L31). | [Cleanup regression][clean-test] passed on 2026-12-29. See results below. |
 | F18 / M09 | Medium | Open | [CLI §5](../cli-rules.md) · [cmd/chop/cli.go:198](../../cmd/chop/cli.go#L198), [internal/platform/outbound/client.go:18](../../internal/platform/outbound/client.go#L18) | Both defaults bind loopback port 8090. The default standalone viewer cannot start beside the gateway. | Use a separate viewer default, e.g. the existing 8091 example at [docs/edgar/index.md:116](../../docs/edgar/index.md#L116). Update [docs/cli-reference.md:87](../../docs/cli-reference.md#L87). | Compare defaults, preserve explicit address and loopback validation. Test simultaneous local listeners where permitted. |
 | F28 | Low | Open | [CLI §3](../cli-rules.md) · [cmd/chop/main.go:131](../../cmd/chop/main.go#L131), [cmd/internal/startup/startup.go:30](../../cmd/internal/startup/startup.go#L30) | A global option before `ingest run -help` bypasses the legacy service argument conversion. | Find the worker command after global flags, respecting values and the option terminator. | Compare help with and without leading verbosity and log flags for both workers. Ordinary leaf and positional arguments must stay unchanged. |
 | F29 | Low | Open | [CLI §3](../cli-rules.md) · [cmd/chop/register.go:71](../../cmd/chop/register.go#L71), [cmd/chop/constituents.go:75](../../cmd/chop/constituents.go#L75), [cmd/chop/daemon.go:123](../../cmd/chop/daemon.go#L123) | Invalid source or index can reach client setup first. List and retry now share stage validation. | Limit remaining work to checking source and supported index choices before client setup. Keep domain validation. | With a bad gateway, unknown choices must report the option error first. Keep supported sets, omitted defaults and stage behavior. |
@@ -46,10 +46,22 @@ with `generated_by` equal to `chopstick-edgar-artifacts`, CIK
 directories. Parse [the clean command][clean-args] with those identifiers
 and the explicit temporary root. Invoke its Run method without a
 confirmation flag. It returned nil and the manifest was gone.
-[RemoveBundle][cleanup-target] checks target identity. Retain that check
-as well as the new confirmation guard.
+
+**F1 / M06 resolved on 2026-12-29.** Before the fix, the
+[CLI regression][clean-test] reproduced the deletion above. Kong rejected
+`--confirm` as unknown. The command now requires affirmative confirmation
+before calling the operator. [RemoveBundle][cleanup-target] still checks
+target identity.
+
+All five cases passed. Omission and `--confirm=false` preserved both
+bundles. `--confirm` and `--confirm=true` removed only the requested bundle.
+A mismatched accession failed even with confirmation and preserved both.
+The command hierarchy and artifact extraction and cleanup tests also passed,
+as did `git diff --check`. Verification used only disposable bundles under
+`t.TempDir()`. No live data or full suite run.
 
 [clean-args]: ../../cmd/chop/main_test.go#L163
+[clean-test]: ../../cmd/chop/main_test.go#L254
 [cleanup-target]: ../../internal/edgar/artifacts/artifacts.go#L159
 
 #### Operator results and diagnostics

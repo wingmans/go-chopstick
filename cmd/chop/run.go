@@ -353,6 +353,10 @@ func (c *artifactListCLI) Run(ctx context.Context) error {
 }
 
 func (c *artifactCleanCLI) Run(ctx context.Context) error {
+	if !c.Confirm {
+		return errors.New("--confirm is required")
+	}
+
 	return operator.Artifacts(ctx, os.Stdout,
 		artifactConfig("clean", c.artifactOptions))
 }

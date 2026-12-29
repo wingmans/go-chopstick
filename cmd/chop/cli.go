@@ -184,6 +184,8 @@ type artifactListCLI struct {
 }
 type artifactCleanCLI struct {
 	artifactOptions `embed:""`
+
+	Confirm bool `help:"Confirm removal of the extracted document bundle"`
 }
 type artifactExtractCLI struct {
 	artifactOptions `embed:""`

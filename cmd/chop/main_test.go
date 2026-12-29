@@ -251,6 +251,84 @@ func TestKongParsesCommandHierarchy(t *testing.T) {
 	}
 }
 
+func TestArtifactsCleanRequiresConfirmationAndMatchingManifest(t *testing.T) {
+	t.Parallel()
+
+	const (
+		cik      = "0000000123"
+		target   = "0000000123-24-000001"
+		sibling  = "0000000123-24-000002"
+		manifest = `{"generated_by":"chopstick-edgar-artifacts","cik":"0000000123","accession":"%s"}`
+	)
+
+	for _, test := range []struct {
+		name      string
+		flags     []string
+		accession string
+		wantErr   string
+	}{
+		{"omitted", nil, target, "--confirm is required"},
+		{"false", []string{"--confirm=false"}, target, "--confirm is required"},
+		{"confirmed", []string{"--confirm"}, target, ""},
+		{"true", []string{"--confirm=true"}, target, ""},
+		{"mismatched manifest", []string{"--confirm"}, sibling, "manifest does not match"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			bundles := map[string]string{
+				target:  fmt.Sprintf(manifest, test.accession),
+				sibling: fmt.Sprintf(manifest, sibling),
+			}
+
+			for accession, data := range bundles {
+				writeIngestFixture(t, filepath.Join(root, cik, accession, "manifest.json"), data)
+			}
+
+			var model cli
+
+			parser, err := newParser(&model, testDefaults())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			args := []string{"artifacts", "clean", "--artifacts-dir", root,
+				"--cik", cik, "--accession", target}
+
+			parsed, err := parser.Parse(append(args, test.flags...))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			err = runCommand(parsed, t.Context(), &commandRuntime{})
+			if test.wantErr == "" {
+				if err != nil {
+					t.Error(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Errorf("clean error = %v, want %q", err, test.wantErr)
+			}
+
+			for accession, data := range bundles {
+				dir := filepath.Join(root, cik, accession)
+				if accession == target && test.wantErr == "" {
+					if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+						t.Errorf("expected removal of %s, stat error = %v", dir, err)
+					}
+
+					continue
+				}
+
+				got, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+				if err != nil || string(got) != data {
+					t.Errorf("expected unchanged bundle %s, got manifest %q, error = %v", dir, got, err)
+				}
+			}
+		})
+	}
+}
+
 func TestKongParsesPriceCommands(t *testing.T) {
 	t.Parallel()
 

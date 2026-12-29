@@ -28,7 +28,7 @@ operator reports and enables debug logging on services.
 
 | Command | Parameters |
 | --- | --- |
-| `chop artifacts clean` | **`--accession=number`** `--artifacts-dir=path` **`--cik=cik`** `--filings-dir=path` `--parsed-dir=path` |
+| `chop artifacts clean` | **`--accession=number`** `--artifacts-dir=path` **`--cik=cik`** **`--confirm`** `--filings-dir=path` `--parsed-dir=path` |
 | `chop artifacts extract` | **`--accession=number`** `--all` `--artifacts-dir=path` **`--cik=cik`** `--document=name…` `--filings-dir=path` `--parsed-dir=path` `--type=type…` |
 | `chop artifacts list` | **`--accession=number`** `--artifacts-dir=path` **`--cik=cik`** `--filings-dir=path` `--parsed-dir=path` |
 | `chop artifacts serve` | **`--accession=number`** `--address=host:port` `--artifacts-dir=path` **`--cik=cik`** `--filings-dir=path` `--parsed-dir=path` |
