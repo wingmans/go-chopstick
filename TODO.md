@@ -3,7 +3,9 @@
 Each numbered item is one task. Use the checkboxes to track its steps.
 See the [audit handoff][audit] for dependencies and verification.
 
-- [Engineering documentation cleanup](cleanup-plan.md)
+- [Paused audit chunk 06][register] covers EDGAR-09, I3 and I2.
+- [Engineering checks][checks] record the remaining diagnostics.
+  Keep the SEC wire names and limit lint runs to `wsl_v5` for now.
 - [Prices CLI](#prices-cli) and [market data](#database-and-market)
 - [Register and ownership](#register-and-ownership)
 - [Russell constituents](#russell-constituents)
@@ -256,6 +258,8 @@ acquisition was outside those checks.
 [sprint1]: engineering/audits/repository-audit-results.md#sprint-1--2026-12-28
 [decisions]: engineering/audits/cli-iaudit-findings.md#previous-findings-checked
 [audit]: engineering/audits/repository-audit-results.md#agent-handoff
+[register]: engineering/audits/repository-audit-results.md#completion-register
+[checks]: engineering/audits/repository-audit-results.md#engineering-checks
 [registration]: engineering/audits/database-follow-ups.md#issuer-identity
 [selection]: engineering/audits/repository-audit-results.md#price-selection
 [recovery]: engineering/audits/repository-audit-results.md#processing-and-recovery

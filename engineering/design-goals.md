@@ -1,6 +1,6 @@
 # Application design goals
 
-**Draft for [A2][task].** These goals guide feature decisions.
+These goals guide feature decisions.
 
 Chopstick is a personal investment research tool. It should help an
 investor notice what changed, inspect the evidence and test whether an
@@ -124,4 +124,3 @@ remains open.
 Use these priorities to review the [architecture rules](architecture-rules.md).
 
 [sync]: ../roadmap/cache-plan.md#4-archive-sec-submissions-on-the-mounted-disk
-[task]: ../cleanup-plan.md#a2-agree-on-design-goals-and-architecture

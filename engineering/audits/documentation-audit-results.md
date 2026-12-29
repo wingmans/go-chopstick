@@ -112,6 +112,32 @@ passed `node --check` in both locations with identical contents. Checked
 local links and build references. No browser, network imports or replay
 against real data.
 
+### A7 and A8 · 2026-12-29
+
+**Verified · chunk 17 on 9e7455b.** Five reviewed guides still carried
+draft labels. Published them in the [index](../README.md) and linked
+each by task in [AGENTS](../../AGENTS.md). Traced a command flag,
+HTTP response, SQLite key and chapter move to the CLI, handler, database
+and documentation guides respectively. Full audit reporting still applies
+only to explicit audits. The [work log](../../cleanup-plan.md#work-log)
+records each outcome.
+
+At `05c3d9b`, `docs/` held 36 Markdown files and 11 evidence files,
+with 30 PDF inputs. Rechecked the [functional review](#documentation-batches)
+against all 26 current chapters. They cover commands, accepted sources,
+filing formats, reports, business rules and limitations. All 26 appear
+once in the PDF list. Of 30 original archive files, three SQL records
+moved earlier and [14 groups](#archive-disposition) account for the other
+27. No remaining directory, active links, script or build dependencies.
+
+Checked local Markdown destinations and anchors, changed prose width,
+`bash -n scripts/docs-pdf.sh`, `node --check scripts/browser-debug-check.mjs`
+and `git diff --check`. All 54 offline packages passed with the real
+NVIDIA smoke test excluded. Ran only `wsl_v5` with the repository's
+settings in a temporary config. Zero reports. Keep SEC wire names.
+Other [ENG-01 diagnostics](repository-audit-results.md#engineering-checks)
+were outside this rerun. No PDF rendering, browser or live imports.
+
 ### Guidance, operator instructions and links
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |

@@ -2,15 +2,19 @@
 
 ## Agent handoff
 
-**December 29, 2026 · feat/cleanup · working tree on 7ac9ae6**
+**December 29, 2026 · feat/cleanup.** See the [completion register][progress]
+for current status. Chunk 06 remains paused. Keep SEC wire names intact
+and limit lint checks to `wsl_v5` for now. Earlier lint counts describe
+the checks in effect at the time.
 
-Start with **CLI F1**. The cleanup command removed a temporary bundle
-without confirmation. Next protect issuer identity before price sync,
-then correct filing coverage and financial evidence. This queue supersedes
-the old suggested commit order. Historical tables below describe their
-own snapshots. An old “Open” row is insufficient reason to redo a fix.
+[progress]: #completion-register
 
-**31 open actions in 10 chunks.** Eight High, 17 Medium and six Low.
+**Intake at 7ac9ae6.** The original order started with CLI F1 because
+cleanup removed a temporary bundle without confirmation. The dated
+entries below preserve their original findings. Recheck each ID against
+the register before picking up work.
+
+**31 actions in 10 original chunks.** Eight High, 17 Medium and six Low.
 No Critical finding. Counts use one ID per action, including gaps
 against recorded decisions. M06 and M09 are aliases. I2–I4 use their
 existing backlog IDs. CLI IDs here are separate from the historical
@@ -63,7 +67,7 @@ where the same command writes a report.
 **December 29 update.** The opening counts describe the intake. Chunk
 06 is paused. See the area entries for verification and limits, including
 the [lint comparison](#eng-01-comparison-on-december-29). Local commit
-messages for 02–10 include the chunk and finding IDs when completed.
+messages for 02–17 include the chunk and finding IDs when completed.
 Chunk 01 corresponds to `4472f88`.
 
 - [x] 01 · F1
@@ -87,9 +91,15 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 - [x] 14 · A1, A2, A3 · Review architecture and Go guidance.
 - [x] 15 · A4, A5 · Review handler and documentation guidance.
 - [x] 16 · A6, A6a · Reconcile audits and retire the archive.
-- [ ] 17 · A7, A8 · Publish and verify the reviewed guides.
+- [x] 17 · A7, A8 · Publish and verify the reviewed guides.
 
 #### Follow-up verification
+
+**17 · 2026-12-29.** A7, A8. Published the five reviewed guides. Verified the
+final inventory, local destinations, chapter inputs, script syntax and changed
+prose. All 54 offline packages passed excluding the real NVIDIA smoke test.
+Only wsl_v5 ran for lint, with zero issues. Prior diagnostics remain recorded
+under ENG-01.
 
 **16 · 2026-12-29.** A6, A6a. Reconciled the six audit entries and all 14
 archive groups. Eight focused packages passed. The moved browser check passed

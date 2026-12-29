@@ -1,7 +1,7 @@
 # Go conventions
 
-**Draft for [A3][task].** Keep each feature workflow sequential unless
-there is an established need for concurrency.
+Keep each feature workflow sequential unless there is an established
+need for concurrency.
 
 - Reuse ordinary functions and existing types. Pass clients, stores,
   writers and loggers explicitly. Keep settings out of context. Follow
@@ -19,7 +19,6 @@ there is an established need for concurrency.
   formatted writes. Preserve upstream JSON keys and verify them with
   [realistic input][wire] before changing field names.
 
-[task]: ../cleanup-plan.md#a3-agree-on-go-conventions
 [scope]: ../AGENTS.md#implementation-scope
 [cli]: cli-rules.md#4-io-signals-and-exit-codes
 [ingest]: ../internal/ingest/run.go#L39

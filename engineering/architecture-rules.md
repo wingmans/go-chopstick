@@ -1,8 +1,8 @@
 # Architecture rules
 
-**Draft for [A2][task].** The [architecture guide][current] describes
-the running system. Use these rules to place new responsibilities and
-identify decisions that callers share.
+The [architecture guide][current] describes the running system.
+Use these rules to place new responsibilities and identify decisions
+that callers share.
 
 ## Feature ownership
 
@@ -189,7 +189,6 @@ describe how to handle gaps that retries alone cannot resolve.
 - The [ownership importer][session] uses a temporary table to track which
   filings it has seen. It drops the table when the import session ends.
 
-[task]: ../cleanup-plan.md#a2-agree-on-design-goals-and-architecture
 [correctness]: design-goals.md#correctness-when-evidence-is-incomplete
 [current]: architecture.md
 [cli]: cli-rules.md#1-thin-cli-boundary-cmdname

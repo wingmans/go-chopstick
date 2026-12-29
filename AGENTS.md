@@ -79,16 +79,15 @@ and follow the [CLI specification](engineering/cli-rules.md).
 For SQLite and sqlc work, see the
 [database conventions](engineering/database-conventions.md).
 
-### Draft guides
+For other changes, use the guides that apply to the task.
 
-The [cleanup plan](cleanup-plan.md) tracks these drafts for review.
-They do not introduce new requirements.
-
-- [Design goals](engineering/design-goals.md) and
-  [architecture rules](engineering/architecture-rules.md)
-- [Go conventions](engineering/go-rules.md)
-- [HTTP handlers](engineering/handler-rules.md)
-- [Documentation maintenance](engineering/documentation-rules.md)
+- For feature decisions, consult [design goals](engineering/design-goals.md)
+  and [architecture rules](engineering/architecture-rules.md).
+- For Go changes, follow [Go conventions](engineering/go-rules.md).
+- For web requests and responses, follow the
+  [HTTP handler guide](engineering/handler-rules.md).
+- For changes to guides or notes, follow
+  [documentation maintenance](engineering/documentation-rules.md).
 
 ### Reviews and audits
 

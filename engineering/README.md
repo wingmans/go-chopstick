@@ -17,6 +17,14 @@ work. The [operator guide](../docs/index.md) explains how to run Chopstick.
 - [Database conventions](database-conventions.md) cover keys, units, sqlc,
   provisioning and transactions.
 
+| Task | Guide | Use for |
+| --- | --- | --- |
+| A2 | [Design goals](design-goals.md) | Application priorities and trade-offs |
+| A2 | [Architecture rules](architecture-rules.md) | Where decisions belong |
+| A3 | [Go conventions](go-rules.md) | Idioms, dependencies and tooling |
+| A4 | [HTTP handlers](handler-rules.md) | HTTP and shared application behavior |
+| A5 | [Documentation](documentation-rules.md) | Maintenance and historical notes |
+
 ## Measurements and incident records
 
 - [Index scans](audits/master-index-performance.md) and
@@ -31,20 +39,6 @@ work. The [operator guide](../docs/index.md) explains how to run Chopstick.
   [seven findings](audits/ownership/ownership-review.md)
 - [EDGAR JSON benchmark](audits/json-benchmark.md) and
   [XBRL incidents](audits/xbrl-parsing-error-fix.md)
-
-## Draft guides
-
-The [cleanup plan](../cleanup-plan.md) tracks review and publication.
-These drafts collect examples and open questions. Existing rules still
-apply.
-
-| Task | Guide | Review focus |
-| --- | --- | --- |
-| A2 | [Design goals](design-goals.md) | Application priorities and trade-offs |
-| A2 | [Architecture rules](architecture-rules.md) | Where decisions belong |
-| A3 | [Go conventions](go-rules.md) | Idioms, dependencies and tooling |
-| A4 | [HTTP handlers](handler-rules.md) | HTTP and shared application behavior |
-| A5 | [Documentation](documentation-rules.md) | Maintenance and historical notes |
 
 ## Audits
 

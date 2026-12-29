@@ -1,7 +1,7 @@
 # Documentation maintenance
 
-**Draft for [A5][task].** Use the [placement rule][placement] and
-[review procedure][review] to choose the owner of a change.
+Use the [placement rule][placement] to choose the owner of a change.
+For a documentation audit, follow the [review procedure][review].
 
 ## Choose the document
 
@@ -42,7 +42,6 @@
 6. Check [Markdown width][width] and run `git diff --check`. Record
    the verification limits with the change.
 
-[task]: ../cleanup-plan.md#a5-extract-documentation-guidance
 [placement]: ../AGENTS.md#documentation-placement
 [review]: audits/documentation-audit-plan.md#current-review-procedure
 [width]: ../AGENTS.md#markdown-width

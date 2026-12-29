@@ -1,7 +1,7 @@
 # HTTP handler responsibilities
 
-**Draft for [A4][task].** Follow the [handler decision rule][rule] when
-a change could affect another interface.
+Follow the [handler decision rule][rule] when a change could affect
+another interface.
 
 ## Requests and responses
 
@@ -42,7 +42,6 @@ bounds submission to twelve seconds. An unavailable queue returns
 Use `httptest` with realistic target headers to check the rendered
 response. Test the shared calculation at its owning boundary.
 
-[task]: ../cleanup-plan.md#a4-extract-handler-guidance
 [rule]: audits/handler-audit.md#decision-rule
 [report]: architecture-rules.md#feature-ownership
 [command]: ../cmd/chop/holders.go#L37

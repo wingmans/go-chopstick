@@ -220,24 +220,24 @@ empty directories. Keep the review separate from any Git history rewrite.
 
 ### A7. Publish reviewed guidance
 
-- [ ] After A1–A6, record the review outcome for each draft in the work
+- [x] After A1–A6, record the review outcome for each draft in the work
       log. Promote accepted guidance in the index and link it by task
       from AGENTS.md. Leave undecided proposals clearly marked.
-- [ ] Verify a CLI, web, database and documentation change each point to
+- [x] Verify a CLI, web, database and documentation change each point to
       the applicable guidance without triggering an unrelated audit.
 
 ### A8. Verify and close
 
-- [ ] Confirm A5a is complete and every tracked file in `docs/` serves
+- [x] Confirm A5a is complete and every tracked file in `docs/` serves
       a functional specification. Check the contents as well as file types.
-- [ ] Confirm every A6a row has a recorded outcome. Verify `zDocs/` is
+- [x] Confirm every A6a row has a recorded outcome. Verify `zDocs/` is
       absent and no live links, scripts or build inputs depend on it.
       Check the final tree against the inventory, including files added
       since the baseline.
-- [ ] Check local Markdown targets, anchors, PDF inputs and 80-column
+- [x] Check local Markdown targets, anchors, PDF inputs and 80-column
       prose in changed files. Run `bash -n scripts/docs-pdf.sh` and
       `git diff --check`. Include new files in the Markdown checks.
-- [ ] Compare the final inventory with A0. Link any remaining actionable
+- [x] Compare the final inventory with A0. Link any remaining actionable
       chores in TODO.md and record the checks and remaining decisions here.
 
 ## 4. Review order
@@ -251,6 +251,14 @@ rewrites stay outside this sprint.
 
 ## Work log
 
+**December 29, 2026 · audit chunk 17.** A0–A8 complete. See the
+[publication checks][publication] and [remaining tasks](TODO.md).
+Chunk 06 stays paused. Price summaries, annual comparisons, issuer
+approval, ownership coverage and the two consistency reviews remain
+separate work. The roadmap retains proposed changes.
+
+[publication]: engineering/audits/documentation-audit-results.md#a7-and-a8--2026-12-29
+
 **December 29, 2026 · audit chunk 10.** [M12 and DOC-04–06][m12]
 record the functional chapter review, link repairs and verified backlog
 steps. The 26 functional chapters are indexed in the PDF input list.
@@ -263,9 +271,12 @@ or draft promotion. A6a, A7 and A8 remain separate.
 
 | Date | Task | Outcome and evidence | Revision |
 | --- | --- | --- | --- |
-| 2026-12-29 | A6, A6a · 16 | Reconciled six reviews and [14 archive groups][retired]. Eight packages and the moved script syntax check passed. No remaining archive dependencies. | Based on eab732a |
-| 2026-12-29 | A4–A5 · 15 | [HTTP][http] and [document moves][writing] checked against the handler regressions, ownership evidence and PDF inputs. | Based on 1924f2c |
-| 2026-12-29 | A1–A3 · 14 | [Inventory][inventory] assigned. Verified holder preparation, worker shutdown, filing evidence, CLI output and the two read consistency limits. | Based on d961801 |
+| 2026-12-29 | A8 · 17 | Verified task links, 26 functional chapters and PDF inputs, archive retirement, changed Markdown and script syntax. See [evidence][publication]. | Based on `9e7455b` |
+| 2026-12-29 | A7 · 17 | Published [Go conventions][go] with worker and snapshot exceptions. Published [handlers][http] for HTTP boundaries and [documentation][writing] for placement and move checks. | Reviews `1924f2c` and `eab732a` |
+| 2026-12-29 | A7 · 17 | Published [design goals][goals] as priorities and [architecture rules][architecture] for shared decisions. Pending retry changes remain explicit. | Review `1924f2c` |
+| 2026-12-29 | A6, A6a · 16 | Reconciled six reviews and [14 archive groups][retired]. Eight packages and the moved script syntax check passed. No remaining archive dependencies. | `9e7455b` |
+| 2026-12-29 | A4–A5 · 15 | [HTTP][http] and [document moves][writing] checked against the handler regressions, ownership evidence and PDF inputs. | `eab732a` |
+| 2026-12-29 | A1–A3 · 14 | [Inventory][inventory] assigned. Verified holder preparation, worker shutdown, filing evidence, CLI output and the two read consistency limits. | `1924f2c` |
 | 2026-12-28 | A0 | Collected eight existing documents in the [engineering index][index] and updated the PDF input list. | Working tree based on `05c3d9b` |
 | 2026-12-28 | A0 | Added five draft guides. Verified links from the plan, AGENTS.md and engineering index. Checked local links and anchors, Markdown width, all 30 PDF inputs, shell syntax and whitespace. | Working tree based on `05c3d9b` |
 | 2026-12-28 | A6 | Moved the three SQLite audit records from `zDocs/archive/audit/` to [engineering audits][sql]. The rest of the archive awaits review. | Working tree based on `05c3d9b` |
