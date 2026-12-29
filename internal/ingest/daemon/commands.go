@@ -14,6 +14,8 @@ const (
 	// DefaultAddress is the local ingest command address.
 	DefaultAddress = "127.0.0.1:8084"
 
+	MaxFailureLimit = 500
+
 	CommandStatus        = "status"
 	CommandListFailures  = "failures.list"
 	CommandRetryFailures = "failures.retry"

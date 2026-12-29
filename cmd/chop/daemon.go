@@ -16,8 +16,8 @@ func (c *statusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 }
 
 func (c *failuresListCLI) Run(ctx context.Context) error {
-	if c.Limit <= 0 {
-		return errors.New("--limit must be positive")
+	if c.Limit <= 0 || c.Limit > daemon.MaxFailureLimit {
+		return fmt.Errorf("--limit must be between 1 and %d", daemon.MaxFailureLimit)
 	}
 
 	if err := validateFailureStage(c.Stage, false); err != nil {

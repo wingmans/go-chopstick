@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"path/filepath"
+	"strings"
 	"testing"
 	"wingmans/chopstick/internal/ingest/daemon"
 )
@@ -68,5 +69,23 @@ func TestSubmitIndexImportSendsTypedRequest(t *testing.T) {
 
 	if err := <-serverErr; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestFailureLimitBeforeDial(t *testing.T) {
+	for _, limit := range []string{"", "0", "1", "500", "501"} {
+		args := []string{"failures", "list", "--command-address=invalid"}
+		if limit != "" {
+			args = append(args, "--limit="+limit)
+		}
+
+		want := "connect to invalid"
+		if limit == "0" || limit == "501" {
+			want = "--limit must be between 1 and 500"
+		}
+
+		if got := failedCommand(t, args...); !strings.Contains(got, want) {
+			t.Errorf("limit %q: %s", limit, got)
+		}
 	}
 }

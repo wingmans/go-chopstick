@@ -278,7 +278,7 @@ func (h *adminHandler) activeIndexImport() *daemon.IndexImportStatus {
 func (h *adminHandler) listFailures(ctx context.Context,
 	request daemon.Request,
 ) ([]daemon.Failure, error) {
-	if request.Limit <= 0 || request.Limit > 500 {
+	if request.Limit <= 0 || request.Limit > daemon.MaxFailureLimit {
 		request.Limit = 50
 	}
 
