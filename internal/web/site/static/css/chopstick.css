@@ -590,8 +590,8 @@ table.data-table {
 
 .register-logo-spacer {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: var(--space-6);
+  height: var(--space-6);
 }
 
 .register-profile {
