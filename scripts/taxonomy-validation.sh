@@ -151,6 +151,13 @@ write_coverage_text_summary() {
       "- filings with missing industry-sensitive metrics: \(.filings_with_missing_metrics_by_tier.industry_sensitive // 0)"
     ' "$RUN_DIR/coverage-report.json"
 
+    printf '\n## Filing Identities\n\n'
+    append_jq_lines '_None._' "$RUN_DIR/coverage-report.json" '
+      .filings[] |
+      "- \(.accession) · Selected company \(.cik)" +
+      (if .filed_under_cik then " · Filed under \(.filed_under_cik)" else "" end)
+    '
+
     printf '\n## Top Missing Core Metrics\n\n'
     append_jq_lines '_None._' "$RUN_DIR/coverage-report.json" '
       [.filings[] | .missing_metrics_by_tier.core[]?] |

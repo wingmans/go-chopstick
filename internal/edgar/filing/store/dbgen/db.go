@@ -39,6 +39,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.getDividendViewPayloadStmt, err = db.PrepareContext(ctx, getDividendViewPayload); err != nil {
 		return nil, fmt.Errorf("error preparing query GetDividendViewPayload: %w", err)
 	}
+	if q.getFilingCIKByAccessionStmt, err = db.PrepareContext(ctx, getFilingCIKByAccession); err != nil {
+		return nil, fmt.Errorf("error preparing query GetFilingCIKByAccession: %w", err)
+	}
 	if q.getFilingViewPayloadStmt, err = db.PrepareContext(ctx, getFilingViewPayload); err != nil {
 		return nil, fmt.Errorf("error preparing query GetFilingViewPayload: %w", err)
 	}
@@ -88,6 +91,11 @@ func (q *Queries) Close() error {
 	if q.getDividendViewPayloadStmt != nil {
 		if cerr := q.getDividendViewPayloadStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing getDividendViewPayloadStmt: %w", cerr)
+		}
+	}
+	if q.getFilingCIKByAccessionStmt != nil {
+		if cerr := q.getFilingCIKByAccessionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getFilingCIKByAccessionStmt: %w", cerr)
 		}
 	}
 	if q.getFilingViewPayloadStmt != nil {
@@ -169,6 +177,7 @@ type Queries struct {
 	deleteDividendEventsStmt         *sql.Stmt
 	deleteDividendObservationsStmt   *sql.Stmt
 	getDividendViewPayloadStmt       *sql.Stmt
+	getFilingCIKByAccessionStmt      *sql.Stmt
 	getFilingViewPayloadStmt         *sql.Stmt
 	getFilingViewStatusStmt          *sql.Stmt
 	hasFilingViewStmt                *sql.Stmt
@@ -187,6 +196,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		deleteDividendEventsStmt:         q.deleteDividendEventsStmt,
 		deleteDividendObservationsStmt:   q.deleteDividendObservationsStmt,
 		getDividendViewPayloadStmt:       q.getDividendViewPayloadStmt,
+		getFilingCIKByAccessionStmt:      q.getFilingCIKByAccessionStmt,
 		getFilingViewPayloadStmt:         q.getFilingViewPayloadStmt,
 		getFilingViewStatusStmt:          q.getFilingViewStatusStmt,
 		hasFilingViewStmt:                q.hasFilingViewStmt,

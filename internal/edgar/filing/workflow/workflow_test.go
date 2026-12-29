@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 	. "wingmans/chopstick/internal/edgar/sec"
 )
@@ -40,15 +41,21 @@ func checkRevenue(t *testing.T, db *filingstore.Store) {
 		t.Fatalf("projected identity %+v: %v", view.Metadata, err)
 	}
 
+	requireRevenue(t, view, "42")
+}
+
+func requireRevenue(t *testing.T, view filingview.View, value string) {
+	t.Helper()
+
 	for _, group := range view.Statements.Income.Groups {
 		for _, row := range group.Rows {
-			if row.Key == "revenue" && row.Unit == "USD" && row.Values["FY2024"].Value == "42" {
+			if row.Key == "revenue" && row.Unit == "USD" && row.Values["FY2024"].Value == value {
 				return
 			}
 		}
 	}
 
-	t.Fatalf("missing FY2024 revenue 42 USD: %+v", view.Statements.Income)
+	t.Fatalf("missing FY2024 revenue %s USD: %+v", value, view.Statements.Income)
 }
 
 func TestFilingWorkflowDownloadsFiltersAndReuses(t *testing.T) {

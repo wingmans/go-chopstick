@@ -9,6 +9,21 @@ import (
 	"context"
 )
 
+const getFilingCIKByAccession = `-- name: GetFilingCIKByAccession :one
+SELECT cik
+FROM filing_views
+WHERE accession = ?1
+GROUP BY accession
+HAVING count(*) = 1
+`
+
+func (q *Queries) GetFilingCIKByAccession(ctx context.Context, accession string) (string, error) {
+	row := q.queryRow(ctx, q.getFilingCIKByAccessionStmt, getFilingCIKByAccession, accession)
+	var cik string
+	err := row.Scan(&cik)
+	return cik, err
+}
+
 const getFilingViewPayload = `-- name: GetFilingViewPayload :one
 SELECT payload
 FROM filing_views
@@ -33,15 +48,17 @@ SELECT status
 FROM filing_views
 WHERE cik = ?1
   AND accession = ?2
+  AND json_extract(CAST(payload AS TEXT), '$.source_path') = CAST(?3 AS TEXT)
 `
 
 type GetFilingViewStatusParams struct {
-	CIK       string
-	Accession string
+	CIK        string
+	Accession  string
+	SourcePath string
 }
 
 func (q *Queries) GetFilingViewStatus(ctx context.Context, arg GetFilingViewStatusParams) (string, error) {
-	row := q.queryRow(ctx, q.getFilingViewStatusStmt, getFilingViewStatus, arg.CIK, arg.Accession)
+	row := q.queryRow(ctx, q.getFilingViewStatusStmt, getFilingViewStatus, arg.CIK, arg.Accession, arg.SourcePath)
 	var status string
 	err := row.Scan(&status)
 	return status, err

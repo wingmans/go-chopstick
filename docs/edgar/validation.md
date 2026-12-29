@@ -25,6 +25,11 @@ these states separate:
 - `parsed_error`: the parsed view exists but cannot be loaded;
 - `source_error`: the local filing path cannot be inspected.
 
+Each entry identifies the accession and selected company (`cik`). For a
+joint filing stored under another filer, `filed_under_cik` identifies the
+company whose parsed files supply the evidence. Coverage uses a unique
+exact accession match when the selected CIK has no view.
+
 For parsed views, the report also records which canonical taxonomy metrics are
 present, missing, or supplemental-only. Raw files and verbose parser artifacts
 are optional evidence; removing them does not make a materialized filing

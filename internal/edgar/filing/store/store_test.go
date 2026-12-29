@@ -82,7 +82,7 @@ func TestFilingViewStatusConstraint(t *testing.T) {
 			t.Fatalf("save filing view with status %q: %v", status, err)
 		}
 
-		reusable, err := store.HasReusableFilingView(ctx, view.Metadata.CIK, view.Metadata.Accession)
+		reusable, err := store.HasReusableFilingView(ctx, view.Metadata.CIK, view.Metadata.Accession, view.SourcePath)
 		if want := status != parser.ParsePartial; err != nil || reusable != want {
 			t.Errorf("reuse filing view with status %q = %t, %v, want %t", status, reusable, err, want)
 		}

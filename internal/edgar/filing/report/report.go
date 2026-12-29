@@ -60,6 +60,7 @@ type Summary struct {
 }
 
 type Filing struct {
+	FiledUnderCIK              string              `json:"filed_under_cik,omitempty"`
 	CIK                        string              `json:"cik"`
 	Company                    string              `json:"company"`
 	Accession                  string              `json:"accession"`

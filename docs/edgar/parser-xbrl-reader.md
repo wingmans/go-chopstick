@@ -114,10 +114,10 @@ also have JSON copies. Financial processing writes those copies before
 committing the SQLite views together. The web application reads the
 SQLite projections and opens local artifacts for inspection.
 
-On the warm path a matching source fingerprint and reusable SQLite view
-avoid loading the verbose JSON. If the view is missing, reusable parsed
-JSON can restore it. A missing or damaged parsed result on that path
-requires extraction. Check identity, source location and checksum,
+On the warm path a matching source fingerprint and a reusable SQLite view
+with the same source path avoid loading verbose JSON. Reusable parsed
+JSON can restore a missing view. Missing or damaged parsed results then
+require extraction. Check identity, source location and checksum,
 parser and schema versions, and extraction status when investigating
 reuse. Permission failures are reported. See [reuse decisions][reuse]
 and the [JSON benchmark](json-benchmark.md).

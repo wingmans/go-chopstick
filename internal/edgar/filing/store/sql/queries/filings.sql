@@ -47,7 +47,15 @@ SELECT EXISTS(
 SELECT status
 FROM filing_views
 WHERE cik = sqlc.arg(cik)
-  AND accession = sqlc.arg(accession);
+  AND accession = sqlc.arg(accession)
+  AND json_extract(CAST(payload AS TEXT), '$.source_path') = CAST(sqlc.arg(source_path) AS TEXT);
+
+-- name: GetFilingCIKByAccession :one
+SELECT cik
+FROM filing_views
+WHERE accession = sqlc.arg(accession)
+GROUP BY accession
+HAVING count(*) = 1;
 
 -- name: GetFilingViewPayload :one
 SELECT payload

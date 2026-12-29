@@ -19,7 +19,7 @@ func reuseSubmission(ctx context.Context, source string, cfg ProcessingConfig,
 		}
 
 		if matches {
-			materialized, err := hasReusableFilingView(ctx, cfg, identity.Metadata.CIK, identity.Metadata.Accession)
+			materialized, err := hasReusableFilingView(ctx, cfg, &identity)
 			if err != nil {
 				return result, err
 			}
@@ -44,7 +44,7 @@ func reuseSubmission(ctx context.Context, source string, cfg ProcessingConfig,
 		return result, nil
 	}
 
-	materialized, err := hasReusableFilingView(ctx, cfg, stored.Metadata.CIK, stored.Metadata.Accession)
+	materialized, err := hasReusableFilingView(ctx, cfg, &stored)
 	if err != nil {
 		return result, err
 	}
@@ -61,7 +61,7 @@ func reuseSubmission(ctx context.Context, source string, cfg ProcessingConfig,
 }
 
 func hasReusableFilingView(ctx context.Context, cfg ProcessingConfig,
-	cik, accession string,
+	source *parser.ParsedFiling,
 ) (bool, error) {
 	store, closeStore, err := getAnalysisStore(ctx, cfg)
 	if err != nil {
@@ -69,7 +69,7 @@ func hasReusableFilingView(ctx context.Context, cfg ProcessingConfig,
 	}
 	defer closeStore()
 
-	exists, err := store.HasReusableFilingView(ctx, cik, accession)
+	exists, err := store.HasReusableFilingView(ctx, source.Metadata.CIK, source.Metadata.Accession, source.SourcePath)
 	if err != nil {
 		return false, fmt.Errorf("check filing view: %w", err)
 	}

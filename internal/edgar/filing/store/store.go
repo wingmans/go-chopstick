@@ -121,14 +121,13 @@ func (s *Store) HasFilingView(ctx context.Context, cik, accession string) (bool,
 	return exists, nil
 }
 
-// HasReusableFilingView reports whether the stored view has a status eligible
-// for reuse. Callers check source identity separately.
-func (s *Store) HasReusableFilingView(ctx context.Context, cik, accession string) (bool, error) {
+// HasReusableFilingView checks the status and source of the current projection.
+func (s *Store) HasReusableFilingView(ctx context.Context, cik, accession, sourcePath string) (bool, error) {
 	cik = padNumericCIK(cik)
 
 	status, err := s.queries.GetFilingViewStatus(
 		ctx,
-		dbgen.GetFilingViewStatusParams{CIK: cik, Accession: accession},
+		dbgen.GetFilingViewStatusParams{CIK: cik, Accession: accession, SourcePath: sourcePath},
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
@@ -305,6 +304,25 @@ func (s *Store) LoadFilingView(ctx context.Context, cik, accession string) (fili
 	}
 
 	return view, nil
+}
+
+// LoadIndexedFilingView resolves a joint filing under its unique stored filer
+// when an index record selects a different company for the same accession.
+func (s *Store) LoadIndexedFilingView(ctx context.Context, cik, accession string) (filingview.View, error) {
+	view, err := s.LoadFilingView(ctx, cik, accession)
+	if !errors.Is(err, os.ErrNotExist) {
+		return view, err
+	}
+
+	canonical, lookupErr := s.queries.GetFilingCIKByAccession(ctx, accession)
+	if errors.Is(lookupErr, sql.ErrNoRows) {
+		return view, err
+	}
+	if lookupErr != nil {
+		return view, fmt.Errorf("resolve indexed accession %s: %w", accession, lookupErr)
+	}
+
+	return s.LoadFilingView(ctx, canonical, accession)
 }
 
 // ListAnnualFilingViews returns one issuer's annual filings, newest first.

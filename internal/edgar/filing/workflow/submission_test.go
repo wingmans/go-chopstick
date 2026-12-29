@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 	"wingmans/chopstick/internal/edgar/filing/dividend"
+	"wingmans/chopstick/internal/edgar/filing/report"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
@@ -106,6 +107,31 @@ func TestProcessingReuseAndForce(t *testing.T) {
 
 	if third.Filing.SourceBase != "absolute" || third.Filing.SourcePath != path {
 		t.Fatal("external source reference is not absolute")
+	}
+}
+
+func TestAlternatingSourcesCannotReuseAnotherProjection(t *testing.T) {
+	cfg := processingConfig(t)
+	db, closeDB, err := getAnalysisStore(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+
+	a := writeSubmission(t, submissionText(testInstance, testInstanceFilename))
+	b := writeSubmission(t, submissionText(strings.Replace(testInstance, ">42<", ">99<", 1), testInstanceFilename))
+	for _, step := range []struct{ path, value, action string }{
+		{a, "42", ActionProcessed}, {b, "99", ActionProcessed}, {a, "42", ActionProcessed}, {a, "42", ActionReused},
+	} {
+		got, err := ProcessSubmission(t.Context(), step.path, cfg)
+		if err != nil || got.Action != step.action {
+			t.Errorf("%s: %s %v", step.path, got.Action, err)
+		}
+		view, err := db.LoadFilingView(t.Context(), "123", "0000000123-24-000001")
+		if err != nil || view.SourcePath != step.path {
+			t.Errorf("source %s instead of %s: %v", view.SourcePath, step.path, err)
+		}
+		requireRevenue(t, view, step.value)
 	}
 }
 
@@ -299,6 +325,52 @@ func TestProcessingUsesCanonicalFilerAndRelativeSource(t *testing.T) {
 	second, err := ProcessSubmission(t.Context(), path, cfg)
 	if err != nil || second.Action != ActionReused {
 		t.Fatalf("multi-filer lookup diverged: %s %v", second.Action, err)
+	}
+
+	db, closeDB, err := getAnalysisStore(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+	taxonomy, err := filingview.LoadTaxonomy("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Dir(cfg.Directory)
+	master := filepath.Join(root, "master.tsv")
+	for _, cik := range []string{"456", "123"} {
+		const accession = "0000000123-24-000001"
+		line := cik + "|Joint|10-K|2025-01-31|edgar/data/123/" + accession + ".txt|index.html\n"
+		if err := os.WriteFile(master, []byte(line), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := report.Build(t.Context(), report.Config{MasterPath: master, AnalysisDB: filepath.Join(root, "analysis.db"), ParsedDir: cfg.Directory, Taxonomy: taxonomy})
+		if err != nil || got.Summary.Parsed != 1 || len(got.Filings) != 1 {
+			t.Fatalf("selected %s: %+v %v", cik, got.Summary, err)
+		}
+		f := got.Filings[0]
+		if strings.TrimLeft(f.CIK, "0") != cik || f.Accession != accession || filepath.Dir(f.ParsedPath) != filepath.Dir(expected) || f.Metrics["revenue"] != "present" {
+			t.Fatalf("selected %s: %+v", cik, f)
+		}
+		if (cik == "123" && f.FiledUnderCIK != "0000000456") || (cik == "456" && f.FiledUnderCIK != "") {
+			t.Fatalf("selected %s filed under %s", cik, f.FiledUnderCIK)
+		}
+		view, err := db.LoadIndexedFilingView(t.Context(), f.CIK, f.Accession)
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireRevenue(t, view, "42")
+	}
+	if _, err := db.LoadIndexedFilingView(t.Context(), "123", "0000000123-24-000002"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("wrong accession: %v", err)
+	}
+	if _, err := db.LoadFilingView(t.Context(), "123", "0000000123-24-000001"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("exact lookup: %v", err)
+	}
+
+	views, err := db.ListFilingSummaries(t.Context(), filingstore.FilingFilter{})
+	if err != nil || len(views) != 1 {
+		t.Fatalf("stored: %+v %v", views, err)
 	}
 }
 
