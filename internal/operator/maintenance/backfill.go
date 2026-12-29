@@ -28,7 +28,7 @@ func Backfill(ctx context.Context, config appconfig.Config, client *http.Client,
 	return backfill(ctx, config, client, logger, false)
 }
 
-func backfill(ctx context.Context, config appconfig.Config, client *http.Client, logger *slog.Logger, rebuild bool) error {
+func backfill(ctx context.Context, config appconfig.Config, client *http.Client, logger *slog.Logger, rebuild bool) (err error) {
 	if err := config.Validate(); err != nil {
 		return err
 	}
@@ -64,13 +64,13 @@ func backfill(ctx context.Context, config appconfig.Config, client *http.Client,
 	if err != nil {
 		return err
 	}
-	defer func() { _ = bus.Close() }()
+	defer func() { err = errors.Join(err, bus.Close()) }()
 
 	acquisition, err := ingest.OpenBackfill(ctx, bus, config.Ingest(), requestGate)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = acquisition.Close() }()
+	defer func() { err = errors.Join(err, acquisition.Close()) }()
 
 	failures := acquisition.Failures()
 
