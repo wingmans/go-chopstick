@@ -133,7 +133,7 @@ func (q *Queries) ListPriceDateRanges(ctx context.Context, arg ListPriceDateRang
 	return items, nil
 }
 
-const registerSecurity = `-- name: RegisterSecurity :exec
+const registerSecurity = `-- name: RegisterSecurity :execrows
 INSERT INTO securities (
     provider,
     symbol,
@@ -148,9 +148,9 @@ INSERT INTO securities (
     ?5
 )
 ON CONFLICT(provider, symbol) DO UPDATE SET
-    cik = excluded.cik,
     name = excluded.name,
     updated_at = excluded.updated_at
+WHERE securities.cik = excluded.cik
 `
 
 type RegisterSecurityParams struct {
@@ -161,15 +161,18 @@ type RegisterSecurityParams struct {
 	UpdatedAt string
 }
 
-func (q *Queries) RegisterSecurity(ctx context.Context, arg RegisterSecurityParams) error {
-	_, err := q.exec(ctx, q.registerSecurityStmt, registerSecurity,
+func (q *Queries) RegisterSecurity(ctx context.Context, arg RegisterSecurityParams) (int64, error) {
+	result, err := q.exec(ctx, q.registerSecurityStmt, registerSecurity,
 		arg.Provider,
 		arg.Symbol,
 		arg.CIK,
 		arg.Name,
 		arg.UpdatedAt,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const searchSecurities = `-- name: SearchSecurities :many

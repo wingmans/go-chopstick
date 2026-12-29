@@ -1,4 +1,4 @@
--- name: RegisterSecurity :exec
+-- name: RegisterSecurity :execrows
 INSERT INTO securities (
     provider,
     symbol,
@@ -13,9 +13,9 @@ INSERT INTO securities (
     sqlc.arg(updated_at)
 )
 ON CONFLICT(provider, symbol) DO UPDATE SET
-    cik = excluded.cik,
     name = excluded.name,
-    updated_at = excluded.updated_at;
+    updated_at = excluded.updated_at
+WHERE securities.cik = excluded.cik;
 
 -- name: SearchSecurities :many
 SELECT symbol, name, cik

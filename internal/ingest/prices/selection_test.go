@@ -89,7 +89,27 @@ func TestCombinedPriceSelection(t *testing.T) {
 		}
 	}
 
-	for _, command := range []string{"sync", "fetch", "repair", "reprocess"} {
+	for _, names := range [][]string{{"one", "two", "one"}, {"two", "one", "two"}} {
+		cfg.Sets = names
+		cfg.Tickers = []string{"BF.A", "BF.B"}
+		output.Reset()
+		got, err := loadSecurities(cfg, &output)
+		if err != nil || len(got) != 1 || got[0].Symbol != "BF-A" || !strings.Contains(output.String(), "skipped 1") || !strings.Contains(output.String(), "BF-B") {
+			t.Errorf("mixed %v: %+v %s %v", names, got, &output, err)
+		}
+		cfg.Tickers = []string{"BF.A"}
+		if got, err := loadSecurities(cfg, io.Discard); err != nil || len(got) != 1 || got[0].Symbol != "BF-A" {
+			t.Errorf("unaffected: %+v %v", got, err)
+		}
+		cfg.Tickers = []string{"BF.B"}
+		output.Reset()
+		if err := Run(t.Context(), cfg, nil, &output, slog.New(slog.DiscardHandler), time.Now); err != nil || !strings.Contains(output.String(), "skipped 1") {
+			t.Errorf("conflicts only: %s %v", &output, err)
+		}
+	}
+	cfg.Sets = []string{"one", "two"}
+	cfg.Tickers = []string{"BF.A"}
+	for _, command := range []string{"fetch", "repair", "reprocess"} {
 		cfg.Command = command
 
 		err := Run(t.Context(), cfg, nil, io.Discard, slog.New(slog.DiscardHandler), time.Now)

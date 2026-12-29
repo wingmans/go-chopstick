@@ -30,8 +30,10 @@ combined selection.
 
 When two sets disagree on a stock's CIK, `prices status` warns with both
 sets and CIKs, then checks the Yahoo symbol once. This read-only check
-leaves issuer metadata unchanged. Combined `fetch`, `sync`, `repair` and
-`reprocess` commands reject the conflict before writes or downloads.
+leaves issuer metadata unchanged. `sync` reports the count and names of
+conflicting symbols, skips them and continues with the other selections.
+Combined `fetch`, `repair` and `reprocess` commands reject the conflict
+before writes or downloads.
 
 The manifest reader includes the optional `benchmark` field alongside the
 company members. Register writes `"benchmark": "^GSPC"` for the S&P 500
@@ -135,9 +137,10 @@ chop prices repair --ticker AAPL --from 2026-11-02 --to 2026-11-25
 chop prices sync --ticker AAPL
 ```
 
-Yahoo series are identified by provider and symbol. CIK and company name are
-current manifest metadata, so an issuer transition updates them without
-creating a second price series.
+Yahoo series are identified by provider and symbol. A manifest can update
+the name for the same CIK. If the stored CIK differs, `sync` warns and
+skips that symbol. Fetch, repair and reprocessing reject the change.
+Issuer transitions require separate verification and approval.
 
 `fetch` runs one batch. `sync` continues through batches of eligible work.
 Both default to 25 symbols per batch. Use `--max-symbols 0` to disable that

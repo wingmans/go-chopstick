@@ -61,7 +61,7 @@ where the same command writes a report.
 #### Completion register
 
 - [x] 01 · F1
-- [ ] 02 · M05, M04
+- [x] 02 · M05, M04
 - [ ] 03 · EDGAR-06, EDGAR-07
 - [ ] 04 · EDGAR-08, I4
 - [ ] 05 · M03, TEST-05
@@ -126,7 +126,12 @@ must stay absent while independent revenue remains available.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| M04 / P2 | High | Open | [Price policy](../design-goals.md#conflicting-ticker-assignments) · [internal/ingest/prices/selection.go:69](../../internal/ingest/prices/selection.go#L69), [internal/ingest/prices/selection.go:104](../../internal/ingest/prices/selection.go#L104), [internal/ingest/prices/selection_test.go:92](../../internal/ingest/prices/selection_test.go#L92) | Selecting BF-A alone succeeded with one set. Adding a set with a different CIK for SYY returned zero symbols and a conflict error in either order. The existing test expects rejection. | For sync exclude all copies of a conflicted ticker, continue other symbols and report skipped names and count. Keep read-only status behavior. Apply M05 to separate runs. | Test both set orders, a repeated set, an unaffected explicit ticker, all-conflict selection and no conflicting writes. Keep the existing non-sync rejection cases. Update [market behavior](../../docs/market-inspection.md#L138) with the fix. |
+| M04 / P2 | High | Resolved | [Price policy](../design-goals.md#conflicting-ticker-assignments) · [internal/ingest/prices/selection.go:69](../../internal/ingest/prices/selection.go#L69), [internal/ingest/prices/selection.go:104](../../internal/ingest/prices/selection.go#L104), [internal/ingest/prices/selection_test.go:92](../../internal/ingest/prices/selection_test.go#L92) | Selecting BF-A alone succeeded with one set. Adding a set with a different CIK for SYY returned zero symbols and a conflict error in either order. The existing test expects rejection. | For sync exclude all copies of a conflicted ticker, continue other symbols and report skipped names and count. Keep read-only status behavior. Apply M05 to separate runs. | Test both set orders, a repeated set, an unaffected explicit ticker, all-conflict selection and no conflicting writes. Keep the existing non-sync rejection cases. Update [market behavior](../../docs/market-inspection.md#L138) with the fix. |
+
+**M04 · 2026-12-29.** TestCombinedPriceSelection failed in either set order
+before the fix. The price suite passed with repeated sets, explicit filters,
+all-conflict sync, read-only status and strict non-sync commands. Fixtures
+only. See M05 for conflicts between runs.
 
 ### Processing and recovery
 

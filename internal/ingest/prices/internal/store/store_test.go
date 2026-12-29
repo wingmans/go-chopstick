@@ -41,6 +41,11 @@ func TestRegisterSecuritiesUpdatesIssuerMetadata(t *testing.T) {
 	transitioned := []Security{{
 		CIK: "0002115436", Symbol: "XOM", Name: "ExxonMobil Holdings Corp",
 	}}
+	// Model a separately approved change already applied to the stored mapping.
+	if _, err := store.db.ExecContext(ctx, "UPDATE securities SET cik = ? WHERE provider = 'yahoo' AND symbol = ?", transitioned[0].CIK, original.Symbol); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := store.RegisterSecurities(
 		ctx, "yahoo", transitioned, now.Add(time.Hour),
 	); err != nil {

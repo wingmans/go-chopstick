@@ -158,9 +158,18 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 
 	cfg.Command, cfg.From = "sync", from
 
-	cfg.Tickers = []string{"MSFT"}
+	// A conflicting issuer must not block recovery of the other ticker.
+	manifest = strings.Replace(manifest, "0000320193", "0000000042", 1)
+	if err := os.WriteFile(cfg.ManifestPath, []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := Run(t.Context(), cfg, nil, &output, logger, time.Now); err != nil {
 		t.Fatal(err)
+	}
+
+	if !strings.Contains(output.String(), "skipped 1 due to stored CIK conflicts: AAPL") {
+		t.Errorf("missing issuer warning: %s", &output)
 	}
 
 	if !strings.Contains(output.String(), "attempted 0 Yahoo requests") || !strings.Contains(output.String(), "recovered 1") {
@@ -170,6 +179,96 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 	work, err = pendingWork(t.Context(), db, providerYahoo, []pricestore.Security{item.Security}, from, through)
 	if err != nil || len(work) != 0 {
 		t.Fatalf("retained coverage still pending: %+v, %v", work, err)
+	}
+}
+
+func TestPriceCommandsPreserveStoredIssuerAcrossRuns(t *testing.T) {
+	for _, first := range []string{"0000000042", "0000000043"} {
+		t.Run(first, func(t *testing.T) {
+			root := t.TempDir()
+			ctx := t.Context()
+			date := mustDate(t, "2026-10-23")
+			cfg := Config{Command: "reprocess", From: date, Through: date,
+				ManifestPath: filepath.Join(root, "manifest.json"), DatabasePath: filepath.Join(root, "market.db"),
+				BatchDir: filepath.Join(root, "batches")}
+			if err := Setup(ctx, cfg.DatabasePath, cfg.BatchDir); err != nil {
+				t.Fatal(err)
+			}
+
+			writeManifest := func(cik, name string) {
+				t.Helper()
+				const data = `{"name":"test","as_of":"2026-10-22","source":"test","members":[{"cik":%q,"ticker":"ABC","name":%q}]}`
+				if err := os.WriteFile(cfg.ManifestPath, fmt.Appendf(nil, data, cik, name), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			writeManifest(first, "Original")
+			logger := slog.New(slog.DiscardHandler)
+			if err := Run(ctx, cfg, nil, io.Discard, logger, time.Now); err != nil {
+				t.Fatal(err)
+			}
+
+			db, err := pricestore.OpenExisting(ctx, cfg.DatabasePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			defer func() { _ = db.Close() }()
+			original := pricestore.Security{Symbol: "ABC", Name: "Original", CIK: first}
+			item := pricestore.WorkItem{Provider: Provider, Security: original, Kind: pricestore.WorkBootstrap, From: date, Through: date}
+			if _, err := db.SaveSyncResult(ctx, item, []pricestore.Price{{Date: date, Close: 11, AdjustedClose: 10}},
+				[]pricestore.CorporateAction{{Date: date, Type: "dividend", Amount: 1, SourceID: "dividend:1"}}, date); err != nil {
+				t.Fatal(err)
+			}
+
+			before, err := db.ReadSyncState(ctx, Provider, "ABC")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			second := "0000000043"
+			if first == second {
+				second = "0000000042"
+			}
+
+			writeManifest(second, "Other")
+			cfg.Through = date.AddDate(0, 0, 1)
+			for _, command := range []string{"fetch", "reprocess", "repair", "sync"} {
+				cfg.Command = command
+
+				var out bytes.Buffer
+
+				err := Run(ctx, cfg, nil, &out, logger, time.Now)
+				if command == "sync" {
+					if err != nil || !strings.Contains(out.String(), "skipped 1") || !strings.Contains(out.String(), "ABC") {
+						t.Errorf("sync: %s %v", &out, err)
+					}
+				} else if err == nil || !strings.Contains(err.Error(), "ABC") {
+					t.Errorf("%s: %v", command, err)
+				}
+
+				got, err := db.SearchSecurities(ctx, Provider, "ABC")
+				if err != nil || len(got) != 1 || got[0] != original {
+					t.Errorf("%s issuer: %+v %v", command, got, err)
+				}
+
+				state, err := db.ReadSyncState(ctx, Provider, "ABC")
+				if err != nil || state != before {
+					t.Errorf("%s state: %+v %v", command, state, err)
+				}
+			}
+
+			bars, err := db.DailyPrices(ctx, Provider, "ABC", "", "", 0)
+			if err != nil || len(bars) != 1 || bars[0].Close != 11 {
+				t.Errorf("bars: %+v %v", bars, err)
+			}
+
+			actions, err := db.ChartActions(ctx, Provider, "ABC", "2026-10-22", "2026-10-24")
+			if err != nil || len(actions) != 1 || actions[0].Amount != 1 {
+				t.Errorf("actions: %+v %v", actions, err)
+			}
+		})
 	}
 }
 

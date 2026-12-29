@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/platform/appdata"
@@ -119,9 +120,17 @@ func Run(ctx context.Context, cfg Config, openClient func(context.Context) (*htt
 		return reportStatus(ctx, output, store, securities, internal, currentTime)
 	}
 
-	if err := store.RegisterSecurities(
-		ctx, providerYahoo, securities, currentTime,
-	); err != nil {
+	if internal.command == "sync" {
+		skipped, err := store.RegisterForSync(ctx, providerYahoo, securities, currentTime)
+		if err != nil {
+			return err
+		}
+
+		if len(skipped) > 0 {
+			fmt.Fprintf(output, "Warning: skipped %d due to stored CIK conflicts: %s\n", len(skipped), strings.Join(skipped, ", "))
+			securities = slices.DeleteFunc(securities, func(s pricestore.Security) bool { return slices.Contains(skipped, s.Symbol) })
+		}
+	} else if err := store.RegisterSecurities(ctx, providerYahoo, securities, currentTime); err != nil {
 		return err
 	}
 

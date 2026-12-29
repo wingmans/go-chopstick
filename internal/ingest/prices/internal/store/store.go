@@ -143,6 +143,19 @@ func (store *Store) Close() error {
 
 // RegisterSecurities upserts the current provider mappings from a manifest.
 func (store *Store) RegisterSecurities(ctx context.Context, provider string, securities []Security, now time.Time) error {
+	return store.register(ctx, provider, securities, now, nil)
+}
+
+// RegisterForSync reports conflicting symbols without changing their issuer.
+func (store *Store) RegisterForSync(ctx context.Context, provider string, securities []Security, now time.Time) ([]string, error) {
+	var skipped []string
+
+	err := store.register(ctx, provider, securities, now, &skipped)
+
+	return skipped, err
+}
+
+func (store *Store) register(ctx context.Context, provider string, securities []Security, now time.Time, skipped *[]string) error {
 	if provider == "" {
 		return errors.New("market provider is required")
 	}
@@ -160,7 +173,7 @@ func (store *Store) RegisterSecurities(ctx context.Context, provider string, sec
 			return err
 		}
 
-		if err := queries.RegisterSecurity(
+		rows, err := queries.RegisterSecurity(
 			ctx,
 			dbgen.RegisterSecurityParams{
 				Provider:  provider,
@@ -169,8 +182,17 @@ func (store *Store) RegisterSecurities(ctx context.Context, provider string, sec
 				Name:      security.Name,
 				UpdatedAt: formatTime(now),
 			},
-		); err != nil {
+		)
+		if err != nil {
 			return fmt.Errorf("register security %s: %w", security.Symbol, err)
+		}
+
+		if rows == 0 {
+			if skipped == nil {
+				return fmt.Errorf("conflicting stored CIK for %s", security.Symbol)
+			}
+
+			*skipped = append(*skipped, security.Symbol)
 		}
 	}
 

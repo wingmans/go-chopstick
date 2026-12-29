@@ -71,6 +71,24 @@ func loadSecurities(cfg Config, out io.Writer) ([]pricestore.Security, error) {
 		return nil, err
 	}
 
+	if cfg.Command == "sync" {
+		var skipped []string
+
+		selected = slices.DeleteFunc(selected, func(m member) bool {
+			if m.Name != "" {
+				return false
+			}
+
+			skipped = append(skipped, m.Ticker)
+
+			return true
+		})
+
+		if len(skipped) > 0 {
+			fmt.Fprintf(out, "Warning: skipped %d due to CIK conflicts across sets: %s\n", len(skipped), strings.Join(skipped, ", "))
+		}
+	}
+
 	fmt.Fprintf(out, "Yahoo prices %s selected %d symbols from %s\n", cfg.Command, len(selected), source)
 
 	return marketSecurities(selected), nil
@@ -103,12 +121,15 @@ func combineSets(cfg Config, names []string, out io.Writer) ([]member, error) {
 				if first.cik != item.CIK {
 					conflict := fmt.Errorf("conflicting CIKs for %s in %s (%q) and %s (%q)",
 						item.Ticker, first.set, first.cik, name, item.CIK)
-					if cfg.Command != "status" || first.cik == "" || item.CIK == "" {
+					if (cfg.Command != "status" && cfg.Command != "sync") || first.cik == "" || item.CIK == "" {
 						return nil, conflict
 					}
 
-					// Coverage needs only the provider and symbol.
+					// Keep the ticker selectable for status and explicit sync filters.
 					combined[first.index] = member{Ticker: item.Ticker}
+					if cfg.Command == "sync" {
+						continue
+					}
 
 					fmt.Fprintf(out, "Warning: %v. Checking Yahoo coverage by symbol only.\n", conflict)
 				}

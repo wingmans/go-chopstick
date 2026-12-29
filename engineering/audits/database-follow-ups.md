@@ -32,7 +32,15 @@ ownership table. No schema or generated binding changed since the
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| M05 / P2 | High | Open | [Issuer decision](repository-audit-results.md#issuer-approval-decision) · [internal/ingest/prices/run.go:122](../../internal/ingest/prices/run.go#L122) → [internal/ingest/prices/internal/store/store.go:163](../../internal/ingest/prices/internal/store/store.go#L163) → [internal/ingest/prices/internal/store/sql/queries/prices.sql:15](../../internal/ingest/prices/internal/store/sql/queries/prices.sql#L15) | Registration overwrites CIK and name before fetch, repair or replay. Existing bars stay attached to the symbol. Both orders reproduced in memory. | Guard the stored mapping in the existing registration transaction. Preserve unchanged identities and exclude the conflicted symbol from subsequent work. Report it to the caller. No automatic issuer transition. | Extend [internal/ingest/prices/internal/store/store_test.go:12](../../internal/ingest/prices/internal/store/store_test.go#L12) with both orders, failed fetch, replay and repair. Preserve name, CIK, bars, actions and sync state. Keep approved succession distinct from an unapproved write. |
+| M05 / P2 | High | Resolved | [Issuer decision](repository-audit-results.md#issuer-approval-decision) · [internal/ingest/prices/run.go:122](../../internal/ingest/prices/run.go#L122) → [internal/ingest/prices/internal/store/store.go:163](../../internal/ingest/prices/internal/store/store.go#L163) → [internal/ingest/prices/internal/store/sql/queries/prices.sql:15](../../internal/ingest/prices/internal/store/sql/queries/prices.sql#L15) | Registration overwrites CIK and name before fetch, repair or replay. Existing bars stay attached to the symbol. Both orders reproduced in memory. | Guard the stored mapping in the existing registration transaction. Preserve unchanged identities and exclude the conflicted symbol from subsequent work. Report it to the caller. No automatic issuer transition. | Extend [internal/ingest/prices/internal/store/store_test.go:12](../../internal/ingest/prices/internal/store/store_test.go#L12) with both orders, failed fetch, replay and repair. Preserve name, CIK, bars, actions and sync state. Keep approved succession distinct from an unapproved write. |
+
+**M05 · 2026-12-29.** TestPriceCommandsPreserveStoredIssuerAcrossRuns
+reproduced an issuer overwrite on failed fetch in either order. After guarding
+the upsert, fetch, replay and repair reject the conflict. Sync skips it and
+recovers unaffected prices. Prices, actions and state stayed intact. Price
+package tests passed using temporary stores and local HTTP fixtures. The
+transition test starts from a separately approved mapping. No live issuer
+change or SYY decision.
 
 Using the
 [market schema](../../internal/ingest/prices/internal/store/sql/schema.sql#L1),
