@@ -1,5 +1,32 @@
 # Repository audit · 2026-12-28
 
+## Sprint 1 · 2026-12-28
+
+These updates supersede the original statuses only for the listed IDs.
+All sprints use temporary local fixtures and leave roadmap and zDocs
+changes alone. No live imports, rebuilds or end-to-end script runs.
+
+At 9a56541 the strict UI suite passed in all 52 tested packages.
+Each sprint uses CHOPSTICK_UI_WARNINGS_AS_ERRORS=true with
+`go test -mod=readonly -count=1 ./...` and
+`golangci-lint run --timeout=4m ./...`. Lint still fails with 25 of the
+35 baseline findings. No new diagnostics remain.
+
+| ID | Status | Commit | Verification |
+| --- | --- | --- | --- |
+| ENG-01 | Partial | [b775477](https://github.com/wingmans/go-chopstick/commit/b775477) | Register, membership, ownership and HTTP tests passed. Four unused, two order, three spacing and one length issue removed. Other categories excluded. |
+| ENG-02 | Resolved | [b17047f](https://github.com/wingmans/go-chopstick/commit/b17047f) | Strict TestUISources passed. Both template branches use 24px, including the spacer via space-6. |
+| DOC-03 | Resolved | [96d30f4](https://github.com/wingmans/go-chopstick/commit/96d30f4) | Compared make help with make -n lint. |
+| F33 | Resolved | [f8ede98](https://github.com/wingmans/go-chopstick/commit/f8ede98), [9a56541](https://github.com/wingmans/go-chopstick/commit/9a56541) | Scanned 238 tags, sampled both help outputs and ran Kong tests. |
+| F21 | Resolved | [5ad60a3](https://github.com/wingmans/go-chopstick/commit/5ad60a3) | Checked sync help and ran Sync and Batch tests. Limits unchanged. |
+| P1 | Resolved | [ac1501b](https://github.com/wingmans/go-chopstick/commit/ac1501b) | Checked group help, parsed example with --help and ran TestPriceSetSelection. |
+| M01 | Resolved | [cab193d](https://github.com/wingmans/go-chopstick/commit/cab193d) | bash -n and extracted refresh arguments passed with --noop, default and latest. |
+| M02 | Resolved | [0abf6fe](https://github.com/wingmans/go-chopstick/commit/0abf6fe) | Same checks. Omitted year and 2016 worked, 2015 failed. Verified moved taxonomy input exists. |
+| TEST-04 | Resolved | [f6d80bf](https://github.com/wingmans/go-chopstick/commit/f6d80bf) | TestIndexReader filters by form and CIK, checks EOF and rejects malformed rows. |
+| DOC-02 | Resolved | [1979be1](https://github.com/wingmans/go-chopstick/commit/1979be1) | git show verified holders, investorActions and addEvent at 7331f7e lines 168, 15 and 72. |
+
+## Original findings at c4b7d77
+
 **Fix filing delivery and persistence first.** A selected filing can disappear
 from the download workflow after a broker rejection. A different filing can
 satisfy a request, and a failed replacement can appear complete on retry.
