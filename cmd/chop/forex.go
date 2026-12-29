@@ -14,20 +14,20 @@ import (
 )
 
 type forexCLI struct {
-	Status    forexStatusCLI    `cmd:"" help:"List stored currency pairs, date ranges, and possible gaps."`
-	Sync      forexSyncCLI      `cmd:"" help:"Synchronize stored ECB pairs or a selected pair."`
-	Reprocess forexReprocessCLI `cmd:"" help:"Import retained ECB XML offline."`
-	Export    forexExportCLI    `cmd:"" help:"Export ECB rates as text, JSON, or CSV."`
+	Status    forexStatusCLI    `cmd:"" help:"List stored currency pairs, date ranges, and possible gaps"`
+	Sync      forexSyncCLI      `cmd:"" help:"Synchronize stored ECB pairs or a selected pair"`
+	Reprocess forexReprocessCLI `cmd:"" help:"Import retained ECB XML offline"`
+	Export    forexExportCLI    `cmd:"" help:"Export ECB rates as text, JSON, or CSV"`
 }
 
 type forexOptions struct {
-	Database string `default:"${forex_db}" help:"Forex SQLite database." placeholder:"path"`
+	Database string `default:"${forex_db}" help:"Forex SQLite database"  placeholder:"path"`
 
-	Currency      string `help:"Currency code, such as USD."     placeholder:"code"`
-	CurrencyDenom string `help:"Denomination code, such as EUR." placeholder:"code"`
+	Currency      string `help:"Currency code, such as USD"      placeholder:"code"`
+	CurrencyDenom string `help:"Denomination code, such as EUR"  placeholder:"code"`
 
-	From *string `help:"First date to check or sync." placeholder:"YYYY-MM-DD"`
-	To   *string `help:"Last date to check or sync."  placeholder:"YYYY-MM-DD"`
+	From *string `help:"First date to check or sync"  placeholder:"YYYY-MM-DD"`
+	To   *string `help:"Last date to check or sync"   placeholder:"YYYY-MM-DD"`
 }
 
 type forexStatusCLI struct {
@@ -43,17 +43,17 @@ type forexReprocessCLI struct {
 }
 
 type forexExportCLI struct {
-	Currency      *string `help:"Currency code, such as USD."        placeholder:"code"           short:"c"`
-	CurrencyDenom *string `help:"Denomination code, such as EUR."    placeholder:"code"           short:"n"`
-	From          *string `aliases:"start,d"                         help:"First date to export." placeholder:"YYYY-MM-DD" short:"s"`
-	To            *string `aliases:"end"                             help:"Last date to export."  placeholder:"YYYY-MM-DD" short:"e"`
-	Output        *string `help:"Output format: text, json, or csv." placeholder:"format"         short:"o"`
+	Currency      *string `help:"Currency code, such as USD"         placeholder:"code"           short:"c"`
+	CurrencyDenom *string `help:"Denomination code, such as EUR"     placeholder:"code"           short:"n"`
+	From          *string `aliases:"start,d"                         help:"First date to export"  placeholder:"YYYY-MM-DD" short:"s"`
+	To            *string `aliases:"end"                             help:"Last date to export"   placeholder:"YYYY-MM-DD" short:"e"`
+	Output        *string `help:"Output format: text, json, or csv"  placeholder:"format"         short:"o"`
 }
 
 type forexCacheOptions struct {
 	forexOptions `embed:""`
 
-	CacheDir string `default:"${forex_cache_dir}" help:"Retained ECB XML directory." placeholder:"path"`
+	CacheDir string `default:"${forex_cache_dir}" help:"Retained ECB XML directory"  placeholder:"path"`
 }
 
 func (c *forexStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {

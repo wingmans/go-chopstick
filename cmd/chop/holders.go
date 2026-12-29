@@ -12,9 +12,9 @@ import (
 )
 
 type ownershipHoldersCLI struct {
-	CIK      string `help:"Issuer CIK."                                                       required:""`
-	Quarter  string `help:"Quarter end (YYYY-MM-DD). Defaults to the last completed quarter."`
-	Database string `default:"${ownership_db}"                                                help:"Ownership SQLite database." placeholder:"path"`
+	CIK      string `help:"Issuer CIK"                                                        required:""`
+	Quarter  string `help:"Quarter end (YYYY-MM-DD). Defaults to the last completed quarter"`
+	Database string `default:"${ownership_db}"                                                help:"Ownership SQLite database"  placeholder:"path"`
 }
 
 func (c *ownershipHoldersCLI) Run(ctx context.Context, runtime *commandRuntime) (err error) {

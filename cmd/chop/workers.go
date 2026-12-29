@@ -13,21 +13,21 @@ import (
 )
 
 type workerCLI struct {
-	NATSURL     string `default:"${nats_url}"     help:"NATS event broker URL."                             name:"nats-url" placeholder:"url"`
-	PollingDB   string `default:"${polling_db}"   help:"Polling database and failure ledger."`
-	OwnershipDB string `default:"${ownership_db}" help:"Ownership database."`
-	FilingsDir  string `default:"${filings_dir}"  help:"Retained filing directory."`
-	MaxAttempts int    `default:"5"               help:"Attempts before recording a terminal work failure."`
+	NATSURL     string `default:"${nats_url}"     help:"NATS event broker URL"                              name:"nats-url" placeholder:"url"`
+	PollingDB   string `default:"${polling_db}"   help:"Polling database and failure ledger"`
+	OwnershipDB string `default:"${ownership_db}" help:"Ownership database"`
+	FilingsDir  string `default:"${filings_dir}"  help:"Retained filing directory"`
+	MaxAttempts int    `default:"5"               help:"Attempts before recording a terminal work failure"`
 }
 
 type ingestRunCLI struct {
 	ownershipDateCLI `embed:""`
 	workerCLI        `embed:""`
 
-	CommandAddress string        `default:"${command_address}" help:"Local command address."`
-	UserAgent      string        `default:"${user_agent}"      help:"SEC request user agent."`
-	BaseURL        string        `default:"${base_url}"        help:"SEC Archives base URL."  name:"base-url"`
-	Interval       time.Duration `default:"1m"                 help:"Atom polling interval."`
+	CommandAddress string        `default:"${command_address}" help:"Local command address"`
+	UserAgent      string        `default:"${user_agent}"      help:"SEC request user agent"`
+	BaseURL        string        `default:"${base_url}"        help:"SEC Archives base URL"   name:"base-url"`
+	Interval       time.Duration `default:"1m"                 help:"Atom polling interval"`
 }
 
 type ownershipResumeCLI struct {
@@ -113,14 +113,14 @@ func (c *ingestRunCLI) config(defaults commandDefaults) (ingest.Config, error) {
 }
 
 type processCLI struct {
-	Run processRunCLI `cmd:"" help:"Consume retained financial and ownership filings."`
+	Run processRunCLI `cmd:"" help:"Consume retained financial and ownership filings"`
 }
 
 type processRunCLI struct {
 	workerCLI `embed:""`
 
-	AnalysisDB string `default:"${analysis_db}" help:"Analysis database."`
-	ParsedDir  string `default:"${parsed_dir}"  help:"Parsed filing directory."`
+	AnalysisDB string `default:"${analysis_db}" help:"Analysis database"`
+	ParsedDir  string `default:"${parsed_dir}"  help:"Parsed filing directory"`
 }
 
 func (c *processRunCLI) Run(ctx context.Context, runtime *commandRuntime) error {

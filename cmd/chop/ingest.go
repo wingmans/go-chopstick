@@ -13,17 +13,17 @@ import (
 )
 
 type ingestCLI struct {
-	Run    ingestRunCLI    `cmd:"" help:"Run EDGAR acquisition and the local command server."`
-	Status ingestStatusCLI `cmd:"" help:"Show Yahoo price freshness and local EDGAR filing coverage."`
+	Run    ingestRunCLI    `cmd:"" help:"Run EDGAR acquisition and the local command server"`
+	Status ingestStatusCLI `cmd:"" help:"Show Yahoo price freshness and local EDGAR filing coverage"`
 }
 
 type ingestStatusCLI struct {
-	Set      *string `help:"Use one set for prices and EDGAR." placeholder:"name" xor:"price-source"`
-	Manifest *string `help:"Yahoo constituent manifest path."  placeholder:"path" xor:"price-source"`
+	Set      *string `help:"Use one set for prices and EDGAR"  placeholder:"name" xor:"price-source"`
+	Manifest *string `help:"Yahoo constituent manifest path"   placeholder:"path" xor:"price-source"`
 
-	MarketDB string `default:"${market_db}" help:"Market SQLite database." placeholder:"path"`
+	MarketDB string `default:"${market_db}" help:"Market SQLite database"  placeholder:"path"`
 
-	Filings *string `enum:"missing,downloaded,all" help:"Choose filings to list with --verbose." placeholder:"missing|downloaded|all"`
+	Filings *string `enum:"missing,downloaded,all" help:"Choose filings to list with --verbose"  placeholder:"missing|downloaded|all"`
 }
 
 func (c *ingestStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {

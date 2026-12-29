@@ -8,12 +8,12 @@ import (
 )
 
 type registerCLI struct {
-	MapOwnership registerMapOwnershipCLI `cmd:"" help:"Match 13F identifiers against cached OpenFIGI and SEC evidence offline."`
-	Status       registerStatusCLI       `cmd:"" help:"Show stored SEC sources, import progress, and errors."`
-	Sync         registerSyncCLI         `cmd:"" help:"Synchronize enabled SEC sources or a selected source."`
-	Reprocess    registerReprocessCLI    `cmd:"" help:"Replay cached SEC snapshots, filing profiles, calendar events, and index constituents offline."`
-	Report       registerReportCLI       `cmd:"" help:"Show CIK coverage for distinct securities."`
-	Calendar     registerCalendarCLI     `cmd:"" help:"Acquire and replay EDGAR calendar filings."`
+	MapOwnership registerMapOwnershipCLI `cmd:"" help:"Match 13F identifiers against cached OpenFIGI and SEC evidence offline"`
+	Status       registerStatusCLI       `cmd:"" help:"Show stored SEC sources, import progress, and errors"`
+	Sync         registerSyncCLI         `cmd:"" help:"Synchronize enabled SEC sources or a selected source"`
+	Reprocess    registerReprocessCLI    `cmd:"" help:"Replay cached SEC snapshots, filing profiles, calendar events, and index constituents offline"`
+	Report       registerReportCLI       `cmd:"" help:"Show CIK coverage for distinct securities"`
+	Calendar     registerCalendarCLI     `cmd:"" help:"Acquire and replay EDGAR calendar filings"`
 }
 
 type (
@@ -22,15 +22,15 @@ type (
 )
 
 type registerReprocessCLI struct {
-	Source string `help:"Replay only the selected SEC source (sic-codes or submissions)."`
+	Source string `help:"Replay only the selected SEC source (sic-codes or submissions)"`
 }
 
 type registerSource struct {
-	Source string `help:"SEC source (sic-codes or submissions). Defaults to both."`
+	Source string `help:"SEC source (sic-codes or submissions). Defaults to both"`
 }
 
 type registerReportCLI struct {
-	AsOf string `help:"As-of date in YYYY-MM-DD format. Defaults to today in UTC."`
+	AsOf string `help:"As-of date in YYYY-MM-DD format. Defaults to today in UTC"`
 }
 
 func (d commandDefaults) localRegister() register.Register {
@@ -101,7 +101,7 @@ func (c *registerReportCLI) Run(ctx context.Context, runtime *commandRuntime) er
 }
 
 type registerMapOwnershipCLI struct {
-	Apply bool `help:"Save verified mappings to Register. Defaults to preview."`
+	Apply bool `help:"Save verified mappings to Register. Defaults to preview"`
 }
 
 func (c *registerMapOwnershipCLI) Run(ctx context.Context, runtime *commandRuntime) error {

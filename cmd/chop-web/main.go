@@ -18,15 +18,15 @@ import (
 )
 
 type cli struct {
-	Version        kong.VersionFlag `help:"Print version."                           short:"v"`
-	Verbose        bool             `help:"Enable debug logging."`
-	Log            *string          `enum:"critical,error,warn,info,debug,trace,off" help:"Log level."`
-	Address        string           `default:"${address}"                            help:"HTTP listen address."`
-	CommandAddress string           `default:"${command_address}"                    help:"Ingest command address for on-demand downloads."`
-	PollingDB      string           `default:"${polling_db}"                         help:"Polling database."`
-	AnalysisDB     string           `default:"${analysis_db}"                        help:"Analysis database."`
-	OwnershipDB    string           `default:"${ownership_db}"                       help:"Ownership database."`
-	ParsedDir      string           `default:"${parsed_dir}"                         help:"Parsed filing directory."`
+	Version        kong.VersionFlag `help:"Print version"                            short:"v"`
+	Verbose        bool             `help:"Enable debug logging"`
+	Log            *string          `enum:"critical,error,warn,info,debug,trace,off" help:"Log level"`
+	Address        string           `default:"${address}"                            help:"HTTP listen address"`
+	CommandAddress string           `default:"${command_address}"                    help:"Ingest command address for on-demand downloads"`
+	PollingDB      string           `default:"${polling_db}"                         help:"Polling database"`
+	AnalysisDB     string           `default:"${analysis_db}"                        help:"Analysis database"`
+	OwnershipDB    string           `default:"${ownership_db}"                       help:"Ownership database"`
+	ParsedDir      string           `default:"${parsed_dir}"                         help:"Parsed filing directory"`
 }
 
 func main() {

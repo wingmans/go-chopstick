@@ -12,36 +12,36 @@ import (
 )
 
 type pricesCLI struct {
-	Fetch     pricesFetchCLI     `cmd:"" help:"Fetch a bounded batch of pending prices."`
-	Sync      pricesSyncCLI      `cmd:"" help:"Synchronize eligible prices through a date, then exit."`
-	Reprocess pricesReprocessCLI `cmd:"" help:"Import retained Yahoo CSV batches offline."`
-	Status    pricesStatusCLI    `cmd:"" help:"Show pending Yahoo price work."`
-	Repair    pricesRepairCLI    `cmd:"" help:"Queue a price range for repair."`
+	Fetch     pricesFetchCLI     `cmd:"" help:"Fetch a bounded batch of pending prices"`
+	Sync      pricesSyncCLI      `cmd:"" help:"Synchronize eligible prices through a date, then exit"`
+	Reprocess pricesReprocessCLI `cmd:"" help:"Import retained Yahoo CSV batches offline"`
+	Status    pricesStatusCLI    `cmd:"" help:"Show pending Yahoo price work"`
+	Repair    pricesRepairCLI    `cmd:"" help:"Queue a price range for repair"`
 }
 
 type pricesOptions struct {
 	priceStorageOptions `embed:""`
 
-	From string `aliases:"from" default:"1900-01-01" help:"Start date for bootstrap or reconciliation." name:"bootstrap-from" placeholder:"YYYY-MM-DD"`
+	From string `aliases:"from" default:"1900-01-01" help:"Start date for bootstrap or reconciliation"  name:"bootstrap-from" placeholder:"YYYY-MM-DD"`
 
-	To string `help:"Last calendar date (YYYY-MM-DD); default is latest complete market date." placeholder:"date"`
+	To string `help:"Last calendar date (YYYY-MM-DD); default is latest complete market date"  placeholder:"date"`
 
-	Tickers []string `help:"Limit work to this ticker; repeatable." name:"ticker" placeholder:"symbol" short:"t"`
+	Tickers []string `help:"Limit work to this ticker; repeatable"  name:"ticker" placeholder:"symbol" short:"t"`
 }
 
 type priceStorageOptions struct {
-	Sets     []string `help:"Combine sets by repeating --set (e.g. russell1000)." name:"set"         placeholder:"name" sep:"none" xor:"price-source"`
-	Manifest *string  `help:"Use a custom constituent manifest."                  placeholder:"path" xor:"price-source"`
+	Sets     []string `help:"Combine sets by repeating --set (e.g. russell1000)"  name:"set"         placeholder:"name" sep:"none" xor:"price-source"`
+	Manifest *string  `help:"Use a custom constituent manifest"                   placeholder:"path" xor:"price-source"`
 
-	Database string `default:"${market_db}" help:"Market SQLite database." placeholder:"path"`
+	Database string `default:"${market_db}" help:"Market SQLite database"  placeholder:"path"`
 
-	BatchDir string `default:"${market_batch_dir}" help:"Retained Yahoo CSV batch directory." name:"batch-dir" placeholder:"path"`
+	BatchDir string `default:"${market_batch_dir}" help:"Retained Yahoo CSV batch directory"  name:"batch-dir" placeholder:"path"`
 }
 
 type priceBatchOptions struct {
-	MaxSymbols int `default:"25" help:"Maximum symbols to attempt; zero disables the limit." name:"max-symbols" placeholder:"count"`
+	MaxSymbols int `default:"25" help:"Maximum symbols to attempt; zero disables the limit"  name:"max-symbols" placeholder:"count"`
 
-	MaxDuration time.Duration `help:"Stop starting work after this duration; zero disables the limit." name:"max-duration" placeholder:"duration"`
+	MaxDuration time.Duration `help:"Stop starting work after this duration; zero disables the limit"  name:"max-duration" placeholder:"duration"`
 }
 
 type pricesFetchCLI struct {
@@ -53,7 +53,7 @@ type pricesSyncCLI struct {
 	pricesOptions     `embed:""`
 	priceBatchOptions `embed:""`
 
-	SyncTimeout time.Duration `default:"2h" help:"Maximum duration of the synchronization." name:"sync-timeout" placeholder:"duration"`
+	SyncTimeout time.Duration `default:"2h" help:"Maximum duration of the synchronization"  name:"sync-timeout" placeholder:"duration"`
 }
 
 type pricesStatusCLI struct {
@@ -63,19 +63,19 @@ type pricesStatusCLI struct {
 type pricesReprocessCLI struct {
 	priceStorageOptions `embed:""`
 
-	From    string   `default:"0001-01-01"                          help:"First retained date to import." placeholder:"YYYY-MM-DD"`
-	To      string   `default:"9999-12-31"                          help:"Last retained date to import."  placeholder:"YYYY-MM-DD"`
-	Tickers []string `help:"Limit work to this ticker; repeatable." name:"ticker"                         placeholder:"symbol"     short:"t"`
+	From    string   `default:"0001-01-01"                          help:"First retained date to import"  placeholder:"YYYY-MM-DD"`
+	To      string   `default:"9999-12-31"                          help:"Last retained date to import"   placeholder:"YYYY-MM-DD"`
+	Tickers []string `help:"Limit work to this ticker; repeatable"  name:"ticker"                         placeholder:"symbol"     short:"t"`
 }
 
 type pricesRepairCLI struct {
 	priceStorageOptions `embed:""`
 
-	From string `help:"First calendar date (YYYY-MM-DD)." placeholder:"date" required:""`
+	From string `help:"First calendar date (YYYY-MM-DD)"  placeholder:"date" required:""`
 
-	To string `help:"Last calendar date (YYYY-MM-DD)." placeholder:"date" required:""`
+	To string `help:"Last calendar date (YYYY-MM-DD)"  placeholder:"date" required:""`
 
-	Tickers []string `help:"Repair this ticker; repeatable." name:"ticker" placeholder:"symbol" required:"" short:"t"`
+	Tickers []string `help:"Repair this ticker; repeatable"  name:"ticker" placeholder:"symbol" required:"" short:"t"`
 }
 
 func priceConfig(command string, options pricesOptions) (prices.Config, error) {

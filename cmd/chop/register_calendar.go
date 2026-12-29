@@ -13,9 +13,9 @@ import (
 )
 
 type registerCalendarCLI struct {
-	Sync      calendarSyncCLI      `cmd:"" help:"Download and extract pending calendar filings."`
-	Reprocess calendarReprocessCLI `cmd:"" help:"Extract pending calendar filings from retained raw files."`
-	Status    calendarStatusCLI    `cmd:"" help:"Show filing coverage and calendar extraction outcomes."`
+	Sync      calendarSyncCLI      `cmd:"" help:"Download and extract pending calendar filings"`
+	Reprocess calendarReprocessCLI `cmd:"" help:"Extract pending calendar filings from retained raw files"`
+	Status    calendarStatusCLI    `cmd:"" help:"Show filing coverage and calendar extraction outcomes"`
 }
 
 type (
@@ -25,9 +25,9 @@ type (
 )
 
 type calendarScopeCLI struct {
-	From string   `help:"First filing date to include in YYYY-MM-DD format." required:""`
-	Set  string   `default:"us-gaap"                                         help:"Constituent set to include."`
-	CIKs []string `help:"Include another issuer CIK. Repeatable."            name:"cik"`
+	From string   `help:"First filing date to include in YYYY-MM-DD format"  required:""`
+	Set  string   `default:"us-gaap"                                         help:"Constituent set to include"`
+	CIKs []string `help:"Include another issuer CIK. Repeatable"             name:"cik"`
 }
 
 func (c calendarScopeCLI) scope(dir appdata.Dir) (register.CalendarScope, error) {
