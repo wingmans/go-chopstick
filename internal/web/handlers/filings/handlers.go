@@ -166,7 +166,7 @@ func (s handler) detail(w http.ResponseWriter, r *http.Request) {
 			Items:      []string{}, Header: []string{},
 		},
 		Documents: view.Documents, Instances: []parser.XBRLInstance{},
-		Diagnostics: []parser.ParseDiagnostic{}, Status: view.Counts.Status,
+		Diagnostics: view.Diagnostics, Status: view.Counts.Status,
 	}
 
 	data := filingpages.DetailView{

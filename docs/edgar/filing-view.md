@@ -82,7 +82,10 @@ remain available in `filing.json`, and the compact view records their count in
 `counts.dimensional_facts_excluded`.
 
 Ratios are explicitly derived values. They are only emitted when both source
-values exist for the same period and can be parsed exactly. Examples include
+values exist for the same period, have matching resolved units and can be
+parsed exactly. Derived liabilities also require resolved units and a
+shared instant context. Detail keeps source values and diagnostics visible.
+Examples include
 gross margin, operating margin, net margin, current ratio, and liabilities to
 equity. They are not XBRL facts and must not be mistaken for reported values.
 
@@ -90,6 +93,16 @@ equity. They are not XBRL facts and must not be mistaken for reported values.
 the compact-view build. These findings currently focus on balance-sheet
 identities, using normalized units and rounding tolerances from source
 decimals. They are warnings only and do not change reported values.
+
+## Company history
+
+Annual figures link to the filing that supplied them. A comparative figure
+comes from a later reporting year. When a newer value lacks the required
+evidence, history shows a warning with its accession and retains the last
+supported value. A partial filing can still supply an independently
+supported fact. The page lists original 10-Ks found in the local catalog
+without a corresponding local view. The catalog lists up to 100 matches
+and does not establish the fiscal period of a missing filing.
 
 ## Taxonomy and validation
 

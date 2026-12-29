@@ -63,7 +63,7 @@ where the same command writes a report.
 - [x] 01 · F1
 - [x] 02 · M05, M04
 - [x] 03 · EDGAR-06, EDGAR-07
-- [ ] 04 · EDGAR-08, I4
+- [x] 04 · EDGAR-08, I4
 - [ ] 05 · M03, TEST-05
 - [ ] 06 · EDGAR-09, I3, I2
 - [ ] 07 · F16, F6, F8, F7, F35
@@ -77,7 +77,14 @@ where the same command writes a report.
 | --- | --- | --- | --- | --- | --- | --- |
 | EDGAR-06 | High | Resolved | [Joint filing decision](#edgar-06-decision--2026-12-29) · [internal/edgar/parser/submission_reader.go:194](../../internal/edgar/parser/submission_reader.go#L194), [internal/edgar/filing/report/inventory.go:72](../../internal/edgar/filing/report/inventory.go#L72), [internal/edgar/filing/store/sql/queries/filings.sql:52](../../internal/edgar/filing/store/sql/queries/filings.sql#L52) | Coverage missed an existing view for a co-filer. The joint filing fixture below returned one parsed for 456 and one missing for 123. | Resolve the exact accession to its canonical stored identity for coverage and evidence paths. Keep the selected identity. Always show accession. Label both CIKs when different. Preserve exact lookup elsewhere. | Extend [canonical filer](../../internal/edgar/filing/workflow/submission_test.go#L277) and [coverage](../../internal/edgar/filing/report/report_test.go#L234) with first filer 456 and co-filer 123. Both selections must find the same FY2024 revenue 42 USD and one stored view. Wrong accession must miss. |
 | EDGAR-07 | High | Resolved | [Reuse](../../docs/edgar/parser-xbrl-reader.md#L117) · [internal/edgar/parser/fingerprint.go:21](../../internal/edgar/parser/fingerprint.go#L21), [internal/edgar/filing/workflow/reuse.go:16](../../internal/edgar/filing/workflow/reuse.go#L16), [internal/edgar/filing/store/store.go:126](../../internal/edgar/filing/store/store.go#L126) | Two files for one accession have independent markers and one projection. Returning to file A reused B’s revenue 99 instead of 42. | Check that the current projection belongs to the supplied source before authorizing warm reuse. Use existing source identity fields, preserve the fast path and avoid schema changes. | Extend [reuse](../../internal/edgar/filing/workflow/submission_test.go#L76). Process A, B, A with revenue 42, 99, 42. Verify stored value and source after each pass and unchanged reuse on a fourth A. |
-| EDGAR-08 | High | Open | [Evidence rule](../design-goals.md#correctness-when-evidence-is-incomplete) · [internal/edgar/parser/submission_reader.go:502](../../internal/edgar/parser/submission_reader.go#L502), [internal/edgar/filing/normalize/units.go:19](../../internal/edgar/filing/normalize/units.go#L19), [internal/edgar/filing/normalize/statements.go:270](../../internal/edgar/filing/normalize/statements.go#L270) | Detail displayed 40.00% despite two missing-unit diagnostics. The ratio code only checked that the unit keys matched. | Withhold derived figures whose operands lack resolved, compatible units. Keep source facts and diagnostics visible. Apply the same check to [derived liabilities](../../internal/edgar/filing/normalize/statements.go#L148). | Extend [unit cases](../../internal/edgar/filing/normalize/units_test.go#L69) through Build and detail. Missing and unknown units suppress the affected calculation. Valid USD still yields 40.00%. |
+| EDGAR-08 | High | Resolved | [Evidence rule](../design-goals.md#correctness-when-evidence-is-incomplete) · [internal/edgar/parser/submission_reader.go:502](../../internal/edgar/parser/submission_reader.go#L502), [internal/edgar/filing/normalize/units.go:19](../../internal/edgar/filing/normalize/units.go#L19), [internal/edgar/filing/normalize/statements.go:270](../../internal/edgar/filing/normalize/statements.go#L270) | Detail displayed 40.00% despite two missing-unit diagnostics. The ratio code only checked that the unit keys matched. | Withhold derived figures whose operands lack resolved, compatible units. Keep source facts and diagnostics visible. Apply the same check to [derived liabilities](../../internal/edgar/filing/normalize/statements.go#L148). | Extend [unit cases](../../internal/edgar/filing/normalize/units_test.go#L69) through Build and detail. Missing and unknown units suppress the affected calculation. Valid USD still yields 40.00%. |
+
+**EDGAR-08 · 2026-12-29.**
+TestFilingDetailWithholdsCalculationsWithUnresolvedUnits exposed 40% and
+derived liabilities with missing and unresolved units. After the fix both are
+absent, USD still gives 40% and diagnostics remain visible. Filing,
+normalization and handler tests passed using local fixtures. No live NVIDIA
+smoke test.
 
 **EDGAR-07 · 2026-12-29.** TestAlternatingSourcesCannotReuseAnotherProjection
 first returned 99 for A. The source path check now gives 42, 99, 42 and warm

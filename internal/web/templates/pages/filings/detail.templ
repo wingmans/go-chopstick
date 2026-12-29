@@ -35,6 +35,9 @@ templ DetailPage(renderCtx context.Context, data DetailView) {
 					@partials.SummaryCard("Documents", "document-count", fmt.Sprint(data.DocumentCount))
 					@partials.SummaryCard("XBRL facts", "fact-count", fmt.Sprint(data.Facts))
 				</section>
+				for _, diagnostic := range data.Filing.Diagnostics {
+					<p class="status-partial">{ diagnostic.Message }</p>
+				}
 				<section id="financial-summary" aria-label="Financial statements">
 					for _, statement := range data.Statements {
 						@detailStatement(renderCtx, statement)

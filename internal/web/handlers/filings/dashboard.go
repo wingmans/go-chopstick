@@ -202,5 +202,16 @@ func (s handler) companyHistory(ctx context.Context, cik string) (filingview.Com
 		return filingview.CompanyHistory{}, os.ErrNotExist
 	}
 
-	return filingview.BuildCompanyHistory(views, cik)
+	var originals []string
+	if s.catalog != nil {
+		records, err := s.catalog.ListFilings(ctx, pollingstore.FilingFilter{CIK: cik, FormType: "10-K"})
+		if err != nil {
+			return filingview.CompanyHistory{}, err
+		}
+		for _, record := range records {
+			originals = append(originals, record.AccessionNumber)
+		}
+	}
+
+	return filingview.BuildCompanyHistory(views, cik, originals...)
 }

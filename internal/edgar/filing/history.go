@@ -2,6 +2,7 @@ package filing
 
 import (
 	"errors"
+	"math/big"
 	"sort"
 	"strings"
 )
@@ -10,10 +11,11 @@ const companyHistoryYears = 10
 
 // CompanyHistory is a derived annual history for one CIK.
 type CompanyHistory struct {
-	CIK        string             `json:"cik"`
-	Company    string             `json:"company"`
-	Years      []string           `json:"years"`
-	Statements []HistoryStatement `json:"statements"`
+	MissingOriginals []string           `json:"missing_originals,omitempty"`
+	CIK              string             `json:"cik"`
+	Company          string             `json:"company"`
+	Years            []string           `json:"years"`
+	Statements       []HistoryStatement `json:"statements"`
 }
 
 type HistoryStatement struct {
@@ -22,25 +24,48 @@ type HistoryStatement struct {
 }
 
 type HistoryRow struct {
-	Key     string               `json:"key"`
-	Label   string               `json:"label"`
-	Unit    string               `json:"unit"`
-	Values  map[string]FactValue `json:"values"`
-	Sources map[string]string    `json:"sources"`
+	Comparative map[string]bool      `json:"comparative,omitempty"`
+	Warnings    map[string]string    `json:"warnings,omitempty"`
+	Key         string               `json:"key"`
+	Label       string               `json:"label"`
+	Unit        string               `json:"unit"`
+	Values      map[string]FactValue `json:"values"`
+	Sources     map[string]string    `json:"sources"`
 }
 
 type historyCandidate struct {
+	ReportDate string
+	Derived    bool
+	Problem    string
 	Value      FactValue
 	Accession  string
 	FilingDate string
 	Concept    string
 }
 
-type historyRows map[string]map[string]*historyCandidate
+type historyRows map[string]map[string][]*historyCandidate
+
+// ResolvedUnit distinguishes available measures from missing unit references.
+func ResolvedUnit(unit string) bool {
+	return strings.TrimSpace(unit) != "" && !strings.HasPrefix(unit, "unknown:")
+}
+
+func historyProblem(view View, row FactSeries, value FactValue) string {
+	if value.Nil || value.ContextRef == "" {
+		return "missing fact or context"
+	}
+	if !ResolvedUnit(row.Unit) || (view.Counts.Status == "partial" && value.UnitRef == "") {
+		return "missing unit evidence"
+	}
+	if _, ok := new(big.Rat).SetString(value.Value); !ok {
+		return "invalid numeric value"
+	}
+	return ""
+}
 
 // BuildCompanyHistory combines annual values from local filing views.
-// The newest filing wins when a period is present more than once.
-func BuildCompanyHistory(views []View, cik string) (CompanyHistory, error) {
+// Choose the newest supported value for each year and retain newer conflicts.
+func BuildCompanyHistory(views []View, cik string, catalog ...string) (CompanyHistory, error) {
 	if strings.TrimSpace(cik) == "" {
 		return CompanyHistory{}, errors.New("company history CIK is empty")
 	}
@@ -53,6 +78,7 @@ func BuildCompanyHistory(views []View, cik string) (CompanyHistory, error) {
 	cik = historyCIK(cik)
 	rowsByStatement := map[string]historyRows{}
 	company := ""
+	local := map[string]bool{}
 
 	for _, view := range views {
 		if historyCIK(view.Metadata.CIK) != cik ||
@@ -60,6 +86,7 @@ func BuildCompanyHistory(views []View, cik string) (CompanyHistory, error) {
 			continue
 		}
 
+		local[view.Metadata.Accession] = true
 		if company == "" {
 			company = view.Metadata.Company
 		}
@@ -79,7 +106,7 @@ func BuildCompanyHistory(views []View, cik string) (CompanyHistory, error) {
 				for _, row := range group.Rows {
 					rowKey := row.Key + "\x00" + row.Unit
 					if rowsByStatement[statement.Title][rowKey] == nil {
-						rowsByStatement[statement.Title][rowKey] = map[string]*historyCandidate{}
+						rowsByStatement[statement.Title][rowKey] = map[string][]*historyCandidate{}
 					}
 
 					for period, value := range row.Values {
@@ -90,13 +117,13 @@ func BuildCompanyHistory(views []View, cik string) (CompanyHistory, error) {
 
 						candidate := &historyCandidate{
 							Value: value, Accession: view.Metadata.Accession,
+							ReportDate: view.Metadata.ReportDate, Derived: row.Namespace == "derived",
+							Problem:    historyProblem(view, row, value),
 							FilingDate: view.Metadata.FilingDate, Concept: row.Concept,
 						}
 
-						current := rowsByStatement[statement.Title][rowKey][year]
-						if current == nil || newerHistoryCandidate(candidate, current) {
-							rowsByStatement[statement.Title][rowKey][year] = candidate
-						}
+						values := rowsByStatement[statement.Title][rowKey]
+						values[year] = append(values[year], candidate)
 					}
 				}
 			}
@@ -112,6 +139,12 @@ func BuildCompanyHistory(views []View, cik string) (CompanyHistory, error) {
 		CIK: cik, Company: company, Years: years, Statements: []HistoryStatement{},
 	}
 
+	for _, accession := range catalog {
+		if !local[accession] {
+			result.MissingOriginals = append(result.MissingOriginals, accession)
+		}
+	}
+
 	for _, title := range []string{"Income statement", "Balance sheet", "Cash flow"} {
 		statement := rowsByStatement[title]
 
@@ -121,20 +154,32 @@ func BuildCompanyHistory(views []View, cik string) (CompanyHistory, error) {
 
 			row := HistoryRow{
 				Key: parts[0], Label: historyMetricLabel(taxonomy, parts[0]), Unit: "",
-				Values: map[string]FactValue{}, Sources: map[string]string{},
+				Values: map[string]FactValue{}, Sources: map[string]string{}, Warnings: map[string]string{}, Comparative: map[string]bool{},
 			}
 			if len(parts) == 2 {
 				row.Unit = parts[1]
 			}
 
 			for _, year := range years {
-				candidate := values[year]
-				if candidate == nil {
-					continue
-				}
+				candidates := values[year]
+				sort.Slice(candidates, func(i, j int) bool { return newerHistoryCandidate(candidates[i], candidates[j]) })
+				for _, candidate := range candidates {
+					if candidate.Problem != "" {
+						if row.Warnings[year] == "" {
+							row.Warnings[year] = "Unverified " + candidate.Accession + " · " + candidate.Problem
+						}
+						continue
+					}
+					if candidate.Derived && disputedOperand(statement, row.Key, row.Unit, year, candidate) {
+						row.Warnings[year] = "Calculation withheld pending review"
+						continue
+					}
 
-				row.Values[year] = candidate.Value
-				row.Sources[year] = candidate.Accession
+					row.Values[year] = candidate.Value
+					row.Sources[year] = candidate.Accession
+					row.Comparative[year] = len(candidate.ReportDate) >= 4 && candidate.ReportDate[:4] > year
+					break
+				}
 			}
 
 			rows = append(rows, row)
@@ -146,6 +191,21 @@ func BuildCompanyHistory(views []View, cik string) (CompanyHistory, error) {
 	}
 
 	return result, nil
+}
+
+func disputedOperand(statement historyRows, key, unit, year string, derived *historyCandidate) bool {
+	keys := []string{"equity_including_noncontrolling_interest"}
+	if key == "liabilities" {
+		keys = append(keys, "liabilities_and_equity", "equity")
+	}
+	for _, operand := range keys {
+		for _, candidate := range statement[operand+"\x00"+unit][year] {
+			if candidate.Problem != "" && (candidate.Accession == derived.Accession || newerHistoryCandidate(candidate, derived)) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // historyCIK normalizes a CIK value by trimming leading zeros and whitespace.

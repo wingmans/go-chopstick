@@ -424,6 +424,12 @@ table.data-table {
   --value-width: 120px;
 }
 
+.history-source {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .history-table {
   --line-item-width: 294px;
   --value-width: 180px;

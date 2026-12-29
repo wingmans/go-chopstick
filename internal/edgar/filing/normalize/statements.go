@@ -158,6 +158,10 @@ func deriveMissingLiabilities(accumulator *statementAccumulator) {
 
 		unit := strings.TrimPrefix(totalKey, "liabilities_and_equity\x00")
 
+		if !filing.ResolvedUnit(unit) {
+			continue
+		}
+
 		liabilitiesKey := "liabilities\x00" + unit
 		if _, exists := rows[liabilitiesKey]; exists {
 			continue
@@ -279,7 +283,7 @@ func ratioValues(accumulator *statementAccumulator, definition filing.RatioDefin
 			unit := strings.TrimPrefix(key, definition.Numerator+"\x00")
 
 			denominator := rows[definition.Denominator+"\x00"+unit]
-			if denominator == nil {
+			if denominator == nil || !filing.ResolvedUnit(unit) {
 				continue
 			}
 

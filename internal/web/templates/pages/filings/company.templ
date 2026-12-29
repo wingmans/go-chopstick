@@ -22,6 +22,9 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 					</h1>
 					<div class="subtitle">CIK { data.History.CIK } · local 10-K history</div>
 				</section>
+				for _, accession := range data.History.MissingOriginals {
+					<p class="status-partial">Missing local view for original 10-K { accession }</p>
+				}
 				if data.HasDividends {
 					@companyDividends(renderCtx, data)
 				}
@@ -44,8 +47,17 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 											<td class="num" data-year={ year }>
 												if value, ok := row.Values[year]; ok && !value.Nil {
 													<span title={ value.Value }>{ formatFactValue(value, row.Unit) }</span>
+													<small class="history-source">
+														if row.Comparative[year] {
+															Comparative
+														}
+														<a href={ templ.URL("/filings/" + data.History.CIK + "/" + row.Sources[year]) }>{ row.Sources[year] }</a>
+													</small>
 												} else {
 													-
+												}
+												if warning := row.Warnings[year]; warning != "" {
+													<small class="history-source status-partial">{ warning }</small>
 												}
 											</td>
 										}
