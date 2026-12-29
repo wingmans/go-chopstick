@@ -578,3 +578,46 @@ func TestCancellationWithCleanupFailure(t *testing.T) {
 		t.Fatal("cancelling the context hid a close failure")
 	}
 }
+
+func TestOperatorErrorSurvivesLogFiltering(t *testing.T) {
+	for _, level := range []string{"off", "critical", "info"} {
+		diagnostic := failedCommand(t, "--log="+level, "parse", "--file=x.sql")
+		if diagnostic != "--file must name a .txt submission\n" {
+			t.Errorf("log %s: stderr = %q", level, diagnostic)
+		}
+	}
+}
+
+func failedCommand(t *testing.T, args ...string) string {
+	t.Helper()
+	capture := func() *os.File {
+		t.Helper()
+		file, err := os.CreateTemp(t.TempDir(), "output")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		t.Cleanup(func() { _ = file.Close() })
+
+		return file
+	}
+	stdout, stderr := os.Stdout, os.Stderr
+	defer func() { os.Stdout, os.Stderr = stdout, stderr }()
+
+	out, diag := capture(), capture()
+	os.Stdout, os.Stderr = out, diag
+
+	code := Run(args)
+
+	output, err := os.ReadFile(out.Name())
+	if err != nil || code != 1 || len(output) != 0 {
+		t.Fatalf("%v: exit %d stdout %q read error %v", args, code, output, err)
+	}
+
+	message, err := os.ReadFile(diag.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(message)
+}

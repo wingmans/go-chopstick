@@ -94,7 +94,11 @@ func Run(args []string) int {
 			return 0
 		}
 
-		logger.Error("command failed", "error", err)
+		if worker {
+			logger.Error("command failed", "error", err)
+		} else {
+			fmt.Fprintln(os.Stderr, err)
+		}
 
 		return 1
 	}
