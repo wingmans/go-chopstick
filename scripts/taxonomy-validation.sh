@@ -8,7 +8,7 @@ DATA_DIR="${CHOP_DATA_DIR:-$ROOT_DIR/data}"
 [[ "$DATA_DIR" = /* ]] || DATA_DIR="$ROOT_DIR/${DATA_DIR#./}"
 SET_NAME="${SET_NAME:-us-gaap}"
 FORM_TYPE="${FORM_TYPE:-10-K}"
-FROM_YEAR="${FROM_YEAR:-2015}"
+FROM_YEAR="${FROM_YEAR:-2016}"
 TO_YEAR="${TO_YEAR:-}"
 REFRESH_LATEST="${REFRESH_LATEST:-0}"
 EXCEPTIONS_FILE="${EXCEPTIONS_FILE:-$ROOT_DIR/golden/taxonomy-validation-exceptions.json}"
@@ -48,7 +48,7 @@ fi
 mkdir -p "$DATA_DIR/sets" "$RUN_DIR"
 cp "golden/$SET_NAME.json" "$DATA_DIR/sets/$SET_NAME.json"
 cp "golden/$SET_NAME.json" "$RUN_DIR/constituent-set.json"
-cp internal/filingview/taxonomy.json "$RUN_DIR/taxonomy.json"
+cp internal/edgar/filing/taxonomy.json "$RUN_DIR/taxonomy.json"
 : > "$RUN_LOG"
 
 cat > "$RUN_DIR/summary.md" <<MARKDOWN
@@ -76,10 +76,8 @@ if [[ -n "$TO_YEAR" ]]; then
   YEAR_ARGS+=(--to-year "$TO_YEAR")
 fi
 
-INDEX_ARGS=(--from-year "$FROM_YEAR" --stitch)
-if [[ "$REFRESH_LATEST" == "1" ]]; then
-	INDEX_ARGS+=(--refresh-latest)
-fi
+INDEX_ARGS=(--from-year "$FROM_YEAR")
+[[ "$REFRESH_LATEST" != "1" ]] || INDEX_ARGS+=(--latest)
 
 # Run a step and append both the command and output to the run log.
 run_step() {
@@ -523,7 +521,7 @@ determine_gate_status() {
 }
 
 run_step "download and stitch SEC indexes" \
-  "$CLI_PATH" index "${INDEX_ARGS[@]}"
+  "$CLI_PATH" index refresh "${INDEX_ARGS[@]}"
 
 test -s "$DATA_DIR/cache/indexes/master.tsv"
 
