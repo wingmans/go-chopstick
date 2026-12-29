@@ -62,7 +62,7 @@ func (p registerPage) logoFile(cik string) string {
 		return ""
 	}
 
-	file := filepath.Join(p.logosDir, cik+".svg")
+	file := filepath.Join(p.logosDir, normalized+".svg")
 	if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() {
 		return file
 	}

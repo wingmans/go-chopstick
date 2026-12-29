@@ -24,7 +24,7 @@ type Holding struct {
 }
 
 // Unlisted identifies positions with no symbol or an explicit no-market marker.
-func (h Holding) Unlisted() bool {
+func (h *Holding) Unlisted() bool {
 	return h.Ticker == "-" || h.Exchange == "NO MARKET (E.G. UNLISTED)"
 }
 

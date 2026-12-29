@@ -10,18 +10,13 @@ const (
 	SpinoffCandidates = "spinoff"
 )
 
-var (
-	ipoForms     = []string{"S-1", "S-1/A", "F-1", "F-1/A"}
-	spinoffForms = []string{"10-12B", "10-12B/A"}
-)
-
 // NewsCandidateForms returns the filing forms for a candidate topic.
 func NewsCandidateForms(topic string) []string {
 	switch topic {
 	case IPOCandidates:
-		return slices.Clone(ipoForms)
+		return []string{"S-1", "S-1/A", "F-1", "F-1/A"}
 	case SpinoffCandidates:
-		return slices.Clone(spinoffForms)
+		return []string{"10-12B", "10-12B/A"}
 	default:
 		return nil
 	}
@@ -32,9 +27,9 @@ func NewsCandidateTopic(form string) string {
 	form = strings.ToUpper(strings.TrimSpace(form))
 
 	switch {
-	case slices.Contains(ipoForms, form):
+	case slices.Contains(NewsCandidateForms(IPOCandidates), form):
 		return IPOCandidates
-	case slices.Contains(spinoffForms, form):
+	case slices.Contains(NewsCandidateForms(SpinoffCandidates), form):
 		return SpinoffCandidates
 	default:
 		return ""

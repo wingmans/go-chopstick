@@ -61,43 +61,7 @@ func TestCombinedPriceSelection(t *testing.T) {
 
 	writeSet("two", "BF-B", "0000000043")
 
-	status := cfg
-	status.Command = "status"
-	status.Tickers = []string{"BF.B"}
-
-	for _, names := range [][]string{{"one", "two"}, {"two", "one"}} {
-		status.Sets = names
-
-		got, err := loadSecurities(status, io.Discard, io.Discard)
-		if err != nil || len(got) != 1 || got[0].Symbol != "BF-B" || got[0].CIK != "" || got[0].Name != "" {
-			t.Fatalf("status chose an issuer for %v: %+v err=%v", names, got, err)
-		}
-
-		output.Reset()
-		diag.Reset()
-
-		if err := Run(t.Context(), status, nil, &output, &diag, slog.New(slog.DiscardHandler), time.Now); err != nil {
-			t.Fatal(err)
-		}
-
-		if strings.Count(diag.String(), "Warning: conflicting CIKs for BF-B") != 1 ||
-			!strings.Contains(diag.String(), `one ("0000000042")`) ||
-			!strings.Contains(diag.String(), `two ("0000000043")`) {
-			t.Errorf("diagnostics: %s", &diag)
-		}
-
-		if strings.Contains(output.String(), "Warning:") {
-			t.Errorf("diagnostic on stdout: %s", &output)
-		}
-
-		for _, want := range []string{
-			"BF-B bootstrap", "1 of 1 selected symbols require work",
-		} {
-			if !strings.Contains(output.String(), want) {
-				t.Errorf("missing %q in %s", want, &output)
-			}
-		}
-	}
+	checkConflictingIssuerStatus(t, cfg)
 
 	for _, names := range [][]string{{"one", "two", "one"}, {"two", "one", "two"}} {
 		cfg.Sets = names
@@ -162,5 +126,48 @@ func TestCombinedPriceSelection(t *testing.T) {
 
 	if found, err := history.Search(t.Context(), "BF"); err != nil || len(found) != 0 {
 		t.Fatalf("registered securities after failed selection: %+v, %v", found, err)
+	}
+}
+
+func checkConflictingIssuerStatus(t *testing.T, status Config) {
+	t.Helper()
+
+	var output, diag bytes.Buffer
+
+	status.Command = "status"
+	status.Tickers = []string{"BF.B"}
+
+	for _, names := range [][]string{{"one", "two"}, {"two", "one"}} {
+		status.Sets = names
+
+		got, err := loadSecurities(status, io.Discard, io.Discard)
+		if err != nil || len(got) != 1 || got[0].Symbol != "BF-B" || got[0].CIK != "" || got[0].Name != "" {
+			t.Fatalf("status chose an issuer for %v: %+v err=%v", names, got, err)
+		}
+
+		output.Reset()
+		diag.Reset()
+
+		if err := Run(t.Context(), status, nil, &output, &diag, slog.New(slog.DiscardHandler), time.Now); err != nil {
+			t.Fatal(err)
+		}
+
+		if strings.Count(diag.String(), "Warning: conflicting CIKs for BF-B") != 1 ||
+			!strings.Contains(diag.String(), `one ("0000000042")`) ||
+			!strings.Contains(diag.String(), `two ("0000000043")`) {
+			t.Errorf("diagnostics: %s", &diag)
+		}
+
+		if strings.Contains(output.String(), "Warning:") {
+			t.Errorf("diagnostic on stdout: %s", &output)
+		}
+
+		for _, want := range []string{
+			"BF-B bootstrap", "1 of 1 selected symbols require work",
+		} {
+			if !strings.Contains(output.String(), want) {
+				t.Errorf("missing %q in %s", want, &output)
+			}
+		}
 	}
 }

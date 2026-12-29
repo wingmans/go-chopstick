@@ -82,7 +82,7 @@ rules apply. See the [cleanup plan](../../cleanup-plan.md#4-review-order)
 for guide publication and [ENG-01](#engineering-checks) for lint.
 
 - [x] 11 · ENG-01 · Resolve the formatting reports.
-- [ ] 12 · ENG-01 · Review the remaining diagnostics individually.
+- [x] 12 · ENG-01 · Review the remaining diagnostics individually.
 - [ ] 13 · P2, I4 · Reconcile the verified backlog steps.
 - [ ] 14 · A1, A2, A3 · Review architecture and Go guidance.
 - [ ] 15 · A4, A5 · Review handler and documentation guidance.
@@ -90,6 +90,12 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 - [ ] 17 · A7, A8 · Publish and verify the reviewed guides.
 
 #### Follow-up verification
+
+**12 · 2026-12-29.** ENG-01. Rechecked 27 reports individually at 5eb6ce8.
+Eleven cleared. The detailed review under Engineering checks records why 16
+remain. Seven focused tests passed, including the SEC key negative control with
+the real tags restored. All 54 offline packages passed excluding the real
+NVIDIA smoke test. No live providers or lint policy changes.
 
 **11 · 2026-12-29.** ENG-01. At 0c1e4b4 lint returned 177 reports including 151
 formatting issues. Scoped edits in 33 Go files cleared all 120 wsl_v5, 13
@@ -201,6 +207,27 @@ resets the budget before republishing. Preserve those distinct paths.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | ENG-01 | Medium | Triaged | [Configuration](../../.golangci.yml#L48) · [internal/register/submissions.go:24](../../internal/register/submissions.go#L24), [internal/web/handlers/register/handlers.go:66](../../internal/web/handlers/register/handlers.go#L66), [internal/web/handlers/charts/handlers.go:61](../../internal/web/handlers/charts/handlers.go#L61) | The lint command still exits nonzero. Blind snake_case edits can drop SEC fields. Static analyzer warnings alone do not demonstrate a behavioral defect. | Group by cause. Check fixture permissions separately from validated paths. Verify wire keys and request-context propagation before edits. Keep current configuration and avoid suppressions. | Rerun lint without fixes, compare diagnostics by file and rule, and assert SEC fixture values and rendered handler outcomes. Leave uncertain findings documented. |
+
+#### ENG-01 review · chunk 12 · 2026-12-29
+
+Baseline `5eb6ce8` exposed 27 reports. The 26 carried over from chunk
+09 and the additional price test warning are accounted for below.
+`golangci-lint run ./...` still exits 1 with 16 reviewed reports.
+There were no configuration changes, suppressions or automatic fixes.
+
+| Rule | Reviewed location and decision |
+| --- | --- |
+| funcorder (2), recvcheck (2) | Grouped the private registration and JetStream helpers after public methods. Used pointer receivers consistently for InfrastructureRepair and Holding. Checked callers and the repair, registration and iShares tests. |
+| gochecknoglobals (2) | [SEC News](../../internal/edgar/sec/news.go) returns fresh form lists for IPO and spin-off. Classification reads those same lists. Both topic filters passed. |
+| tparallel (2) | TestNewsPageAndFeed and TestNewsFiltersFilingCandidates each reuse a mux in their subtests. Removed parent parallelism and verified full page, feed and candidate selection. |
+| nonamedreturns (1) | sicRange always returns explicit lower bound, upper bound and error. Removed unused result names. TestSearchFilerAsOf passed. |
+| gosec G112 (1) | Aligned the invalid-address startup fixture with the viewer's five-second header timeout. TestWebStartupUsesCallerLoggerOnListenFailure still checks the diagnostic. |
+| maintidx (1) | Isolated the status assertions in TestCombinedPriceSelection. Both input orders and the strict commands passed. |
+| tagliatelle (8), musttag (1) | [SEC input](../../internal/register/submissions.go#L24) uses entityType, sicDescription, investorWebsite, formerNames, stateOrCountry, stateOrCountryDescription, zipCode and countryCode. An overlay changing entityType to snake case lost the value. TestSubmissionsZIPKeepsSECCamelCaseFields passed with the original keys and case-insensitive fiscalYearEnd. Retain all nine mappings. |
+| contextcheck (1) | [Chart notice](../../internal/web/handlers/charts/handlers.go#L61) constructs a component. [Render](../../internal/web/response/response.go#L17) receives the request context. TestChartsKeepPlotOnMissingComparison passed. No context bypass found. |
+| gosec G204 (1) | [E2E test](../../internal/edgar/filing/workflow/submission_test.go#L506) passes a temporary report path to a fixed jq program without shell interpretation. The unrelated-row control and exact filing passed. Retain the production file invocation. |
+| gosec G703 (1) | [Logo lookup](../../internal/web/handlers/register/handlers.go#L60) checks canonical ten-digit identity and now joins the normalized value. Valid, absent, short and malformed cases passed. Local directory contents remain trusted. Revisit if uploaded files become possible. |
+| maintidx (4) | TestKongParsesCommandHierarchy shares one parser table. TestOwnershipResume relies on an ordered interruption and retry. TestSearchFilerAsOf compares dates on one register. TestSecuritiesRegisterRoute covers related browse, search and logo responses. All passed. Retain their assertions and review individual splits when changing those workflows. |
 
 **ENG-01 · 2026-12-29 · chunk 11.** Formatting resolved. The
 [follow-up checks](#follow-up-verification) record the repeat lint

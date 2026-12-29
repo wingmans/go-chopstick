@@ -523,7 +523,7 @@ func securitySICCodes(ctx context.Context, queries *dbgen.Queries, asOf string, 
 	return slices.Compact(codes), nil
 }
 
-func sicRange(input string) (first, last string, err error) {
+func sicRange(input string) (string, string, error) {
 	input = strings.ToLower(strings.TrimSpace(input))
 	if input == "" {
 		return "", "", nil

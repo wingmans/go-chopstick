@@ -54,6 +54,31 @@ func PlanInfrastructureRepair(ctx context.Context, config appconfig.Config) Infr
 	return plan
 }
 
+// Apply creates only missing resources when the plan and settings permit it.
+func (plan *InfrastructureRepair) Apply(ctx context.Context, config appconfig.Config, dryRun bool, settingsErr error) (bool, error) {
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+
+	if len(plan.Manual) > 0 || settingsErr != nil {
+		return false, &xerr.PreflightError{
+			Title: "Doctor repair is blocked",
+			Hints: []string{
+				"Follow the manual actions and correct any invalid settings listed above.",
+				"See the dependency report with: ./bin/chop doctor",
+			},
+		}
+	}
+
+	if dryRun || len(plan.Create) == 0 {
+		return false, nil
+	}
+
+	err := RepairInfrastructure(ctx, config)
+
+	return err == nil, err
+}
+
 func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config appconfig.Config) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -81,29 +106,4 @@ func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config a
 				NATSAddress(config.NATSURL), issue.Err))
 		}
 	}
-}
-
-// Apply creates only missing resources when the plan and settings permit it.
-func (plan InfrastructureRepair) Apply(ctx context.Context, config appconfig.Config, dryRun bool, settingsErr error) (bool, error) {
-	if ctx.Err() != nil {
-		return false, ctx.Err()
-	}
-
-	if len(plan.Manual) > 0 || settingsErr != nil {
-		return false, &xerr.PreflightError{
-			Title: "Doctor repair is blocked",
-			Hints: []string{
-				"Follow the manual actions and correct any invalid settings listed above.",
-				"See the dependency report with: ./bin/chop doctor",
-			},
-		}
-	}
-
-	if dryRun || len(plan.Create) == 0 {
-		return false, nil
-	}
-
-	err := RepairInfrastructure(ctx, config)
-
-	return err == nil, err
 }

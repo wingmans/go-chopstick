@@ -155,54 +155,6 @@ func (store *Store) RegisterForSync(ctx context.Context, provider string, securi
 	return skipped, err
 }
 
-func (store *Store) register(ctx context.Context, provider string, securities []Security, now time.Time, skipped *[]string) error {
-	if provider == "" {
-		return errors.New("market provider is required")
-	}
-
-	tx, err := store.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin security registration: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	queries := store.queries.WithTx(tx)
-
-	for _, security := range securities {
-		if err := validateSecurity(security); err != nil {
-			return err
-		}
-
-		rows, err := queries.RegisterSecurity(
-			ctx,
-			dbgen.RegisterSecurityParams{
-				Provider:  provider,
-				Symbol:    security.Symbol,
-				CIK:       security.CIK,
-				Name:      security.Name,
-				UpdatedAt: formatTime(now),
-			},
-		)
-		if err != nil {
-			return fmt.Errorf("register security %s: %w", security.Symbol, err)
-		}
-
-		if rows == 0 {
-			if skipped == nil {
-				return fmt.Errorf("conflicting stored CIK for %s", security.Symbol)
-			}
-
-			*skipped = append(*skipped, security.Symbol)
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit security registration: %w", err)
-	}
-
-	return nil
-}
-
 // Claim obtains a temporary lease for one work item.
 func (store *Store) Claim(ctx context.Context, item WorkItem, now time.Time, leaseUntil time.Time) (bool, error) {
 	rows, err := store.queries.ClaimWork(ctx, dbgen.ClaimWorkParams{
@@ -526,6 +478,54 @@ func (store *Store) ReadSyncState(ctx context.Context, provider, symbol string) 
 		RepairFrom:             stored.RepairFrom.String,
 		RepairThrough:          stored.RepairThrough.String,
 	}, nil
+}
+
+func (store *Store) register(ctx context.Context, provider string, securities []Security, now time.Time, skipped *[]string) error {
+	if provider == "" {
+		return errors.New("market provider is required")
+	}
+
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin security registration: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	queries := store.queries.WithTx(tx)
+
+	for _, security := range securities {
+		if err := validateSecurity(security); err != nil {
+			return err
+		}
+
+		rows, err := queries.RegisterSecurity(
+			ctx,
+			dbgen.RegisterSecurityParams{
+				Provider:  provider,
+				Symbol:    security.Symbol,
+				CIK:       security.CIK,
+				Name:      security.Name,
+				UpdatedAt: formatTime(now),
+			},
+		)
+		if err != nil {
+			return fmt.Errorf("register security %s: %w", security.Symbol, err)
+		}
+
+		if rows == 0 {
+			if skipped == nil {
+				return fmt.Errorf("conflicting stored CIK for %s", security.Symbol)
+			}
+
+			*skipped = append(*skipped, security.Symbol)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit security registration: %w", err)
+	}
+
+	return nil
 }
 
 func validateSecurity(security Security) error {

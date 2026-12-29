@@ -21,8 +21,6 @@ import (
 const testAccession = "0001193125-26-027207"
 
 func TestNewsPageAndFeed(t *testing.T) {
-	t.Parallel()
-
 	mux := newsRoutes(t, t.TempDir(), nil, true)
 	page := httptest.NewRecorder()
 	mux.ServeHTTP(page, httptest.NewRequestWithContext(t.Context(), http.MethodGet, base.NewsPath, nil))
@@ -76,8 +74,6 @@ func TestNewsPageAndFeed(t *testing.T) {
 }
 
 func TestNewsFiltersFilingCandidates(t *testing.T) {
-	t.Parallel()
-
 	root := t.TempDir()
 
 	store, err := pollingstore.Initialize(t.Context(), filepath.Join(root, "polling.db"))
