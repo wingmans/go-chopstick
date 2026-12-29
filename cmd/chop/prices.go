@@ -39,9 +39,9 @@ type priceStorageOptions struct {
 }
 
 type priceBatchOptions struct {
-	MaxSymbols int `default:"25" help:"Maximum symbols to attempt; zero disables the limit"  name:"max-symbols" placeholder:"count"`
+	MaxSymbols int `default:"25" help:"Maximum symbols per batch (0 for unlimited)"  name:"max-symbols" placeholder:"count"`
 
-	MaxDuration time.Duration `help:"Stop starting work after this duration; zero disables the limit"  name:"max-duration" placeholder:"duration"`
+	MaxDuration time.Duration `help:"Stop starting work after this time per batch (0 for unlimited)"  name:"max-duration" placeholder:"duration"`
 }
 
 type pricesFetchCLI struct {
@@ -53,7 +53,7 @@ type pricesSyncCLI struct {
 	pricesOptions     `embed:""`
 	priceBatchOptions `embed:""`
 
-	SyncTimeout time.Duration `default:"2h" help:"Maximum duration of the synchronization"  name:"sync-timeout" placeholder:"duration"`
+	SyncTimeout time.Duration `default:"2h" help:"Time limit for the entire sync across all batches"  name:"sync-timeout" placeholder:"duration"`
 }
 
 type pricesStatusCLI struct {
