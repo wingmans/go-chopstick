@@ -8,6 +8,10 @@ The candidate is [the chart component][chart]. It already uses only the Go
 standard library and embeds its HTML, CSS and JavaScript. The filing
 artifact viewer is a separate component and stays in Chopstick.
 
+Quote summaries and financial statement tabs remain possible application
+features outside the renderer. Use [Charts](../docs/index.md#charts)
+for the current interface.
+
 ## Proposed boundary
 
 | Move to Graphviewer | Keep in Chopstick |

@@ -61,6 +61,9 @@ fund you need. Run the first command again to refresh the snapshots.
 ./bin/chop prices sync --set russell1000 --set russell2500
 ```
 
+ETF holdings are a proxy for index membership. The snapshot date records
+an observation. It cannot establish an official index change date.
+
 Each Russell set reads its latest local snapshot independently. The price
 command reports each date and excludes unlisted holdings, unresolved CIKs
 and invalid entries. A missing, corrupt or empty selection stops the run.

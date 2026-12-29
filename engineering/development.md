@@ -78,7 +78,7 @@ should still return a complete page for shared URLs.
 
 ## Browser smoke check
 
-The [browser check](../zDocs/browser-debug-check.mjs) uses Node 22+,
+The [browser check](../scripts/browser-debug-check.mjs) uses Node 22+,
 headless Chrome, and a running site at `http://127.0.0.1:8083`. Set
 `CHROME_BIN` outside the default macOS installation. It assumes a 2026
 filing with a ticker, AAPL prices, and specific dashboard selectors and

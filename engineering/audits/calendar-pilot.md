@@ -20,7 +20,7 @@ for review fell from 303 to 249. These fixes use the existing calendar forms.
   Bank of America dividend payment. The Bank of America and JPMorgan Chase
   earnings dates were examples for supplemental research.
 
-The [pilot notes](../../zDocs/archive/corp-cal.md) describe issuer calendars,
+The [proposals](../../roadmap/calendar.md) describe issuer calendars,
 press releases and exchange or regulator notices as possible sources for
 gaps in upcoming dates. The proposed comparison uses [Bank of America][bac-ir]
 and [JPMorgan Chase][jpm-ir] schedules, retaining source URLs, retrieval

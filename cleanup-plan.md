@@ -178,9 +178,9 @@ the PDF chapter list as material moves.
       follow-up review. Link the two deferred checks to D1 and D2.
 - [x] Move proposals, including cache work and [Graphviewer extraction][graph],
       to the [roadmap](roadmap/README.md). Link it from the repository README.
-- [ ] Check each entry in the [engineering index][index] against its
-      source. Preserve the CLI findings as deferred and the handler fixes
-      as resolved.
+- [x] Check each entry in the [engineering index][index] against its
+      source. Preserve resolved CLI and handler fixes and identify
+      deferred decisions separately.
 - [x] Check links to the ownership plan and review from the audit trail.
       Preserve historical context without reopening completed findings.
 
@@ -192,22 +192,26 @@ current code, tests and guides. Before checking a row, link the retained
 material or record why the originals can be dropped in the work log.
 Keep uncertain proposals open for a decision until resolved.
 
+See the [disposition record][retired] for outcomes in table order.
+
+[retired]: engineering/audits/documentation-audit-results.md#archive-disposition
+
 | Done | Files | Review and destination |
 | --- | --- | --- |
-| [ ] | `archive/corp-cal.md`, `unverified/zzz-corporate-calendar.md` | Preserve pilot evidence and source limitations in [Calendar](docs/calendar.md). Keep proposed work in C1–C3. |
-| [ ] | `archive/daemon-pipeline-plan.md`, `unverified/plan2.md`, `unverified/architecture-diagram-to-be-v4.svg` | Check the [service boundaries](engineering/architecture.md). Drop obsolete layouts and commands after reconciling useful decisions. |
-| [ ] | `archive/ipo-spinoff.md`, `unverified/news-classification.md` | Verify [News](docs/news.md) covers candidate selection. Review classification ideas separately as proposals. |
-| [ ] | `archive/ownership-plan.md`, `archive/ownership.md` | Check disclosure semantics and limitations against the [ownership guide](docs/ownership-scope.md). Preserve unique evidence and distinguish the root ownership plan. |
-| [ ] | `archive/plan-register-indexes.md`, `archive/register.md`, `unverified/plan-register.md`, `unverified/register-consolidation-plan.md` | Reconcile identity, succession and membership dates with [Register](docs/register.md) and R1–R2. |
-| [ ] | `archive/priority-queue.md` | Verify I1 retains serial download order, pacing, cache behavior and the acceptance scenario. |
-| [ ] | `unverified/etf.md`, `unverified/providers.md` | Preserve verified source limitations in the [market guide](docs/market-inspection.md). Review provider proposals against RU1–RU4. |
-| [ ] | `unverified/plan-multi-market.md` | Reconcile useful constraints with the [other exchanges roadmap][exchanges]. Keep expansion deferred until EDGAR reliability is established. |
-| [ ] | `unverified/edgar-mirror-plan.md` | Compare offline replay and remote access proposals with the [cache roadmap](roadmap/cache-plan.md). Keep only distinct, relevant decisions. |
-| [ ] | `unverified/return-tracking.md`, `unverified/viewer-spec.md` | Separate portfolio calculations from [Graphviewer][graph]. Review candidate features and discard obsolete routes. |
-| [ ] | `unverified/taxonomy-tuner.md`, `unverified/taxonomy-validation-report.md` | Retain verified report behavior in [validation](docs/edgar/validation.md). Preserve proposed tuner evidence and review requirements under X2. |
-| [ ] | `unverified/babushka.md`, `unverified/go-proxy-app-followup.md`, `unverified/man-page.MD` | Verify the HTMX fix, gateway requirements and current CLI references. Separate external requests from Chopstick work and remove obsolete examples. |
-| [ ] | `browser-debug-check.mjs` | Move the browser check to `scripts/`, update [development instructions](engineering/development.md#browser-smoke-check) and verify with `node --check`. |
-| [ ] | `README.md` | Reconcile the index last. Replace incoming links, remove the index and retire the empty directory. |
+| [x] | `archive/corp-cal.md`, `unverified/zzz-corporate-calendar.md` | Preserve pilot evidence and source limitations in [Calendar](docs/calendar.md). Keep proposed work in C1–C3. |
+| [x] | `archive/daemon-pipeline-plan.md`, `unverified/plan2.md`, `unverified/architecture-diagram-to-be-v4.svg` | Check the [service boundaries](engineering/architecture.md). Drop obsolete layouts and commands after reconciling useful decisions. |
+| [x] | `archive/ipo-spinoff.md`, `unverified/news-classification.md` | Verify [News](docs/news.md) covers candidate selection. Review classification ideas separately as proposals. |
+| [x] | `archive/ownership-plan.md`, `archive/ownership.md` | Check disclosure semantics and limitations against the [ownership guide](docs/ownership-scope.md). Preserve unique evidence and distinguish the root ownership plan. |
+| [x] | `archive/plan-register-indexes.md`, `archive/register.md`, `unverified/plan-register.md`, `unverified/register-consolidation-plan.md` | Reconcile identity, succession and membership dates with [Register](docs/register.md) and R1–R2. |
+| [x] | `archive/priority-queue.md` | Verify I1 retains serial download order, pacing, cache behavior and the acceptance scenario. |
+| [x] | `unverified/etf.md`, `unverified/providers.md` | Preserve verified source limitations in the [market guide](docs/market-inspection.md). Review provider proposals against RU1–RU4. |
+| [x] | `unverified/plan-multi-market.md` | Reconcile useful constraints with the [other exchanges roadmap][exchanges]. Keep expansion deferred until EDGAR reliability is established. |
+| [x] | `unverified/edgar-mirror-plan.md` | Compare offline replay and remote access proposals with the [cache roadmap](roadmap/cache-plan.md). Keep only distinct, relevant decisions. |
+| [x] | `unverified/return-tracking.md`, `unverified/viewer-spec.md` | Separate portfolio calculations from [Graphviewer][graph]. Review candidate features and discard obsolete routes. |
+| [x] | `unverified/taxonomy-tuner.md`, `unverified/taxonomy-validation-report.md` | Retain verified report behavior in [validation](docs/edgar/validation.md). Preserve proposed tuner evidence and review requirements under X2. |
+| [x] | `unverified/babushka.md`, `unverified/go-proxy-app-followup.md`, `unverified/man-page.MD` | Verify the HTMX fix, gateway requirements and current CLI references. Separate external requests from Chopstick work and remove obsolete examples. |
+| [x] | `browser-debug-check.mjs` | Move the browser check to `scripts/`, update [development instructions](engineering/development.md#browser-smoke-check) and verify with `node --check`. |
+| [x] | `README.md` | Reconcile the index last. Replace incoming links, remove the index and retire the empty directory. |
 
 Update links in TODO.md, the operator guides and engineering guidance as
 each group moves. Preserve historical filenames as plain text where they
@@ -259,6 +263,7 @@ or draft promotion. A6a, A7 and A8 remain separate.
 
 | Date | Task | Outcome and evidence | Revision |
 | --- | --- | --- | --- |
+| 2026-12-29 | A6, A6a · 16 | Reconciled six reviews and [14 archive groups][retired]. Eight packages and the moved script syntax check passed. No remaining archive dependencies. | Based on eab732a |
 | 2026-12-29 | A4–A5 · 15 | [HTTP][http] and [document moves][writing] checked against the handler regressions, ownership evidence and PDF inputs. | Based on 1924f2c |
 | 2026-12-29 | A1–A3 · 14 | [Inventory][inventory] assigned. Verified holder preparation, worker shutdown, filing evidence, CLI output and the two read consistency limits. | Based on d961801 |
 | 2026-12-28 | A0 | Collected eight existing documents in the [engineering index][index] and updated the PDF input list. | Working tree based on `05c3d9b` |

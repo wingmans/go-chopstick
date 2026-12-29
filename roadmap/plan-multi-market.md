@@ -1,5 +1,8 @@
 # Prepare Chopstick for another financial feed
 
+**Deferred.** Follow the [other exchanges](other-exchanges.md) decision
+to establish reliable routine EDGAR operation before expanding coverage.
+
 ## Start with the replay contract
 
 Keep the rule Chopstick already follows. Once a source file is on disk, we can
@@ -65,9 +68,8 @@ type ParseFilings func(
 
 ## SQL lineage and exact values
 
-Use the existing SQLite schemas and setup commands. Update the schema versions
-for the affected databases and rebuild them from retained files. Use a test data
-root to prove the rebuild.
+Keep SQLite schemas at v1. Test recreation and replay from retained files
+in a disposable data root using the existing setup commands.
 
 | Storage | Proposed shape |
 |---|---|

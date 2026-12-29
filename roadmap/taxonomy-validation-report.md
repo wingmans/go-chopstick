@@ -1,11 +1,8 @@
-# Taxonomy Validation Reports
+# Proposed taxonomy validation reports
 
-This note defines the validation report as the evidence contract between the
-EDGAR parser and the external taxonomy tuner.
-
-The report is diagnostic output. It does not change raw SEC filings, parsed
-filings, or the production taxonomy. It makes taxonomy quality measurable and
-gives a reviewer enough context to approve or reject a proposed mapping.
+This draft describes evidence a future [external tuner](taxonomy-tuner.md)
+could use. For today's reports and coverage states, see the
+[validation guide](../docs/edgar/validation.md).
 
 ## Purpose
 
@@ -18,39 +15,6 @@ The report should answer four questions:
 
 The parser remains deterministic. The tuner consumes reports and emits a
 reviewable taxonomy patch outside the `chop` application.
-
-## Expected-Set Coverage
-
-The separate `chop coverage` command compares selected master-index records
-with local downloaded filings and materialized filing views in `analysis.db`:
-
-```text
-chop coverage --set us-gaap-coverage --form-type 10-K \
-  --from-year 2010 --to-year 2025
-```
-
-It writes `data/validation/coverage-report.json` by default. The report keeps
-these states separate:
-
-- `missing`: a master record has no local filing;
-- `downloaded`: the filing exists but has no usable parsed view;
-- `parsed`: the normalized filing view exists in `analysis.db`;
-- `parsed_error`: the parsed view exists but cannot be loaded;
-- `source_error`: the local filing path cannot be inspected.
-
-For parsed views, the report also records which canonical taxonomy metrics are
-present, missing, or supplemental-only. Raw files and verbose parser artifacts
-are optional evidence; removing them does not make a materialized filing
-unparsed. Missing quarterly index files and missing filings produce structured
-acquisition requests. These requests are suggestions for a later index,
-filings, or parse invocation; the coverage command never executes them.
-
-The expected population is deliberately conservative: it is made from records
-present in `master.tsv` after applying the set, CIK, form-type, and year
-filters.
-A company is not assumed to file every form in every calendar year. Missing
-master records therefore require index coverage to be repaired and the master
-file to be stitched before they can become expected filing records.
 
 ## Report Artifacts
 

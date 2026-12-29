@@ -86,10 +86,15 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 - [x] 13 · P2, I4 · Reconcile the verified backlog steps.
 - [x] 14 · A1, A2, A3 · Review architecture and Go guidance.
 - [x] 15 · A4, A5 · Review handler and documentation guidance.
-- [ ] 16 · A6, A6a · Reconcile audits and retire the archive.
+- [x] 16 · A6, A6a · Reconcile audits and retire the archive.
 - [ ] 17 · A7, A8 · Publish and verify the reviewed guides.
 
 #### Follow-up verification
+
+**16 · 2026-12-29.** A6, A6a. Reconciled the six audit entries and all 14
+archive groups. Eight focused packages passed. The moved browser check passed
+node --check with an identical Git blob. No browser or live services used. See
+the [archive disposition](documentation-audit-results.md#archive-disposition).
 
 **15 · 2026-12-29.** A4, A5, O4, O5, handler R1, N2. Replaced the open review
 prompts with source-linked guide examples. All seven related tests, local link

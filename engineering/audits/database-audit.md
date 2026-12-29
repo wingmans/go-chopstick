@@ -37,6 +37,12 @@ the stores in that configuration and cover each one in focused passes.
   `modernc.org/sqlite`, `ncruces/go-sqlite3`) and any key domain invariants.
 
 ### Naming Convention Specification (Audit Target)
+
+Apply the repository's [key conventions](../database-conventions.md#keys)
+and [query rules](../database-conventions.md#queries-and-repositories)
+first. Natural and composite keys can identify a row without a generic
+`id`. Use the checklist below where those conventions leave a choice.
+
 Flag any deviations from these rules—or explicitly note where the codebase
 follows a different internal convention consistently:
 - **Tables:** `snake_case`, plural nouns (e.g., `users`, `metering_readings`,

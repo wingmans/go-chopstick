@@ -143,7 +143,7 @@ See [post-replay validation][s5].
       order before resuming automatic downloads. Keep acquisition serial
       and preserve SEC pacing.
 - [ ] Verify a request during a batch runs next and cached filings open
-      immediately. See the [queue plan][s1].
+      immediately. Verify the automatic batch then resumes.
 
 ### I2. Revisit processing retries (postponed)
 
@@ -264,9 +264,8 @@ acquisition was outside those checks.
 [validation]: engineering/audits/test-audit-results.md#selection-and-persistence
 [cases]: engineering/audits/test-audit-results.md#case-verdicts
 [portfolio]: roadmap/portfolio.md
-[s1]: zDocs/archive/priority-queue.md
-[s2]: zDocs/archive/corp-cal.md
-[s3]: zDocs/archive/plan-register-indexes.md
+[s2]: roadmap/calendar.md
+[s3]: roadmap/register.md
 [s4]: docs/ownership-scope.md#load-older-history-explicitly
 [s5]: engineering/audits/ownership/ownership-plan.md#post-replay-validation
 [s6]: engineering/audits/database-follow-ups.md#new-findings
@@ -279,7 +278,7 @@ acquisition was outside those checks.
 [s8]: https://github.com/wingmans/go-chopstick/blob/3040cdd3064ddfa9ee85b77a4a9be141154572f3/.docs/01-overview/todo.md
 [s9]: scripts/edgar-e2e.sh
 [s10]: scripts/taxonomy-validation.sh
-[s11]: zDocs/unverified/taxonomy-tuner.md
+[s11]: roadmap/taxonomy-tuner.md
 [s12]: docs/russel.md
 [s13]: zz-Russel.md
 [s14]: engineering/cli-rules.md#4-io-signals-and-exit-codes

@@ -165,6 +165,13 @@ size checks and mount health. Keep upstream requests, credentials and rate
 limits in ingest. Address access control and timeouts then. Avoid one
 request per filing for large coverage reports.
 
+## Later mirror experiment
+
+After testing the mounted archive, evaluate whether a remote mirror is
+needed. Round-trip compressed objects byte for byte and verify their hashes
+with bounded memory. Prove that retained objects and their metadata suffice
+to reconstruct the catalog offline before proposing a service.
+
 ## Storage experiments
 
 Once replay is reliable, compare storage choices using identical inputs.

@@ -1,5 +1,10 @@
 # Proposed News classification
 
+See [News](../docs/news.md) for current candidate selection. A future
+classifier could link a parent's 8-K announcement to a spin-off filing or
+a 424B4 pricing disclosure to the original registration. Keep the evidence
+for each link and leave ambiguous matches for review.
+
 ## Newsworthy filing design
 
 Keep the current chronological discovery feed as operational evidence. Add a

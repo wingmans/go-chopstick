@@ -4,6 +4,10 @@ This note describes a rough design for an external taxonomy tuning tool. The
 tool is intended to improve the local, high-level US-GAAP taxonomy without
 making taxonomy learning part of the `chop` application.
 
+See [X2](../TODO.md#x2-build-the-external-taxonomy-tuner-missing) and
+the [proposed report contract](taxonomy-validation-report.md). The
+[validation guide](../docs/edgar/validation.md) covers current outputs.
+
 ## Purpose
 
 The tuner is an active-learning workbench, not an automatic fine-tuning

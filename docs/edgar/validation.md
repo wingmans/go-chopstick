@@ -86,4 +86,4 @@ unexplained hard core gaps. A reviewed exception can still be present.
 
 [corpus]: ../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go
 [gaps]: ../../golden/taxonomy-validation-exceptions.json
-[tuner]: ../../zDocs/unverified/taxonomy-tuner.md
+[tuner]: ../../roadmap/taxonomy-tuner.md

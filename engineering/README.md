@@ -57,12 +57,12 @@ the open findings by dependency and links each chunk to its checks.
 
 | Review | Status |
 | --- | --- |
-| [CLI](audits/cli-iaudit.md) | [December 29 recheck](audits/cli-iaudit-findings.md#december-29-recheck) covers both binaries. See the [completion register][done]. |
-| [HTTP handlers](audits/handler-audit.md) | [Route review](audits/handler-audit-results.md#december-29-route-review) retains earlier fixes and records the I4 evidence checks. |
+| [CLI](audits/cli-iaudit.md) | [December 29 recheck](audits/cli-iaudit-findings.md#december-29-recheck) covers both binaries. See [completed fixes][done] and [deferred exit compatibility](../TODO.md#cli1-review-exit-code-compatibility-postponed). |
+| [HTTP handlers](audits/handler-audit.md) | [Route review](audits/handler-audit-results.md#december-29-route-review) retains [resolved fixes](audits/handler-audit-results.md#handler-fixes) and records the remaining [I4 work](../TODO.md#ingestion-and-calendar). |
 | [Test effectiveness](audits/test-audit.md) | [Filing workflow and quarterly corpus](audits/test-audit-results.md) with case verdicts and follow-ups |
 | [Ownership evidence](audits/ownership/README.md) | Dated coverage checks, valuation review and Duquesne SEC inquiry |
 | [SQLite and sqlc](audits/database-audit.md) | [Store review](audits/database-follow-ups.md#december-29-store-review) records the M05 guard. The [repeat audit][repeat] accounts for all 27 [original findings][sql]. [D1][d1] and [D2][d2] remain deferred. |
-| [Documentation](audits/documentation-audit-plan.md) | [Guidance, links and backlog](audits/documentation-audit-results.md) and [archive index](../zDocs/README.md) |
+| [Documentation](audits/documentation-audit-plan.md) | [Guidance, links and backlog](audits/documentation-audit-results.md) and [archive disposition](audits/documentation-audit-results.md#archive-disposition) |
 
 [done]: audits/repository-audit-results.md#completion-register
 [handoff]: audits/repository-audit-results.md#agent-handoff

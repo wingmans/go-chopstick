@@ -42,6 +42,76 @@ browser session, external requests or PDF build.
 
 [moves]: ../documentation-rules.md
 
+### Archive disposition
+
+A6a covers the [14 groups](../../cleanup-plan.md#a6a-retire-zdocs) at
+`05c3d9b` after the SQL audit move. For original wording and raw examples,
+use `git show 05c3d9b:zDocs/<path>` with a path from that table. Three
+proposals had already moved to the roadmap by `eab732a`.
+
+1. The [calendar pilot](calendar-pilot.md) retains the 700/701 replay,
+   missing proxy, Chevron, BAC and Linde evidence. Keep supplemental
+   research under [C1–C3](../../roadmap/calendar.md).
+2. The [service boundaries](../architecture.md) and [operator
+   guide](../../docs/index.md) cover the workers and durable handoff.
+   Retire the single-daemon proposal, old binaries and topology diagram.
+3. [News](../../docs/news.md) covers candidate forms, amendments and
+   review. Keep [classification](../../roadmap/news-classification.md)
+   independent of discovery and acknowledgements.
+4. [Ownership](../../docs/ownership-scope.md) and the separate retained
+   [replay plan](ownership/ownership-plan.md) cover 13F amendments,
+   insider balances and overlapping 13D/G groups. Keep unsupported
+   filings separate from missing inputs. The
+   [review](ownership/ownership-review.md) and O1 retain the limits on
+   coverage. Retire the earlier dialogues.
+5. [Register](../../docs/register.md) supersedes the proposed CLI and
+   schema. Keep succession, listing and effective-date questions in the
+   [R1–R2 notes](../../roadmap/register.md).
+6. [I1](../../TODO.md#ingestion-and-calendar) retains serial acquisition,
+   pacing, oldest interactive request first, cache hits and batch resume.
+7. [Market inspection](../../docs/market-inspection.md) distinguishes
+   holdings from official membership. Keep [provider evaluation][ru]
+   open pending matched dates and reviewed identifiers.
+8. [Multi-market](../../roadmap/plan-multi-market.md) retains exact values
+   and lineage, subject to routine EDGAR reliability and v1 replay.
+9. [Cache experiments](../../roadmap/cache-plan.md) retain mirror integrity
+   and catalog reconstruction. Defer remote service design.
+10. [Returns](../../roadmap/return-tracking.md) retains basket calculations
+    and fixture checks. [Graphviewer](../../roadmap/graphviewer.md)
+    separates rendering from possible application tabs. Drop old routes
+    and downloader commands.
+11. [Validation](../../docs/edgar/validation.md) describes current reports.
+    Keep the [external tuner](../../roadmap/taxonomy-tuner.md), proposed
+    evidence and human review in X2.
+12. [Calendar swaps][swaps] and gateway setup supersede earlier examples.
+    Keep
+    [external ideas](../../roadmap/README.md#possible-work-in-other-projects)
+    separate from [manual pages](../../roadmap/man-page.MD) for the two
+    current binaries.
+13. [Browser check](../../scripts/browser-debug-check.mjs) moved unchanged.
+    See [environment assumptions](../development.md#browser-smoke-check).
+14. The [engineering index](../README.md) and [roadmap](../../roadmap/README.md)
+    replace the old index. Historical audit paths identify original inputs.
+
+[ru]: ../../roadmap/register.md#provider-evaluation
+[swaps]: ../development.md#calendar-filters-and-nested-pages
+
+### A6 and A6a · 2026-12-29
+
+**Verified · chunk 16 on eab732a.** The index still referenced the
+archive. Rechecked the CLI dispositions and deferred CLI1, resolved
+handler fixes and outstanding I4, test verdicts, ownership limits, SQL
+follow-ups D1 and D2 and the documentation review. The SQL checklist
+now points to the existing natural and composite key conventions.
+
+No untracked or ignored archive files were present. Updated the incoming
+links, reconciled the index last and verified the directory was absent.
+Register, Register and News handlers, ownership store, membership with
+both provider packages and outbound passed uncached. The browser script
+passed `node --check` in both locations with identical contents. Checked
+local links and build references. No browser, network imports or replay
+against real data.
+
 ### Guidance, operator instructions and links
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
