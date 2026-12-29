@@ -35,6 +35,10 @@ type ownershipResumeCLI struct {
 }
 
 func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) (err error) {
+	if c.MaxAttempts <= 0 {
+		return errors.New("maximum attempts must be positive")
+	}
+
 	client, err := runtime.secClient()
 	if err != nil {
 		return err

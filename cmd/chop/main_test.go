@@ -621,3 +621,24 @@ func failedCommand(t *testing.T, args ...string) string {
 
 	return string(message)
 }
+
+func TestResumeValidatesAttemptsBeforeGateway(t *testing.T) {
+	t.Setenv("CHOP_OUTBOUND_GATEWAY_URL", "invalid")
+
+	for _, attempts := range []string{"0", "-1"} {
+		got := failedCommand(t, "ownership", "resume", "--max-attempts="+attempts)
+		if !strings.Contains(got, "attempts must be positive") {
+			t.Errorf("attempts %s: %s", attempts, got)
+		}
+	}
+
+	var model cli
+	parser, err := newParser(&model, testDefaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := parser.Parse([]string{"ownership", "resume"}); err != nil || model.Ownership.Resume.MaxAttempts != 5 {
+		t.Fatalf("default attempts %d: %v", model.Ownership.Resume.MaxAttempts, err)
+	}
+}
