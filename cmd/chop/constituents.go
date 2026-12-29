@@ -24,10 +24,10 @@ type constituentsCLI struct {
 type constituentsListCLI struct{}
 
 type constituentsSyncCLI struct {
-	Indexes      []string `help:"Choose sp500 (default), russell1000 or russell2500. Repeat for both Russell funds"  name:"index"       placeholder:"name"`
-	Output       *string  `help:"Also export the S&P 500 set to this path"                                    placeholder:"path" short:"o"`
-	WikipediaURL *string  `help:"Override the S&P 500 Wikipedia URL"                                          placeholder:"url"  short:"w"`
-	TickerURL    string   `help:"Override the SEC ticker directory URL"                                       placeholder:"url"  short:"t"`
+	Indexes      []string `help:"Use sp500 (default), russell1000 or russell2500. Repeat for both Russell funds" name:"index"       placeholder:"name"`
+	Output       *string  `help:"Also export the S&P 500 set to this path"                                       placeholder:"path" short:"o"`
+	WikipediaURL *string  `help:"Override the S&P 500 Wikipedia URL"                                             placeholder:"url"  short:"w"`
+	TickerURL    string   `help:"Override the SEC ticker directory URL"                                          placeholder:"url"  short:"t"`
 }
 
 type constituentsImportCLI struct {
@@ -35,7 +35,7 @@ type constituentsImportCLI struct {
 }
 
 type constituentsReprocessCLI struct {
-	Index string `help:"Replay sp500 or nasdaq100. Defaults to both"  placeholder:"name"`
+	Index string `help:"Replay sp500 or nasdaq100. Defaults to both" placeholder:"name"`
 }
 
 func (c *constituentsListCLI) Run() error {

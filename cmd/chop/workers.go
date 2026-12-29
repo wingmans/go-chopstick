@@ -13,7 +13,7 @@ import (
 )
 
 type workerCLI struct {
-	NATSURL     string `default:"${nats_url}"     help:"NATS event broker URL"                              name:"nats-url" placeholder:"url"`
+	NATSURL     string `default:"${nats_url}"     help:"NATS event broker URL"                             name:"nats-url" placeholder:"url"`
 	PollingDB   string `default:"${polling_db}"   help:"Polling database and failure ledger"`
 	OwnershipDB string `default:"${ownership_db}" help:"Ownership database"`
 	FilingsDir  string `default:"${filings_dir}"  help:"Retained filing directory"`
@@ -26,7 +26,7 @@ type ingestRunCLI struct {
 
 	CommandAddress string        `default:"${command_address}" help:"Local command address"`
 	UserAgent      string        `default:"${user_agent}"      help:"SEC request user agent"`
-	BaseURL        string        `default:"${base_url}"        help:"SEC Archives base URL"   name:"base-url"`
+	BaseURL        string        `default:"${base_url}"        help:"SEC Archives base URL"  name:"base-url"`
 	Interval       time.Duration `default:"1m"                 help:"Atom polling interval"`
 }
 
