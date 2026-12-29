@@ -123,29 +123,38 @@ func serveArtifacts(ctx context.Context, output io.Writer, cfg ArtifactsConfig,
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	done := make(chan struct{})
+
+	return serveArtifactHTTP(ctx, server, listener)
+}
+
+func serveArtifactHTTP(ctx context.Context, server *http.Server, listener net.Listener) error {
+	done := make(chan error, 1)
 
 	go func() {
-		select {
-		case <-ctx.Done():
-			shutdownCtx, cancel := context.WithTimeout(
-				context.WithoutCancel(ctx),
-				5*time.Second)
-			defer cancel()
+		err := server.Serve(listener)
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			done <- fmt.Errorf("serve artifact viewer: %w", err)
 
-			_ = server.Shutdown(shutdownCtx)
-		case <-done:
+			return
 		}
+
+		done <- nil
 	}()
 
-	defer close(done)
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
 
-	if err := server.Serve(listener); err != nil &&
-		!errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("serve artifact viewer: %w", err)
+		err := server.Shutdown(shutdown)
+		if err != nil {
+			err = errors.Join(err, server.Close())
+		}
+
+		return errors.Join(err, <-done)
 	}
-
-	return nil
 }
 
 func artifactSourcePath(filingsDir string, filing *parser.ParsedFiling,
