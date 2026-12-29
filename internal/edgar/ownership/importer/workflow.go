@@ -137,6 +137,7 @@ func Run(ctx context.Context, client *http.Client,
 	coverage := newCoverage()
 
 	var window indexWindow
+
 	enabled := enabledForms(config.FormTypes)
 
 	for {

@@ -114,6 +114,7 @@ func (s russellSnapshot) members(listedOnly bool) constituents.Set {
 	type listing struct{ ticker, cik string }
 
 	positions := make(map[listing]int)
+
 	set := constituents.Set{Name: s.Index, Benchmark: s.Fund, AsOf: s.AsOf, Source: s.SourceURL}
 	for _, h := range s.Holdings {
 		if listedOnly && (h.CIK == "" || h.Unlisted() || h.Exchange == "" || h.Exchange == "-") {

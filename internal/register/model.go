@@ -8,10 +8,7 @@ import (
 	"time"
 )
 
-var (
-	ErrInput = errors.New("invalid register input")
-	errBatch = errors.New("invalid register batch")
-)
+var ErrInput = errors.New("invalid register input")
 
 type Entity struct {
 	ID     string `json:"id"`
@@ -91,11 +88,6 @@ func validIdentifier(value string, size int) bool {
 	return len(value) == size && strings.Trim(value, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ") == ""
 }
 
-func validInternalID(value string) bool {
-	return value != "" && len(value) <= 120 &&
-		strings.Trim(value, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_.") == ""
-}
-
 func validISIN(value string) bool {
 	if !validIdentifier(value, 12) ||
 		strings.Trim(value[:2], "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" ||
@@ -127,10 +119,6 @@ func validISIN(value string) bool {
 	return sum%10 == 0
 }
 
-func optionalIdentifier(value string, size int) bool {
-	return value == "" || validIdentifier(value, size)
-}
-
 func normalizeCIK(value string) (string, error) {
 	const width = 10
 
@@ -145,9 +133,4 @@ func normalizeCIK(value string) (string, error) {
 	}
 
 	return strings.Repeat("0", width-len(value)) + value, nil
-}
-
-func (p Period) valid() bool {
-	return validDate(p.From) && (p.To == "" || validDate(p.To) && p.From < p.To) &&
-		strings.TrimSpace(p.Source) != ""
 }

@@ -30,45 +30,6 @@ type filerLink struct {
 	ambiguous  bool
 }
 
-func (s Securities) confirmedFilers() map[string]filerLink {
-	links := make(map[string]filerLink)
-
-	for _, reference := range s.references {
-		for _, association := range reference.Associations {
-			if association.CIK == "" || association.Status != Confirmed {
-				continue
-			}
-
-			link := links[association.CIK]
-			if link.id == "" {
-				link.id, link.lei = association.EntityID, association.LEI
-			}
-
-			if link.id != association.EntityID {
-				link.ambiguous = true
-			}
-
-			if len(link.securities) == 0 || link.securities[len(link.securities)-1].ID != reference.ID {
-				link.securities = append(link.securities, reference)
-			}
-
-			links[association.CIK] = link
-		}
-	}
-
-	for cik, link := range links {
-		if link.ambiguous {
-			delete(links, cik)
-		}
-	}
-
-	return links
-}
-
-func (s Securities) searchTicker(ticker string) []Reference {
-	return s.searchListings(func(candidate string) bool { return strings.EqualFold(ticker, candidate) })
-}
-
 func loadFiler(ctx context.Context, queries *dbgen.Queries, asOf, cik string) (Filer, error) {
 	rows, err := queries.ListFilerObservationsAsOf(ctx, dbgen.ListFilerObservationsAsOfParams{CIK: cik, AsOf: asOf})
 	if err != nil || len(rows) == 0 {
@@ -248,6 +209,45 @@ func (s Securities) Coverage() Coverage {
 	}
 
 	return coverage
+}
+
+func (s Securities) confirmedFilers() map[string]filerLink {
+	links := make(map[string]filerLink)
+
+	for _, reference := range s.references {
+		for _, association := range reference.Associations {
+			if association.CIK == "" || association.Status != Confirmed {
+				continue
+			}
+
+			link := links[association.CIK]
+			if link.id == "" {
+				link.id, link.lei = association.EntityID, association.LEI
+			}
+
+			if link.id != association.EntityID {
+				link.ambiguous = true
+			}
+
+			if len(link.securities) == 0 || link.securities[len(link.securities)-1].ID != reference.ID {
+				link.securities = append(link.securities, reference)
+			}
+
+			links[association.CIK] = link
+		}
+	}
+
+	for cik, link := range links {
+		if link.ambiguous {
+			delete(links, cik)
+		}
+	}
+
+	return links
+}
+
+func (s Securities) searchTicker(ticker string) []Reference {
+	return s.searchListings(func(candidate string) bool { return strings.EqualFold(ticker, candidate) })
 }
 
 func (s Securities) searchListings(matchesTicker func(string) bool) []Reference {

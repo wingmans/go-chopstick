@@ -26,6 +26,7 @@ func (p registerPage) indexes(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			paginateIndex(&view, r.URL.Query().Get("page"))
+
 			for i, company := range view.Companies {
 				view.Companies[i].LogoURL = p.logoURL(company.CIK)
 			}
