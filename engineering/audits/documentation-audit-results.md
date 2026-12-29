@@ -29,6 +29,19 @@ No external acquisition or change to those rules.
 
 [go-check]: ../go-rules.md
 
+### A4 and A5 · 2026-12-29
+
+**Verified · chunk 15 on 1924f2c.** Both drafts ended in open prompts.
+The [handler guide](../handler-rules.md) now identifies report ownership,
+the status mappings for missing and unavailable data and the News queue
+boundary. Seven local tests passed for O4, O5, calendar R1 and N2 using
+temporary stores and HTTP recorders. The [move guide][moves] covers
+current, draft and retired content, uncertain claims, provenance and
+incoming links. Verified the ownership trail and chapter list. No
+browser session, external requests or PDF build.
+
+[moves]: ../documentation-rules.md
+
 ### Guidance, operator instructions and links
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |

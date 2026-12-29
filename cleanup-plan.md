@@ -128,16 +128,16 @@ to the same filing.
 
 ### A4. Extract handler guidance
 
-- [ ] Use the [handler audit][handlers] to separate request handling and
+- [x] Use the [handler audit][handlers] to separate request handling and
       rendering from calculations, writes, workflow decisions and errors.
-- [ ] Link a shared report rule and an HTTP error case in the
+- [x] Link a shared report rule and an HTTP error case in the
       [handler guide][http]. Verify both against the [regression tests][fixes].
 
 ### A5. Extract documentation guidance
 
-- [ ] Use the [consolidation plan][documentation] to document how to
+- [x] Use the [consolidation plan][documentation] to document how to
       verify behavior, update references and preserve ambiguous material.
-- [ ] Show where a current guide, a draft and a retired note belong in the
+- [x] Show where a current guide, a draft and a retired note belong in the
       [documentation guide][writing]. Keep one-time cleanup tasks in the
       audit record.
 
@@ -259,6 +259,7 @@ or draft promotion. A6a, A7 and A8 remain separate.
 
 | Date | Task | Outcome and evidence | Revision |
 | --- | --- | --- | --- |
+| 2026-12-29 | A4–A5 · 15 | [HTTP][http] and [document moves][writing] checked against the handler regressions, ownership evidence and PDF inputs. | Based on 1924f2c |
 | 2026-12-29 | A1–A3 · 14 | [Inventory][inventory] assigned. Verified holder preparation, worker shutdown, filing evidence, CLI output and the two read consistency limits. | Based on d961801 |
 | 2026-12-28 | A0 | Collected eight existing documents in the [engineering index][index] and updated the PDF input list. | Working tree based on `05c3d9b` |
 | 2026-12-28 | A0 | Added five draft guides. Verified links from the plan, AGENTS.md and engineering index. Checked local links and anchors, Markdown width, all 30 PDF inputs, shell syntax and whitespace. | Working tree based on `05c3d9b` |

@@ -19,6 +19,17 @@ passed both drain and timeout cases in the December 29 rerun. No browser,
 real downloads, generated internals or presentation redesign. This pass
 changed no code.
 
+### Guidance recheck · December 29
+
+**A4 · chunk 15.** Rechecked [shared reports and response mapping][rules]
+at 1924f2c. TestCompanyInstitutionalHolders, TestCompanyHolderCalendarParity,
+TestCalendarActionReview and TestInvestorPageAdjustsOnlyVerifiedSplits
+passed for O4 and O5. TestCalendarErrorResponses covered 400, HTMX 200,
+404 and 503 for R1. TestDownloadAction and TestDownloadLookupFailuresNeverQueue
+passed for N2. Local HTTP requests and temporary stores only.
+
+[rules]: ../handler-rules.md
+
 ### Financial evidence
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |

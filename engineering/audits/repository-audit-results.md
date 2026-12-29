@@ -85,11 +85,16 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 - [x] 12 · ENG-01 · Review the remaining diagnostics individually.
 - [x] 13 · P2, I4 · Reconcile the verified backlog steps.
 - [x] 14 · A1, A2, A3 · Review architecture and Go guidance.
-- [ ] 15 · A4, A5 · Review handler and documentation guidance.
+- [x] 15 · A4, A5 · Review handler and documentation guidance.
 - [ ] 16 · A6, A6a · Reconcile audits and retire the archive.
 - [ ] 17 · A7, A8 · Publish and verify the reviewed guides.
 
 #### Follow-up verification
+
+**15 · 2026-12-29.** A4, A5, O4, O5, handler R1, N2. Replaced the open review
+prompts with source-linked guide examples. All seven related tests, local link
+and PDF input checks, shell syntax and whitespace checks passed. No rendered
+PDF or live service checks.
 
 **14 · 2026-12-29.** A1, A2, A3, DOC-01. Rechecked the guidance inventory and
 corrected stale command ownership and overly broad concurrency and read
