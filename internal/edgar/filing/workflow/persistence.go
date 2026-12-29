@@ -17,16 +17,22 @@ import (
 func persistSubmission(ctx context.Context, source string, cfg ProcessingConfig,
 	filing *parser.ParsedFiling,
 ) (string, error) {
+	// A prior projection must not authorize reuse during a replacement,
+	// even when forced processing leaves the source bytes unchanged.
+	if err := os.Remove(parser.FingerprintPath(source)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("invalidate source fingerprint: %w", err)
+	}
+
 	path, err := parser.SaveParsedFiling(cfg.Directory, filing)
 	if err != nil {
 		return path, err
 	}
 
-	if err := parser.WriteSourceFingerprint(source); err != nil {
+	if err := saveViews(ctx, cfg, filing); err != nil {
 		return path, err
 	}
 
-	return path, saveViews(ctx, cfg, filing)
+	return path, parser.WriteSourceFingerprint(source)
 }
 
 func saveViews(ctx context.Context, cfg ProcessingConfig, filing *parser.ParsedFiling) error {

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	filingview "wingmans/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/filing/dividend"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 )
 
@@ -128,12 +130,85 @@ func TestProcessingRetriesCompatibilityViewWrite(t *testing.T) {
 	}
 
 	result, err := ProcessSubmission(t.Context(), path, cfg)
-	if err != nil || result.Action != ActionReused {
+	if err != nil || result.Action != ActionProcessed {
 		t.Fatalf("retry action = %q, error = %v", result.Action, err)
 	}
 
 	if info, err := os.Stat(blocked); err != nil || !info.Mode().IsRegular() {
 		t.Fatalf("retry did not write dividend view: %v", err)
+	}
+}
+
+func TestFailedReplacementCannotReusePriorProjection(t *testing.T) {
+	ctx := t.Context()
+	cfg := processingConfig(t)
+	source := submissionText(strings.ReplaceAll(testInstance, "Revenue", "DividendsCommonStockCash"), testInstanceFilename)
+	path := writeSubmission(t, source)
+
+	first, err := ProcessSubmission(ctx, path, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	db, closeDB, err := getAnalysisStore(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+
+	const cik = "0000000123"
+
+	blocked := filepath.Join(cfg.Directory, cik, "dividend-view.json")
+	replacement := strings.ReplaceAll(source, "20250131", "20250201") + "\n"
+	if err := os.WriteFile(path, []byte(replacement), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// A forced replacement of the same bytes also has a matching old marker.
+	for _, force := range []bool{false, true} {
+		if err := os.Remove(blocked); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.Mkdir(blocked, 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		cfg.Reprocess = force
+		if _, err := ProcessSubmission(ctx, path, cfg); err == nil || !strings.Contains(err.Error(), "write dividend") {
+			t.Fatalf("replacement error = %v", err)
+		}
+
+		if err := os.Remove(blocked); err != nil {
+			t.Fatal(err)
+		}
+
+		cfg.Reprocess = false
+
+		result, err := ProcessSubmission(ctx, path, cfg)
+		if err != nil || result.Action != ActionProcessed {
+			t.Errorf("retry after force=%t: %s, %v", force, result.Action, err)
+		}
+
+		view, err := db.LoadFilingView(ctx, cik, "0000000123-24-000001")
+		if err != nil || view.Metadata.FilingDate != "20250201" {
+			t.Errorf("stored filing date %q: %v", view.Metadata.FilingDate, err)
+		}
+
+		file, err := filingview.Load(filepath.Join(filepath.Dir(first.Path), "filing-view.json"))
+		if err != nil || file.Metadata.FilingDate != "20250201" {
+			t.Errorf("JSON filing date %q: %v", file.Metadata.FilingDate, err)
+		}
+
+		stored, err := db.LoadDividendView(ctx, cik)
+		if err != nil || len(stored.Observations) != 1 || stored.Observations[0].FilingDate != "20250201" {
+			t.Errorf("stored dividends %+v: %v", stored.Observations, err)
+		}
+
+		saved, err := dividend.Load(blocked)
+		if err != nil || len(saved.Observations) != 1 || saved.Observations[0].FilingDate != "20250201" {
+			t.Fatalf("dividend file %+v: %v", saved.Observations, err)
+		}
 	}
 }
 
