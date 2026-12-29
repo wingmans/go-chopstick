@@ -94,7 +94,7 @@ func Run(args []string) int {
 			return 1
 		}
 
-		if classified := operator.ClassifyError(ctx, err); cancellationOnly(classified) {
+		if classified := operator.ClassifyError(ctx, err); startup.CancellationOnly(classified) {
 			logger.Info("shutdown requested")
 
 			return 0
@@ -113,24 +113,6 @@ func Run(args []string) int {
 		"duration_ms", time.Since(started).Milliseconds())
 
 	return 0
-}
-
-// A shutdown is graceful only if every cause is cancellation. A joined
-// cleanup failure must still be logged and produce a nonzero exit.
-func cancellationOnly(err error) bool {
-	var joined interface{ Unwrap() []error }
-	if !errors.As(err, &joined) {
-		return errors.Is(err, context.Canceled)
-	}
-
-	causes := joined.Unwrap()
-	for _, cause := range causes {
-		if !cancellationOnly(cause) {
-			return false
-		}
-	}
-
-	return len(causes) > 0
 }
 
 func runCommand(parsed *kong.Context, ctx context.Context,

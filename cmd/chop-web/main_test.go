@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"wingmans/chopstick/cmd/internal/startup"
@@ -53,5 +56,16 @@ func TestWebHelpVersionAndInvalidFlags(t *testing.T) {
 
 	if code := run([]string{"--nats-url", "invalid"}); code != 1 {
 		t.Errorf("unexpected exit code %d", code)
+	}
+}
+
+func TestWebCancellationWithCloseFailure(t *testing.T) {
+	wrapped := fmt.Errorf("serve: %w", context.Canceled)
+	if serveExitCode(context.Canceled) != 0 || serveExitCode(wrapped) != 0 {
+		t.Fatal("graceful shutdown reported as failure")
+	}
+
+	if serveExitCode(errors.Join(wrapped, errors.New("close database"))) != 1 {
+		t.Fatal("cancellation hid the close failure")
 	}
 }

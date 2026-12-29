@@ -2,6 +2,7 @@
 package startup
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -42,4 +43,21 @@ func ServiceArgs(args []string) []string {
 	}
 
 	return args
+}
+
+// CancellationOnly reports whether every cause is a graceful shutdown.
+func CancellationOnly(err error) bool {
+	var joined interface{ Unwrap() []error }
+	if !errors.As(err, &joined) {
+		return errors.Is(err, context.Canceled)
+	}
+
+	causes := joined.Unwrap()
+	for _, cause := range causes {
+		if !CancellationOnly(cause) {
+			return false
+		}
+	}
+
+	return len(causes) > 0
 }

@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -76,7 +75,11 @@ func run(args []string) int {
 	ctx, stop := signal.NotifyContext(ctxlog.WithLogger(context.Background(), logger), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := viewer.Serve(ctx, model.config(env), logger); err != nil && !errors.Is(err, context.Canceled) {
+	return serveExitCode(viewer.Serve(ctx, model.config(env), logger))
+}
+
+func serveExitCode(err error) int {
+	if err != nil && !startup.CancellationOnly(err) {
 		fmt.Fprintln(os.Stderr, err)
 
 		return 1

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/operator"
 )
 
@@ -563,18 +564,18 @@ func TestCancellationWithCleanupFailure(t *testing.T) {
 	cancel()
 
 	interrupted := fmt.Errorf("resume history: %w", ctx.Err())
-	if !cancellationOnly(operator.ClassifyError(ctx, errors.Join(interrupted, nil))) {
+	if !startup.CancellationOnly(operator.ClassifyError(ctx, errors.Join(interrupted, nil))) {
 		t.Fatal("ordinary cancellation should exit successfully")
 	}
 
 	closeErr := errors.New("close ownership database")
 	classified := operator.ClassifyError(ctx, errors.Join(errors.Join(interrupted, closeErr), nil))
 
-	if cancellationOnly(classified) || !errors.Is(classified, closeErr) || !errors.Is(classified, context.Canceled) {
+	if startup.CancellationOnly(classified) || !errors.Is(classified, closeErr) || !errors.Is(classified, context.Canceled) {
 		t.Fatalf("cleanup failure lost during cancellation: %v", classified)
 	}
 
-	if cancellationOnly(operator.ClassifyError(ctx, closeErr)) {
+	if startup.CancellationOnly(operator.ClassifyError(ctx, closeErr)) {
 		t.Fatal("cancelling the context hid a close failure")
 	}
 }
