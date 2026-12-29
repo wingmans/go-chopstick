@@ -83,13 +83,19 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 
 - [x] 11 · ENG-01 · Resolve the formatting reports.
 - [x] 12 · ENG-01 · Review the remaining diagnostics individually.
-- [ ] 13 · P2, I4 · Reconcile the verified backlog steps.
+- [x] 13 · P2, I4 · Reconcile the verified backlog steps.
 - [ ] 14 · A1, A2, A3 · Review architecture and Go guidance.
 - [ ] 15 · A4, A5 · Review handler and documentation guidance.
 - [ ] 16 · A6, A6a · Reconcile audits and retire the archive.
 - [ ] 17 · A7, A8 · Publish and verify the reviewed guides.
 
 #### Follow-up verification
+
+**13 · 2026-12-29.** P2, I4, DOC-06. At 88f6e29 TODO still showed the verified
+identity and annual source checks as open. Seven focused tests in five packages
+and a disposable SYY overlay passed. Recorded the remaining summary and
+comparison work separately. No changes to application behavior, issuer approval
+or chunk 06.
 
 **12 · 2026-12-29.** ENG-01. Rechecked 27 reports individually at 5eb6ce8.
 Eleven cleared. The detailed review under Engineering checks records why 16
@@ -179,6 +185,19 @@ must stay absent while independent revenue remains available.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | M04 / P2 | High | Resolved | [Price policy](../design-goals.md#conflicting-ticker-assignments) · [internal/ingest/prices/selection.go:69](../../internal/ingest/prices/selection.go#L69), [internal/ingest/prices/selection.go:104](../../internal/ingest/prices/selection.go#L104), [internal/ingest/prices/selection_test.go:92](../../internal/ingest/prices/selection_test.go#L92) | Selecting BF-A alone succeeded with one set. Adding a set with a different CIK for SYY returned zero symbols and a conflict error in either order. The existing test expects rejection. | For sync exclude all copies of a conflicted ticker, continue other symbols and report skipped names and count. Keep read-only status behavior. Apply M05 to separate runs. | Test both set orders, a repeated set, an unaffected explicit ticker, all-conflict selection and no conflicting writes. Keep the existing non-sync rejection cases. Update [market behavior](../../docs/market-inspection.md#L138) with the fix. |
+
+**P2 · 2026-12-29 · chunk 13.** M04 and M05 cover sync selection and
+stored identity. A temporary overlay on [Russell commands][syy-check]
+used the paired IWB listing and added SYY with CIK 0000096021 to sp500.
+Both combined orders skipped SYY with zero chart requests. Separate
+runs in each order kept the first name, CIK and adjusted close of 21.
+The two seeded runs made two total chart requests. No live mapping
+changed. R1 remains separate. The skipped names appeared on stderr
+but were absent from the [final summary][sync-summary]. That step
+remains open under [P2](../../TODO.md#prices-cli).
+
+[syy-check]: ../../cmd/chop/russell_prices_test.go#L18
+[sync-summary]: ../../internal/ingest/prices/run.go#L365
 
 **M04 · 2026-12-29.** TestCombinedPriceSelection failed in either set order
 before the fix. The price suite passed with repeated sets, explicit filters,

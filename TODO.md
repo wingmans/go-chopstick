@@ -21,15 +21,16 @@ See the [Sprint 1 checks][sprint1] and [CLI recheck][decisions].
 - [x] List `sp500`, `nasdaq100`, `russell1000` and `russell2500`.
 - [x] Include `chop prices sync --set sp500 --set russell1000` as an example.
 
-### P2. Keep price sync running through CIK conflicts (follow-up)
+### P2. Keep price sync running through CIK conflicts (partial)
 
-- [ ] For combined sets, warn about each conflicting ticker, skip it and
+- [x] For combined sets, warn about each conflicting ticker, skip it and
       continue syncing the remaining symbols.
-- [ ] List skipped tickers in the final summary.
-- [ ] Check each incoming CIK against the stored mapping, even on separate
+- [ ] List skipped tickers in the final summary. They currently appear
+      in diagnostics before the summary.
+- [x] Check each incoming CIK against the stored mapping, even on separate
       runs. Warn and skip the ticker until the maintainer approves the
       change under [R1](#register-and-ownership).
-- [ ] Test `sp500` and `russell1000` together and separately in both orders
+- [x] Test `sp500` and `russell1000` together and separately in both orders
       using [SYY](#register-and-ownership). Verify issuer metadata survives.
       Follow [M05][registration] before [M04][selection].
 
@@ -163,13 +164,14 @@ See [post-replay validation][s5].
 
 ### I4. Show the source of each annual figure
 
-- [ ] Show which filing supplied each [annual figure][history]. Test the
-      [comparative figures rule][comparatives] with a missing 2024 10-K
-      and verified revenue for both years in the 2025 10-K. Show growth,
-      flag the missing filing and keep the risk comparison pending.
-- [ ] Test [conflicting figures][conflicts] for the same period. Keep the
-      older verified value visible, show the warning and both accession
-      numbers, and withhold growth that depends on the disputed value.
+- [x] Show the [source accession][history] for annual figures. Label
+      comparatives and flag catalogued 10-Ks without a local view.
+- [x] Test [conflicting figures][conflicts] for the same period. Keep the
+      older verified value visible with a warning and both accessions.
+- [ ] Exercise the [comparative figures rule][comparatives] with a missing
+      2024 10-K and verified 2024 and 2025 revenue in the 2025 10-K. Show
+      growth and keep the risk comparison pending until both texts exist.
+- [ ] Verify that a dispute about either input withholds dependent growth.
 
 ### C1. Correct completed calendar extractions (partial)
 

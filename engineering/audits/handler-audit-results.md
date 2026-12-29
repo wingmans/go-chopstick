@@ -25,6 +25,17 @@ changed no code.
 | --- | --- | --- | --- | --- | --- | --- |
 | I4 | High | Resolved | [Comparatives and conflicts](../design-goals.md#comparative-figures-in-later-filings) · GET `/companies/{cik}`, [company](../../internal/web/handlers/filings/handlers.go#L91) → [internal/edgar/filing/history.go:91](../../internal/edgar/filing/history.go#L91) → [internal/web/templates/pages/filings/company.templ:42](../../internal/web/templates/pages/filings/company.templ#L42) | The newest fact wins even if its view is partial. History retains the winning accession but renders only its value. The fixture below showed $110 and neither accession. | Filing history owns eligibility, conflict and source selection. Carry both sources on conflict. Web shows the source, missing original and warning. Keep the verified value and withhold disputed calculations. | Extend [internal/edgar/filing/history_test.go:8](../../internal/edgar/filing/history_test.go#L8) and [internal/web/handlers/filings/handlers_test.go:168](../../internal/web/handlers/filings/handlers_test.go#L168). Test a verified comparative without its original and a conflicting newer partial figure in both orders. Check both accession numbers and the rendered warning. |
 
+**I4 · 2026-12-29 · chunk 13.** The [HTTP case][annual] showed the
+verified comparative, warning, two source accessions and missing
+original. The [history test][partial] retained the verified value in
+both input orders. The resolved row covers that evidence. The
+[backlog](../../TODO.md#ingestion-and-calendar) still calls for a
+two-year growth scenario and pending risk comparison. Neither is
+rendered by the company history template. No live filing acquisition.
+
+[annual]: ../../internal/web/handlers/filings/handlers_test.go#L517
+[partial]: ../../internal/edgar/filing/history_test.go#L46
+
 **I4 · 2026-12-29.** TestHistoryChecksPartialFactsInEitherOrder and
 TestCompanyHistoryShowsVerifiedComparativeAndConflictingSource reproduced the
 missing evidence. Both now pass, including a supported partial fact and the two

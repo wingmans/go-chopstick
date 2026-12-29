@@ -128,6 +128,12 @@ The following list records the original batch plan.
 
 ### Backlog coverage
 
+**DOC-06 · 2026-12-29 · chunk 13.** Rechecked the previously unchecked
+[P2 steps](repository-audit-results.md#price-selection) and
+[I4 evidence](handler-audit-results.md#financial-evidence). The backlog
+now separates verified behavior from the remaining summary, growth
+and disclosure comparison requirements.
+
 This table describes the entry snapshot. See the [completion register][done]
 for later fixes. The [case verdicts](test-audit-results.md#case-verdicts)
 record the T4 review.
