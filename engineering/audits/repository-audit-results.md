@@ -1,5 +1,30 @@
 # Repository audit · 2026-12-28
 
+## Sprint 2 · 2026-12-28
+
+At c88ee13 the strict suite passed in all 52 tested packages. Lint
+reported the same 25 outstanding findings as Sprint 1, down from 35.
+[c88ee13](https://github.com/wingmans/go-chopstick/commit/c88ee13)
+includes the final formatting and lint adjustments. The verification
+commands and scope limits below apply to all sprints.
+
+| ID | Status | Commit | Verification |
+| --- | --- | --- | --- |
+| N2 | Resolved | [ed9c822](https://github.com/wingmans/go-chopstick/commit/ed9c822) | TestDownloadLookupFailuresNeverQueue covers plain and HTMX 404, closed store 500 and absent requester 503. |
+| EDGAR-04 | Resolved | [11f9aa0](https://github.com/wingmans/go-chopstick/commit/11f9aa0) | Build reports one raw download before and after projection and zero without the source. |
+| EDGAR-05 | Resolved | [bb65eab](https://github.com/wingmans/go-chopstick/commit/bb65eab) | Build requests empty and absent files. Directory and invalid parent yield source_error. |
+| F3 | Resolved | [04c98f2](https://github.com/wingmans/go-chopstick/commit/04c98f2) | TestOperatorErrorSurvivesLogFiltering checks exit 1, empty stdout and one diagnostic at off, critical and info. |
+| F15 | Resolved | [7165ba9](https://github.com/wingmans/go-chopstick/commit/7165ba9) | Resume default five, zero and negative before gateway, plus TestOwnershipResume. |
+| F19 | Resolved | [bd764c0](https://github.com/wingmans/go-chopstick/commit/bd764c0) | TestFailureLimitBeforeDial checks omitted, 0, 1, 500 and 501. |
+| F20 | Resolved | [5cc0373](https://github.com/wingmans/go-chopstick/commit/5cc0373) | TestIndexSelectionBeforeDial and a valid typed request over loopback passed. |
+| F22 | Resolved | [109925b](https://github.com/wingmans/go-chopstick/commit/109925b) | Bad codes fail before gateway. Case normalization and override test passed. |
+| F23 | Resolved | [fa759cc](https://github.com/wingmans/go-chopstick/commit/fa759cc) | TestIndexAndFilingPreviewsSkipGateway checks offline success and real gateway validation. |
+| F32 | Resolved | [1a98ee4](https://github.com/wingmans/go-chopstick/commit/1a98ee4) | TestLogLevel checks bad environment and explicit and verbose precedence. |
+| F2 | Resolved | [39aa36a](https://github.com/wingmans/go-chopstick/commit/39aa36a) | Web exit test covers wrapped and plain cancellation and independent close failure. Operator regression passed. |
+| F24 | Resolved | [b4dedd3](https://github.com/wingmans/go-chopstick/commit/b4dedd3) | TestPreflightPreservesCauses and TestExecuteSyncReturnsErrorForTickerFailure check wrapped causes and both timeout identities. |
+| F36 | Resolved | [56dfd42](https://github.com/wingmans/go-chopstick/commit/56dfd42) | Temporary Go overlay on TestBackfillAndRebuildReuseRetainedSubmission injected acquisition and bus close failures after success and failed discovery. ClassifyError preserved both plus the stage deadline. |
+| TEST-02 | Resolved | [dd24341](https://github.com/wingmans/go-chopstick/commit/dd24341) | Isolated parser case failed with reused before the fix. All eight cases failed with validation disabled via overlay and passed normally. Warm reuse passed. |
+
 ## Sprint 1 · 2026-12-28
 
 These updates supersede the original statuses only for the listed IDs.
