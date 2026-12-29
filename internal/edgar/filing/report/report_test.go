@@ -37,7 +37,7 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	report, err := Build(t.Context(), Config{
+	cfg := Config{
 		MasterPath: master, IndexesDir: filepath.Join(root, "indexes"),
 		FilingsDir: filepath.Join(root, "filings"), ParsedDir: filepath.Join(root, "parsed"),
 		AnalysisDB: filepath.Join(root, "analysis.db"),
@@ -57,7 +57,9 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 			}}, Ratios: nil,
 		},
 		GeneratedAt: time.Date(2026, time.September, 16, 12, 0, 0, 0, time.UTC),
-	})
+	}
+
+	report, err := Build(t.Context(), cfg)
 	if err != nil {
 		t.Fatalf("Build returned error: %v", err)
 	}
@@ -76,6 +78,15 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 
 	if report.Acquisition[0].Kind != "filings" || report.Acquisition[1].Kind != "index" {
 		t.Fatalf("unexpected acquisition order: %+v", report.Acquisition)
+	}
+	writeSourceFiling(t, root, "edgar/data/789019/0001193125-24-123456.txt")
+	report, err = Build(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if report.Summary.Expected != 1 || report.Summary.Downloaded != 1 || report.Summary.Unparsed != 1 {
+		t.Fatalf("raw filing counted incorrectly: %+v", report.Summary)
 	}
 }
 

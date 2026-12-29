@@ -183,7 +183,6 @@ func Build(ctx context.Context, config Config) (Report, error) {
 		case "parsed":
 			report.Summary.Parsed++
 		case "downloaded":
-			report.Summary.Downloaded++
 			report.Summary.Unparsed++
 		default:
 			report.Summary.Missing++
