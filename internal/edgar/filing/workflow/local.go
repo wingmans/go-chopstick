@@ -147,6 +147,7 @@ func ProcessLocalFilings(ctx context.Context, master, directory string, processi
 
 		recordProcessing := batchProcessing
 		recordProcessing.FormType = record.FormType
+		recordProcessing.ExpectedAccession = record.Accession()
 		result, err := ProcessSubmission(ctx, path, recordProcessing)
 		summary.record(ctx, record.FilingPath, result, err)
 	}

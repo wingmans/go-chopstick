@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -21,6 +22,7 @@ import (
 	"wingmans/chopstick/internal/operator/maintenance"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/process"
 	"wingmans/chopstick/internal/web"
 
 	appconfig "wingmans/chopstick/internal/config"
@@ -446,3 +448,65 @@ PUBLIC DOCUMENT COUNT: 1
 </DOCUMENT>
 </SEC-DOCUMENT>
 `
+
+func TestExtractionRecordsWrongAccessionAsFailure(t *testing.T) {
+	ctx := t.Context()
+	cfg := appconfig.Defaults(appdata.Dir(t.TempDir()))
+	cfg.NATSURL = startTestJetStream(t)
+	cfg.MaxAttempts = 1
+
+	if err := maintenance.Setup(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	bus, err := events.Connect(ctx, cfg.NATSURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.CloseImmediately()
+
+	catalog, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = catalog.Close() }()
+
+	const selected = "0001193125-26-191458"
+
+	body, err := os.ReadFile("../../golden/formtypes/sample_8-K.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := os.OpenRoot(cfg.FilingsDirectory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = files.Close() }()
+
+	if err := files.WriteFile(selected+".txt", body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	payload, err := json.Marshal(events.Event{
+		AccessionNumber: selected, FormType: "8-K", FilingDate: "2026-04-29",
+		FilingPath: "edgar/data/789019/" + selected + ".txt",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := bus.Publish(ctx, events.SubjectFor(events.DownloadedSubject, "8-K"), selected, payload); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := process.DrainExtraction(ctx, bus, cfg.Processing(), catalog, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatal(err)
+	}
+
+	failures, err := catalog.WorkFailures(ctx, "process")
+	if err != nil || len(failures) != 1 || failures[0].AccessionNumber != selected ||
+		!strings.Contains(failures[0].LastError, "0001193125-26-191457") {
+		t.Fatalf("wrong filing was not recorded as failed: %+v, %v", failures, err)
+	}
+}

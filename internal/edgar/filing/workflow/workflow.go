@@ -58,6 +58,7 @@ func ProcessFilings(ctx context.Context, client *http.Client, master string, dow
 
 		recordProcessing := batchProcessing
 		recordProcessing.FormType = record.FormType
+		recordProcessing.ExpectedAccession = record.Accession()
 		result, err := processIndexRecord(ctx, downloader, download.Directory, recordProcessing, record)
 		summary.record(ctx, record.FilingPath, result, err)
 	}

@@ -17,6 +17,7 @@ func TestSelectionRedeliversAfterRejectedPublish(t *testing.T) {
 	} {
 		t.Run(test.form, func(t *testing.T) {
 			ctx := t.Context()
+
 			url := startTestJetStream(t)
 			if err := events.Provision(ctx, url); err != nil {
 				t.Fatal(err)
@@ -29,6 +30,7 @@ func TestSelectionRedeliversAfterRejectedPublish(t *testing.T) {
 			defer bus.CloseImmediately()
 
 			js := bus.JetStream()
+
 			info, err := js.StreamInfo(events.StreamName)
 			if err != nil {
 				t.Fatal(err)

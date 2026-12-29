@@ -38,12 +38,13 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 
 		result, err := workflow.ProcessSubmission(ctx, path,
 			workflow.ProcessingConfig{
-				Directory:        cfg.ParsedDirectory,
-				FilingsDirectory: cfg.FilingsDirectory,
-				AnalysisDBPath:   cfg.AnalysisDBPath,
-				AnalysisStore:    cfg.AnalysisStore,
-				Register:         register.At(cfg.DataDir.Root()),
-				FormType:         event.FormType,
+				Directory:         cfg.ParsedDirectory,
+				FilingsDirectory:  cfg.FilingsDirectory,
+				AnalysisDBPath:    cfg.AnalysisDBPath,
+				AnalysisStore:     cfg.AnalysisStore,
+				Register:          register.At(cfg.DataDir.Root()),
+				FormType:          event.FormType,
+				ExpectedAccession: event.AccessionNumber,
 			})
 		if err != nil {
 			if result.Action != "" {

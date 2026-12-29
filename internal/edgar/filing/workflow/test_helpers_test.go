@@ -10,11 +10,11 @@ import (
 const testInstanceFilename = "test_htm.xml"
 
 const testInstance = `<?xml version="1.0"?>
-<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:t="urn:test">
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2024" xmlns:iso4217="http://www.xbrl.org/2003/iso4217">
  <context id="c"><entity><identifier scheme="urn:cik">123</identifier></entity>
  <period><startDate>2024-01-01</startDate><endDate>2024-12-31</endDate></period></context>
- <unit id="u"><measure>t:USD</measure></unit>
- <t:Revenue contextRef="c" unitRef="u">42</t:Revenue>
+ <unit id="u"><measure>iso4217:USD</measure></unit>
+ <us-gaap:Revenues contextRef="c" unitRef="u">42</us-gaap:Revenues>
 </xbrl>`
 
 func submissionText(payload, filename string) string {

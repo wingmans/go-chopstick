@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"wingmans/chopstick/internal/edgar/filing/dividend"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
-	"wingmans/chopstick/internal/edgar/filing/dividend"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 )
 
@@ -142,7 +142,7 @@ func TestProcessingRetriesCompatibilityViewWrite(t *testing.T) {
 func TestFailedReplacementCannotReusePriorProjection(t *testing.T) {
 	ctx := t.Context()
 	cfg := processingConfig(t)
-	source := submissionText(strings.ReplaceAll(testInstance, "Revenue", "DividendsCommonStockCash"), testInstanceFilename)
+	source := submissionText(strings.ReplaceAll(testInstance, "Revenues", "DividendsCommonStockCash"), testInstanceFilename)
 	path := writeSubmission(t, source)
 
 	first, err := ProcessSubmission(ctx, path, cfg)
@@ -159,6 +159,7 @@ func TestFailedReplacementCannotReusePriorProjection(t *testing.T) {
 	const cik = "0000000123"
 
 	blocked := filepath.Join(cfg.Directory, cik, "dividend-view.json")
+
 	replacement := strings.ReplaceAll(source, "20250131", "20250201") + "\n"
 	if err := os.WriteFile(path, []byte(replacement), 0o600); err != nil {
 		t.Fatal(err)

@@ -19,15 +19,16 @@ const (
 )
 
 type ProcessingConfig struct {
-	Directory        string
-	FilingsDirectory string
-	AnalysisDBPath   string
-	AnalysisStore    *filingstore.Store
-	Register         register.Register
-	FormType         string
-	Reprocess        bool
-	Noop             bool
-	SkipDividendView bool
+	Directory         string
+	FilingsDirectory  string
+	AnalysisDBPath    string
+	AnalysisStore     *filingstore.Store
+	Register          register.Register
+	FormType          string
+	ExpectedAccession string
+	Reprocess         bool
+	Noop              bool
+	SkipDividendView  bool
 }
 
 type ProcessingResult struct {
@@ -53,6 +54,10 @@ func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (
 	metadata, err := parser.ReadSubmissionMetadata(ctx, path)
 	if err != nil {
 		return result, err
+	}
+
+	if cfg.ExpectedAccession != "" && metadata.Accession != cfg.ExpectedAccession {
+		return result, fmt.Errorf("selected accession %s does not match submission %s", cfg.ExpectedAccession, metadata.Accession)
 	}
 
 	var identity parser.ParsedFiling

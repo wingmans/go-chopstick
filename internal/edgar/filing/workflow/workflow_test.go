@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	filingstore "wingmans/chopstick/internal/edgar/filing/store"
 	. "wingmans/chopstick/internal/edgar/sec"
 )
 
@@ -29,32 +30,57 @@ func workflowConfig(t *testing.T) (FilingDownloadConfig, ProcessingConfig) {
 		}
 }
 
+func checkRevenue(t *testing.T, db *filingstore.Store) {
+	t.Helper()
+
+	const accession = "0000000123-24-000001"
+
+	view, err := db.LoadFilingView(t.Context(), "0000000123", accession)
+	if err != nil || view.Metadata.Accession != accession || view.Metadata.CIK != "0000000123" {
+		t.Fatalf("projected identity %+v: %v", view.Metadata, err)
+	}
+
+	for _, group := range view.Statements.Income.Groups {
+		for _, row := range group.Rows {
+			if row.Key == "revenue" && row.Unit == "USD" && row.Values["FY2024"].Value == "42" {
+				return
+			}
+		}
+	}
+
+	t.Fatalf("missing FY2024 revenue 42 USD: %+v", view.Statements.Income)
+}
+
 func TestFilingWorkflowDownloadsFiltersAndReuses(t *testing.T) {
 	const annualForm = "10-K"
 
 	download, processing := workflowConfig(t)
-	master := writeSubmission(t, "123|Example|10-K|2024-01-01|edgar/data/123/submission.txt|edgar/data/123/index.html\n"+
-		"123|Example|8-K|2024-01-01|skip-form.txt\n123|Example|10-K|2023-01-01|skip-year.txt\n"+
-		"456|Other|10-K|2024-01-01|skip-cik.txt\n")
+	master := writeSubmission(t, "123|Example|10-K|2024-01-01|edgar/data/123/0000000123-24-000001.txt\n"+
+		"123|Example|8-K|2024-01-01|0000000123-24-000002.txt\n"+
+		"123|Example|10-K|2023-01-01|0000000123-24-000003.txt\n"+
+		"456|Other|10-K|2024-01-01|0000000123-24-000004.txt\n")
 	filter := IndexFilter{
 		CIK: "123", CIKs: nil, FormTypes: []string{annualForm},
 		Year: 2024, FromYear: 0, ToYear: 0,
 	}
 	requests := 0
 
+	db, closeDB, err := getAnalysisStore(t.Context(), processing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+
 	var client http.Client
 
 	client.Transport = roundTripper(func(request *http.Request) (*http.Response, error) {
 		requests++
 
-		if strings.Contains(request.URL.Path, "skip") {
+		if request.URL.Path != "/edgar/data/123/0000000123-24-000001.txt" {
 			t.Fatal("downloaded a filtered record")
 		}
 
-		payload := "<html/>"
-		if strings.HasSuffix(request.URL.Path, ".txt") {
-			payload = submissionText(testInstance, testInstanceFilename)
-		}
+		payload := submissionText(testInstance, testInstanceFilename)
 
 		var response http.Response
 
@@ -70,10 +96,14 @@ func TestFilingWorkflowDownloadsFiltersAndReuses(t *testing.T) {
 		t.Fatalf("first=%+v requests=%d error=%v", first, requests, err)
 	}
 
+	checkRevenue(t, db)
+
 	second, err := ProcessFilings(t.Context(), &client, master, download, processing, filter)
 	if err != nil || second.Reused != 1 || requests != 1 {
 		t.Fatalf("second=%+v requests=%d error=%v", second, requests, err)
 	}
+
+	checkRevenue(t, db)
 
 	processing.Reprocess = true
 
@@ -81,6 +111,59 @@ func TestFilingWorkflowDownloadsFiltersAndReuses(t *testing.T) {
 	if err != nil || third.Processed != 1 || requests != 1 {
 		t.Fatalf("forced=%+v requests=%d error=%v", third, requests, err)
 	}
+
+	checkRevenue(t, db)
+}
+
+func TestIndexedFilingRejectsWrongCachedAccession(t *testing.T) {
+	const (
+		selected = "0000000123-24-000001"
+		other    = "0000000123-24-000002"
+	)
+
+	ctx := t.Context()
+	download, processing := workflowConfig(t)
+	master := writeSubmission(t, "123|Example|10-K|2025-01-31|edgar/data/123/"+selected+".txt\n")
+	body := submissionText(testInstance, testInstanceFilename)
+	path := filepath.Join(download.Directory, selected+".txt")
+
+	if err := os.MkdirAll(download.Directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(path, []byte(strings.ReplaceAll(body, selected, other)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	db, closeDB, err := getAnalysisStore(ctx, processing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeDB()
+
+	var filter IndexFilter
+
+	if result, err := ProcessFilings(ctx, nil, master, download, processing, filter); err == nil || result.Failed != 1 {
+		t.Errorf("download accepted wrong accession: %+v, %v", result, err)
+	}
+
+	if result, err := ProcessLocalFilings(ctx, master, download.Directory, processing, filter); err == nil || result.Failed != 1 {
+		t.Errorf("local parse accepted wrong accession: %+v, %v", result, err)
+	}
+
+	if _, err := db.LoadFilingView(ctx, "123", other); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("wrong projection: %v", err)
+	}
+
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if result, err := ProcessFilings(ctx, nil, master, download, processing, filter); err != nil || result.Processed != 1 {
+		t.Fatalf("corrected cache: %+v, %v", result, err)
+	}
+
+	checkRevenue(t, db)
 }
 
 func TestFilingWorkflowAccessionList(t *testing.T) {
@@ -143,7 +226,8 @@ func TestFilingWorkflowNoopLeavesMissingAndCompressedSourcesUntouched(t *testing
 	download, processing := workflowConfig(t)
 	download.Noop = true
 
-	master := writeSubmission(t, "123|Example|10-K|2024-01-01|missing.txt\n123|Example|10-K|2024-01-01|compressed.txt\n")
+	master := writeSubmission(t, "123|Example|10-K|2024-01-01|0000000123-24-000002.txt\n"+
+		"123|Example|10-K|2024-01-01|0000000123-24-000001.txt\n")
 	if err := os.MkdirAll(download.Directory, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +243,7 @@ func TestFilingWorkflowNoopLeavesMissingAndCompressedSourcesUntouched(t *testing
 		t.Fatal(err)
 	}
 
-	compressed := filepath.Join(download.Directory, "compressed.txt")
+	compressed := filepath.Join(download.Directory, "0000000123-24-000001.txt")
 	if err := os.WriteFile(compressed, buffer.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +268,7 @@ func TestFilingWorkflowNoopLeavesMissingAndCompressedSourcesUntouched(t *testing
 		t.Fatal("noop normalized cached source")
 	}
 
-	for _, path := range []string{filepath.Join(download.Directory, "missing.txt"), processing.Directory} {
+	for _, path := range []string{filepath.Join(download.Directory, "0000000123-24-000002.txt"), processing.Directory} {
 		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("noop created %s", path)
 		}
@@ -193,12 +277,13 @@ func TestFilingWorkflowNoopLeavesMissingAndCompressedSourcesUntouched(t *testing
 
 func TestFilingWorkflowContinuesAfterDownloadFailure(t *testing.T) {
 	download, processing := workflowConfig(t)
-	master := writeSubmission(t, "123|Example|10-K|2024-01-01|bad.txt\n123|Example|10-K|2024-01-01|good.txt\n")
+	master := writeSubmission(t, "123|Example|10-K|2024-01-01|0000000123-24-000002.txt\n"+
+		"123|Example|10-K|2024-01-01|0000000123-24-000001.txt\n")
 
 	var client http.Client
 
 	client.Transport = roundTripper(func(request *http.Request) (*http.Response, error) {
-		if request.URL.Path == "/bad.txt" {
+		if request.URL.Path == "/0000000123-24-000002.txt" {
 			return nil, errors.New("download failed")
 		}
 
@@ -225,7 +310,7 @@ func TestProcessLocalFilingsProcessesAvailableUnprocessedRecords(t *testing.T) {
 	filings := filepath.Join(root, "filings")
 	parsed := filepath.Join(root, "parsed")
 
-	localPath, err := LocalFilingPath(filings, "edgar/data/123/submission.txt")
+	localPath, err := LocalFilingPath(filings, "edgar/data/123/0000000123-24-000001.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,8 +323,8 @@ func TestProcessLocalFilingsProcessesAvailableUnprocessedRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	master := writeSubmission(t, "123|Example|10-K|2024-01-01|edgar/data/123/submission.txt\n"+
-		"123|Example|10-Q|2024-01-01|missing.txt\n")
+	master := writeSubmission(t, "123|Example|10-K|2024-01-01|edgar/data/123/0000000123-24-000001.txt\n"+
+		"123|Example|10-Q|2024-01-01|0000000123-24-000002.txt\n")
 	processing := ProcessingConfig{Directory: parsed, FilingsDirectory: filings, FormType: "", Reprocess: false, Noop: false}
 	filter := IndexFilter{
 		CIK: "123", CIKs: nil, FormTypes: nil,
