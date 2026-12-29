@@ -64,6 +64,11 @@ type ParseDiagnostic struct {
 	Document string `json:"document,omitempty"`
 }
 
+// IsExtractionError identifies repeatable input defects requiring review.
+func (d ParseDiagnostic) IsExtractionError() bool {
+	return d.Code == "xbrl_error" || d.Code == "xbrl_reference"
+}
+
 // QName identity is independent of the prefix chosen by the filing generator.
 type QName struct {
 	Namespace string `json:"namespace"`

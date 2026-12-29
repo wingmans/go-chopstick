@@ -19,15 +19,18 @@ import (
 )
 
 type handler struct {
-	store   *filingstore.Store
-	catalog *pollingstore.Store
-	set     constituents.Set
-	logger  *slog.Logger
+	store        *filingstore.Store
+	analysisPath string
+	catalog      *pollingstore.Store
+	set          constituents.Set
+	logger       *slog.Logger
 }
 
-// Register mounts the filing search, normalized views, and read API.
-func Register(mux *http.ServeMux, store *filingstore.Store, catalog *pollingstore.Store, set constituents.Set, logger *slog.Logger) {
-	page := handler{store: store, catalog: catalog, set: set, logger: logger}
+// Register mounts the filing search, normalized views, review action and read API.
+func Register(mux *http.ServeMux, store *filingstore.Store, analysisPath string,
+	catalog *pollingstore.Store, set constituents.Set, logger *slog.Logger,
+) {
+	page := handler{store: store, analysisPath: analysisPath, catalog: catalog, set: set, logger: logger}
 
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		target := url.URL{Path: base.FilingsPath, RawQuery: r.URL.RawQuery}
@@ -36,6 +39,7 @@ func Register(mux *http.ServeMux, store *filingstore.Store, catalog *pollingstor
 	mux.HandleFunc("GET "+base.FilingsPath, page.index)
 	mux.HandleFunc("GET /companies/{cik}", page.company)
 	mux.HandleFunc("GET /filings/{cik}/{accession}", page.detail)
+	mux.Handle("POST /filings/{cik}/{accession}", http.NewCrossOriginProtection().Handler(http.HandlerFunc(page.dismiss)))
 	mux.HandleFunc("GET /api/filings", page.apiFilings)
 }
 
@@ -134,7 +138,7 @@ func (s handler) detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view, err := s.store.LoadFilingView(r.Context(), cik, accession)
+	view, reviewKey, err := s.store.LoadFilingDetail(r.Context(), cik, accession)
 	if errors.Is(err, os.ErrNotExist) {
 		http.NotFound(w, r)
 
@@ -177,7 +181,7 @@ func (s handler) detail(w http.ResponseWriter, r *http.Request) {
 		Ratios: view.Ratios, Facts: view.Counts.Facts,
 		DocumentCount: view.Counts.Documents, InstanceCount: view.Counts.Instances,
 		ContextCount: view.Counts.Contexts, Diagnostics: len(view.Diagnostics),
-		BackURL: backURL,
+		BackURL: backURL, ReviewKey: reviewKey,
 	}
 	if dividends, dividendErr := s.store.LoadDividendView(r.Context(), cik); dividendErr == nil {
 		data.Dividends = dividends
@@ -189,6 +193,36 @@ func (s handler) detail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.HTML(w, r, s.logger, http.StatusOK, filingpages.DetailPage(r.Context(), data))
+}
+
+func (s handler) dismiss(w http.ResponseWriter, r *http.Request) {
+	cik, accession, err := normalizeFilingKey(r.PathValue("cik"), r.PathValue("accession"))
+	if err != nil {
+		http.NotFound(w, r)
+
+		return
+	}
+
+	if err := r.ParseForm(); err != nil || len(r.PostForm["review"]) != 1 || r.PostForm.Get("review") == "" {
+		http.Error(w, "missing review", http.StatusBadRequest)
+
+		return
+	}
+
+	changed, err := filingstore.DismissReview(r.Context(), s.analysisPath, cik, accession, r.PostForm.Get("review"))
+	if err != nil {
+		writeError(w, r, s.logger, err)
+
+		return
+	}
+
+	if !changed {
+		http.Error(w, "Review changed or closed. Reload the filing.", http.StatusConflict)
+
+		return
+	}
+
+	http.Redirect(w, r, r.URL.RequestURI(), http.StatusSeeOther)
 }
 
 func validReturnURL(value string) bool {

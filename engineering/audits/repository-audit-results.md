@@ -3,7 +3,7 @@
 ## Agent handoff
 
 **December 29, 2026 · feat/cleanup.** See the [completion register][progress]
-for current status. Chunk 06 remains paused. Keep SEC wire names intact
+for current status. Chunks 01–17 are complete. Keep SEC wire names intact
 and limit lint checks to `wsl_v5` for now. Earlier lint counts describe
 the checks in effect at the time.
 
@@ -56,7 +56,7 @@ where the same command writes a report.
 | 03 | **High** · EDGAR-06, EDGAR-07 | [Filing identity](#filing-identity-and-financial-evidence). One joint accession resolves from either CIK. Alternating explicit inputs cannot reuse the wrong stored view. |
 | 04 | **High** · EDGAR-08, I4 | [Derived values](#filing-identity-and-financial-evidence) and [history](handler-audit-results.md#financial-evidence). Reject unverifiable operands, show evidence and both sources on conflict. |
 | 05 | **High then Medium** · M03, TEST-05 | [Validation](test-audit-results.md#selection-and-persistence). Follow EDGAR-06 for joint filings. An unrelated stored row must never prove success. |
-| 06 | **Medium** · EDGAR-09, I3 → I2 | [Recovery](#processing-and-recovery). Identify blocked output, preserve review through ACK, then handle transient delays. I2 was deferred until this final check. No retry code changed. |
+| 06 | **Medium** · EDGAR-09, I3 → I2 | [Recovery](#processing-and-recovery). Identify blocked output, preserve review through ACK, then handle transient delays. Verified after the dismissal decision. |
 | 07 | **Medium** · F16 → F6, F8, F7, F35 | [CLI results](cli-iaudit-findings.md#operator-results-and-diagnostics). Test failed output, silent logging, separated streams, completed previews and caller-selected logging. |
 | 08 | **Medium then Low** · F11, F13, F14, F18, F28, F29, F30, F31 | [Command ownership](cli-iaudit-findings.md#command-ownership) and [settings](cli-iaudit-findings.md#safety-and-settings). Coordinate writer changes with 07. Preserve compatibility and current storage paths. |
 | 09 | **Medium** · TEST-03, ENG-01 | [Corpus](test-audit-results.md#quarterly-corpus) and [lint](#engineering-checks). Prove an omitted quarter fails. Triage remaining diagnostics by behavior. No corpus deletion. |
@@ -64,8 +64,8 @@ where the same command writes a report.
 
 #### Completion register
 
-**December 29 update.** The opening counts describe the intake. Chunk
-06 is paused. See the area entries for verification and limits, including
+**December 29 update.** The opening counts describe the intake.
+See the area entries for verification and limits, including
 the [lint comparison](#eng-01-comparison-on-december-29). Local commit
 messages for 02–17 include the chunk and finding IDs when completed.
 Chunk 01 corresponds to `4472f88`.
@@ -75,7 +75,7 @@ Chunk 01 corresponds to `4472f88`.
 - [x] 03 · EDGAR-06, EDGAR-07
 - [x] 04 · EDGAR-08, I4
 - [x] 05 · M03, TEST-05
-- [ ] 06 · EDGAR-09, I3, I2
+- [x] 06 · EDGAR-09, I3, I2
 - [x] 07 · F16, F6, F8, F7, F35
 - [x] 08 · F11, F13, F14, F18, F28, F29, F30, F31
 - [x] 09 · TEST-03, ENG-01
@@ -94,6 +94,10 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 - [x] 17 · A7, A8 · Publish and verify the reviewed guides.
 
 #### Follow-up verification
+
+**06 · 2026-12-29.** Resumed after chunk 17. See
+[EDGAR-09, I3 and I2](#chunk-06-verification--2026-12-29) for the
+reproductions, approved dismissal scope and verification.
 
 **17 · 2026-12-29.** A7, A8. Published the five reviewed guides. Verified the
 final inventory, local destinations, chapter inputs, script syntax and changed
@@ -233,9 +237,51 @@ only. See M05 for conflicts between runs.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| EDGAR-09 | Medium | Open | [Missing files](../architecture-rules.md#missing-raw-filings) · [internal/edgar/filing/workflow/local.go:114](../../internal/edgar/filing/workflow/local.go#L114), [internal/process/internal/edgar/extraction.go:39](../../internal/process/internal/edgar/extraction.go#L39), [internal/edgar/filing/report/inventory.go:69](../../internal/edgar/filing/report/inventory.go#L69) | Indexed local processing debug-skips an absent file. A queued job retries the same path. A stored view can remain parsed, with no indication of which requested outputs need the raw file. | Identify the affected accession and blocked operation in the result or warning. Preserve independently supported projections, local-only processing and operator-controlled retrieval. | Extend [local processing](../../internal/edgar/filing/workflow/workflow_test.go#L307). Omit one source with and without an existing view. Verify a useful warning, no fetch and correct output for the survivor. |
-| I3 | Medium | Open | [Review decision](../architecture-rules.md#filing-review) · [internal/edgar/filing/workflow/submission.go:129](../../internal/edgar/filing/workflow/submission.go#L129), [internal/process/internal/edgar/extraction.go:49](../../internal/process/internal/edgar/extraction.go#L49), [internal/edgar/events/consumer.go:178](../../internal/edgar/events/consumer.go#L178) | A saved broken reference or malformed instance logs a warning then returns success. Failure resolution precedes ACK. The diagnostic persists but the operator has no outstanding review item. | Separate review from delivery failure using existing evidence. Close on verified clean replay or explicit dismissal. Preserve diagnostics and withholding on dismissal. | Follow [retained diagnostics](../../internal/edgar/filing/workflow/submission_test.go#L339) through queued processing, restart, reuse, dismissal and clean replay. Verify unrelated work drains. |
-| I2 | Medium | Open | [Retry policy](../architecture-rules.md#retry-and-recovery) · [internal/process/internal/edgar/extraction.go:27](../../internal/process/internal/edgar/extraction.go#L27), [internal/process/internal/edgar/ownership.go:27](../../internal/process/internal/edgar/ownership.go#L27), [internal/edgar/events/consumer.go:42](../../internal/edgar/events/consumer.go#L42), [internal/edgar/events/consumer.go:165](../../internal/edgar/events/consumer.go#L165) | Final check found both processing consumers leave RetryDelay unset. Ordinary failures wait one minute on every attempt. | After defect classification, use the existing delay hook for transient processing failures with bounded exponential backoff and jitter. Keep attempt limits, interrupted handoffs and operator retry after exhaustion. | Check delay bounds and cap without sleeping. Cover both consumers, cancellation, saved defects, exhaustion and successful replay. Preserve provider instructions and the prior failure until success. |
+| EDGAR-09 | Medium | Resolved | [Missing files](../architecture-rules.md#missing-raw-filings) · [internal/edgar/filing/workflow/local.go:114](../../internal/edgar/filing/workflow/local.go#L114), [internal/process/internal/edgar/extraction.go:39](../../internal/process/internal/edgar/extraction.go#L39), [internal/edgar/filing/report/inventory.go:69](../../internal/edgar/filing/report/inventory.go#L69) | Indexed local processing debug-skips an absent file. A queued job retries the same path. A stored view can remain parsed, with no indication of which requested outputs need the raw file. | Identify the affected accession and blocked operation in the result or warning. Preserve independently supported projections, local-only processing and operator-controlled retrieval. | Extend [local processing](../../internal/edgar/filing/workflow/workflow_test.go#L325). Omit one source with and without an existing view. Verify a useful warning, no fetch and correct output for the survivor. |
+| I3 | Medium | Resolved | [Review decision](../architecture-rules.md#filing-review) · [internal/edgar/filing/workflow/submission.go:137](../../internal/edgar/filing/workflow/submission.go#L137), [internal/process/internal/edgar/extraction.go:49](../../internal/process/internal/edgar/extraction.go#L49), [internal/edgar/events/consumer.go:181](../../internal/edgar/events/consumer.go#L181) | A saved broken reference or malformed instance logs a warning then returns success. Failure resolution precedes ACK. The diagnostic persists but the operator has no outstanding review item. | Separate review from delivery failure using existing evidence. Close on verified clean replay or explicit dismissal. Preserve diagnostics and withholding on dismissal. | Follow [retained diagnostics](../../internal/edgar/filing/workflow/submission_test.go#L433) through queued processing, restart, reuse, dismissal and clean replay. Verify unrelated work drains. |
+| I2 | Medium | Resolved | [Retry policy](../architecture-rules.md#retry-and-recovery) · [internal/process/internal/edgar/extraction.go:27](../../internal/process/internal/edgar/extraction.go#L27), [internal/process/internal/edgar/ownership.go:27](../../internal/process/internal/edgar/ownership.go#L27), [internal/edgar/events/consumer.go:42](../../internal/edgar/events/consumer.go#L42), [internal/edgar/events/consumer.go:168](../../internal/edgar/events/consumer.go#L168) | Final check found both processing consumers leave RetryDelay unset. Ordinary failures wait one minute on every attempt. | After defect classification, use the existing delay hook for transient processing failures with bounded exponential backoff and jitter. Keep attempt limits, interrupted handoffs and operator retry after exhaustion. | Check delay bounds and cap without sleeping. Cover both consumers, cancellation, saved defects, exhaustion and successful replay. Preserve provider instructions and the prior failure until success. |
+
+#### Chunk 06 verification · 2026-12-29
+
+Rechecked on `d870f68` using disposable submissions, SQLite stores,
+`httptest` and local JetStream. The earlier rows describe the failures
+before the fix.
+
+- **EDGAR-09.** The [indexed test][missing-local] first observed no
+  warning, both with and without an existing view. It now identifies
+  the accession and blocked extraction, preserves revenue and never
+  downloads. The [queue case][queue-06] initially lacked the operation.
+  Missing input now records one failure for manual retry. Restoring
+  the source and retrying clears it.
+- **I3.** The [queue case][queue-06] reproduced missing review after ACK
+  and reuse. Malformed XBRL now remains listed across restart and reuse.
+  Unrelated work drained and a clean replay closed the review. The
+  [detail case][detail-06] reproduced the absent marker for a broken
+  reference. Dismissal now survives resaving the same evidence. Gross
+  profit and the warning remain visible while margin and derived
+  liabilities stay withheld. A changed diagnostic reopens review.
+  Stale and cross-origin submissions were rejected.
+- **I2.** Both processing stages used the default one-minute delay.
+  The [delay test][delay-06] failed for both, then passed for attempts
+  1–5 and 100 without waiting. The [processing hook][hook-06] jitters
+  within 75–100% of doubling ceilings capped at 16 minutes. Cancellation,
+  exhaustion, manual retry, publication failure and SEC delay checks
+  passed. Acquisition settings were unchanged.
+
+All 17 focused packages and 54 offline packages passed with the real
+NVIDIA smoke test excluded from the full run. Only `wsl_v5` ran for
+lint and reported zero issues. Regenerating sqlc reproduced both changed
+bindings. Markdown links, chapter inputs, changed prose width, shell
+syntax and `git diff --check` passed. No live imports, browser or real store
+rebuild. Existing analysis stores need recreation and replay for the
+[v1 review columns][review-06].
+
+[missing-local]: ../../internal/edgar/filing/workflow/workflow_test.go#L325
+[queue-06]: ../../cmd/chop/service_split_test.go#L526
+[detail-06]: ../../internal/web/handlers/filings/handlers_test.go#L451
+[delay-06]: ../../internal/process/internal/edgar/extraction_test.go#L10
+[hook-06]: ../../internal/process/internal/edgar/extraction.go#L94
+[review-06]: ../../internal/edgar/filing/store/sql/schema.sql#L10
 
 Acquisition has its own [SEC delay](../../internal/edgar/sec/retry.go#L10)
 and [HTTP 429 handling](../../internal/platform/outbound/client.go#L180).
@@ -412,9 +458,9 @@ was reopened.
 - No new decision is required to start 01–05. R1 requires dated
   succession evidence and explicit approval before changing a CIK.
   Preserve the existing mapping while unresolved.
-- Before implementing durable dismissal in I3, confirm how an operator
-  should request it and where to remember it if existing storage cannot
-  represent it. Never treat acknowledging a delivery as dismissal.
+- **I3 decision · 2026-12-29.** The operator chose the detail page
+  Dismiss button and storage in `analysis.db`. Recreating the database
+  loses dismissals. Queue acknowledgement leaves reviews open.
 - Keep archive automation, automatic missing-file acquisition, portfolio
   design, a changed exit contract and Git history work separate. Neither
   the audit nor its reproduction instructions authorize live operations.

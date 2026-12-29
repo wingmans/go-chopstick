@@ -24,10 +24,7 @@ func RunOwnership(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 		return err
 	}
 
-	return events.Consume(ctx, subscription, logger, events.ConsumeConfig{
-		Stage: events.OwnershipProcessStage, Drain: cfg.Drain, MaxAttempts: cfg.MaxAttempts,
-		Failures: cfg.Failures, MinFilingYear: sec.EarliestPipelineYear,
-	}, func(_ *nats.Msg, event events.Event) (string, error) {
+	return events.Consume(ctx, subscription, logger, cfg.consumer(events.OwnershipProcessStage), func(_ *nats.Msg, event events.Event) (string, error) {
 		decision, err := applyOwnership(ctx, store, cfg.FilingsDirectory, event)
 		if err != nil {
 			return "", err

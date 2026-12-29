@@ -38,6 +38,12 @@ templ DetailPage(renderCtx context.Context, data DetailView) {
 				for _, diagnostic := range data.Filing.Diagnostics {
 					<p class="status-partial">{ diagnostic.Message }</p>
 				}
+				if data.ReviewKey != "" {
+					<form method="post">
+						<span>Needs review</span>
+						<button class="button" type="submit" name="review" value={ data.ReviewKey }>Dismiss</button>
+					</form>
+				}
 				<section id="financial-summary" aria-label="Financial statements">
 					for _, statement := range data.Statements {
 						@detailStatement(renderCtx, statement)

@@ -13,7 +13,12 @@ templ DashboardResults(renderCtx context.Context, data DashboardView) {
 			if data.CatalogResults {
 				<span>SEC filing catalog</span>
 			} else {
-				<span>Local parsed filings</span>
+				if data.ReviewOnly {
+					<strong>Filings needing review</strong>
+				} else {
+					<span>Local parsed filings</span>
+					<a href="/filings?review=1">Review filings</a>
+				}
 				<span id="set-context">
 					if data.SetName != "" {
 						Lookup set: { data.SetName } (as of { data.SetAsOf })
@@ -89,7 +94,12 @@ templ DashboardResults(renderCtx context.Context, data DashboardView) {
 						<td>{ filing.Accession }</td>
 						<td>{ filing.FilingDate }</td>
 						<td>{ partials.DashIfEmpty(filing.ReportDate) }</td>
-						<td class={ statusClass(filing.Status) }>{ filing.Status }</td>
+						<td class={ statusClass(filing.Status) }>
+							{ filing.Status }
+							if filing.NeedsReview {
+								<span> · Needs review</span>
+							}
+						</td>
 						<td class="num">
 							if data.CatalogResults {
 								—

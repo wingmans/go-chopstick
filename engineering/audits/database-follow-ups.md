@@ -15,8 +15,9 @@ current schema independently in memory with SQLite 3.55.0. The application
 uses [mattn/go-sqlite3](../../internal/platform/sqlite/existing.go#L16).
 The Python probes test SQL semantics only. No application database was
 used for them. Table counts exclude SQLite internals and the temporary
-ownership table. No schema or generated binding changed since the
-[previous store inventory][dec-stores].
+ownership table. At intake, the schemas and generated bindings matched
+the [previous store inventory][dec-stores]. Later changes to the analysis
+store are recorded [below](#other-stores-and-prior-decisions).
 
 [dec-prior]: repository-audit-results.md#original-27-by-position-in-the-previous-list
 [dec-stores]: repository-audit-results.md#store-inventory-and-follow-ups
@@ -65,9 +66,20 @@ case. Its current inputs do not distinguish approval.
 
 ### Other stores and prior decisions
 
+**I3 · 2026-12-29.** The [v1 analysis schema][review-schema] now stores
+review identity and dismissal beside each filing. The [upsert][upsert]
+preserves dismissal only for matching evidence. A short-lived writer
+performs a conditional update on explicit POST. The site keeps its
+long-lived handles read-only. See [chunk 06][review-checks] for the
+replay and stale-form checks. The counts below include EDGAR-06 and I3.
+
+[review-schema]: ../../internal/edgar/filing/store/sql/schema.sql#L10
+[upsert]: ../../internal/edgar/filing/store/sql/queries/filings.sql#L31
+[review-checks]: repository-audit-results.md#chunk-06-verification--2026-12-29
+
 | Store | Tables / queries | Recheck |
 | --- | --- | --- |
-| Analysis | 4 / 12 | [Combined commit](../../internal/edgar/filing/store/store.go#L352) and rollback tests. Exact CIK lookup explains EDGAR-06. Resolve the caller's filing identity without relaxing unrelated lookups. |
+| Analysis | 4 / 14 | [Combined commit](../../internal/edgar/filing/store/store.go#L418) and rollback tests. Exact CIK lookup explains EDGAR-06. Resolve the caller's filing identity without relaxing unrelated lookups. |
 | Ownership | 16 / 59 | [Import session](../../internal/edgar/ownership/store/session.go#L15) owns the temporary table. Accession deduplication and the separate report read transaction remain. |
 | Polling | 4 / 21 | [Discovery](../../internal/ingest/edgar/polling/store/discoveries.go#L42) and outbox share a transaction. [Retry mutation](../../internal/ingest/edgar/polling/store/sql/queries/failures.sql#L20) returns the updated count. Resolution affects pending work only. |
 | Forex | 1 / 4 | [Pair and date](../../internal/ingest/forex/internal/store/sql/schema.sql#L1) and finite quote constraints retained. |

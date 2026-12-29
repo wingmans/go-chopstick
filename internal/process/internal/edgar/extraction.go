@@ -2,7 +2,12 @@ package edgar
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"math/rand/v2"
+	"os"
+	"time"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/filing/workflow"
 	"wingmans/chopstick/internal/edgar/sec"
@@ -24,10 +29,7 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 		return err
 	}
 
-	return events.Consume(ctx, subscription, logger, events.ConsumeConfig{
-		Stage: "process", Drain: cfg.Drain, MaxAttempts: cfg.MaxAttempts,
-		Failures: cfg.Failures, MinFilingYear: sec.EarliestPipelineYear,
-	}, func(_ *nats.Msg,
+	return events.Consume(ctx, subscription, logger, cfg.consumer("process"), func(_ *nats.Msg,
 		event events.Event,
 	) (string, error) {
 		path, err := sec.LocalFilingPath(cfg.FilingsDirectory,
@@ -47,6 +49,10 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 				ExpectedAccession: event.AccessionNumber,
 			})
 		if err != nil {
+			if source, ok := errors.AsType[*os.PathError](err); ok && source.Path == path && errors.Is(err, os.ErrNotExist) {
+				return events.Blocked, fmt.Errorf("extraction blocked for %s: %w", event.AccessionNumber, err)
+			}
+
 			if result.Action != "" {
 				logger.Warn("filing persisted with processing diagnostics",
 					"accession", event.AccessionNumber,
@@ -75,4 +81,19 @@ type ExtractionConfig struct {
 	Drain            bool
 	MaxAttempts      int
 	Failures         events.FailureStore
+}
+
+func (cfg ExtractionConfig) consumer(stage string) events.ConsumeConfig {
+	return events.ConsumeConfig{
+		Stage: stage, Drain: cfg.Drain, MaxAttempts: cfg.MaxAttempts,
+		Failures: cfg.Failures, MinFilingYear: sec.EarliestPipelineYear,
+		RetryDelay: processingRetryDelay,
+	}
+}
+
+func processingRetryDelay(_ error, attempts int) time.Duration {
+	// Keep the jittered windows disjoint until the 16-minute cap.
+	limit := time.Minute << min(max(attempts-1, 0), 4)
+
+	return limit - rand.N(limit/4)
 }

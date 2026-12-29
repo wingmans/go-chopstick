@@ -5,11 +5,13 @@ import (
 	"compress/gzip"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/platform/ctxlog"
 
 	filingview "wingmans/chopstick/internal/edgar/filing"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
@@ -358,7 +360,11 @@ func TestProcessLocalFilingsProcessesAvailableUnprocessedRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	first, err := ProcessLocalFilings(t.Context(), master, filings, processing, filter)
+	var warnings bytes.Buffer
+
+	ctx := ctxlog.WithLogger(t.Context(), slog.New(slog.NewTextHandler(&warnings, nil)))
+
+	first, err := ProcessLocalFilings(ctx, master, filings, processing, filter)
 	if err != nil || first.Selected != 1 || first.Processed != 1 {
 		t.Fatalf("first=%+v error=%v", first, err)
 	}
@@ -368,6 +374,26 @@ func TestProcessLocalFilingsProcessesAvailableUnprocessedRecords(t *testing.T) {
 	second, err := ProcessLocalFilings(t.Context(), master, filings, processing, filter)
 	if err != nil || second.Selected != 1 || second.Reused != 1 {
 		t.Fatalf("second=%+v error=%v", second, err)
+	}
+
+	checkRevenue(t, db)
+
+	if !strings.Contains(warnings.String(), "0000000123-24-000002") || !strings.Contains(warnings.String(), "extraction blocked") {
+		t.Errorf("missing raw warning: %s", &warnings)
+	}
+
+	if err := os.Remove(localPath); err != nil {
+		t.Fatal(err)
+	}
+
+	warnings.Reset()
+
+	if _, err := ProcessLocalFilings(ctx, master, filings, processing, filter); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(warnings.String(), "0000000123-24-000001") {
+		t.Errorf("missing existing view warning: %s", &warnings)
 	}
 
 	checkRevenue(t, db)

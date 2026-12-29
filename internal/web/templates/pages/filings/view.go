@@ -10,19 +10,21 @@ import (
 )
 
 type FilingSummary struct {
-	CIK        string `json:"cik"`
-	Ticker     string `json:"ticker"`
-	Company    string `json:"company"`
-	Accession  string `json:"accession"`
-	FormType   string `json:"form_type"`
-	FilingDate string `json:"filing_date"`
-	ReportDate string `json:"report_date"`
-	Status     string `json:"status"`
-	Facts      int    `json:"facts"`
-	SourceURL  string `json:"source_url,omitempty"`
+	NeedsReview bool   `json:"-"`
+	CIK         string `json:"cik"`
+	Ticker      string `json:"ticker"`
+	Company     string `json:"company"`
+	Accession   string `json:"accession"`
+	FormType    string `json:"form_type"`
+	FilingDate  string `json:"filing_date"`
+	ReportDate  string `json:"report_date"`
+	Status      string `json:"status"`
+	Facts       int    `json:"facts"`
+	SourceURL   string `json:"source_url,omitempty"`
 }
 
 type DashboardView struct {
+	ReviewOnly       bool            `json:"-"`
 	FilingCount      int             `json:"filing_count"`
 	Company          string          `json:"company"`
 	CIK              string          `json:"cik"`
@@ -59,6 +61,7 @@ type DividendRow struct {
 }
 
 type DetailView struct {
+	ReviewKey     string
 	Filing        *parser.ParsedFiling
 	BackURL       string
 	Summary       []filingview.SummaryGroup

@@ -3,7 +3,7 @@
 Each numbered item is one task. Use the checkboxes to track its steps.
 See the [audit handoff][audit] for dependencies and verification.
 
-- [Paused audit chunk 06][register] covers EDGAR-09, I3 and I2.
+- [Audit completion register][register] and [recovery checks][recovery]
 - [Engineering checks][checks] record the remaining diagnostics.
   Keep the SEC wire names and limit lint runs to `wsl_v5` for now.
 - [Prices CLI](#prices-cli) and [market data](#database-and-market)
@@ -147,22 +147,25 @@ See [post-replay validation][s5].
 - [ ] Verify a request during a batch runs next and cached filings open
       immediately. Verify the automatic batch then resumes.
 
-### I2. Revisit processing retries (postponed)
+### I2. Revisit processing retries (verified)
 
 - [x] The [December 29 check][recovery] found a fixed one-minute delay
       in both financial and ownership processing.
-- [ ] Apply the [A2 retry rule][retry] to remaining temporary failures.
+- [x] Apply the [A2 retry rule][retry] to remaining temporary failures.
       Verify that delays grow up to a cap and repeatable input defects
       go to the operator for review.
 
 ### I3. Keep filing defects open for review
 
-- [ ] Apply the [filing review rule][filing-review] to malformed XBRL and
+- [x] Apply the [filing review rule][filing-review] to malformed XBRL and
       [broken references][recovery]. Verify that saving and acknowledging
       a message leave the review open until a clean replay or dismissal.
-- [ ] Verify that dismissal preserves the diagnostic and keeps dependent
+- [x] Verify that dismissal preserves the diagnostic and keeps dependent
       calculations withheld while independently supported figures remain
       visible.
+
+See [Review filings](docs/edgar/index.md#filing-review-and-recovery) for
+dismissal, replay and the lifetime of the decision in `analysis.db`.
 
 ### I4. Show the source of each annual figure
 

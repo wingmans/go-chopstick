@@ -80,7 +80,7 @@ retain distinct behavior. No deletion recommended.
 | submission_test.go:216 | TestProcessingInvalidatesStaleResults | Keep | Invalid identity or version accepted | TEST-02 separates lost marker from invalid JSON with an empty projection. |
 | submission_test.go:277 | TestProcessingUsesCanonicalFilerAndRelativeSource | Keep | Stores under selected co-filer or wrong root | Pair with coverage lookup under EDGAR-06. |
 | submission_test.go:305 | TestProcessingNoop | Keep | Preview writes or skips a planned replacement | Check filesystem and repeat behavior. |
-| submission_test.go:339 | TestProcessingRetainsDiagnosticResults | Keep | Reuse forgets an extraction error | Worker disposition is a separate gap under I3. |
+| submission_test.go:433 | TestProcessingRetainsDiagnosticResults | Keep | Reuse forgets an extraction error | See [I3 queue and dismissal checks](repository-audit-results.md#chunk-06-verification--2026-12-29). |
 | submission_test.go:370 | TestLocalProcessingContinuesAfterFailure | Rewrite | Failure hides a missing second result | TEST-05. Preserve cancellation and check persisted revenue. |
 | profile_test.go:11 | TestProcessSubmissionPublishesRegisterProfile | Keep | Reuse loses dated profile evidence | Checks public search results at two dates. |
 | view_golden_10q_2026_test.go:13 | TestGolden10Q2026ParsedCorpus | Rewrite | Missing quarter | TEST-03. Keep issuer-specific concept exceptions. |

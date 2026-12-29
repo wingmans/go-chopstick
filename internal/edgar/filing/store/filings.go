@@ -11,6 +11,7 @@ import (
 
 // FilingFilter selects filing summaries. An empty CIK list matches all issuers.
 type FilingFilter struct {
+	ReviewOnly bool
 	CIKs       []string
 	FormType   string
 	DatePrefix string
@@ -18,9 +19,10 @@ type FilingFilter struct {
 
 // FilingSummary contains the projected filing metadata and processing counts.
 type FilingSummary struct {
-	Metadata filingview.Metadata
-	Status   string
-	Facts    int
+	NeedsReview bool
+	Metadata    filingview.Metadata
+	Status      string
+	Facts       int
 }
 
 // ListFilingSummaries reads matching metadata without loading filing payloads.
@@ -36,7 +38,8 @@ func (s *Store) ListFilingSummaries(ctx context.Context, filter FilingFilter) ([
 	}
 
 	rows, err := s.queries.ListFilingSummaries(ctx, dbgen.ListFilingSummariesParams{
-		CIKListJSON: string(encoded), FormType: filter.FormType, DatePrefix: filter.DatePrefix,
+		ReviewOnly: filter.ReviewOnly, CIKListJSON: string(encoded),
+		FormType: filter.FormType, DatePrefix: filter.DatePrefix,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list filing summaries: %w", err)
@@ -49,7 +52,7 @@ func (s *Store) ListFilingSummaries(ctx context.Context, filter FilingFilter) ([
 				CIK: row.CIK, Company: row.Company, Accession: row.Accession,
 				FormType: row.FormType, FilingDate: row.FilingDate, ReportDate: row.ReportDate,
 			},
-			Status: row.Status, Facts: int(row.FactCount),
+			NeedsReview: row.NeedsReview != 0, Status: row.Status, Facts: int(row.FactCount),
 		})
 	}
 

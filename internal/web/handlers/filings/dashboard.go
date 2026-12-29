@@ -32,9 +32,10 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 	data := filingpages.DashboardView{
 		Query: query, FormType: formType, Year: year,
 		SetName: s.set.Name, SetAsOf: s.set.AsOf, ReturnTo: base.FilingsPath,
-		Cleared: cleared, CatalogAvailable: s.catalog != nil, Filings: []filingpages.FilingSummary{},
+		ReviewOnly: filters.Get("review") == "1", Cleared: cleared,
+		CatalogAvailable: s.catalog != nil, Filings: []filingpages.FilingSummary{},
 	}
-	if cik == "" && query == "" && formType == "" && year == "" {
+	if !data.ReviewOnly && cik == "" && query == "" && formType == "" && year == "" {
 		return data, nil
 	}
 
@@ -45,7 +46,9 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 	case "S-1", "S-1/A":
 		data.FormType = strings.ToUpper(formType)
 
-		return s.catalogDashboardData(r.Context(), data, cik)
+		if !data.ReviewOnly {
+			return s.catalogDashboardData(r.Context(), data, cik)
+		}
 	}
 
 	queryCIKs := s.matchingCIKs(query)
@@ -58,7 +61,7 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 		}
 	}
 
-	filter := filingstore.FilingFilter{FormType: strings.ToLower(formType), DatePrefix: year}
+	filter := filingstore.FilingFilter{ReviewOnly: data.ReviewOnly, FormType: strings.ToLower(formType), DatePrefix: year}
 
 	switch {
 	case cik != "":
@@ -92,7 +95,7 @@ func (s handler) dashboardData(r *http.Request) (filingpages.DashboardView, erro
 			CIK: meta.CIK, Ticker: members[meta.CIK].Ticker,
 			Company: meta.Company, Accession: meta.Accession,
 			FormType: meta.FormType, FilingDate: meta.FilingDate,
-			ReportDate: meta.ReportDate, Status: summary.Status, Facts: summary.Facts,
+			ReportDate: meta.ReportDate, NeedsReview: summary.NeedsReview, Status: summary.Status, Facts: summary.Facts,
 		})
 	}
 

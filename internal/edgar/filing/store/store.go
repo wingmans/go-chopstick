@@ -96,6 +96,7 @@ func saveFilingView(ctx context.Context, queries *dbgen.Queries, view filingview
 		Company:       metadata.Company,
 		Status:        view.Counts.Status,
 		FactCount:     int64(view.Counts.Facts),
+		ReviewKey:     reviewKey(view),
 		SchemaVersion: int64(view.SchemaVersion),
 		Payload:       payload,
 		UpdatedAt:     time.Now().UTC().Format(sqlite.TimestampLayout),
@@ -104,6 +105,41 @@ func saveFilingView(ctx context.Context, queries *dbgen.Queries, view filingview
 	}
 
 	return nil
+}
+
+// Bind the operator's dismissal to the retained source and its defects.
+// Rebuilding the same projection must not reopen the item.
+func reviewKey(view filingview.View) string {
+	var defects strings.Builder
+
+	for _, diagnostic := range view.Diagnostics {
+		if diagnostic.IsExtractionError() {
+			fmt.Fprintf(&defects, "%q %q %q\n", diagnostic.Code, diagnostic.Document, diagnostic.Message)
+		}
+	}
+
+	if defects.Len() == 0 {
+		return ""
+	}
+
+	sum := sha256.Sum256([]byte(view.SourceSHA256 + "\n" + defects.String()))
+
+	return hex.EncodeToString(sum[:])
+}
+
+// DismissReview opens a writer only for the requested review. A stale form
+// cannot dismiss a replacement defect or a filing that has since been fixed.
+func DismissReview(ctx context.Context, path, cik, accession, key string) (bool, error) {
+	store, err := OpenExisting(ctx, path)
+	if err != nil {
+		return false, err
+	}
+
+	changed, err := store.queries.DismissReview(ctx, dbgen.DismissReviewParams{
+		CIK: padNumericCIK(cik), Accession: accession, ReviewKey: key,
+	})
+
+	return changed == 1, errors.Join(err, store.Close())
 }
 
 // HasFilingView reports whether one filing has been fully materialized.
@@ -284,9 +320,16 @@ func padNumericCIK(value string) string {
 
 // LoadFilingView loads one normalized filing view.
 func (s *Store) LoadFilingView(ctx context.Context, cik, accession string) (filingview.View, error) {
+	view, _, err := s.LoadFilingDetail(ctx, cik, accession)
+
+	return view, err
+}
+
+// LoadFilingDetail reads the view and its open review key in one snapshot.
+func (s *Store) LoadFilingDetail(ctx context.Context, cik, accession string) (filingview.View, string, error) {
 	cik = padNumericCIK(cik)
 
-	payload, err := s.queries.GetFilingViewPayload(
+	row, err := s.queries.GetFilingViewPayload(
 		ctx,
 		dbgen.GetFilingViewPayloadParams{CIK: cik, Accession: accession},
 	)
@@ -295,15 +338,19 @@ func (s *Store) LoadFilingView(ctx context.Context, cik, accession string) (fili
 			err = os.ErrNotExist
 		}
 
-		return filingview.View{}, fmt.Errorf("load filing view for %s/%s: %w", cik, accession, err)
+		return filingview.View{}, "", fmt.Errorf("load filing view for %s/%s: %w", cik, accession, err)
 	}
 
 	var view filingview.View
-	if err := json.Unmarshal(payload, &view); err != nil {
-		return filingview.View{}, fmt.Errorf("decode filing view for %s/%s: %w", cik, accession, err)
+	if err := json.Unmarshal(row.Payload, &view); err != nil {
+		return filingview.View{}, "", fmt.Errorf("decode filing view for %s/%s: %w", cik, accession, err)
 	}
 
-	return view, nil
+	if row.IsReviewDismissed != 0 {
+		return view, "", nil
+	}
+
+	return view, row.ReviewKey, nil
 }
 
 // LoadIndexedFilingView resolves a joint filing under its unique stored filer

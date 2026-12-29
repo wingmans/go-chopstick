@@ -136,7 +136,7 @@ func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (
 // references are processing failures even when their diagnostics are persisted.
 func extractionFailure(filing *parser.ParsedFiling) error {
 	for _, diagnostic := range filing.Diagnostics {
-		if diagnostic.Code == "xbrl_error" || diagnostic.Code == "xbrl_reference" {
+		if diagnostic.IsExtractionError() {
 			return fmt.Errorf("filing %s has extraction errors; inspect diagnostics", filing.AccessionNumber())
 		}
 	}

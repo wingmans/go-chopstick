@@ -64,12 +64,6 @@ using local data. Never fall back to a direct external connection.
 
 ## Retry and recovery
 
-This section records the target policy. Check [current behavior][today]
-before relying on a retry or an operator review. The outstanding work is
-[chunk 06](audits/repository-audit-results.md#processing-and-recovery).
-
-[today]: #current-behavior
-
 Retry temporary failures with exponential backoff. Increase the delay
 after each failed attempt up to a cap. Add a little random variation so
 workers recovering from the same outage spread their requests out.
@@ -95,12 +89,16 @@ that still depend on the defective evidence.
 
 The [outbound client][client] backs off on HTTP 429 responses and honors
 `Retry-After` up to its delay cap. [SEC downloads][download] also use a
-[throttling delay][delay] when scheduling redelivery. The [processing
-worker][extraction] uses the [consumer's][consumer] fixed one-minute delay
-for ordinary failures. It logs saved results with diagnostics and
-acknowledges the work. The consumer then clears the processing failure.
-Keeping these defects open for review and adding processing backoff are
-pending implementation.
+[throttling delay][delay] when scheduling redelivery. Financial and
+ownership processing use the [same retry hook][extraction] with ceilings
+of 1, 2, 4, 8 and then 16 minutes. Jitter selects the upper quarter of
+each interval. The [consumer][consumer] still enforces the attempt limit.
+
+The [review key](../internal/edgar/filing/store/store.go#L112) binds
+dismissal to the source digest and extraction diagnostics. Processing
+updates that state with the filing view. Queue acknowledgement can
+resolve a delivery failure without closing the review. See the
+[recovery checks](audits/repository-audit-results.md#processing-and-recovery).
 
 ## Missing raw filings
 
@@ -108,6 +106,8 @@ During development, processing should identify the missing filing and
 report which results it blocks. The operator decides when to ask ingest
 to fetch it. This gives the operator a chance to investigate data quality
 before filling the gap. Ingest owns the download and its retries.
+Indexed local processing warns and continues. A missing queued source
+leaves a processing failure for manual retry after the source is restored.
 
 The long-term goal is for processing to request the missing filing from
 ingest automatically. The same [correctness rule][correctness] applies

@@ -36,6 +36,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.deleteDividendObservationsStmt, err = db.PrepareContext(ctx, deleteDividendObservations); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteDividendObservations: %w", err)
 	}
+	if q.dismissReviewStmt, err = db.PrepareContext(ctx, dismissReview); err != nil {
+		return nil, fmt.Errorf("error preparing query DismissReview: %w", err)
+	}
 	if q.getDividendViewPayloadStmt, err = db.PrepareContext(ctx, getDividendViewPayload); err != nil {
 		return nil, fmt.Errorf("error preparing query GetDividendViewPayload: %w", err)
 	}
@@ -86,6 +89,11 @@ func (q *Queries) Close() error {
 	if q.deleteDividendObservationsStmt != nil {
 		if cerr := q.deleteDividendObservationsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing deleteDividendObservationsStmt: %w", cerr)
+		}
+	}
+	if q.dismissReviewStmt != nil {
+		if cerr := q.dismissReviewStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing dismissReviewStmt: %w", cerr)
 		}
 	}
 	if q.getDividendViewPayloadStmt != nil {
@@ -176,6 +184,7 @@ type Queries struct {
 	createDividendObservationStmt    *sql.Stmt
 	deleteDividendEventsStmt         *sql.Stmt
 	deleteDividendObservationsStmt   *sql.Stmt
+	dismissReviewStmt                *sql.Stmt
 	getDividendViewPayloadStmt       *sql.Stmt
 	getFilingCIKByAccessionStmt      *sql.Stmt
 	getFilingViewPayloadStmt         *sql.Stmt
@@ -195,6 +204,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		createDividendObservationStmt:    q.createDividendObservationStmt,
 		deleteDividendEventsStmt:         q.deleteDividendEventsStmt,
 		deleteDividendObservationsStmt:   q.deleteDividendObservationsStmt,
+		dismissReviewStmt:                q.dismissReviewStmt,
 		getDividendViewPayloadStmt:       q.getDividendViewPayloadStmt,
 		getFilingCIKByAccessionStmt:      q.getFilingCIKByAccessionStmt,
 		getFilingViewPayloadStmt:         q.getFilingViewPayloadStmt,

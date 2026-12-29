@@ -44,6 +44,9 @@ const defaultRetryDelay = time.Minute
 // Deferred transfers work between queues without resolving a download failure.
 const Deferred = "deferred"
 
+// Blocked records a failure that requires operator intervention before retry.
+const Blocked = "blocked"
+
 // Consume owns acknowledgement. A handler returns success only after its
 // output is durable. A transfer leaves failure resolution to the destination.
 func Consume(ctx context.Context, subscription *nats.Subscription,
@@ -155,10 +158,10 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 				}
 			}
 
-			if attempts >= cfg.MaxAttempts {
+			if outcome == Blocked || attempts >= cfg.MaxAttempts {
 				_ = message.Term()
 
-				logger.Error("event work exhausted retries",
+				logger.Error("event work requires operator retry",
 					"error", workErr, "accession", event.AccessionNumber,
 					"attempts", attempts)
 			} else {

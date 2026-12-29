@@ -9,6 +9,28 @@ import (
 	"context"
 )
 
+const dismissReview = `-- name: DismissReview :execrows
+UPDATE filing_views
+SET is_review_dismissed = 1
+WHERE cik = ?1 AND accession = ?2
+  AND review_key <> '' AND review_key = ?3
+  AND is_review_dismissed = 0
+`
+
+type DismissReviewParams struct {
+	CIK       string
+	Accession string
+	ReviewKey string
+}
+
+func (q *Queries) DismissReview(ctx context.Context, arg DismissReviewParams) (int64, error) {
+	result, err := q.exec(ctx, q.dismissReviewStmt, dismissReview, arg.CIK, arg.Accession, arg.ReviewKey)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getFilingCIKByAccession = `-- name: GetFilingCIKByAccession :one
 SELECT cik
 FROM filing_views
@@ -25,7 +47,7 @@ func (q *Queries) GetFilingCIKByAccession(ctx context.Context, accession string)
 }
 
 const getFilingViewPayload = `-- name: GetFilingViewPayload :one
-SELECT payload
+SELECT payload, review_key, is_review_dismissed
 FROM filing_views
 WHERE cik = ?1
   AND accession = ?2
@@ -36,11 +58,17 @@ type GetFilingViewPayloadParams struct {
 	Accession string
 }
 
-func (q *Queries) GetFilingViewPayload(ctx context.Context, arg GetFilingViewPayloadParams) ([]byte, error) {
+type GetFilingViewPayloadRow struct {
+	Payload           []byte
+	ReviewKey         string
+	IsReviewDismissed int64
+}
+
+func (q *Queries) GetFilingViewPayload(ctx context.Context, arg GetFilingViewPayloadParams) (GetFilingViewPayloadRow, error) {
 	row := q.queryRow(ctx, q.getFilingViewPayloadStmt, getFilingViewPayload, arg.CIK, arg.Accession)
-	var payload []byte
-	err := row.Scan(&payload)
-	return payload, err
+	var i GetFilingViewPayloadRow
+	err := row.Scan(&i.Payload, &i.ReviewKey, &i.IsReviewDismissed)
+	return i, err
 }
 
 const getFilingViewStatus = `-- name: GetFilingViewStatus :one
@@ -117,34 +145,43 @@ func (q *Queries) ListAnnualFilingViewPayloads(ctx context.Context, cik string) 
 }
 
 const listFilingSummaries = `-- name: ListFilingSummaries :many
-SELECT cik, accession, form_type, filing_date, report_date, company, status, fact_count
+SELECT cik, accession, form_type, filing_date, report_date, company, status, fact_count,
+       CAST(review_key <> '' AND is_review_dismissed = 0 AS INTEGER) AS needs_review
 FROM filing_views
-WHERE (CAST(?1 AS TEXT) = '[]'
-       OR cik IN (SELECT value FROM json_each(?1)))
-  AND (CAST(?2 AS TEXT) = '' OR form_type = ?2 COLLATE NOCASE)
-  AND substr(filing_date, 1, length(CAST(?3 AS TEXT))) = ?3
+WHERE (CAST(?1 AS BOOLEAN) = 0 OR (review_key <> '' AND is_review_dismissed = 0))
+  AND (CAST(?2 AS TEXT) = '[]'
+       OR cik IN (SELECT value FROM json_each(?2)))
+  AND (CAST(?3 AS TEXT) = '' OR form_type = ?3 COLLATE NOCASE)
+  AND substr(filing_date, 1, length(CAST(?4 AS TEXT))) = ?4
 ORDER BY filing_date DESC, accession DESC
 `
 
 type ListFilingSummariesParams struct {
+	ReviewOnly  bool
 	CIKListJSON string
 	FormType    string
 	DatePrefix  string
 }
 
 type ListFilingSummariesRow struct {
-	CIK        string
-	Accession  string
-	FormType   string
-	FilingDate string
-	ReportDate string
-	Company    string
-	Status     string
-	FactCount  int64
+	CIK         string
+	Accession   string
+	FormType    string
+	FilingDate  string
+	ReportDate  string
+	Company     string
+	Status      string
+	FactCount   int64
+	NeedsReview int64
 }
 
 func (q *Queries) ListFilingSummaries(ctx context.Context, arg ListFilingSummariesParams) ([]ListFilingSummariesRow, error) {
-	rows, err := q.query(ctx, q.listFilingSummariesStmt, listFilingSummaries, arg.CIKListJSON, arg.FormType, arg.DatePrefix)
+	rows, err := q.query(ctx, q.listFilingSummariesStmt, listFilingSummaries,
+		arg.ReviewOnly,
+		arg.CIKListJSON,
+		arg.FormType,
+		arg.DatePrefix,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +198,7 @@ func (q *Queries) ListFilingSummaries(ctx context.Context, arg ListFilingSummari
 			&i.Company,
 			&i.Status,
 			&i.FactCount,
+			&i.NeedsReview,
 		); err != nil {
 			return nil, err
 		}
@@ -185,6 +223,7 @@ INSERT INTO filing_views (
     company,
     status,
     fact_count,
+    review_key,
     schema_version,
     payload,
     updated_at
@@ -199,7 +238,8 @@ INSERT INTO filing_views (
     ?8,
     ?9,
     ?10,
-    ?11
+    ?11,
+    ?12
 )
 ON CONFLICT(cik, accession) DO UPDATE SET
     form_type = excluded.form_type,
@@ -208,6 +248,9 @@ ON CONFLICT(cik, accession) DO UPDATE SET
     company = excluded.company,
     status = excluded.status,
     fact_count = excluded.fact_count,
+    review_key = excluded.review_key,
+    is_review_dismissed = CASE WHEN filing_views.review_key = excluded.review_key
+        THEN filing_views.is_review_dismissed ELSE 0 END,
     schema_version = excluded.schema_version,
     payload = excluded.payload,
     updated_at = excluded.updated_at
@@ -222,6 +265,7 @@ type UpsertFilingViewParams struct {
 	Company       string
 	Status        string
 	FactCount     int64
+	ReviewKey     string
 	SchemaVersion int64
 	Payload       []byte
 	UpdatedAt     string
@@ -237,6 +281,7 @@ func (q *Queries) UpsertFilingView(ctx context.Context, arg UpsertFilingViewPara
 		arg.Company,
 		arg.Status,
 		arg.FactCount,
+		arg.ReviewKey,
 		arg.SchemaVersion,
 		arg.Payload,
 		arg.UpdatedAt,

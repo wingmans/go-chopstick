@@ -62,8 +62,8 @@ The [guidance inventory][inventory] links each source, conflict and
 target. A2 owns report boundaries and design decisions. A3 covers
 sequential work, explicit dependencies and snapshot reads. A4 owns
 the HTTP examples, A5 the move checklist and A6 key precedence and
-status links. Retry policy remains distinct from pending implementation
-in chunk 06. D1 and D2 remain deferred.
+status links. [Chunk 06][backoff] verified processing backoff after
+the guide review. D1 and D2 remain deferred.
 
 [inventory]: engineering/audits/documentation-audit-results.md#a1-and-a3-inventory
 
@@ -253,7 +253,7 @@ rewrites stay outside this sprint.
 
 **December 29, 2026 · audit chunk 17.** A0–A8 complete. See the
 [publication checks][publication] and [remaining tasks](TODO.md).
-Chunk 06 stays paused. Price summaries, annual comparisons, issuer
+Chunk 06 was paused at publication. Price summaries, annual comparisons, issuer
 approval, ownership coverage and the two consistency reviews remain
 separate work. The roadmap retains proposed changes.
 
@@ -332,7 +332,7 @@ or draft promotion. A6a, A7 and A8 remain separate.
 [missing]: engineering/architecture-rules.md#missing-raw-filings
 [retry]: engineering/architecture-rules.md#retry-and-recovery
 [filing-review]: engineering/architecture-rules.md#filing-review
-[backoff]: TODO.md#i2-revisit-processing-retries-postponed
+[backoff]: TODO.md#i2-revisit-processing-retries-verified
 [calculations]: engineering/architecture-rules.md#report-calculations
 [architecture]: engineering/architecture-rules.md
 [edgar]: engineering/architecture-rules.md#filing-ownership-and-recovery

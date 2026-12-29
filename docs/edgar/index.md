@@ -128,6 +128,34 @@ type, and graphics. Arrow keys navigate visible results. Cleanup requires
 `--confirm` and a matching generated manifest. It removes only the selected
 bundle and leaves raw and parsed files in place.
 
+## Filing review and recovery
+
+On the Filings page, choose **Review filings** to list local filings
+with malformed XBRL or broken references. Open a filing marked **Needs
+review** to inspect the diagnostics. Saving partial results and
+acknowledging a queue message leave the review open.
+
+A clean replay closes the review. Choose **Dismiss** on the filing
+detail page to close the current item without correcting its source.
+Diagnostics and independently supported figures stay visible. Calculations
+that depend on defective evidence remain unavailable. A changed source
+with a defect or a changed defect opens a new review. If the review has
+changed or closed since the page loaded, reload the filing.
+
+Dismissals survive restart and reuse of the same evidence. They live
+in `analysis.db` and are lost when that database is recreated. Existing
+databases without review fields require recreation and replay.
+
+If a queued submission is missing, extraction stops for that accession.
+Use `chop failures list` to identify the blocked filing. Restore the
+source or request acquisition before `chop failures retry --stage process`.
+Processing never downloads the submission itself.
+
+Temporary financial and ownership processing errors retry after 45–60
+seconds initially. The delay range doubles after each failure up to
+12–16 minutes, subject to the configured attempt limit. Exhausted work
+remains available for manual retry.
+
 ## Polling diagnostics
 
 A preview with `--noop` prints the index plan or filing counts even with

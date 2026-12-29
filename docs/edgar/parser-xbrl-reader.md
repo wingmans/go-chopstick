@@ -18,9 +18,11 @@ go run ./cmd/chop-web
 `filings` downloads missing raw submissions and processes them. `parse`
 uses local submissions only. Both select by CIK, form, and filing year
 from `data/cache/indexes/master.tsv`. Omitting the year selects all
-available years. Missing local files in an index selection are skipped
-by `parse`. For explicit inputs, repeat `--file` without index filters.
-A missing explicit file is an error. `-f` selects a form type.
+available years. If an indexed submission is missing, `parse` warns with
+the accession and path, skips extraction and continues. Existing views
+remain available. For explicit inputs, repeat `--file` without index
+filters. A missing explicit file is an error. `-f` selects a form type.
+See [filing review and recovery](index.md#filing-review-and-recovery).
 
 - `--reprocess` bypasses reuse without forcing a new download.
 - `--noop` previews decisions without downloading, normalizing gzip,

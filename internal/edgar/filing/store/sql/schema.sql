@@ -7,6 +7,8 @@ CREATE TABLE filing_views (
     company TEXT NOT NULL,
     status TEXT NOT NULL,
     fact_count INTEGER NOT NULL,
+    review_key TEXT NOT NULL DEFAULT '',
+    is_review_dismissed INTEGER NOT NULL DEFAULT 0 CHECK (is_review_dismissed IN (0, 1)),
     schema_version INTEGER NOT NULL,
     payload BLOB NOT NULL,
     updated_at TEXT NOT NULL,

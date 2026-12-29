@@ -122,7 +122,10 @@ make generate
 test -z "$(git status --porcelain -- ':(glob)internal/**/dbgen/*.go')"
 ```
 
-The web service opens its databases read-only.
+The site keeps its database connections read-only. An explicit filing
+[dismissal](../docs/edgar/index.md#filing-review-and-recovery) opens a
+short-lived writer on the configured analysis database. The update
+requires a matching CIK, accession and current review key.
 Its filings, ownership, news, and status pages use the existing routes.
 News lists filings from polling and offers to view a cached submission or
 request a download. The viewer reads local files and generates disposable

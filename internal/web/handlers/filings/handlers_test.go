@@ -449,14 +449,16 @@ func TestMultiClassTickerSelection(t *testing.T) {
 }
 
 func TestFilingDetailWithholdsCalculationsWithUnresolvedUnits(t *testing.T) {
-	db, err := filingstore.Initialize(t.Context(), filepath.Join(t.TempDir(), "analysis.db"))
+	root := t.TempDir()
+
+	db, err := filingstore.Initialize(t.Context(), filepath.Join(root, "analysis.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
 
-	mux := http.NewServeMux()
-	filings.Register(mux, db, nil, constituents.Set{}, nil)
+	parsed := filepath.Join(root, "parsed")
+	mux := openFixtureServer(t, parsed, "", "")
 
 	for _, unit := range []string{"usd", "missing", ""} {
 		fact := func(concept, context, value string) parser.Fact {
@@ -483,6 +485,9 @@ func TestFilingDetailWithholdsCalculationsWithUnresolvedUnits(t *testing.T) {
 				},
 			}},
 		}
+		// Gross profit has an independent, known unit even if revenue does not.
+		source.Instances[0].Facts[1].UnitRef = "usd"
+
 		if unit != "usd" {
 			source.Status = parser.ParsePartial
 			source.Diagnostics = []parser.ParseDiagnostic{{Code: "xbrl_reference", Message: "Unresolved unit for revenue"}}
@@ -497,6 +502,11 @@ func TestFilingDetailWithholdsCalculationsWithUnresolvedUnits(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		list := requestServer(t, mux, "/filings?cik=123").Body.String()
+		if strings.Contains(list, "Needs review") != (unit != "usd") {
+			t.Errorf("unexpected review state for %q", unit)
+		}
+
 		page := requestServer(t, mux, "/filings/123/"+source.Metadata.Accession).Body.String()
 		requireMarkers(t, page, "Revenue", "Gross profit")
 
@@ -507,11 +517,76 @@ func TestFilingDetailWithholdsCalculationsWithUnresolvedUnits(t *testing.T) {
 				t.Errorf("calculated with unresolved unit %q", unit)
 			}
 
-			if !strings.Contains(page, "Unresolved unit for revenue") {
-				t.Errorf("missing diagnostic for %q", unit)
+			requireMarkers(t, page, "Unresolved unit for revenue", "Needs review", "Dismiss")
+
+			if unit == "" {
+				checkDismissal(t, mux, db, parsed, view, page)
 			}
 		}
 	}
+}
+
+func checkDismissal(t *testing.T, server http.Handler, db *filingstore.Store,
+	parsed string, view filingview.View, page string,
+) {
+	t.Helper()
+
+	_, rest, ok := strings.Cut(page, `name="review" value="`)
+	if !ok {
+		t.Fatal("no dismissal control")
+	}
+
+	key, _, _ := strings.Cut(rest, `"`)
+	path := "/filings/123/" + view.Metadata.Accession + "?return_to=%2Ffilings%3Freview%3D1"
+	post := func(server http.Handler, origin string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("review="+key))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Origin", origin)
+
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, req)
+
+		return w
+	}
+
+	if denied := post(server, "https://unrelated.example"); denied.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin dismissal returned %d", denied.Code)
+	}
+
+	response := post(server, "http://example.com")
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != path {
+		t.Fatalf("dismissal returned %d, %s", response.Code, response.Body)
+	}
+
+	if err := db.SaveFilingView(t.Context(), view); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened := openFixtureServer(t, parsed, "", "")
+	detail := requestServer(t, reopened, path)
+	requireResponse(t, detail, "Unresolved unit for revenue", "Gross profit", `title="40"`)
+
+	for _, marker := range []string{"Dismiss", "40.00%", "DerivedLiabilities"} {
+		if strings.Contains(detail.Body.String(), marker) {
+			t.Errorf("unexpected %q after dismissal", marker)
+		}
+	}
+
+	if strings.Contains(requestServer(t, reopened, "/filings?review=1").Body.String(), view.Metadata.Accession) {
+		t.Error("dismissed filing still listed for review after restart and reuse")
+	}
+
+	view.Diagnostics[0].Message = "Another broken reference"
+	if err := db.SaveFilingView(t.Context(), view); err != nil {
+		t.Fatal(err)
+	}
+
+	if stale := post(reopened, "http://example.com"); stale.Code != http.StatusConflict {
+		t.Errorf("stale dismissal returned %d", stale.Code)
+	}
+
+	requireResponse(t, requestServer(t, reopened, "/filings?review=1"), view.Metadata.Accession, "Needs review")
+	requireResponse(t, requestServer(t, reopened, path), "Another broken reference", "Dismiss")
 }
 
 func TestCompanyHistoryShowsVerifiedComparativeAndConflictingSource(t *testing.T) {
@@ -544,7 +619,7 @@ func TestCompanyHistoryShowsVerifiedComparativeAndConflictingSource(t *testing.T
 	}
 
 	mux := http.NewServeMux()
-	filings.Register(mux, db, catalog, constituents.Set{}, nil)
+	filings.Register(mux, db, "", catalog, constituents.Set{}, nil)
 
 	for i, accession := range []string{"0000000123-25-000001", "0000000123-25-000002"} {
 		value := filingview.FactValue{Value: "100", ContextRef: "c", UnitRef: "u"}
@@ -586,7 +661,7 @@ func TestCatalogIssuerFilters(t *testing.T) {
 	defer func() { _ = store.Close() }()
 
 	mux := http.NewServeMux()
-	filings.Register(mux, nil, store, constituents.Set{Members: []constituents.Member{{
+	filings.Register(mux, nil, "", store, constituents.Set{Members: []constituents.Member{{
 		Ticker: "ABC", CIK: "0000000123", Name: "Prospective Issuer",
 	}}}, nil)
 

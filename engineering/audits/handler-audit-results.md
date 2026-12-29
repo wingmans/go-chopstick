@@ -75,9 +75,19 @@ also reaches filing detail. Count it once in the repository report.
 
 ### Coverage
 
+**I3 · 2026-12-29.** Added [POST on the filing detail page][dismiss].
+The [route test][dismiss-test] verified a 303 redirect, durable dismissal,
+a stale form returning 409 and cross-origin rejection with 403. Checks
+used a temporary database and `httptest`. The [queue regression][queue]
+covers recovery across processing runs.
+
+[dismiss]: ../../internal/web/handlers/filings/handlers.go#L198
+[dismiss-test]: ../../internal/web/handlers/filings/handlers_test.go#L451
+[queue]: repository-audit-results.md#chunk-06-verification--2026-12-29
+
 | Feature | Routes traced | Handler files and prior IDs | Open | Limits |
 | --- | --- | --- | --- | --- |
-| Filings | 9 GET | [Dashboard, company, detail, API](../../internal/web/handlers/filings/handlers.go#L32), [raw and viewer](../../internal/web/handlers/filings/raw_handlers.go#L38). F1–F4 retained. | 1 | I4. Browser and live filings excluded. |
+| Filings | 9 GET, 1 POST | [Dashboard, company, detail, API](../../internal/web/handlers/filings/handlers.go#L32), [raw and viewer](../../internal/web/handlers/filings/raw_handlers.go#L38). F1–F4 retained. | 1 | I4. Browser and live filings excluded. |
 | Charts | 2 GET | [Page and plot](../../internal/web/handlers/charts/handlers.go#L23). C1 and C2 retained. | 0 | D1 deferred. |
 | News | 2 GET, 1 POST | [Feed and download](../../internal/web/handlers/news/handlers.go#L47). N1 and N2 retained. | 0 | Local request boundary only. |
 | Ownership | 3 GET | [Directory, issuer, investor](../../internal/web/handlers/ownership/handlers.go#L39). O4 and O5 retained. | 0 | External coverage excluded. |

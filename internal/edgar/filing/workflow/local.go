@@ -113,7 +113,8 @@ func ProcessLocalFilings(ctx context.Context, master, directory string, processi
 
 		_, statErr := os.Stat(path)
 		if errors.Is(statErr, os.ErrNotExist) {
-			ctxlog.FromContext(ctx).Debug("skipping unavailable local filing", "source", "local", "path", record.FilingPath)
+			ctxlog.FromContext(ctx).Warn("raw filing unavailable, extraction blocked",
+				"accession", record.Accession(), "path", record.FilingPath)
 
 			continue
 		}
