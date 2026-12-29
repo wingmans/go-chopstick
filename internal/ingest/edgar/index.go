@@ -50,6 +50,31 @@ type Progress struct {
 
 // Validate checks that the file selection is unambiguous.
 func (c *Config) Validate() error {
+	if err := c.ValidateSelection(); err != nil {
+		return err
+	}
+
+	if strings.TrimSpace(c.PollingDB) == "" {
+		return errors.New("polling database is required")
+	}
+
+	if strings.TrimSpace(c.MasterPath) == "" {
+		return errors.New("master index path is required")
+	}
+
+	if strings.TrimSpace(c.NATSURL) == "" {
+		return errors.New("NATS URL is required")
+	}
+
+	return nil
+}
+
+// ValidateSelection checks the requested files before dispatch or import.
+func (c Config) ValidateSelection() error {
+	if c.Year < 0 || c.FromYear < 0 || c.ToYear < 0 {
+		return errors.New("index years cannot be negative")
+	}
+
 	if c.File != "" &&
 		(c.Latest || c.Year != 0 || c.FromYear != 0 || c.ToYear != 0) {
 		return errors.New(
@@ -72,18 +97,6 @@ func (c *Config) Validate() error {
 	if c.File == "" && !c.Latest && c.Year == 0 && c.FromYear == 0 &&
 		c.ToYear == 0 {
 		return errors.New("an index file selection is required")
-	}
-
-	if strings.TrimSpace(c.PollingDB) == "" {
-		return errors.New("polling database is required")
-	}
-
-	if strings.TrimSpace(c.MasterPath) == "" {
-		return errors.New("master index path is required")
-	}
-
-	if strings.TrimSpace(c.NATSURL) == "" {
-		return errors.New("NATS URL is required")
 	}
 
 	return nil

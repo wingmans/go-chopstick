@@ -54,7 +54,7 @@ func TestSubmitIndexImportSendsTypedRequest(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "2025-QTR1.tsv")
 
 	command := indexImportCLI{
-		CommandAddress: listener.Addr().String(), File: file, Year: 2025, DryRun: true,
+		CommandAddress: listener.Addr().String(), File: file, DryRun: true,
 	}
 	if err := command.Run(t.Context()); err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestSubmitIndexImportSendsTypedRequest(t *testing.T) {
 
 	request := <-received
 	if request.Command != daemon.CommandImportIndex ||
-		request.IndexImport == nil || request.IndexImport.File != file || request.IndexImport.Year != 2025 ||
+		request.IndexImport == nil || request.IndexImport.File != file || request.IndexImport.Year != 0 ||
 		!request.IndexImport.DryRun {
 		t.Fatalf("request = %+v", request)
 	}
@@ -86,6 +86,24 @@ func TestFailureLimitBeforeDial(t *testing.T) {
 
 		if got := failedCommand(t, args...); !strings.Contains(got, want) {
 			t.Errorf("limit %q: %s", limit, got)
+		}
+	}
+}
+
+func TestIndexSelectionBeforeDial(t *testing.T) {
+	for _, test := range []struct {
+		flags []string
+		want  string
+	}{
+		{nil, "selection is required"},
+		{[]string{"--file=f", "--latest"}, "file cannot be combined"},
+		{[]string{"--year=2024", "--to-year=2025"}, "year cannot be combined"},
+		{[]string{"--from-year=2025", "--to-year=2024"}, "from year must not be after"},
+		{[]string{"--year=-1"}, "cannot be negative"},
+	} {
+		args := append([]string{"index", "import", "--command-address=invalid"}, test.flags...)
+		if got := failedCommand(t, args...); !strings.Contains(got, test.want) {
+			t.Errorf("%v: %s", test.flags, got)
 		}
 	}
 }

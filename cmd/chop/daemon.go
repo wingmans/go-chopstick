@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/edgar"
 	"wingmans/chopstick/internal/operator"
 )
 
@@ -66,6 +67,13 @@ func (c *failuresRetryCLI) Run(ctx context.Context) error {
 }
 
 func (c *indexImportCLI) Run(ctx context.Context) error {
+	selection := edgar.Config{
+		File: c.File, Latest: c.Latest, Year: c.Year, FromYear: c.FromYear, ToYear: c.ToYear,
+	}
+	if err := selection.ValidateSelection(); err != nil {
+		return err
+	}
+
 	file := c.File
 	if file != "" {
 		absolute, err := filepath.Abs(file)
