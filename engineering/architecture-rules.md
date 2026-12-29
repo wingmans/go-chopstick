@@ -1,8 +1,8 @@
 # Architecture rules
 
 **Draft for [A2][task].** The [architecture guide][current] describes
-the running system. This page will explain where new responsibilities
-belong and how to decide when a rule needs to be shared.
+the running system. Use these rules to place new responsibilities and
+identify decisions that callers share.
 
 ## Feature ownership
 
@@ -63,6 +63,12 @@ rule if needed. If the proxy is unavailable, report the outage and keep
 using local data. Never fall back to a direct external connection.
 
 ## Retry and recovery
+
+This section records the target policy. Check [current behavior][today]
+before relying on a retry or an operator review. The outstanding work is
+[chunk 06](audits/repository-audit-results.md#processing-and-recovery).
+
+[today]: #current-behavior
 
 Retry temporary failures with exponential backoff. Increase the delay
 after each failed attempt up to a cap. Add a little random variation so

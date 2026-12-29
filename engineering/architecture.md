@@ -26,9 +26,10 @@ enforce each app's private implementation boundary.
   processing. The operator runs backfill through the ingest and process APIs.
   Financial extraction and operator filing commands share the submission
   workflow in `internal/edgar/filing/workflow`.
-- `cmd/chop-web` starts `internal/web`, which configures and runs the HTTP
-  server. The `site` package assembles its routes and owns the read-only
-  analysis, polling, and ownership stores.
+- `cmd/chop-web` calls [viewer.Serve](../cmd/internal/viewer/viewer.go)
+  to open the site and configure the HTTP server. `internal/web` runs it.
+  The site owns the routes and read-only stores. The caller closes the
+  site after the server stops.
 - `internal/operator/maintenance` provisions stores, checks dependencies
   and coordinates EDGAR backfill and rebuild.
 - Under the [CLI rules](cli-rules.md), commands can print

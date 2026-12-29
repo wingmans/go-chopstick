@@ -11,6 +11,24 @@ for scope, exclusions and test limits.
 [Earlier inventory](repository-audit-results.md#a5a--disposition-of-all-36-docs)
 · [Handoff](repository-audit-results.md#agent-handoff)
 
+### A1–A3 and DOC-01 · 2026-12-29
+
+**Verified · chunk 14 on d961801.** The plan still placed failure
+tables in the CLI. The [command](../../cmd/chop/daemon.go#L32) delegates
+them to operator. Corrected the viewer startup owner and linked the
+[assigned inventory](#a1-and-a3-inventory). The [Go guide][go-check]
+now distinguishes supervised workers from routine sequential work and
+preserves snapshot reads and upstream names. The active lock rule
+requires an explicit request. A2 keeps intended retry behavior and
+current behavior separate. No change to the paused implementation.
+
+Local checks passed for holder rendering, position periods, split dates,
+worker handoff, wrong accessions, broken output, golden detail and
+unresolved units. Inspected the existing CLI, database and lint rules.
+No external acquisition or change to those rules.
+
+[go-check]: ../go-rules.md
+
 ### Guidance, operator instructions and links
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
@@ -52,7 +70,7 @@ in [the Russell note](../../zz-Russel.md). Rewrap retained prose on move.
 ### A1 and A3 inventory
 
 This section supplies the source, destination and owner for the two
-[open A1 steps](../../cleanup-plan.md#a1-inventory-current-guidance).
+[A1 steps](../../cleanup-plan.md#a1-inventory-current-guidance).
 The [work log](../../cleanup-plan.md#work-log) controls decided policy.
 Draft guides stay drafts through the review.
 
@@ -68,7 +86,8 @@ Draft guides stay drafts through the review.
 | A6 · [database audit](database-audit.md) | The generic key checklist at [engineering/audits/database-audit.md:45](../../engineering/audits/database-audit.md#L45) can flag accepted natural keys. Point to the precedence rule at line 100 beside the checklist. Apply [engineering/database-conventions.md:5](../../engineering/database-conventions.md#L5) and line 53 before opening findings. |
 | A6 · [index](../README.md#audits) | Preserve historical reports and link current rechecks. The original 11 handler fixes stand. The later News N2 fix and resolved CLI subset have independent dates. Check both incoming and outgoing ownership evidence links. |
 
-**Closure.** Record the inventory and assignments in the plan by linking
+**Original closure instructions.**
+Record the inventory and assignments in the plan by linking
 this section. Both A1 steps can then close. A3's comparison is complete.
 Record it and clarify concurrency and explicit lock authority before
 promotion. No new maintainer choice blocks these steps. Leave A4, A5,

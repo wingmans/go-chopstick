@@ -1,6 +1,6 @@
 # Application design goals
 
-**Draft for [A2][task].** This page collects decisions for review.
+**Draft for [A2][task].** These goals guide feature decisions.
 
 Chopstick is a personal investment research tool. It should help an
 investor notice what changed, inspect the evidence and test whether an
@@ -46,6 +46,10 @@ figures. Comparing changes in risk disclosures still requires the text
 of both 10-Ks. Keep that comparison pending until both filings have been
 parsed and verified. During development, the operator decides when to
 retrieve the missing filing.
+
+The [current history view](../docs/edgar/filing-view.md#company-history)
+shows source evidence. Growth and risk comparisons remain in
+[I4](../TODO.md#ingestion-and-calendar).
 
 ### Conflicting figures
 

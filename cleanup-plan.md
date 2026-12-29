@@ -52,11 +52,20 @@ evidence and commit when available in the [work log](#work-log).
 
 ### A1. Inventory current guidance
 
-- [ ] Compare the repository instructions, architecture, CLI and database
+- [x] Compare the repository instructions, architecture, CLI and database
       guides, lint configuration and audits. Record overlapping, conflicting
       or missing guidance in this plan with a source and target guide.
-- [ ] Assign each open decision to A2–A6. Flag unresolved conflicts for
+- [x] Assign each open decision to A2–A6. Flag unresolved conflicts for
       review before promoting the affected rule.
+
+The [guidance inventory][inventory] links each source, conflict and
+target. A2 owns report boundaries and design decisions. A3 covers
+sequential work, explicit dependencies and snapshot reads. A4 owns
+the HTTP examples, A5 the move checklist and A6 key precedence and
+status links. Retry policy remains distinct from pending implementation
+in chunk 06. D1 and D2 remain deferred.
+
+[inventory]: engineering/audits/documentation-audit-results.md#a1-and-a3-inventory
 
 #### Report rendering (DOC-01, A2)
 
@@ -67,8 +76,8 @@ multi-line reports.
 
 The [status command][status-cmd] passes its output stream to
 [operator.Status][status-report]. The same command file prints the count
-for `chop failures retry` and still formats the `chop failures list` table.
-Track remaining code changes under F11, F14 and F16 in the [audit][doc01].
+for `chop failures retry` and delegates the list table to
+`operator.WriteFailures`. See F11, F14 and F16 in the [audit][doc01].
 
 #### Holder filing links (F12, A2)
 
@@ -114,7 +123,7 @@ to the same filing.
 
 - [x] Record the prototype's sequential workflow and tolerance for stale
       web reads in the [Go guide][go].
-- [ ] Check the short guide against [lint settings][lint] and the CLI
+- [x] Check the short guide against [lint settings][lint] and the CLI
       rules. Keep only guidance needed for current work.
 
 ### A4. Extract handler guidance
@@ -250,6 +259,7 @@ or draft promotion. A6a, A7 and A8 remain separate.
 
 | Date | Task | Outcome and evidence | Revision |
 | --- | --- | --- | --- |
+| 2026-12-29 | A1–A3 · 14 | [Inventory][inventory] assigned. Verified holder preparation, worker shutdown, filing evidence, CLI output and the two read consistency limits. | Based on d961801 |
 | 2026-12-28 | A0 | Collected eight existing documents in the [engineering index][index] and updated the PDF input list. | Working tree based on `05c3d9b` |
 | 2026-12-28 | A0 | Added five draft guides. Verified links from the plan, AGENTS.md and engineering index. Checked local links and anchors, Markdown width, all 30 PDF inputs, shell syntax and whitespace. | Working tree based on `05c3d9b` |
 | 2026-12-28 | A6 | Moved the three SQLite audit records from `zDocs/archive/audit/` to [engineering audits][sql]. The rest of the archive awaits review. | Working tree based on `05c3d9b` |

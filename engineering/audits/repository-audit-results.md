@@ -84,12 +84,17 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 - [x] 11 · ENG-01 · Resolve the formatting reports.
 - [x] 12 · ENG-01 · Review the remaining diagnostics individually.
 - [x] 13 · P2, I4 · Reconcile the verified backlog steps.
-- [ ] 14 · A1, A2, A3 · Review architecture and Go guidance.
+- [x] 14 · A1, A2, A3 · Review architecture and Go guidance.
 - [ ] 15 · A4, A5 · Review handler and documentation guidance.
 - [ ] 16 · A6, A6a · Reconcile audits and retire the archive.
 - [ ] 17 · A7, A8 · Publish and verify the reviewed guides.
 
 #### Follow-up verification
+
+**14 · 2026-12-29.** A1, A2, A3, DOC-01. Rechecked the guidance inventory and
+corrected stale command ownership and overly broad concurrency and read
+guidance. Focused worker, report and filing checks passed. Draft publication is
+reserved for A7.
 
 **13 · 2026-12-29.** P2, I4, DOC-06. At 88f6e29 TODO still showed the verified
 identity and annual source checks as open. Seven focused tests in five packages
