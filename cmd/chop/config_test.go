@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"wingmans/chopstick/cmd/internal/startup"
@@ -227,6 +228,35 @@ func TestOwnershipDateFlags(t *testing.T) {
 
 		if valueOrEmpty(from) != "2024-05-12" {
 			t.Fatalf("missing date for %v", args)
+		}
+	}
+}
+
+func TestIndexAndFilingPreviewsSkipGateway(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(appdata.EnvName, root)
+	t.Setenv("CHOP_OUTBOUND_GATEWAY_URL", "invalid")
+
+	dir := filepath.Join(root, "cache", "indexes")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	const row = "123|Demo|10-K|2025-01-31|edgar/data/123/0000000123-24-000001.txt\n"
+	if err := os.WriteFile(filepath.Join(dir, "master.tsv"), []byte(row), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, args := range [][]string{
+		{"index", "refresh", "--from-year=2025", "--log=error"},
+		{"filings", "--cik=123", "--log=error"},
+	} {
+		if code := Run(append(args, "--noop")); code != 0 {
+			t.Errorf("preview %v exited with %d", args, code)
+		}
+
+		if got := failedCommand(t, args...); !strings.Contains(got, "CHOP_OUTBOUND_GATEWAY_URL") {
+			t.Errorf("download %v: %s", args, got)
 		}
 	}
 }

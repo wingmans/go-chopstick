@@ -138,11 +138,14 @@ func (c *indexRefreshCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 		return err
 	}
 
-	client, err := runtime.secClient()
-	if err != nil {
-		return err
+	var client *http.Client
+	if !c.Noop {
+		client, err = runtime.secClient()
+		if err != nil {
+			return err
+		}
+		defer client.CloseIdleConnections()
 	}
-	defer client.CloseIdleConnections()
 
 	return operator.DownloadIndex(ctx, client, sec.Config{
 		Directory:     runtime.DataDir.Path("cache", "indexes", "quarterly"),
@@ -178,11 +181,14 @@ func (c *filingsCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		return errors.New("CHOP_SEC_USER_AGENT cannot be empty")
 	}
 
-	client, err := runtime.secClient()
-	if err != nil {
-		return err
+	var client *http.Client
+	if !c.Noop {
+		client, err = runtime.secClient()
+		if err != nil {
+			return err
+		}
+		defer client.CloseIdleConnections()
 	}
-	defer client.CloseIdleConnections()
 
 	return operator.DownloadFilings(ctx, client,
 		operator.DownloadFilingsConfig{
