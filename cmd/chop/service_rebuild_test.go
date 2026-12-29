@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -123,5 +125,49 @@ func TestBackfillAndRebuildReuseRetainedSubmission(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s did not import the retained submission: %v", run.name, err)
 		}
+	}
+}
+
+func TestCanceledRebuildPreservesFilesAndStream(t *testing.T) {
+	ctx := t.Context()
+	cfg := appconfig.Defaults(appdata.Dir(t.TempDir()))
+	cfg.NATSURL = startTestJetStream(t)
+	cfg.SetName, cfg.CIKs = "fixture", []string{"0000000123"}
+
+	if err := maintenance.Setup(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	bus, err := events.Connect(ctx, cfg.NATSURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.CloseImmediately()
+
+	if err := bus.Publish(ctx, events.SubjectFor(events.DiscoverySubject, "10-K"), "retained", []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+
+	sentinel := cfg.DataDir.Path("parsed", "keep")
+	if err := os.WriteFile(sentinel, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+
+	if err := maintenance.Rebuild(canceled, cfg, nil, slog.New(slog.DiscardHandler)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled rebuild: %v", err)
+	}
+
+	for _, path := range []string{sentinel, cfg.AnalysisDB} {
+		if info, err := os.Stat(path); err != nil || info.Size() == 0 {
+			t.Errorf("lost %s: %v", path, err)
+		}
+	}
+
+	info, err := bus.JetStream().StreamInfo(events.StreamName)
+	if err != nil || info.State.Msgs != 1 {
+		t.Errorf("lost retained stream message: %v", err)
 	}
 }

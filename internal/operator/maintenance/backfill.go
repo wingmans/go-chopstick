@@ -151,11 +151,19 @@ func Rebuild(ctx context.Context, config appconfig.Config, client *http.Client, 
 		return errors.New("a constituent set is required")
 	}
 
-	if err := resetDerivedState(config.DataDir); err != nil {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	if err := resetDerivedState(ctx, config.DataDir); err != nil {
 		return err
 	}
 
 	if err := events.ResetStream(ctx, config.NATSURL); err != nil {
+		return err
+	}
+
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 
@@ -166,7 +174,7 @@ func Rebuild(ctx context.Context, config appconfig.Config, client *http.Client, 
 	return backfill(ctx, config, client, logger, true)
 }
 
-func resetDerivedState(dir appdata.Dir) error {
+func resetDerivedState(ctx context.Context, dir appdata.Dir) error {
 	root, err := filepath.Abs(dir.Root())
 	if err != nil {
 		return fmt.Errorf("resolve data root: %w", err)
@@ -187,6 +195,10 @@ func resetDerivedState(dir appdata.Dir) error {
 	}
 
 	for _, directory := range []string{"parsed", "validation", "tmp"} {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
 		if err := os.RemoveAll(filepath.Join(root, directory)); err != nil {
 			return fmt.Errorf("remove %s: %w", directory, err)
 		}
@@ -202,6 +214,10 @@ func resetDerivedState(dir appdata.Dir) error {
 	}
 
 	for _, path := range files {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove %s: %w", path, err)
 		}

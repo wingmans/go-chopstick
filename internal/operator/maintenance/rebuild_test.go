@@ -40,7 +40,7 @@ func TestResetDerivedStatePreservesRetainedInputs(t *testing.T) {
 		}
 	}
 
-	if err := resetDerivedState(appdata.Dir(root)); err != nil {
+	if err := resetDerivedState(t.Context(), appdata.Dir(root)); err != nil {
 		t.Fatal(err)
 	}
 

@@ -127,13 +127,17 @@ func Connect(ctx context.Context, url string) (*NATS, error) {
 // ResetStream removes all retained EDGAR events and durable consumers.
 // ConnectAndEnsureStream can recreate the stream.
 func ResetStream(ctx context.Context, url string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	bus, err := Connect(ctx, url)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = bus.Close() }()
 
-	if err := bus.jetstream.DeleteStream(StreamName); err != nil &&
+	if err := bus.jetstream.DeleteStream(StreamName, nats.Context(ctx)); err != nil &&
 		!errors.Is(err, nats.ErrStreamNotFound) {
 		return fmt.Errorf("delete EDGAR event stream: %w", err)
 	}
