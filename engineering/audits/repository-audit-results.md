@@ -1,5 +1,28 @@
 # Repository audit · 2026-12-28
 
+## Sprint 4 · 2026-12-28
+
+At aaeaf52 the strict suite passed in all 53 tested packages, including
+the new transport tests. Lint still exits nonzero. Comparing file names
+and diagnostics across all four sprints found 25 unchanged baseline
+issues and no new ones. The other ten baseline issues were fixed in
+Sprint 1. The scoped portion of ENG-01 is complete. The remaining
+categories and all findings outside the 32 requested IDs are deferred
+from this work. The original policy questions below remain open.
+
+Additional local checks at aaeaf52 passed. With two eligible symbols
+and a cap of one, a temporary F21 fixture fetched one in a batch and
+both in a sync. Kong parsed the exact P1 example with both sets.
+Both binaries rejected an invalid environment log level, and an
+explicit operator level overrode it. No live provider checks ran.
+
+| ID | Status | Commit | Verification |
+| --- | --- | --- | --- |
+| F25 | Resolved | [ac432fc](https://github.com/wingmans/go-chopstick/commit/ac432fc) | TestCanceledRebuildPreservesFilesAndStream preserved a sentinel, analysis DB and retained message. A temporary overlay canceled after removing parsed and confirmed the remaining paths survived. |
+| F27 | Resolved | [f610336](https://github.com/wingmans/go-chopstick/commit/f610336) | TestCanceledConsumerLeavesMixedBacklogForNextRun initially handled two valid events and left nothing. The next consumer now receives all four unstarted messages. Selection and ownership drains passed. |
+| F9 | Resolved | [2ae81c2](https://github.com/wingmans/go-chopstick/commit/2ae81c2) | TestArtifactShutdownDrainsOrClosesHeldRequest confirms a short request finishes and a blocked socket closes with a reported five-second timeout. |
+| F10 | Resolved | [aaeaf52](https://github.com/wingmans/go-chopstick/commit/aaeaf52) | Both loopback cancellation tests in internal/platform/transport failed before the fix. Both returned context.Canceled within one second across 20 runs after it. |
+
 ## Sprint 3 · 2026-12-28
 
 Each probe below failed before its corresponding fix and passed after.
