@@ -28,18 +28,19 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) error 
 }
 
 const createEventExtraction = `-- name: CreateEventExtraction :one
-INSERT INTO event_extractions (source_id, parser_version, processed_at, outcome, diagnostic)
+INSERT INTO event_extractions (source_id, parser_version, processed_at, outcome, diagnostic, correction_reason)
 VALUES (?1, ?2, ?3,
-    ?4, ?5)
+    ?4, ?5, ?6)
 RETURNING id
 `
 
 type CreateEventExtractionParams struct {
-	SourceID      int64
-	ParserVersion string
-	ProcessedAt   string
-	Outcome       string
-	Diagnostic    sql.NullString
+	SourceID         int64
+	ParserVersion    string
+	ProcessedAt      string
+	Outcome          string
+	Diagnostic       sql.NullString
+	CorrectionReason sql.NullString
 }
 
 func (q *Queries) CreateEventExtraction(ctx context.Context, arg CreateEventExtractionParams) (int64, error) {
@@ -49,6 +50,7 @@ func (q *Queries) CreateEventExtraction(ctx context.Context, arg CreateEventExtr
 		arg.ProcessedAt,
 		arg.Outcome,
 		arg.Diagnostic,
+		arg.CorrectionReason,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -144,6 +146,33 @@ func (q *Queries) CreateEventParticipant(ctx context.Context, arg CreateEventPar
 	return err
 }
 
+const getCurrentEventExtraction = `-- name: GetCurrentEventExtraction :one
+SELECT x.id, x.source_id, x.parser_version, s.sha256
+FROM event_sources s
+JOIN event_extractions x ON x.source_id = s.id
+WHERE s.source = 'edgar' AND s.source_key = ?1
+  AND x.outcome != 'failed' AND x.superseded_at IS NULL
+`
+
+type GetCurrentEventExtractionRow struct {
+	ID            int64
+	SourceID      int64
+	ParserVersion string
+	SHA256        string
+}
+
+func (q *Queries) GetCurrentEventExtraction(ctx context.Context, sourceKey string) (GetCurrentEventExtractionRow, error) {
+	row := q.queryRow(ctx, q.getCurrentEventExtractionStmt, getCurrentEventExtraction, sourceKey)
+	var i GetCurrentEventExtractionRow
+	err := row.Scan(
+		&i.ID,
+		&i.SourceID,
+		&i.ParserVersion,
+		&i.SHA256,
+	)
+	return i, err
+}
+
 const getEventIDByReconciliationKey = `-- name: GetEventIDByReconciliationKey :one
 SELECT id FROM events WHERE kind = ?1 AND reconciliation_key = ?2
 `
@@ -184,6 +213,8 @@ WHERE (?1 = '' OR o.event_id = ?1)
   AND (?2 = '' OR e.kind = ?2)
   AND (?3 = '' OR s.disclosed_on <= ?3)
   AND (?4 = '' OR x.processed_at <= ?4)
+  AND (x.superseded_at IS NULL
+       OR (?4 != '' AND x.superseded_at > ?4))
 ORDER BY s.disclosed_on, s.source_key, o.id
 `
 
@@ -279,7 +310,7 @@ func (q *Queries) ListEventObservations(ctx context.Context, arg ListEventObserv
 }
 
 const listEventSourceStates = `-- name: ListEventSourceStates :many
-SELECT s.source_key, e.outcome, e.diagnostic
+SELECT s.source_key, e.outcome, e.diagnostic, e.parser_version
 FROM event_sources s
 JOIN event_extractions e ON e.id = (
     SELECT MAX(x.id) FROM event_extractions x WHERE x.source_id = s.id
@@ -288,9 +319,10 @@ WHERE s.source = 'edgar'
 `
 
 type ListEventSourceStatesRow struct {
-	SourceKey  string
-	Outcome    string
-	Diagnostic sql.NullString
+	SourceKey     string
+	Outcome       string
+	Diagnostic    sql.NullString
+	ParserVersion string
 }
 
 func (q *Queries) ListEventSourceStates(ctx context.Context) ([]ListEventSourceStatesRow, error) {
@@ -302,7 +334,12 @@ func (q *Queries) ListEventSourceStates(ctx context.Context) ([]ListEventSourceS
 	items := []ListEventSourceStatesRow{}
 	for rows.Next() {
 		var i ListEventSourceStatesRow
-		if err := rows.Scan(&i.SourceKey, &i.Outcome, &i.Diagnostic); err != nil {
+		if err := rows.Scan(
+			&i.SourceKey,
+			&i.Outcome,
+			&i.Diagnostic,
+			&i.ParserVersion,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -321,7 +358,7 @@ SELECT DISTINCT o.event_id FROM event_observations o
 JOIN events e ON e.id = o.event_id
 JOIN event_extractions x ON x.id = o.extraction_id
 JOIN event_sources s ON s.id = x.source_id
-WHERE e.kind = ?1
+WHERE x.superseded_at IS NULL AND e.kind = ?1
   AND s.cik = ?2
   AND o.milestone = ?3
   AND o.status IN ('scheduled', 'occurred')
@@ -370,26 +407,38 @@ func (q *Queries) ListMatchingCalendarEvents(ctx context.Context, arg ListMatchi
 	return items, nil
 }
 
+const supersedeEventExtraction = `-- name: SupersedeEventExtraction :execrows
+UPDATE event_extractions SET superseded_at = ?1
+WHERE id = ?2 AND superseded_at IS NULL AND outcome != 'failed'
+`
+
+type SupersedeEventExtractionParams struct {
+	SupersededAt sql.NullString
+	ID           int64
+}
+
+func (q *Queries) SupersedeEventExtraction(ctx context.Context, arg SupersedeEventExtractionParams) (int64, error) {
+	result, err := q.exec(ctx, q.supersedeEventExtractionStmt, supersedeEventExtraction, arg.SupersededAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const updateEventExtractionResult = `-- name: UpdateEventExtractionResult :exec
 UPDATE event_extractions
-SET processed_at = ?1, outcome = ?2, diagnostic = ?3
-WHERE id = ?4
+SET outcome = ?1, diagnostic = ?2
+WHERE id = ?3
 `
 
 type UpdateEventExtractionResultParams struct {
-	ProcessedAt string
-	Outcome     string
-	Diagnostic  sql.NullString
-	ID          int64
+	Outcome    string
+	Diagnostic sql.NullString
+	ID         int64
 }
 
 func (q *Queries) UpdateEventExtractionResult(ctx context.Context, arg UpdateEventExtractionResultParams) error {
-	_, err := q.exec(ctx, q.updateEventExtractionResultStmt, updateEventExtractionResult,
-		arg.ProcessedAt,
-		arg.Outcome,
-		arg.Diagnostic,
-		arg.ID,
-	)
+	_, err := q.exec(ctx, q.updateEventExtractionResultStmt, updateEventExtractionResult, arg.Outcome, arg.Diagnostic, arg.ID)
 	return err
 }
 

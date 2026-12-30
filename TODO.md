@@ -179,10 +179,13 @@ dismissal, replay and the lifetime of the decision in `analysis.db`.
 - [x] Flag the risk comparison as pending when an original 10-K is
       missing. Comparing disclosures requires both original texts.
 
-### C1. Correct completed calendar extractions (partial)
+### C1. Correct completed calendar extractions (verified)
 
-- [ ] Provide a controlled correction path that preserves Register.
-      See the [calendar plan][s2].
+- [x] Replay earlier calendar parser versions automatically. Preserve
+      previous evidence and unrelated Register history. See the
+      [replay checks][calendar-replay].
+
+[calendar-replay]: engineering/audits/calendar-pilot.md#parser-corrections-on-december-30
 
 ### C2. Expand calendar evidence (postponed)
 
@@ -277,6 +280,18 @@ acquisition was outside those checks.
 - [x] Measure cache scanning, parsing and persistence on local fixtures.
 - [x] Reduce dividend text processing time and verify replay results.
       See [chunk 18][register] for measurements and limits.
+
+### CLI5. Align `chop register map-ownership` with the preview convention
+
+- [ ] Apply verified mappings by default and use `--noop` (`-n`) to
+      preview. Retire `--apply`. Check existing callers first because
+      the [current command][commands] previews when run without flags.
+
+### CLI6. Review calendar status in `chop register report`
+
+- [ ] Decide whether to include a summary of `chop register calendar status`
+      alongside security coverage. Consider which filing dates and issuers
+      the summary would cover.
 
 [sprint1]: engineering/audits/repository-audit-results.md#sprint-1--2026-12-28
 [decisions]: engineering/audits/cli-iaudit-findings.md#previous-findings-checked

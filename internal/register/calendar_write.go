@@ -31,14 +31,50 @@ func recordCalendarExtraction(ctx context.Context, db *sql.DB, queries *dbgen.Qu
 	defer func() { _ = tx.Rollback() }()
 
 	q := queries.WithTx(tx)
+	at := timestamp()
 
-	source, err := q.UpsertEventSource(ctx, dbgen.UpsertEventSourceParams{
-		SourceKey: filing.accession, CIK: filing.company.CIK, Company: filing.company.Name,
-		FormType: filing.form, FilingDate: filing.date, RawPath: path, SHA256: result.SHA256,
-		SourceURL: sec.DefaultBaseURL + "/" + strings.TrimLeft(filing.path, "/"),
-	})
-	if err != nil {
+	var (
+		source int64
+		reason sql.NullString
+	)
+
+	previous, err := q.GetCurrentEventExtraction(ctx, filing.accession)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		source, err = q.UpsertEventSource(ctx, dbgen.UpsertEventSourceParams{
+			SourceKey: filing.accession, CIK: filing.company.CIK, Company: filing.company.Name,
+			FormType: filing.form, FilingDate: filing.date, RawPath: path, SHA256: result.SHA256,
+			SourceURL: sec.DefaultBaseURL + "/" + strings.TrimLeft(filing.path, "/"),
+		})
+		if err != nil {
+			return "", err
+		}
+	case err != nil:
 		return "", err
+	default:
+		source = previous.SourceID
+		if issue == nil && result.SHA256 != previous.SHA256 {
+			outcome, issue = "failed", errors.New("retained filing differs from the original submission")
+		}
+
+		if issue == nil {
+			reason = sql.NullString{
+				String: "Calendar parser changed from " + previous.ParserVersion + " to " + calendar.ParserVersion,
+				Valid:  true,
+			}
+
+			// End the old version before matching dates against current evidence.
+			changed, err := q.SupersedeEventExtraction(ctx, dbgen.SupersedeEventExtractionParams{
+				ID: previous.ID, SupersededAt: sql.NullString{String: at, Valid: true},
+			})
+			if err != nil {
+				return "", err
+			}
+
+			if changed != 1 {
+				return "", fmt.Errorf("could not supersede calendar extraction for %s", filing.accession)
+			}
+		}
 	}
 
 	diagnostic := sql.NullString{}
@@ -49,7 +85,7 @@ func recordCalendarExtraction(ctx context.Context, db *sql.DB, queries *dbgen.Qu
 	}
 
 	id, err := q.CreateEventExtraction(ctx, dbgen.CreateEventExtractionParams{
-		SourceID: source, ParserVersion: calendar.ParserVersion, ProcessedAt: timestamp(),
+		SourceID: source, ParserVersion: calendar.ParserVersion, ProcessedAt: at, CorrectionReason: reason,
 		Outcome: outcome, Diagnostic: diagnostic,
 	})
 	if err != nil {
@@ -69,7 +105,7 @@ func recordCalendarExtraction(ctx context.Context, db *sql.DB, queries *dbgen.Qu
 	}
 
 	if err := q.UpdateEventExtractionResult(ctx, dbgen.UpdateEventExtractionResultParams{
-		ID: id, ProcessedAt: timestamp(), Outcome: outcome, Diagnostic: diagnostic,
+		ID: id, Outcome: outcome, Diagnostic: diagnostic,
 	}); err != nil {
 		return "", err
 	}

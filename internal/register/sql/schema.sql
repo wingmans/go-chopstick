@@ -201,6 +201,8 @@ CREATE TABLE event_extractions (
     source_id INTEGER NOT NULL REFERENCES event_sources(id),
     parser_version TEXT NOT NULL,
     processed_at TEXT NOT NULL,
+    superseded_at TEXT,
+    correction_reason TEXT,
     outcome TEXT NOT NULL,
     diagnostic TEXT,
     CONSTRAINT chk_event_extractions_outcome CHECK (outcome IN ('processed', 'empty', 'review', 'failed'))
@@ -208,7 +210,7 @@ CREATE TABLE event_extractions (
 
 CREATE INDEX idx_event_extractions_source_id_id ON event_extractions(source_id, id DESC);
 CREATE UNIQUE INDEX uq_event_extractions_source_id ON event_extractions(source_id)
-    WHERE outcome != 'failed';
+    WHERE outcome != 'failed' AND superseded_at IS NULL;
 
 CREATE TABLE events (
     id TEXT NOT NULL PRIMARY KEY,

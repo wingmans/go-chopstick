@@ -3,9 +3,9 @@
 See the [pilot evidence](../engineering/audits/calendar-pilot.md), current
 [Calendar](../docs/calendar.md) and [C1–C3](../TODO.md#ingestion-and-calendar).
 
-- **C1**. Design a targeted correction for a completed extraction. Retain
-  the raw filing, old evidence, parser version and reason for correction.
-  Check that replay preserves unrelated Register history.
+- **C1**. [Parser corrections](../docs/calendar.md#parser-corrections)
+  run during replay and sync. Bump `calendar.ParserVersion` when extraction
+  rules change so earlier results are reconsidered.
 - **C2**. Compare the 19 pilot issuers with their published schedules.
   Start with Bank of America and JPMorgan Chase, including revisions.
   Evaluate issuer calendars, press releases and official exchange or

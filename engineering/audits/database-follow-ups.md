@@ -84,7 +84,7 @@ replay and stale-form checks. The counts below include EDGAR-06 and I3.
 | Polling | 4 / 21 | [Discovery](../../internal/ingest/edgar/polling/store/discoveries.go#L42) and outbox share a transaction. [Retry mutation](../../internal/ingest/edgar/polling/store/sql/queries/failures.sql#L20) returns the updated count. Resolution affects pending work only. |
 | Forex | 1 / 4 | [Pair and date](../../internal/ingest/forex/internal/store/sql/schema.sql#L1) and finite quote constraints retained. |
 | Market | 5 / 19 | [Security and bar keys](../../internal/ingest/prices/internal/store/sql/schema.sql#L10) explain why M05 can reattribute old observations. |
-| Register | 19 / 43 | [Snapshot commit](../../internal/register/sic.go#L289) and [calendar reconciliation](../../internal/register/calendar_write.go#L151) retained. Same-day conflicts remain rejected. |
+| Register | 19 / 43 | [Snapshot commit](../../internal/register/sic.go#L289) and [calendar reconciliation](../../internal/register/calendar_write.go#L187) retained. Same-day conflicts remain rejected. |
 
 The project [pin](../../scripts/install-tools.sh#L7) is sqlc v1.31.1.
 Both `.tools/bin/sqlc compile` and `.tools/bin/sqlc diff` passed across

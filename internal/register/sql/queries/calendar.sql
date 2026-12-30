@@ -13,19 +13,30 @@ SET cik = excluded.cik, company = excluded.company, form_type = excluded.form_ty
     disclosure_precision = excluded.disclosure_precision
 RETURNING id;
 
+-- name: GetCurrentEventExtraction :one
+SELECT x.id, x.source_id, x.parser_version, s.sha256
+FROM event_sources s
+JOIN event_extractions x ON x.source_id = s.id
+WHERE s.source = 'edgar' AND s.source_key = sqlc.arg(source_key)
+  AND x.outcome != 'failed' AND x.superseded_at IS NULL;
+
+-- name: SupersedeEventExtraction :execrows
+UPDATE event_extractions SET superseded_at = sqlc.arg(superseded_at)
+WHERE id = sqlc.arg(id) AND superseded_at IS NULL AND outcome != 'failed';
+
 -- name: CreateEventExtraction :one
-INSERT INTO event_extractions (source_id, parser_version, processed_at, outcome, diagnostic)
+INSERT INTO event_extractions (source_id, parser_version, processed_at, outcome, diagnostic, correction_reason)
 VALUES (sqlc.arg(source_id), sqlc.arg(parser_version), sqlc.arg(processed_at),
-    sqlc.arg(outcome), sqlc.narg(diagnostic))
+    sqlc.arg(outcome), sqlc.narg(diagnostic), sqlc.narg(correction_reason))
 RETURNING id;
 
 -- name: UpdateEventExtractionResult :exec
 UPDATE event_extractions
-SET processed_at = sqlc.arg(processed_at), outcome = sqlc.arg(outcome), diagnostic = sqlc.narg(diagnostic)
+SET outcome = sqlc.arg(outcome), diagnostic = sqlc.narg(diagnostic)
 WHERE id = sqlc.arg(id);
 
 -- name: ListEventSourceStates :many
-SELECT s.source_key, e.outcome, e.diagnostic
+SELECT s.source_key, e.outcome, e.diagnostic, e.parser_version
 FROM event_sources s
 JOIN event_extractions e ON e.id = (
     SELECT MAX(x.id) FROM event_extractions x WHERE x.source_id = s.id
@@ -78,6 +89,8 @@ WHERE (sqlc.arg(event_id) = '' OR o.event_id = sqlc.arg(event_id))
   AND (sqlc.arg(kind) = '' OR e.kind = sqlc.arg(kind))
   AND (sqlc.arg(as_of) = '' OR s.disclosed_on <= sqlc.arg(as_of))
   AND (sqlc.arg(known_at) = '' OR x.processed_at <= sqlc.arg(known_at))
+  AND (x.superseded_at IS NULL
+       OR (sqlc.arg(known_at) != '' AND x.superseded_at > sqlc.arg(known_at)))
 ORDER BY s.disclosed_on, s.source_key, o.id;
 
 -- name: HasCalendarData :one
@@ -88,7 +101,7 @@ SELECT DISTINCT o.event_id FROM event_observations o
 JOIN events e ON e.id = o.event_id
 JOIN event_extractions x ON x.id = o.extraction_id
 JOIN event_sources s ON s.id = x.source_id
-WHERE e.kind = sqlc.arg(kind)
+WHERE x.superseded_at IS NULL AND e.kind = sqlc.arg(kind)
   AND s.cik = sqlc.arg(cik)
   AND o.milestone = sqlc.arg(milestone)
   AND o.status IN ('scheduled', 'occurred')

@@ -21,14 +21,31 @@ reports indexed, cached, missing, processed, empty, review, and failed
 counts by form, with available diagnostics.
 
 `reprocess` uses local files only. `sync` downloads missing pending
-submissions through the outbound gateway. Both skip completed accessions
-before opening or downloading the submission, even after a parser update.
-Empty and review outcomes count as complete. Failures can be retried and
-their source metadata refreshed. There is no targeted force option.
+submissions through the outbound gateway. Full `chop register reprocess`
+scans retained submissions across issuers without the scoped filing-date
+or set filters.
 
-Full `chop register reprocess` scans retained submissions across issuers
-without the scoped filing-date or set filters. Recreating Register and
-replaying retained sources starts a new local processing history.
+## Parser corrections
+
+Calendar replay and sync skip completed extractions made by the current
+calendar parser. A parser version change makes earlier results pending
+again, including empty and review outcomes. Calendar status and scoped
+previews include them in the pending counts.
+
+Register checks the submission against its original SHA-256. A successful
+extraction replaces the previous result in the same transaction that
+stores the new evidence. Register retains both versions and records the
+parser change and time. If the file differs or extraction fails, the
+earlier report stays available and the filing remains pending for retry.
+
+Use `known_at` to see what Register reported before a correction. The
+filing's disclosure date stays the same.
+
+Older Register databases need a one-time [recreation and replay][reset].
+Recreation starts a fresh processing history. Later parser changes use
+ordinary replay.
+
+[reset]: register.md#securities-register
 
 ## Reading the report
 

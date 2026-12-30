@@ -167,7 +167,9 @@ func runCalendarFilings(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 		}
 
 		state := states[filing.accession]
-		if !statusOnly && state.Outcome != "" && state.Outcome != "failed" {
+
+		needsExtraction := state.Outcome == "" || state.Outcome == "failed" || state.ParserVersion != calendar.ParserVersion
+		if !statusOnly && !needsExtraction {
 			count.cached++
 			countOutcome(&count, state.Outcome)
 			counts[filing.form] = count
@@ -192,7 +194,7 @@ func runCalendarFilings(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 				count.missing++
 			}
 
-			if state.Outcome == "" || state.Outcome == "failed" {
+			if needsExtraction {
 				pending++
 
 				if cached {

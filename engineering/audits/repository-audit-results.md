@@ -177,6 +177,18 @@ fixture only. Local originals remain ignored. T2 stays postponed.
 [company21]: handler-audit-results.md#december-30-company-history
 [quarterly23]: test-audit-results.md#december-30-quarterly-fixtures
 
+#### Calendar
+
+- [x] 24 · C1 · Reprocess earlier parser versions automatically.
+
+**24 · 2026-12-30.** [Replay checks][calendar24] confirmed that 500
+outdated results in a batch of 1,000 were replaced once. Earlier evidence
+remained available by `known_at`. A failed replacement kept the previous
+result active. No CLI or UI changes. Existing Register installations need
+a one-time [recreation and replay](../../docs/calendar.md#parser-corrections).
+
+[calendar24]: calendar-pilot.md#parser-corrections-on-december-30
+
 #### Follow-up verification
 
 **06 · 2026-12-29.** Resumed after chunk 17. See
@@ -1020,8 +1032,8 @@ The [later fixes](database-follow-ups.md#new-findings) still hold.
 [Retry ordering](../../internal/ingest/edgar/polling/failures_test.go#L114)
 and [published rows][published] passed. The [forex infinity check][finite]
 passed. Nonnegative counters remain in polling, ownership and Register
-DDL. [Calendar retries](../../internal/register/calendar_test.go#L193)
-and reconciliation by [key](../../internal/register/calendar_write.go#L151)
+DDL. [Calendar retries](../../internal/register/calendar_test.go#L248)
+and reconciliation by [key](../../internal/register/calendar_write.go#L187)
 preserve the earlier correction. Keep [D1 and D2][market] deferred until
 mixed chart commits affect a user or a catalog scan needs a single
 snapshot. No additional application lock is warranted.
@@ -1171,7 +1183,7 @@ in the source backlog.
 | [M1, M2][market] | Weekday estimates and a seven-day heuristic in [market inspection](../../docs/market-inspection.md#synchronization-and-coverage) leave M1 open. Require a dated venue calendar before automatic repairs. M2 needs a decision on stale lists, delistings and invalid prices. |
 | [D1, D2][market] | Deferred under the accepted read consistency policy. See database scorecard. |
 | [I1](../../TODO.md#ingestion-and-calendar) | The [on-demand path](../../internal/ingest/on_demand.go) shares the downloader. [Chunk 20](#operator-improvements) verified interactive ordering, retained pacing and batch resume. |
-| [C1–C3](../../TODO.md#ingestion-and-calendar) | [Retrying incomplete work](../../internal/register/calendar_test.go#L193) does not establish a correction path for a completed extraction. C1 remains. Defer new evidence and automation until corrections preserve Register history. |
+| [C1–C3](../../TODO.md#ingestion-and-calendar) | [Chunk 24][calendar24] verified corrections and historical reports. C2 and C3 remain postponed. |
 | [T3, T4, X1][testing] | T4 review and negative control supplied here. Incorporate EDGAR-03 and TEST-01 in T3. Update both callers together while preserving X1 diagnostic output. |
 | [T1, T2][testing] | T1 follows verified workflow coverage. Keep history changes deferred until fixture replacement and separate coordination. |
 | [X2][testing] | External tuner still proposed. Retain evidence and human review before any registry change. |

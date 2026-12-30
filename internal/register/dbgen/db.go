@@ -54,6 +54,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.createIndexSnapshotStmt, err = db.PrepareContext(ctx, createIndexSnapshot); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateIndexSnapshot: %w", err)
 	}
+	if q.getCurrentEventExtractionStmt, err = db.PrepareContext(ctx, getCurrentEventExtraction); err != nil {
+		return nil, fmt.Errorf("error preparing query GetCurrentEventExtraction: %w", err)
+	}
 	if q.getEventIDByReconciliationKeyStmt, err = db.PrepareContext(ctx, getEventIDByReconciliationKey); err != nil {
 		return nil, fmt.Errorf("error preparing query GetEventIDByReconciliationKey: %w", err)
 	}
@@ -141,6 +144,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.recordImportStmt, err = db.PrepareContext(ctx, recordImport); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordImport: %w", err)
 	}
+	if q.supersedeEventExtractionStmt, err = db.PrepareContext(ctx, supersedeEventExtraction); err != nil {
+		return nil, fmt.Errorf("error preparing query SupersedeEventExtraction: %w", err)
+	}
 	if q.updateEventExtractionResultStmt, err = db.PrepareContext(ctx, updateEventExtractionResult); err != nil {
 		return nil, fmt.Errorf("error preparing query UpdateEventExtractionResult: %w", err)
 	}
@@ -206,6 +212,11 @@ func (q *Queries) Close() error {
 	if q.createIndexSnapshotStmt != nil {
 		if cerr := q.createIndexSnapshotStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing createIndexSnapshotStmt: %w", cerr)
+		}
+	}
+	if q.getCurrentEventExtractionStmt != nil {
+		if cerr := q.getCurrentEventExtractionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing getCurrentEventExtractionStmt: %w", cerr)
 		}
 	}
 	if q.getEventIDByReconciliationKeyStmt != nil {
@@ -353,6 +364,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing recordImportStmt: %w", cerr)
 		}
 	}
+	if q.supersedeEventExtractionStmt != nil {
+		if cerr := q.supersedeEventExtractionStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing supersedeEventExtractionStmt: %w", cerr)
+		}
+	}
 	if q.updateEventExtractionResultStmt != nil {
 		if cerr := q.updateEventExtractionResultStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing updateEventExtractionResultStmt: %w", cerr)
@@ -422,6 +438,7 @@ type Queries struct {
 	createIndexStmt                   *sql.Stmt
 	createIndexMemberStmt             *sql.Stmt
 	createIndexSnapshotStmt           *sql.Stmt
+	getCurrentEventExtractionStmt     *sql.Stmt
 	getEventIDByReconciliationKeyStmt *sql.Stmt
 	getFilerSICAsOfStmt               *sql.Stmt
 	getIndexSnapshotStmt              *sql.Stmt
@@ -451,6 +468,7 @@ type Queries struct {
 	listTickerCIKsAsOfStmt            *sql.Stmt
 	listTickerCandidatesAsOfStmt      *sql.Stmt
 	recordImportStmt                  *sql.Stmt
+	supersedeEventExtractionStmt      *sql.Stmt
 	updateEventExtractionResultStmt   *sql.Stmt
 	upsertEventSourceStmt             *sql.Stmt
 	upsertFilerStmt                   *sql.Stmt
@@ -471,6 +489,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		createIndexStmt:                   q.createIndexStmt,
 		createIndexMemberStmt:             q.createIndexMemberStmt,
 		createIndexSnapshotStmt:           q.createIndexSnapshotStmt,
+		getCurrentEventExtractionStmt:     q.getCurrentEventExtractionStmt,
 		getEventIDByReconciliationKeyStmt: q.getEventIDByReconciliationKeyStmt,
 		getFilerSICAsOfStmt:               q.getFilerSICAsOfStmt,
 		getIndexSnapshotStmt:              q.getIndexSnapshotStmt,
@@ -500,6 +519,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listTickerCIKsAsOfStmt:            q.listTickerCIKsAsOfStmt,
 		listTickerCandidatesAsOfStmt:      q.listTickerCandidatesAsOfStmt,
 		recordImportStmt:                  q.recordImportStmt,
+		supersedeEventExtractionStmt:      q.supersedeEventExtractionStmt,
 		updateEventExtractionResultStmt:   q.updateEventExtractionResultStmt,
 		upsertEventSourceStmt:             q.upsertEventSourceStmt,
 		upsertFilerStmt:                   q.upsertFilerStmt,

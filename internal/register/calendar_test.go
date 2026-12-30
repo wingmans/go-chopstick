@@ -143,6 +143,60 @@ Calendar: 2 filings, 1 attempted, 0 failed
 	}
 }
 
+func TestCalendarReplayCorrectsEarlierParserWithoutRewritingHistory(t *testing.T) {
+	ctx := t.Context()
+	r, db := openCalendarTestDB(t)
+	root := t.TempDir()
+	scope := CalendarScope{
+		From: "2026-08-01", MasterPath: filepath.Join(root, "master.tsv"),
+		PollingDB: filepath.Join(root, "absent.db"), CacheDir: root, CIKs: []string{"0000000123"},
+	}
+
+	const accession = "0000000123-26-000001"
+
+	writeCalendarTestFile(t, scope.MasterPath, "123|Example Issuer|8-K|2026-08-01|edgar/data/123/"+accession+".txt\n")
+	path := filepath.Join(root, accession+".txt")
+	raw := testCalendarSubmission(accession, "8-K",
+		"The earnings conference call was scheduled for August 10, 2026 at 4:00 p.m. Eastern Time.")
+	writeCalendarTestFile(t, path, raw)
+
+	if err := r.ImportCalendar(ctx, scope, nil, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+
+	// An older parser read the call date one day late in the same filing.
+	if _, err := db.ExecContext(ctx, `UPDATE event_extractions SET parser_version = '1';
+		UPDATE event_observations SET local_date = '2026-08-11'`); err != nil {
+		t.Fatal(err)
+	}
+
+	// A changed submission must leave the earlier evidence active for a retry.
+	writeCalendarTestFile(t, path, testCalendarSubmission(accession, "8-K", "Different filing."))
+
+	if err := r.ImportCalendar(ctx, scope, nil, io.Discard); err == nil {
+		t.Fatal("accepted a different submission as a parser correction")
+	}
+
+	cutoff := time.Now().UTC().Format(time.RFC3339Nano)
+
+	writeCalendarTestFile(t, path, raw)
+
+	if err := r.ImportCalendar(ctx, scope, nil, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct{ knownAt, date string }{
+		{cutoff, "2026-08-11"}, {"", "2026-08-10"},
+	} {
+		filter := CalendarFilter{KnownAt: test.knownAt}
+
+		report, err := r.CalendarReport(ctx, filter, 0, 10)
+		if err != nil || len(report.Entries) != 1 || report.Entries[0].Date != test.date {
+			t.Fatalf("known at %q: got %+v, %v, want %s", test.knownAt, report, err, test.date)
+		}
+	}
+}
+
 func TestCalendarReconciliationUsesAnchors(t *testing.T) {
 	ctx := t.Context()
 	r, db := openCalendarTestDB(t)
