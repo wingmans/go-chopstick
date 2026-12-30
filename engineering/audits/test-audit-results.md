@@ -1,5 +1,41 @@
 # Test effectiveness audit
 
+## December 30 quarterly fixtures
+
+**23 · T1 / TEST-03 · 2026-12-30 · Resolved.** At `3ac94a9`, running
+the ordinary quarterly check without the corpus reported 24 missing
+files. All 24 passed after one extra newline changed the checksum of
+a temporary copy of `0000104169-25-000090`. The 24 tracked submissions
+totaled 241,226,439 bytes across AAPL, COST, MSFT, NVDA and WMT.
+
+The [focused test][focused23] uses [two WMT excerpts][excerpts23]
+totaling 3,028 bytes. In separate temporary copies, removing the
+consolidated fact left only US segment assets in April and only the
+prior year's balance in July. Both failed. Restoring the facts gave
+262372000000 USD on April 30 and 270837000000 USD on July 31, 2025.
+
+The [opt-in test][full23] checks all 24 [pinned accessions][manifest23]
+against the parser's SHA-256 result. Header, period, unsegmented assets
+and concept checks remain, including the COST and WMT exceptions.
+A changed copy failed its checksum. An extra filing failed. Omitting
+`0000104169-25-000090` still named the accession and April 30, 2025
+with four other WMT filings present. All originals passed offline.
+
+The [download script][fetch23] used a temporary loopback gateway. An
+empty cache took 24 requests, a complete cache took zero and restoring
+one missing file took one. A changed file failed without replacement.
+The ordinary Go suite passed in 54 packages in an export with no cache.
+The broad test, ownership samples, browser and real NVIDIA smoke check
+skipped by default. Bash syntax, `wsl_v5` and `git diff --check` passed.
+No live SEC access or history rewrite. See [run instructions][run23].
+
+[focused23]: ../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L16
+[excerpts23]: ../../internal/edgar/filing/normalize/testdata/
+[full23]: ../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L53
+[manifest23]: ../../golden/golden-10-Q-2026-results.json
+[fetch23]: ../../scripts/fetch-10q-corpus.sh
+[run23]: ../development.md#quarterly-regression-checks
+
 ## December 29 workflow review
 
 Working tree on `7ac9ae6`, including pending decisions. See the

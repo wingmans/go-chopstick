@@ -1,0 +1,43 @@
+<SEC-DOCUMENT>0000104169-25-000137.txt : 20250829
+<SEC-HEADER>0000104169-25-000137.hdr.sgml : 20250829
+ACCESSION NUMBER: 0000104169-25-000137
+CONFORMED SUBMISSION TYPE: 10-Q
+CONFORMED PERIOD OF REPORT: 20250731
+FILED AS OF DATE: 20250829
+CENTRAL INDEX KEY: 0000104169
+</SEC-HEADER>
+<DOCUMENT>
+<TYPE>XML
+<SEQUENCE>1
+<FILENAME>wmt-20250731_htm.xml
+<DESCRIPTION>IDEA: XBRL DOCUMENT
+<TEXT>
+<XML>
+<?xml version="1.0" encoding="utf-8"?>
+<xbrl xmlns="http://www.xbrl.org/2003/instance"
+      xmlns:iso4217="http://www.xbrl.org/2003/iso4217"
+      xmlns:us-gaap="http://fasb.org/us-gaap/2025">
+  <context id="c-18">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000104169</identifier>
+    </entity>
+    <period>
+      <instant>2024-07-31</instant>
+    </period>
+  </context>
+  <context id="c-16">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000104169</identifier>
+    </entity>
+    <period>
+      <instant>2025-07-31</instant>
+    </period>
+  </context>
+  <unit id="usd"><measure>iso4217:USD</measure></unit>
+  <us-gaap:Assets contextRef="c-18" decimals="-6" id="f-217" unitRef="usd">254440000000</us-gaap:Assets>
+  <us-gaap:Assets contextRef="c-16" decimals="-6" id="f-215" unitRef="usd">270837000000</us-gaap:Assets>
+</xbrl>
+</XML>
+</TEXT>
+</DOCUMENT>
+</SEC-DOCUMENT>

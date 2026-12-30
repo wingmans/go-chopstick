@@ -63,9 +63,9 @@ the numeric evidence.
 
 - [Manual checks](../../scripts/manual-checks.sh) require `jq` and the
   parsed filings for [the reviewed baseline](../../golden/manual-checks.json).
-- The [quarterly regression test][corpus] still reads `golden/10q-2026/`
-  in the ordinary suite. Small fixtures isolate individual parser rules.
-  See the [fixture backlog](../../TODO.md#testing-and-taxonomy).
+- The [quarterly tests][corpus] check consolidated assets at the report
+  date with small submissions. The [full regression check][full-corpus]
+  verifies 24 original 10-Qs from a local cache on request.
 - [EDGAR E2E](../../scripts/edgar-e2e.sh) requires `jq`. Its final coverage
   check rejects an empty selection and lists each accession without a
   usable view for the requested set, forms and years. See
@@ -85,5 +85,6 @@ unexplained hard core gaps. `GREEN` means the checks passed without
 unexplained hard core gaps. A reviewed exception can still be present.
 
 [corpus]: ../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go
+[full-corpus]: ../../engineering/development.md#quarterly-regression-checks
 [gaps]: ../../golden/taxonomy-validation-exceptions.json
 [tuner]: ../../roadmap/taxonomy-tuner.md

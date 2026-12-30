@@ -76,6 +76,45 @@ one results section, one form, and the same sidebar DOM node after each
 swap. Exercise both header formats and a missing header. A plain GET
 should still return a complete page for shared URLs.
 
+## Quarterly regression checks
+
+The ordinary suite uses [two small submissions][quarterly-samples] to
+distinguish consolidated assets from a segment or a prior year. It also
+keeps the single full 10-Q in `golden/formtypes/`.
+
+For the five-company check, use a dedicated directory containing the
+24 [pinned submissions][quarterly-manifest] as `<accession>.txt`.
+From the repository root, run this offline check with an absolute path.
+
+```bash
+CHOP_10Q_DOWNLOAD=0 CHOP_10Q_CORPUS="$PWD/golden/10q-2026" \
+  go test -mod=readonly -count=1 -run '^TestGolden10Q2026ParsedCorpus$' \
+  ./internal/edgar/filing/normalize
+```
+
+The test rejects missing or extra submissions, changed SHA-256 checksums
+and mismatched filing details, assets or expected concepts.
+
+To download missing files and run the check, start the
+[gateway](../docs/outbound-gateway.md) and export `CHOP_SEC_USER_AGENT`
+with contact information. Supply gateway credentials through the
+`CHOP_OUTBOUND_GATEWAY_USER` and `CHOP_OUTBOUND_GATEWAY_PASS` environment
+variables when required. The script reads exported settings only.
+`CHOP_OUTBOUND_GATEWAY_URL` overrides the default local gateway.
+
+```bash
+bash scripts/fetch-10q-corpus.sh
+```
+
+The [script](../scripts/fetch-10q-corpus.sh) sets `CHOP_10Q_DOWNLOAD=1`
+for this run. It uses the ignored `golden/10q-2026/` cache unless
+`CHOP_10Q_CORPUS` names another directory. It leaves existing files in
+place, including any with a checksum mismatch. Inspect those files before
+replacing them.
+
+[quarterly-samples]: ../internal/edgar/filing/normalize/testdata/
+[quarterly-manifest]: ../golden/golden-10-Q-2026-results.json
+
 ## Browser smoke check
 
 The [browser check](../scripts/browser-debug-check.mjs) uses Node 22+,

@@ -7,6 +7,7 @@ data/
 # Legacy runtime state. New application data belongs under data/.
 /var/
 testoutput/
+/golden/10q-2026/
 *.test
 coverage.out
 *_templ.go

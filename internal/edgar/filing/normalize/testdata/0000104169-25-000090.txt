@@ -1,0 +1,50 @@
+<SEC-DOCUMENT>0000104169-25-000090.txt : 20250606
+<SEC-HEADER>0000104169-25-000090.hdr.sgml : 20250606
+ACCESSION NUMBER: 0000104169-25-000090
+CONFORMED SUBMISSION TYPE: 10-Q
+CONFORMED PERIOD OF REPORT: 20250430
+FILED AS OF DATE: 20250606
+CENTRAL INDEX KEY: 0000104169
+</SEC-HEADER>
+<DOCUMENT>
+<TYPE>XML
+<SEQUENCE>1
+<FILENAME>wmt-20250430_htm.xml
+<DESCRIPTION>IDEA: XBRL DOCUMENT
+<TEXT>
+<XML>
+<?xml version="1.0" encoding="utf-8"?>
+<xbrl xmlns="http://www.xbrl.org/2003/instance"
+      xmlns:iso4217="http://www.xbrl.org/2003/iso4217"
+      xmlns:us-gaap="http://fasb.org/us-gaap/2024"
+      xmlns:srt="http://fasb.org/srt/2024"
+      xmlns:wmt="http://www.walmart.com/20250430"
+      xmlns:xbrldi="http://xbrl.org/2006/xbrldi">
+  <context id="c-123">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000104169</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">wmt:WalmartUSMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-04-30</instant>
+    </period>
+  </context>
+  <context id="c-15">
+    <entity>
+      <identifier scheme="http://www.sec.gov/CIK">0000104169</identifier>
+    </entity>
+    <period>
+      <instant>2025-04-30</instant>
+    </period>
+  </context>
+  <unit id="usd"><measure>iso4217:USD</measure></unit>
+  <us-gaap:Assets contextRef="c-123" decimals="-6" id="f-574" unitRef="usd">150796000000</us-gaap:Assets>
+  <us-gaap:Assets contextRef="c-15" decimals="-6" id="f-155" unitRef="usd">262372000000</us-gaap:Assets>
+</xbrl>
+</XML>
+</TEXT>
+</DOCUMENT>
+</SEC-DOCUMENT>

@@ -156,7 +156,7 @@ retained filing and ownership resume workflows passed under `-race`.
 
 - [x] 21 · I4 · Calculate annual revenue growth from verified figures.
 - [x] 22 · I4 · Flag pending risk comparisons for missing originals.
-- [ ] 23 · T1 · Use focused quarterly fixtures and an opt-in corpus.
+- [x] 23 · T1, TEST-03 · Use focused quarterly fixtures and an opt-in corpus.
 
 **21 · 2026-12-30.** The [company page test][company21] reproduced the
 missing growth figure. It now shows 25.00% from one filing and withholds
@@ -168,7 +168,14 @@ missing risk notice. It now appears alongside verified growth and clears
 when the missing original has a local view. Filing, handler and site
 tests passed. This checks catalog gaps only.
 
+**23 · 2026-12-30.** The [quarterly checks][quarterly23] caught a
+missing quarter and a changed file. The ordinary suite passed in 54
+packages without the 24 large submissions. All 24 passed separately
+with pinned SHA-256 checksums. The cache script used a local gateway
+fixture only. Local originals remain ignored. T2 stays postponed.
+
 [company21]: handler-audit-results.md#december-30-company-history
+[quarterly23]: test-audit-results.md#december-30-quarterly-fixtures
 
 #### Follow-up verification
 

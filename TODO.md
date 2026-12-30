@@ -197,11 +197,11 @@ dismissal, replay and the lifetime of the decision in `analysis.db`.
 
 ## Testing and taxonomy
 
-### T1. Replace the large fixture corpus (partial)
+### T1. Replace the large fixture corpus (verified)
 
-- [ ] Replace `golden/10q-2026` with [focused fixtures][corpus].
-- [ ] Move broad regression tests to an opt-in cache with pinned accessions
-      and checksum verification. See the [original testing backlog][s8].
+- [x] Replace the tracked quarterly corpus with [focused fixtures][corpus].
+- [x] Move broad checks to an [opt-in cache][quarterly] with pinned
+      accessions and checksum verification. See the [original backlog][s8].
 
 ### T2. Coordinate Git history cleanup (postponed)
 
@@ -287,7 +287,8 @@ acquisition was outside those checks.
 [selection]: engineering/audits/repository-audit-results.md#price-selection
 [recovery]: engineering/audits/repository-audit-results.md#processing-and-recovery
 [history]: engineering/audits/handler-audit-results.md#financial-evidence
-[corpus]: engineering/audits/test-audit-results.md#quarterly-corpus
+[corpus]: engineering/audits/test-audit-results.md#december-30-quarterly-fixtures
+[quarterly]: engineering/development.md#quarterly-regression-checks
 [validation]: engineering/audits/test-audit-results.md#selection-and-persistence
 [cases]: engineering/audits/test-audit-results.md#case-verdicts
 [portfolio]: roadmap/portfolio.md
