@@ -93,6 +93,8 @@ func queueName(durable string) string {
 		return "Selection"
 	case events.SubmissionDurable:
 		return "Downloads"
+	case events.RequestedDurable:
+		return "News downloads"
 	case events.OwnershipHistoryDurable:
 		return "Ownership history"
 	case events.ExtractionDurable:

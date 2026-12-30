@@ -94,7 +94,9 @@ workers require JetStream. Web opens the Market, Forex, and Register
 databases when a request needs them. `./bin/chop doctor` reports
 infrastructure and gateway health separately.
 
-For an existing installation, preview the repair before applying it.
+The ingest worker needs the `edgar-requested-v1` JetStream consumer for
+[News downloads](news.md). On an existing installation, use the updated
+binary to preview and apply the repair before starting ingest.
 
 ```bash
 ./bin/chop doctor repair --noop
@@ -137,8 +139,9 @@ committed data.
 ```
 
 Backfill reports each sequential stage, elapsed time, quarterly-index progress,
-master-index discovery counts, and consumer backlog. It drains the shared
-download queue and ownership history, then processes both filing families.
+master-index discovery counts, and consumer backlog. It drains News and
+automatic downloads, then ownership history, then processes both filing
+families.
 
 Rebuild requires existing polling, analysis, and ownership databases. It
 checks them before clearing the EDGAR work queue and failure records.

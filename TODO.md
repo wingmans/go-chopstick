@@ -139,13 +139,13 @@ See [post-replay validation][s5].
 
 ## Ingestion and calendar
 
-### I1. Prioritize interactive downloads (missing)
+### I1. Prioritize interactive downloads (verified)
 
-- [ ] Finish the active download, then serve queued GUI requests in arrival
-      order before resuming automatic downloads. Keep acquisition serial
-      and preserve SEC pacing.
-- [ ] Verify a request during a batch runs next and cached filings open
-      immediately. Verify the automatic batch then resumes.
+- [x] Finish the active download, serve queued News requests in arrival
+      order and resume automatic work with the same SEC request gate.
+- [x] Verify cached access during a download, serial acquisition and
+      request pacing. See [chunk 20][register] and the
+      [upgrade steps](docs/index.md#services-and-prerequisites).
 
 ### I2. Revisit processing retries (verified)
 

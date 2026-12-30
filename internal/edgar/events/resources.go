@@ -18,6 +18,7 @@ func consumerConfigs() []nats.ConsumerConfig {
 	configs := []nats.ConsumerConfig{
 		{Durable: SelectionDurable, FilterSubject: DiscoverySubject + ".>"},
 		{Durable: SubmissionDurable, FilterSubject: SelectedSubject + ".>"},
+		{Durable: RequestedDurable, FilterSubject: RequestedSubject + ".>"},
 		{Durable: OwnershipHistoryDurable, FilterSubject: OwnershipHistorySubject + ".>"},
 		{Durable: ExtractionDurable, FilterSubject: DownloadedSubject + ".>"},
 		{Durable: OwnershipProcessDurable, FilterSubject: OwnershipAcquiredSubject + ".>"},

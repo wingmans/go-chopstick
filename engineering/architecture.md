@@ -68,10 +68,16 @@ transaction. `polling` normalizes discoveries, publishes pending messages,
 and queues retries. The store marks outbox rows published after JetStream
 acknowledges them.
 
-Ingest downloads live selections. A separate durable consumer holds
-historical ownership selections until `chop ownership resume` drains it.
-Both use the same serial downloader, save `cache/filings/<accession>.txt`
-and record download failures in `polling.db`. Automatic ownership requests
+One ingest worker pulls from the News and automatic download queues.
+After each submission it takes the oldest available News request before
+resuming automatic work. Both inputs share one downloader, request gate,
+failure ledger and acknowledgement path. A request waiting for retry
+becomes eligible again when its delay expires.
+
+A separate durable consumer holds historical ownership selections until
+`chop ownership resume` drains it. Both workflows save raw submissions to
+`cache/filings/<accession>.txt` and record download failures in
+`polling.db`. Automatic ownership requests
 check the existing import outcome before downloading. Ingest finalizes the raw
 file before publishing the financial or ownership completion event.
 Processing reads local submissions, writes the corresponding views, and
@@ -137,8 +143,11 @@ retains normalized CSV batches, ECB retains SDMX XML, and constituent
 ingest retains validated snapshots.
 
 The `EDGAR_EVENTS` stream carries `sec.filing.>` subjects. Discovery
-feeds selection. Selected messages drive the shared downloader. Financial
-and ownership completion events refer to retained submissions. An
+feeds selection. Automatic downloads use `sec.filing.selection.selected.>`.
+The `edgar-requested-v1` consumer receives `sec.filing.requested.>` for
+News. Earlier requests already queued with automatic selections remain
+there and drain in their original order. Financial and ownership
+completion events refer to retained submissions. An
 on-demand download of a form outside both parsers ends at the cache.
 See the [event definitions](../internal/edgar/events/nats.go).
 

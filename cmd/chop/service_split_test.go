@@ -45,24 +45,53 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 	now := time.Now().UTC()
 	cfg.FromYear = now.Year()
 
-	const candidate = "0000000900-26-000001"
+	const (
+		candidate = "0000000900-26-000001"
+		second    = "0000000900-26-000003"
+		active    = "0000789019-26-000004"
+		queued    = "0000789019-26-000005"
+	)
 
-	var downloads atomic.Int32
+	requests := make(chan string, 4)
+	release := make(chan struct{})
+
+	var inFlight atomic.Int32
 
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if filepath.Base(r.URL.Path) != candidate+".txt" {
+		accession := strings.TrimSuffix(filepath.Base(r.URL.Path), ".txt")
+		if accession != candidate && accession != second && accession != active && accession != queued {
 			http.NotFound(w, r)
 
 			return
 		}
 
-		downloads.Add(1)
+		if inFlight.Add(1) != 1 {
+			t.Error("filing downloads overlapped")
+		}
+		defer inFlight.Add(-1)
+
+		select {
+		case requests <- accession:
+		case <-r.Context().Done():
+			return
+		}
+
+		if accession == active || accession == queued {
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+
+			_, _ = fmt.Fprintln(w, "automatic submission")
+
+			return
+		}
 
 		_, _ = fmt.Fprintf(w, "<SEC-DOCUMENT>%s.txt\n<SEC-HEADER>header\n"+
 			"ACCESSION NUMBER: %s\nCONFORMED SUBMISSION TYPE: F-1\nCENTRAL INDEX KEY: 0000000900\n"+
 			"FILED AS OF DATE: %s\n</SEC-HEADER>\n<DOCUMENT>\n<TYPE>F-1\n<SEQUENCE>1\n"+
 			"<FILENAME>prospectus.htm\n<TEXT>\n<html>Example prospectus</html>\n</TEXT>\n</DOCUMENT>\n",
-			candidate, candidate, now.Format("20060102"))
+			accession, accession, now.Format("20060102"))
 	}))
 	t.Cleanup(upstream.Close)
 	proxy := outbound.Config{GatewayURL: upstream.URL, Username: "fixture", Password: "fixture"}
@@ -82,8 +111,9 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 	}
 
 	index := fmt.Sprintf("900|Outside-set candidate|F-1|%s|edgar/data/900/%s.txt\n"+
+		"900|Second candidate|F-1|%s|edgar/data/900/%s.txt\n"+
 		"901|Older candidate|10-12B|%s|edgar/data/901/0000000901-26-000002.txt\n",
-		now.Format(time.DateOnly), candidate, now.AddDate(0, 0, -90).Format(time.DateOnly))
+		now.Format(time.DateOnly), candidate, now.Format(time.DateOnly), second, now.AddDate(0, 0, -90).Format(time.DateOnly))
 	if err := os.WriteFile(cfg.MasterPath, []byte(index), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -95,15 +125,15 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 		}
 	}
 
-	catalog, err := pollingstore.OpenReadOnly(ctx, cfg.PollingDB)
+	catalog, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = catalog.Close() }()
 
 	stats, err := catalog.Stats(ctx)
-	if err != nil || stats.Accessions != 1 || stats.OutboxPublished != 1 || downloads.Load() != 0 {
-		t.Fatalf("seed stats = %+v, downloads = %d, error = %v", stats, downloads.Load(), err)
+	if err != nil || stats.Accessions != 2 || stats.OutboxPublished != 2 || len(requests) != 0 {
+		t.Fatalf("seed stats = %+v, downloads = %d, error = %v", stats, len(requests), err)
 	}
 
 	filing, err := catalog.GetFiling(ctx, candidate)
@@ -127,8 +157,8 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 	})
 
 	info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.SubmissionDurable)
-	if err != nil || info.NumPending != 0 || info.Delivered.Consumer != 0 || downloads.Load() != 0 {
-		t.Fatalf("candidate was scheduled for automatic download: %+v, requests = %d, error = %v", info, downloads.Load(), err)
+	if err != nil || info.NumPending != 0 || info.Delivered.Consumer != 0 || len(requests) != 0 {
+		t.Fatalf("candidate was scheduled for automatic download: %+v, requests = %d, error = %v", info, len(requests), err)
 	}
 
 	webConfig := web.Defaults(dir)
@@ -140,16 +170,56 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 	waitForService(t, ctx, "candidate News page", func() bool {
 		return requestStatus(ctx, http.MethodGet, url+"/news?topic=ipo") == http.StatusOK
 	})
-	waitForService(t, ctx, "candidate download request", func() bool {
-		return requestStatus(ctx, http.MethodPost, url+"/news/actions/download/"+candidate) == http.StatusOK
-	})
-	waitForService(t, ctx, "candidate Viewer", func() bool {
-		return requestStatus(ctx, http.MethodGet, url+"/viewer/0000000900/"+candidate+"/") == http.StatusOK
+
+	for _, accession := range []string{active, queued} {
+		_, err := polling.RecordDiscoveries(ctx, catalog, []events.Event{{
+			AccessionNumber: accession, CIK: "0000789019", FormType: "8-K", FilingDate: now.Format(time.DateOnly),
+			FilingPath: "edgar/data/789019/" + accession + ".txt", SourceFeed: "ATOM",
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := polling.PublishPending(ctx, catalog, bus); err != nil {
+		t.Fatal(err)
+	}
+
+	waitForService(t, ctx, "first automatic download with another waiting", func() bool {
+		info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.SubmissionDurable)
+
+		return err == nil && info.NumPending == 1 && len(requests) == 1
 	})
 
-	if downloads.Load() != 1 {
-		t.Fatalf("download requests = %d, want 1", downloads.Load())
+	for _, id := range []string{candidate, second} {
+		if code := requestStatus(ctx, http.MethodPost, url+"/news/actions/download/"+id); code != http.StatusOK {
+			t.Fatalf("queue %s: HTTP %d", id, code)
+		}
 	}
+
+	select {
+	case release <- struct{}{}:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+
+	for _, want := range []string{active, candidate, second, queued} {
+		select {
+		case got := <-requests:
+			if got != want {
+				t.Fatalf("next download = %s, want %s", got, want)
+			}
+		case <-ctx.Done():
+			t.Fatalf("waiting for download %s: %v", want, ctx.Err())
+		}
+	}
+
+	// The second automatic download is still blocked at the gateway.
+	if code := requestStatus(ctx, http.MethodGet, url+"/viewer/0000000900/"+candidate+"/"); code != http.StatusOK {
+		t.Fatalf("cached viewer: HTTP %d", code)
+	}
+
+	close(release)
 }
 
 func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {

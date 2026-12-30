@@ -31,6 +31,7 @@ func Subscribe(bus *NATS, subject, durable string) (*nats.Subscription, error) {
 
 // ConsumeConfig controls delivery and failure handling for one worker.
 type ConsumeConfig struct {
+	Priority      *nats.Subscription
 	Stage         string
 	Drain         bool
 	MaxAttempts   int
@@ -60,31 +61,31 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 	stats := consumerStats{
 		lastReport: time.Now(), outcomes: make(map[string]uint64),
 	}
-	if err := reportProgress(ctx, subscription, logger, cfg.Stage, &stats,
+	if err := reportProgress(ctx, subscription, logger, cfg, &stats,
 		true); err != nil {
 		return err
 	}
 
 	for ctx.Err() == nil {
-		messages, err := subscription.Fetch(1, nats.MaxWait(time.Second))
+		messages, err := cfg.fetch(subscription)
 		if errors.Is(err, nats.ErrTimeout) {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 
 			if cfg.Drain {
-				info, infoErr := subscription.ConsumerInfo()
+				info, infoErr := cfg.backlog(subscription)
 				if infoErr != nil {
 					return fmt.Errorf("inspect work backlog: %w", infoErr)
 				}
 
 				if info.NumPending == 0 && info.NumAckPending == 0 {
-					return reportProgress(ctx, subscription, logger, cfg.Stage, &stats,
+					return reportProgress(ctx, subscription, logger, cfg, &stats,
 						true)
 				}
 			}
 
-			if err := reportProgress(ctx, subscription, logger, cfg.Stage, &stats,
+			if err := reportProgress(ctx, subscription, logger, cfg, &stats,
 				false); err != nil {
 				return err
 			}
@@ -196,13 +197,71 @@ func Consume(ctx context.Context, subscription *nats.Subscription,
 			}
 		}
 
-		if err := reportProgress(ctx, subscription, logger, cfg.Stage, &stats,
+		if err := reportProgress(ctx, subscription, logger, cfg, &stats,
 			false); err != nil {
 			return err
 		}
 	}
 
 	return ctx.Err()
+}
+
+// Pull one message at a time. While idle, wait on the priority queue so
+// an interactive request can start without waiting for an automatic pull.
+func (cfg ConsumeConfig) fetch(regular *nats.Subscription) ([]*nats.Msg, error) {
+	if cfg.Priority == nil {
+		return regular.Fetch(1, nats.MaxWait(time.Second))
+	}
+
+	const idleWait = 250 * time.Millisecond
+
+	work, err := regular.ConsumerInfo()
+	if err != nil {
+		return nil, err
+	}
+
+	if work.NumPending == 0 && work.NumAckPending == 0 {
+		return cfg.Priority.Fetch(1, nats.MaxWait(idleWait))
+	}
+
+	requests, err := cfg.Priority.ConsumerInfo()
+	if err != nil {
+		return nil, err
+	}
+
+	if requests.NumPending > 0 {
+		return cfg.Priority.Fetch(1, nats.MaxWait(time.Second))
+	}
+
+	// Delayed retries count as unacknowledged. Give due retries a turn
+	// without blocking the regular queue for the whole retry delay.
+	if requests.NumAckPending > 0 {
+		messages, err := cfg.Priority.Fetch(1, nats.MaxWait(25*time.Millisecond))
+		if !errors.Is(err, nats.ErrTimeout) {
+			return messages, err
+		}
+	}
+
+	return regular.Fetch(1, nats.MaxWait(idleWait))
+}
+
+// Progress and finite drains cover both inputs to the same worker.
+func (cfg ConsumeConfig) backlog(regular *nats.Subscription) (*nats.ConsumerInfo, error) {
+	info, err := regular.ConsumerInfo()
+	if err != nil || cfg.Priority == nil {
+		return info, err
+	}
+
+	requests, err := cfg.Priority.ConsumerInfo()
+	if err != nil {
+		return nil, err
+	}
+
+	info.NumPending += requests.NumPending
+	info.NumAckPending += requests.NumAckPending
+	info.NumRedelivered += requests.NumRedelivered
+
+	return info, nil
 }
 
 type consumerStats struct {
@@ -235,7 +294,7 @@ type consumerReport struct {
 func reportProgress(ctx context.Context,
 	subscription *nats.Subscription,
 	logger *slog.Logger,
-	stage string,
+	cfg ConsumeConfig,
 	stats *consumerStats,
 	force bool,
 ) error {
@@ -243,9 +302,9 @@ func reportProgress(ctx context.Context,
 		return nil
 	}
 
-	info, err := subscription.ConsumerInfo()
+	info, err := cfg.backlog(subscription)
 	if err != nil {
-		return fmt.Errorf("inspect %s backlog: %w", stage, err)
+		return fmt.Errorf("inspect %s backlog: %w", cfg.Stage, err)
 	}
 
 	now := time.Now()

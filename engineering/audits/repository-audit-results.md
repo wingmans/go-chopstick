@@ -97,7 +97,7 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 
 - [x] 18 · CLI4 · Speed up replay without changing extracted results.
 - [x] 19 · CLI2, CLI3, P2 · Align previews and result counts.
-- [ ] 20 · I1 · Prioritize interactive downloads.
+- [x] 20 · I1 · Prioritize interactive downloads.
 
 **18 · 2026-12-29.** The initial profile attributed 2.10 s of a 3.75 s
 replay to dividend text cleanup. Replacing the markup regex with a scan
@@ -125,6 +125,33 @@ Preview counts for remote work reflect the selected scope. Structured
 exports retain their original format.
 
 [cli19]: cli-iaudit-findings.md#december-30-recheck--chunk-19
+
+**20 · 2026-12-30.** On `d4c4b3e` the [News workflow][news20] started
+the next automatic filing before either queued viewer request. The
+[serial consumer][consumer20] now checks the dedicated News queue
+between downloads. The existing automatic and history subjects, SEC
+fields, request gate and failure handling remain in use.
+
+Ten loopback runs finished the active filing, served two News requests
+in arrival order and resumed the automatic batch without overlap. A
+temporary timing overlay observed 125.32–128.75 ms between requests
+across 30 intervals. The cached viewer returned HTTP 200 before the
+blocked automatic response was released. Both queues drained. A separate
+delayed retry check let ready work proceed and completed the retry
+before the drain returned.
+
+On a temporary broker provisioned with `d4c4b3e`, both preview flags
+listed one missing consumer. [Doctor repair][upgrade20] added only
+`edgar-requested-v1`. All six database hashes matched. Older messages
+already on the automatic queue keep their original order. No live
+services, data or SEC access were used. The offline suite passed in
+54 packages with the real NVIDIA smoke test excluded. The News,
+retained filing and ownership resume workflows passed under `-race`.
+`wsl_v5`, Markdown checks and `git diff --check` passed.
+
+[news20]: ../../cmd/chop/service_split_test.go#L36
+[consumer20]: ../../internal/edgar/events/consumer.go#L209
+[upgrade20]: ../../docs/index.md#services-and-prerequisites
 
 #### Follow-up verification
 
@@ -1119,7 +1146,7 @@ in the source backlog.
 | [RU1–RU4](../../TODO.md#russell-constituents) | Deferred until authoritative lists and reviewed identifier evidence exist. Compare additions and removals separately from weight changes before publishing validated revisions. ETF price selection alone proves no official coverage. |
 | [M1, M2][market] | Weekday estimates and a seven-day heuristic in [market inspection](../../docs/market-inspection.md#synchronization-and-coverage) leave M1 open. Require a dated venue calendar before automatic repairs. M2 needs a decision on stale lists, delistings and invalid prices. |
 | [D1, D2][market] | Deferred under the accepted read consistency policy. See database scorecard. |
-| [I1](../../TODO.md#ingestion-and-calendar) | The [on-demand path](../../internal/ingest/on_demand.go) shares the downloader. Verify interactive ordering and retained pacing after delivery reliability is fixed. |
+| [I1](../../TODO.md#ingestion-and-calendar) | The [on-demand path](../../internal/ingest/on_demand.go) shares the downloader. [Chunk 20](#operator-improvements) verified interactive ordering, retained pacing and batch resume. |
 | [C1–C3](../../TODO.md#ingestion-and-calendar) | [Retrying incomplete work](../../internal/register/calendar_test.go#L193) does not establish a correction path for a completed extraction. C1 remains. Defer new evidence and automation until corrections preserve Register history. |
 | [T3, T4, X1][testing] | T4 review and negative control supplied here. Incorporate EDGAR-03 and TEST-01 in T3. Update both callers together while preserving X1 diagnostic output. |
 | [T1, T2][testing] | T1 follows verified workflow coverage. Keep history changes deferred until fixture replacement and separate coordination. |

@@ -40,8 +40,17 @@ func RunSubmission(ctx context.Context, bus *events.NATS, client *http.Client, c
 		return err
 	}
 
+	var requested *nats.Subscription
+	if !cfg.History {
+		requested, err = events.Subscribe(bus, events.RequestedSubject+".>", events.RequestedDurable)
+		if err != nil {
+			return err
+		}
+	}
+
 	return events.Consume(ctx, subscription, logger, events.ConsumeConfig{
-		Stage: "download", Drain: cfg.Drain, MaxAttempts: cfg.MaxAttempts,
+		Priority: requested,
+		Stage:    "download", Drain: cfg.Drain, MaxAttempts: cfg.MaxAttempts,
 		Failures: cfg.Store, MinFilingYear: sec.EarliestPipelineYear,
 		RetryDelay: sec.WorkRetryDelay,
 	}, func(message *nats.Msg,

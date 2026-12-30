@@ -41,7 +41,7 @@ func runIngest(ctx context.Context, cfg ingest.Config, gateway outbound.Config, 
 	defer func() { err = errors.Join(err, ownership.Close()) }()
 
 	if err := checkJetStream(ctx, cfg.NATSURL, "ingest", events.SelectionDurable,
-		events.SubmissionDurable, events.OwnershipHistoryDurable, events.OwnershipProcessDurable); err != nil {
+		events.SubmissionDurable, events.RequestedDurable, events.OwnershipHistoryDurable, events.OwnershipProcessDurable); err != nil {
 		return err
 	}
 

@@ -51,9 +51,15 @@ explains the coverage counts.
 
 Filter `/news` by topic, company, CIK, form, or date. A cached submission
 opens locally. For a cache miss, the web service asks ingest over TCP to
-publish an on-demand selection. These requests share the serial JetStream
-downloader with automatic work. The viewer can open the retained raw file
-even when the financial parser does not support the form.
+queue a download. Ingest finishes the active download, serves waiting
+News requests in the order JetStream accepted them, then resumes automatic
+downloads. Both queues use one downloader and share the SEC request limit.
+A cached filing opens immediately, even while another download is running.
+The viewer can open the retained raw file for forms outside both parsers.
+
+`chop status` shows News downloads separately. On an existing installation,
+[provision the News queue](index.md#services-and-prerequisites) before
+starting the updated ingest worker.
 
 A parent 8-K or final [424B4 prospectus][ipo-example] can supply additional
 evidence. The [Calendar](calendar.md) uses separate extraction rules.

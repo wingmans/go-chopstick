@@ -61,6 +61,6 @@ func publishNewsDownload(ctx context.Context, publisher events.Publisher,
 	}
 
 	return publisher.Publish(ctx,
-		events.SubjectFor(events.SelectedSubject, event.FormType),
+		events.SubjectFor(events.RequestedSubject, event.FormType),
 		event.EventID, payload)
 }

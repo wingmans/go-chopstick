@@ -24,8 +24,6 @@ type SelectionConfig struct {
 	Drain     bool
 }
 
-// Select observes every discovery and publishes one durable decision. Selected
-// decisions are the only input consumed by the download worker.
 // RunSelection decides which discovered filings enter the core pipeline.
 func RunSelection(ctx context.Context, bus *events.NATS, cfg SelectionConfig,
 	logger *slog.Logger,
