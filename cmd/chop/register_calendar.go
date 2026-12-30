@@ -13,11 +13,17 @@ type registerCalendarCLI struct {
 	Status    calendarStatusCLI    `cmd:"" help:"Show filing coverage and calendar extraction outcomes"`
 }
 
-type (
-	calendarSyncCLI      calendarScopeCLI
-	calendarReprocessCLI calendarScopeCLI
-	calendarStatusCLI    calendarScopeCLI
-)
+type calendarSyncCLI struct {
+	calendarScopeCLI `embed:""`
+	Noop             bool `short:"n" help:"Count pending calendar filings without downloading them"`
+}
+
+type calendarReprocessCLI struct {
+	calendarScopeCLI `embed:""`
+	Noop             bool `short:"n" help:"Count cached pending calendar filings without importing them"`
+}
+
+type calendarStatusCLI calendarScopeCLI
 
 type calendarScopeCLI struct {
 	From string   `help:"First filing date to include in YYYY-MM-DD format" required:""`
@@ -29,6 +35,10 @@ func (c *calendarSyncCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 	scope, err := register.NewCalendarScope(runtime.DataDir, c.From, c.Set, c.CIKs)
 	if err != nil {
 		return err
+	}
+
+	if c.Noop {
+		return runtime.localRegister().CalendarStatus(ctx, scope, os.Stdout)
 	}
 
 	client, err := runtime.secClient()
@@ -53,6 +63,10 @@ func (c *calendarReprocessCLI) Run(ctx context.Context, runtime *commandRuntime)
 	scope, err := register.NewCalendarScope(runtime.DataDir, c.From, c.Set, c.CIKs)
 	if err != nil {
 		return err
+	}
+
+	if c.Noop {
+		return runtime.localRegister().CalendarStatus(ctx, scope, os.Stdout)
 	}
 
 	return runtime.localRegister().ImportCalendar(ctx, scope, nil, os.Stdout)

@@ -142,7 +142,7 @@ func TestIndexImportAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := rebuilt.ReprocessIndexes(ctx, "sp500", io.Discard); err != nil {
+	if err := rebuilt.ReprocessIndexes(ctx, "sp500", false, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 

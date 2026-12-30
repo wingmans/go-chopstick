@@ -126,6 +126,14 @@ func syncSelectedPair(ctx context.Context, client *http.Client, path, cacheRoot 
 		return err
 	}
 
+	if filter.Noop {
+		if report != nil {
+			report(SyncResult{Config: config})
+		}
+
+		return nil
+	}
+
 	coverage, stored, err := Sync(ctx, client, path, cacheRoot, config)
 	if err != nil {
 		return err
@@ -176,6 +184,14 @@ func ReprocessPairs(ctx context.Context, path, cacheRoot string, filter Config, 
 	for _, pair := range pairs {
 		config := filter
 		config.Currency, config.CurrencyDenom = pair.Currency, pair.Denomination
+
+		if filter.Noop {
+			if report != nil {
+				report(pair, 0)
+			}
+
+			continue
+		}
 
 		stored, err := Reprocess(ctx, path, cacheRoot, config)
 		if err != nil {

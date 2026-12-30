@@ -46,7 +46,7 @@ func OwnershipQuality(ctx context.Context, db *store.Store, out io.Writer, opt Q
 	fmt.Fprintln(w, limitations)
 
 	if len(checks) == 0 {
-		fmt.Fprintln(w, "No matching filings.")
+		fmt.Fprintln(w, "0 matching filings.")
 
 		return w.Flush()
 	}
@@ -55,6 +55,8 @@ func OwnershipQuality(ctx context.Context, db *store.Store, out io.Writer, opt Q
 		qualitySummary(w, checks)
 
 		if !opt.Verbose {
+			fmt.Fprintf(w, "%d filings reviewed\n", len(checks))
+
 			return w.Flush()
 		}
 	}
@@ -82,6 +84,8 @@ func OwnershipQuality(ctx context.Context, db *store.Store, out io.Writer, opt Q
 			printFilingCheck(w, c)
 		}
 	}
+
+	fmt.Fprintf(w, "%d filings reviewed\n", len(checks))
 
 	return w.Flush()
 }

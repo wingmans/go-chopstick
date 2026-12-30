@@ -37,6 +37,22 @@ func (c *failuresRetryCLI) Run(ctx context.Context) error {
 		return err
 	}
 
+	if c.Noop {
+		rows, err := daemon.ListFailures(ctx, c.CommandAddress, c.Stage, daemon.MaxFailureLimit)
+		if err != nil {
+			return err
+		}
+
+		count := fmt.Sprint(len(rows))
+		if len(rows) == daemon.MaxFailureLimit {
+			count = "at least " + count
+		}
+
+		_, err = fmt.Fprintf(os.Stdout, "Would requeue %s %s failure(s)\n", count, c.Stage)
+
+		return err
+	}
+
 	retried, err := daemon.RetryFailures(ctx, c.CommandAddress, c.Stage)
 	if err != nil {
 		return err
@@ -72,7 +88,12 @@ func (c *indexImportCLI) Run(ctx context.Context) error {
 		return err
 	}
 
-	_, err = fmt.Fprintln(os.Stdout, "Index import accepted by ingest.\nUse 'chop status' to inspect pipeline progress.")
+	action := "import"
+	if c.DryRun {
+		action = "preview"
+	}
+
+	_, err = fmt.Fprintf(os.Stdout, "Use 'chop index status' to check progress. 1 index %s request accepted by ingest.\n", action)
 
 	return err
 }

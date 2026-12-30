@@ -42,15 +42,27 @@ func ForexStatus(ctx context.Context, output io.Writer, path string, filter fore
 		fmt.Fprintln(out, "  No matching currency pairs stored")
 	}
 
+	fmt.Fprintf(out, "%d currency pairs shown\n", len(report.Series))
+
 	return errors.Join(err, out.Flush())
 }
 
 func ForexSync(ctx context.Context, client *http.Client, output io.Writer, path, cache string, filter forex.Config, verbose bool) error {
 	out := bufio.NewWriter(output)
 
+	var storedTotal int
+
 	selected, err := forex.SyncPairs(ctx, client, path, cache, filter, time.Now(),
 		func(result forex.SyncResult) {
 			config := result.Config
+			if filter.Noop {
+				fmt.Fprintf(out, "Would sync %s/%s from %s through %s\n", config.Currency, config.CurrencyDenom, config.StartPeriod, config.EndPeriod)
+
+				return
+			}
+
+			storedTotal += result.Stored
+
 			fmt.Fprintf(out, "ECB sync %s/%s stored %d observations\n", config.Currency, config.CurrencyDenom, result.Stored)
 			printForexCoverage(out, config, result.Coverage, verbose)
 
@@ -64,18 +76,40 @@ func ForexSync(ctx context.Context, client *http.Client, output io.Writer, path,
 		fmt.Fprintln(out, "No matching ECB pairs stored. Use --currency to start a new pair.")
 	}
 
+	if filter.Noop {
+		fmt.Fprintf(out, "Preview: currency pairs selected for sync = %d\n", selected)
+	} else {
+		fmt.Fprintf(out, "ECB sync: %d observations stored, %d currency pairs selected\n", storedTotal, selected)
+	}
+
 	return errors.Join(err, out.Flush())
 }
 
 func ForexReprocess(ctx context.Context, output io.Writer, path, cache string, filter forex.Config) error {
 	out := bufio.NewWriter(output)
 
+	var storedTotal int
+
 	selected, err := forex.ReprocessPairs(ctx, path, cache, filter,
 		func(pair forex.Pair, stored int) {
+			if filter.Noop {
+				fmt.Fprintf(out, "Would reprocess %s/%s\n", pair.Currency, pair.Denomination)
+
+				return
+			}
+
+			storedTotal += stored
+
 			fmt.Fprintf(out, "ECB reprocess %s/%s stored %d observations from retained XML\n", pair.Currency, pair.Denomination, stored)
 		})
 	if err == nil && selected == 0 {
 		fmt.Fprintln(out, "No matching ECB pairs in the retained cache.")
+	}
+
+	if filter.Noop {
+		fmt.Fprintf(out, "Preview: currency pairs selected for replay = %d\n", selected)
+	} else {
+		fmt.Fprintf(out, "ECB reprocess: %d observations stored, %d currency pairs selected\n", storedTotal, selected)
 	}
 
 	return errors.Join(err, out.Flush())

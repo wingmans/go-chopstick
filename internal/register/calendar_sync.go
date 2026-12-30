@@ -151,7 +151,9 @@ func runCalendarFilings(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 	}
 
 	counts := make(map[string]calendarCount)
-	failures := 0
+
+	var pending, retained, attempted, failures int
+
 	extractor := calendar.NewExtractor()
 
 	for _, filing := range filings {
@@ -190,6 +192,14 @@ func runCalendarFilings(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 				count.missing++
 			}
 
+			if state.Outcome == "" || state.Outcome == "failed" {
+				pending++
+
+				if cached {
+					retained++
+				}
+			}
+
 			countOutcome(&count, state.Outcome)
 
 			if state.Diagnostic.Valid {
@@ -205,6 +215,10 @@ func runCalendarFilings(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 				count.cached++
 			} else {
 				count.missing++
+			}
+
+			if outcome != "" {
+				attempted++
 			}
 
 			countOutcome(&count, outcome)
@@ -237,6 +251,16 @@ func runCalendarFilings(ctx context.Context, db *sql.DB, queries *dbgen.Queries,
 		if err := table.Flush(); err != nil {
 			return err
 		}
+	}
+
+	if statusOnly {
+		_, err := fmt.Fprintf(output, "Calendar: %d filings, %d pending for sync, %d pending for offline replay\n", len(filings), pending, retained)
+
+		return err
+	}
+
+	if _, err := fmt.Fprintf(output, "Calendar: %d filings, %d attempted, %d failed\n", len(filings), attempted, failures); err != nil {
+		return err
 	}
 
 	if failures > 0 {

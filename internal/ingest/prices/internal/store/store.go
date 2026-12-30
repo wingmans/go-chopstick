@@ -146,6 +146,30 @@ func (store *Store) RegisterSecurities(ctx context.Context, provider string, sec
 	return store.register(ctx, provider, securities, now, nil)
 }
 
+// RegistrationConflicts checks the same issuer constraint as RegisterSecurity
+// without registering symbols or opening a write transaction.
+func (store *Store) RegistrationConflicts(ctx context.Context, provider string, securities []Security) ([]string, error) {
+	rows, err := store.queries.ListSecurityIssuers(ctx, provider)
+	if err != nil {
+		return nil, err
+	}
+
+	issuers := make(map[string]string, len(rows))
+	for _, row := range rows {
+		issuers[row.Symbol] = row.CIK
+	}
+
+	var skipped []string
+
+	for _, security := range securities {
+		if cik, ok := issuers[security.Symbol]; ok && cik != security.CIK {
+			skipped = append(skipped, security.Symbol)
+		}
+	}
+
+	return skipped, nil
+}
+
 // RegisterForSync reports conflicting symbols without changing their issuer.
 func (store *Store) RegisterForSync(ctx context.Context, provider string, securities []Security, now time.Time) ([]string, error) {
 	var skipped []string

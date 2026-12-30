@@ -17,6 +17,9 @@ ON CONFLICT(provider, symbol) DO UPDATE SET
     updated_at = excluded.updated_at
 WHERE securities.cik = excluded.cik;
 
+-- name: ListSecurityIssuers :many
+SELECT symbol, cik FROM securities WHERE provider = sqlc.arg(provider);
+
 -- name: SearchSecurities :many
 SELECT symbol, name, cik
 FROM securities

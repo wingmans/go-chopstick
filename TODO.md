@@ -23,12 +23,12 @@ See the [Sprint 1 checks][sprint1] and [CLI recheck][decisions].
 - [x] List `sp500`, `nasdaq100`, `russell1000` and `russell2500`.
 - [x] Include `chop prices sync --set sp500 --set russell1000` as an example.
 
-### P2. Keep price sync running through CIK conflicts (partial)
+### P2. Keep price sync running through CIK conflicts (verified)
 
 - [x] For combined sets, warn about each conflicting ticker, skip it and
       continue syncing the remaining symbols.
-- [ ] List skipped tickers in the final summary. They currently appear
-      in diagnostics before the summary.
+- [x] List skipped tickers in the final summary for sync and preview.
+      See [chunk 19][register] for both kinds of conflict.
 - [x] Check each incoming CIK against the stored mapping, even on separate
       runs. Warn and skip the ticker until the maintainer approves the
       change under [R1](#register-and-ownership).
@@ -258,17 +258,18 @@ acquisition was outside those checks.
       configuration, `130` for CLI interruption by SIGINT and `143` for
       SIGTERM. Keep graceful daemon shutdown at `0`.
 
-### CLI2. Standardize preview flags during CLI cleanup
+### CLI2. Standardize preview flags (verified)
 
-- [ ] Give every command that can preview its work without applying changes
-      a `--noop` flag. Account for commands that already use `--dry-run`
-      and check existing callers before changing those flags.
+- [x] Offer `--noop` on 32 commands. Keep `--dry-run` as an alias on
+      doctor repair and index import. See the [command table][commands].
 
-### CLI3. End CLI commands with a result count
+### CLI3. End CLI commands with a result count (verified)
 
-- [ ] Print a final line with the number of results and what was counted.
-- [ ] With `--noop`, show the planned count on the final line whenever it
-      can be determined without applying changes.
+- [x] End finite text results with a count and identify the unit.
+- [x] Report the planned scope when available. Keep structured output
+      parseable. See [chunk 19][register] for limits.
+
+[commands]: docs/cli-reference.md#previews-and-counts
 
 ### CLI4. Speed up `chop parse --reprocess` (verified)
 

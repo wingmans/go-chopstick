@@ -34,8 +34,13 @@ func runOwnership(ctx context.Context, client *http.Client, output io.Writer, cf
 	return errors.Join(err, writeErr)
 }
 
-func ReplayOwnership(ctx context.Context, output io.Writer, logger *slog.Logger, database, directory string) error {
-	db, err := ownershipstore.OpenExisting(ctx, database)
+func ReplayOwnership(ctx context.Context, output io.Writer, logger *slog.Logger, database, directory string, noop bool) error {
+	open := ownershipstore.OpenExisting
+	if noop {
+		open = ownershipstore.OpenReadOnly
+	}
+
+	db, err := open(ctx, database)
 	if err != nil {
 		return ownershipstore.SetupError(database, err)
 	}
@@ -45,7 +50,7 @@ func ReplayOwnership(ctx context.Context, output io.Writer, logger *slog.Logger,
 		logger.Info(formatReplay(p, time.Since(started)))
 	}
 
-	progress, replayErr := ownershipimporter.Replay(ctx, db, directory, report)
+	progress, replayErr := ownershipimporter.Replay(ctx, db, directory, noop, report)
 	elapsed := time.Since(started)
 
 	closeErr := db.Close()
@@ -53,7 +58,13 @@ func ReplayOwnership(ctx context.Context, output io.Writer, logger *slog.Logger,
 		return errors.Join(replayErr, closeErr)
 	}
 
-	_, writeErr := fmt.Fprintln(output, formatReplay(progress, elapsed))
+	result := formatReplay(progress, elapsed)
+	if noop {
+		result = fmt.Sprintf("Ownership replay preview: %d selected, %d planned, %d reused, %d failed",
+			progress.Selected, progress.Planned, progress.Reused, progress.Failed)
+	}
+
+	_, writeErr := fmt.Fprintln(output, result)
 
 	return errors.Join(replayErr, closeErr, writeErr)
 }
@@ -169,6 +180,13 @@ func printOwnershipStatus(ctx context.Context, output io.Writer, cfg OwnershipCo
 				ownershipFamilyLabel(row.Family), row.FromDate, row.ThroughDate, row.Status, row.Processed, row.Expected)
 		}
 	}
+
+	var total int64
+	for _, row := range counts {
+		total += row.Count
+	}
+
+	fmt.Fprintf(w, "%d stored ownership filings in range\n", total)
 
 	return w.Flush()
 }

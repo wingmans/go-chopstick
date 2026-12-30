@@ -58,7 +58,13 @@ func (r Register) MapOwnership(ctx context.Context, cache, ownershipDB string, a
 		fmt.Fprintln(out, "CUSIP\tTicker\tCIK\tType\tShare class FIGI\tStatus\tReason\tSchedule accession")
 	}
 
+	verified := 0
+
 	for _, row := range rows {
+		if row.Status == Confirmed {
+			verified++
+		}
+
 		counts[row.Status+" - "+row.Reason]++
 		if verbose {
 			fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", row.CUSIP, row.Security.Ticker,
@@ -74,7 +80,9 @@ func (r Register) MapOwnership(ctx context.Context, cache, ownershipDB string, a
 		fmt.Fprintln(out, "Preview only. Use --apply to store verified mappings.")
 	}
 
-	return nil
+	_, err = fmt.Fprintf(out, "Reviewed %d distinct 13F identifiers, %d verified mappings\n", len(rows), verified)
+
+	return err
 }
 
 func (c mappingCache) matchOwnership(evidence []store.MappingEvidence) []ownershipMapping {

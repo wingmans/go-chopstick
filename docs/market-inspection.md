@@ -32,6 +32,9 @@ When two sets disagree on a stock's CIK, `prices status` warns with both
 sets and CIKs, then checks the Yahoo symbol once. This read-only check
 leaves issuer metadata unchanged. `sync` reports the count and names of
 conflicting symbols, skips them and continues with the other selections.
+The final sync line includes skipped tickers from both combined sets and
+stored CIK conflicts. Use `prices sync --noop` to check pending symbols
+and skips before changing mappings or requesting prices.
 Combined `fetch`, `repair` and `reprocess` commands reject the conflict
 before writes or downloads.
 

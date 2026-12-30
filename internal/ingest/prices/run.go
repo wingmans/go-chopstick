@@ -52,6 +52,7 @@ type Config struct {
 	MaxDuration  time.Duration
 	SyncTimeout  time.Duration
 	Verbose      bool
+	Noop         bool
 }
 
 type config struct {
@@ -64,6 +65,8 @@ type config struct {
 	maxDuration  time.Duration
 	syncTimeout  time.Duration
 	verbose      bool
+	noop         bool
+	skipped      []string
 	checkGateway func(context.Context) error
 }
 
@@ -80,11 +83,11 @@ func Run(ctx context.Context, cfg Config, openClient func(context.Context) (*htt
 		databasePath: cfg.DatabasePath, batchDir: cfg.BatchDir,
 		from: cfg.From, to: cfg.Through,
 		maxSymbols: cfg.MaxSymbols, maxDuration: cfg.MaxDuration,
-		syncTimeout: cfg.SyncTimeout, verbose: cfg.Verbose,
+		syncTimeout: cfg.SyncTimeout, verbose: cfg.Verbose, noop: cfg.Noop,
 	}
 
 	open := pricestore.OpenExisting
-	if internal.command == "status" {
+	if internal.command == "status" || cfg.Noop {
 		open = pricestore.OpenReadOnly
 	}
 
@@ -110,7 +113,7 @@ func Run(ctx context.Context, cfg Config, openClient func(context.Context) (*htt
 		}
 	}
 
-	securities, err := loadSecurities(cfg, output, diagnostics)
+	securities, skippedSets, err := loadSecurities(cfg, output, diagnostics)
 	if err != nil {
 		return err
 	}
@@ -120,13 +123,27 @@ func Run(ctx context.Context, cfg Config, openClient func(context.Context) (*htt
 		return reportStatus(ctx, output, store, securities, internal, currentTime)
 	}
 
-	if internal.command == "sync" {
-		skipped, err := store.RegisterForSync(ctx, providerYahoo, securities, currentTime)
+	internal.skipped = skippedSets
+
+	if internal.command == "sync" || cfg.Noop {
+		var skipped []string
+		if cfg.Noop {
+			skipped, err = store.RegistrationConflicts(ctx, providerYahoo, securities)
+		} else {
+			skipped, err = store.RegisterForSync(ctx, providerYahoo, securities, currentTime)
+		}
+
 		if err != nil {
 			return err
 		}
 
 		if len(skipped) > 0 {
+			if internal.command != "sync" {
+				return fmt.Errorf("conflicting stored CIK for %s", skipped[0])
+			}
+
+			internal.skipped = append(internal.skipped, skipped...)
+
 			fmt.Fprintf(diagnostics, "Warning: skipped %d due to stored CIK conflicts: %s\n", len(skipped), strings.Join(skipped, ", "))
 
 			securities = slices.DeleteFunc(securities, func(s pricestore.Security) bool { return slices.Contains(skipped, s.Symbol) })
@@ -141,6 +158,10 @@ func Run(ctx context.Context, cfg Config, openClient func(context.Context) (*htt
 
 	if internal.command == "repair" {
 		return queueRepairs(ctx, output, store, securities, internal, currentTime)
+	}
+
+	if cfg.Noop {
+		return reportStatus(ctx, output, store, securities, internal, currentTime)
 	}
 
 	fetcher := &yahooFetcher{}
@@ -262,20 +283,15 @@ func executeSync(
 	}
 
 	summary, err := runner.Sync(ctx, syncConfigFor(cfg, securities))
-	writeSyncSummary(output, summary, cfg)
+	writeErr := writeSyncSummary(output, summary, cfg)
 
 	if errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Errorf(
-			"%w: %d symbols still require work: %w",
-			ErrSyncIncomplete, summary.Pending, err,
-		)
+		err = fmt.Errorf("%w: %d symbols still require work: %w", ErrSyncIncomplete, summary.Pending, err)
+	} else if err == nil && summary.Failed > 0 {
+		err = fmt.Errorf("%w: %d Yahoo work items failed and remain pending", ErrSyncIncomplete, summary.Failed)
 	}
 
-	if err == nil && summary.Failed > 0 {
-		return fmt.Errorf("%w: %d Yahoo work items failed and remain pending", ErrSyncIncomplete, summary.Failed)
-	}
-
-	return err
+	return errors.Join(err, writeErr)
 }
 
 func reportStatus(
@@ -316,12 +332,15 @@ func reportStatus(
 		fmt.Fprintln(output)
 	}
 
-	fmt.Fprintf(
-		output, "%d of %d selected symbols require work\n",
-		len(items), len(securities),
-	)
+	prefix := ""
+	if cfg.noop {
+		prefix = "Preview: "
+	}
 
-	return nil
+	_, err = fmt.Fprintf(output, "%s%d of %d selected symbols require work%s\n",
+		prefix, len(items), len(securities), skippedSummary(cfg.skipped))
+
+	return err
 }
 
 func queueRepairs(
@@ -332,6 +351,13 @@ func queueRepairs(
 	cfg config,
 	now time.Time,
 ) error {
+	if cfg.noop {
+		_, err := fmt.Fprintf(output, "Would queue %d symbol repairs from %s through %s\n",
+			len(securities), cfg.from.Format(dateLayout), cfg.to.Format(dateLayout))
+
+		return err
+	}
+
 	for _, security := range securities {
 		if err := store.QueueRepair(
 			ctx, providerYahoo, security, cfg.from, cfg.to, now,
@@ -345,7 +371,9 @@ func queueRepairs(
 		)
 	}
 
-	return nil
+	_, err := fmt.Fprintf(output, "Queued %d symbol repairs\n", len(securities))
+
+	return err
 }
 
 func syncConfigFor(
@@ -366,12 +394,12 @@ func writeSyncSummary(
 	output io.Writer,
 	summary syncSummary,
 	cfg config,
-) {
-	fmt.Fprintf(
+) error {
+	_, err := fmt.Fprintf(
 		output,
 		"synchronization attempted %d Yahoo requests: completed %d, "+
 			"recovered %d, failed %d, awaiting close %d, stored %d prices and %d corporate "+
-			"actions; %d symbols remain through %s\n",
+			"actions; %d symbols remain through %s%s\n",
 		summary.Attempted,
 		summary.Completed,
 		summary.Recovered,
@@ -381,7 +409,18 @@ func writeSyncSummary(
 		summary.Actions,
 		summary.Pending,
 		cfg.to.Format(dateLayout),
+		skippedSummary(cfg.skipped),
 	)
+
+	return err
+}
+
+func skippedSummary(symbols []string) string {
+	if len(symbols) == 0 {
+		return ""
+	}
+
+	return fmt.Sprintf(", skipped %d: %s", len(symbols), strings.Join(symbols, ", "))
 }
 
 // DefaultTargetDate returns the latest complete market date for the default

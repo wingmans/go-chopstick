@@ -22,7 +22,7 @@ type ReplayProgress struct {
 
 // Replay reads the flat submission cache, including files acquired before
 // an index was available. A cache scan cannot establish index coverage.
-func Replay(ctx context.Context, db *store.Store, directory string, report func(ReplayProgress)) (ReplayProgress, error) {
+func Replay(ctx context.Context, db *store.Store, directory string, noop bool, report func(ReplayProgress)) (ReplayProgress, error) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return ReplayProgress{}, fmt.Errorf("read filing cache: %w", err)
@@ -85,6 +85,12 @@ func Replay(ctx context.Context, db *store.Store, directory string, report func(
 		}
 
 		progress.Selected++
+
+		if noop {
+			progress.Planned++
+
+			continue
+		}
 
 		outcome := filingOutcome(record, accession)
 

@@ -97,7 +97,7 @@ infrastructure and gateway health separately.
 For an existing installation, preview the repair before applying it.
 
 ```bash
-./bin/chop doctor repair --dry-run
+./bin/chop doctor repair --noop
 ./bin/chop doctor repair
 ```
 
@@ -151,7 +151,7 @@ Atom poller belongs to `chop ingest run`. Submit a quarterly-index import to
 ingest through the control CLI:
 
 ```bash
-./bin/chop index import --latest --dry-run
+./bin/chop index import --latest --noop
 ./bin/chop index import --year 2025
 ./bin/chop index status
 ```

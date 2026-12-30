@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"strings"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/ingest/membership"
 	"wingmans/chopstick/internal/operator"
+	"wingmans/chopstick/internal/register"
 )
 
 type constituentsCLI struct {
@@ -18,6 +21,7 @@ type constituentsCLI struct {
 type constituentsListCLI struct{}
 
 type constituentsSyncCLI struct {
+	Noop         bool     `short:"n" help:"Show selected indexes without downloading snapshots"`
 	Indexes      []string `help:"Use sp500 (default), russell1000 or russell2500. Repeat for both Russell funds" name:"index"       placeholder:"name"`
 	Output       *string  `help:"Also export the S&P 500 set to this path"                                       placeholder:"path" short:"o"`
 	WikipediaURL *string  `help:"Override the S&P 500 Wikipedia URL"                                             placeholder:"url"  short:"w"`
@@ -25,10 +29,12 @@ type constituentsSyncCLI struct {
 }
 
 type constituentsImportCLI struct {
+	Noop     bool   `short:"n" help:"Validate and count members without saving the snapshot"`
 	Snapshot string `arg:"" help:"Path to a constituent set JSON file"`
 }
 
 type constituentsReprocessCLI struct {
+	Noop  bool   `short:"n" help:"Count retained snapshots without updating Register or sets"`
 	Index string `help:"Replay sp500 or nasdaq100. Defaults to both" placeholder:"name"`
 }
 
@@ -42,13 +48,30 @@ func (c *constituentsSyncCLI) Run(ctx context.Context, runtime *commandRuntime) 
 		return err
 	}
 
+	indexes := options.Indexes
+	if len(indexes) == 0 {
+		indexes = []string{"sp500"}
+	}
+
+	if c.Noop {
+		_, err := fmt.Printf("Indexes selected for sync: %d (%s)\n", len(indexes), strings.Join(indexes, ", "))
+
+		return err
+	}
+
 	client, err := runtime.secClient()
 	if err != nil {
 		return err
 	}
 	defer client.CloseIdleConnections()
 
-	return operator.SyncConstituents(ctx, client, runtime.DataDir, options, runtime.UserAgent, os.Stdout)
+	if err := operator.SyncConstituents(ctx, client, runtime.DataDir, options, runtime.UserAgent, os.Stdout); err != nil {
+		return err
+	}
+
+	_, err = fmt.Printf("Indexes synced: %d (%s)\n", len(indexes), strings.Join(indexes, ", "))
+
+	return err
 }
 
 func (c *constituentsImportCLI) Run(ctx context.Context, runtime *commandRuntime) error {
@@ -57,9 +80,25 @@ func (c *constituentsImportCLI) Run(ctx context.Context, runtime *commandRuntime
 		return err
 	}
 
-	return runtime.localRegister().ImportIndex(ctx, *set, "", os.Stdout)
+	if c.Noop {
+		if err := register.ValidateIndexSet(set); err != nil {
+			return err
+		}
+
+		_, err = fmt.Printf("Would import %d members of %s as of %s\n", len(set.Members), set.Name, set.AsOf)
+
+		return err
+	}
+
+	if err := runtime.localRegister().ImportIndex(ctx, *set, "", os.Stdout); err != nil {
+		return err
+	}
+
+	_, err = fmt.Printf("Imported %d members of %s as of %s\n", len(set.Members), set.Name, set.AsOf)
+
+	return err
 }
 
 func (c *constituentsReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	return runtime.localRegister().ReprocessIndexes(ctx, c.Index, os.Stdout)
+	return runtime.localRegister().ReprocessIndexes(ctx, c.Index, c.Noop, os.Stdout)
 }

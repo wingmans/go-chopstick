@@ -15,6 +15,11 @@ func reprocessPrices(ctx context.Context, output, diagnostics io.Writer, store *
 ) error {
 	var failures error
 
+	action := "stored"
+	if cfg.noop {
+		action = "would store"
+	}
+
 	var symbols, files, prices, actions int
 
 	for index, security := range securities {
@@ -29,7 +34,7 @@ func reprocessPrices(ctx context.Context, output, diagnostics io.Writer, store *
 		data, err := batches.readRetainedRows(ctx, item)
 		priceCount, actionCount := len(data.Prices), len(data.Actions)
 
-		if err == nil && priceCount+actionCount > 0 {
+		if !cfg.noop && err == nil && priceCount+actionCount > 0 {
 			err = store.UpsertRetainedRows(ctx, item, data.Prices, data.Actions, now())
 		}
 
@@ -50,14 +55,14 @@ func reprocessPrices(ctx context.Context, output, diagnostics io.Writer, store *
 			actions += actionCount
 
 			if cfg.verbose {
-				fmt.Fprintf(diagnostics, "[%d/%d] %s: stored %d prices and %d corporate actions (%d CSV batches)\n",
-					index+1, len(securities), security.Symbol, priceCount, actionCount, len(data.Paths))
+				fmt.Fprintf(diagnostics, "[%d/%d] %s: %s %d prices and %d corporate actions (%d CSV batches)\n",
+					index+1, len(securities), security.Symbol, action, priceCount, actionCount, len(data.Paths))
 			}
 		}
 	}
 
-	fmt.Fprintf(output, "Yahoo reprocess stored %d prices and %d corporate actions from %d CSV batches for %d of %d selected symbols\n",
-		prices, actions, files, symbols, len(securities))
+	_, err := fmt.Fprintf(output, "Yahoo reprocess %s %d prices and %d corporate actions from %d CSV batches for %d of %d selected symbols\n",
+		action, prices, actions, files, symbols, len(securities))
 
-	return failures
+	return errors.Join(failures, err)
 }

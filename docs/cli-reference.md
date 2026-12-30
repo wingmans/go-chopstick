@@ -24,30 +24,52 @@ Running `chop` alone shows help. Log levels are `critical`, `error`, `warn`,
 `info` (default), `debug`, `trace` and `off`. The `--verbose` flag expands
 operator reports and enables debug logging on services.
 
+## Previews and counts
+
+Use `--noop` to see the selected work without applying it. Use `-n` where
+listed. For `artifacts clean` and `rebuild edgar`, a real run requires
+`--confirm`. A preview takes precedence even if confirmation is present.
+`register map-ownership` previews by default. Choose either `--noop` or
+`--apply`.
+
+Finite text commands end with a count and its unit, even with `--log=off`.
+JSON, CSV and TSV keep their formats. Taxonomy reports sent to a file
+include the summary there. With `--noop`, the report goes to stdout.
+
+- Setup, backfill, rebuild, Register and network previews can count
+  targets before any download. These counts describe the selection.
+  They cannot predict how many new records a remote source will return.
+- Calendar previews show both pending syncs and cached files ready for
+  replay. Price previews list pending symbols before batch and time limits.
+- Doctor repair and ownership resume inspect JetStream. Failure retry asks
+  ingest for unresolved failures, showing a lower bound at the list limit.
+- Index import submits one request to ingest. Use `chop index status`
+  for the resulting counts, including the last preview.
+
 ## Commands and parameters
 
 | Command | Parameters |
 | --- | --- |
-| `chop artifacts clean` | **`--accession=number`** `--artifacts-dir=path` **`--cik=cik`** **`--confirm`** `--filings-dir=path` `--parsed-dir=path` |
-| `chop artifacts extract` | **`--accession=number`** `--all` `--artifacts-dir=path` **`--cik=cik`** `--document=name…` `--filings-dir=path` `--parsed-dir=path` `--type=type…` |
+| `chop artifacts clean` | **`--accession=number`** `--artifacts-dir=path` **`--cik=cik`** `--confirm` `--filings-dir=path` `--noop (-n)` `--parsed-dir=path` |
+| `chop artifacts extract` | **`--accession=number`** `--all` `--artifacts-dir=path` **`--cik=cik`** `--document=name…` `--filings-dir=path` `--noop (-n)` `--parsed-dir=path` `--type=type…` |
 | `chop artifacts list` | **`--accession=number`** `--artifacts-dir=path` **`--cik=cik`** `--filings-dir=path` `--parsed-dir=path` |
 | `chop artifacts serve` | **`--accession=number`** `--address=host:port` `--artifacts-dir=path` **`--cik=cik`** `--filings-dir=path` `--parsed-dir=path` |
-| `chop backfill` | `--from-date=date` `--from-year=year` `--nats-url=url` `--set=name` |
-| `chop constituents import` | **`<snapshot>`** |
+| `chop backfill` | `--from-date=date` `--from-year=year` `--nats-url=url` `--noop (-n)` `--set=name` |
+| `chop constituents import` | **`<snapshot>`** `--noop (-n)` |
 | `chop constituents list` | Global flags only |
-| `chop constituents reprocess` | `--index=name` |
-| `chop constituents sync` | `--index=name…` `--output=path (-o)` `--ticker-url=url (-t)` `--wikipedia-url=url (-w)` |
-| `chop coverage` | `--analysis-db=path` `--cik=cik (-c)` `--filings-dir=path` `--form-type=type (-f)…` `--from-year=year` `--indexes-dir=path` `--master=path (-m)` `--out=path (-o)` `--parsed-dir=path (-d)` `--set=name (-s)` `--to-year=year` |
+| `chop constituents reprocess` | `--index=name` `--noop (-n)` |
+| `chop constituents sync` | `--index=name…` `--noop (-n)` `--output=path (-o)` `--ticker-url=url (-t)` `--wikipedia-url=url (-w)` |
+| `chop coverage` | `--analysis-db=path` `--cik=cik (-c)` `--filings-dir=path` `--form-type=type (-f)…` `--from-year=year` `--indexes-dir=path` `--master=path (-m)` `--noop (-n)` `--out=path (-o)` `--parsed-dir=path (-d)` `--set=name (-s)` `--to-year=year` |
 | `chop doctor check` | `--analysis-db=path` `--filings-dir=path` `--master=path` `--nats-url=url` `--ownership-db=path` `--parsed-dir=path` `--polling-db=path` `--set=name` `--upstream=url…` |
-| `chop doctor repair` | `--analysis-db=path` `--dry-run` `--filings-dir=path` `--nats-url=url` `--ownership-db=path` `--parsed-dir=path` `--polling-db=path` `--set=name` |
+| `chop doctor repair` | `--analysis-db=path` `--filings-dir=path` `--nats-url=url` `--noop (-n, --dry-run)` `--ownership-db=path` `--parsed-dir=path` `--polling-db=path` `--set=name` |
 | `chop failures list` | `--command-address=host:port` `--limit=count` `--stage=stage` |
-| `chop failures retry` | `--command-address=host:port` **`--stage=stage`** |
+| `chop failures retry` | `--command-address=host:port` `--noop (-n)` **`--stage=stage`** |
 | `chop filings` | `--accessions-file=path` `--analysis-db=path` `--cik=cik (-c)` `--form-type=type (-f)…` `--from-year=year` `--noop (-n)` `--reprocess (-r)` `--set=name` `--to-year=year` `--year=year (-y)` |
-| `chop forex export` | `--currency=code (-c)` `--currency-denom=code (-n)` `--from=date (-s, --start, -d)` `--output=format (-o)` `--to=date (-e, --end)` |
-| `chop forex reprocess` | `--cache-dir=path` `--currency=code` `--currency-denom=code` `--database=path` `--from=date` `--to=date` |
+| `chop forex export` | `--currency=code (-c)` `--currency-denom=code (-n)` `--from=date (-s, --start, -d)` `--noop` `--output=format (-o)` `--to=date (-e, --end)` |
+| `chop forex reprocess` | `--cache-dir=path` `--currency=code` `--currency-denom=code` `--database=path` `--from=date` `--noop (-n)` `--to=date` |
 | `chop forex status` | `--currency=code` `--currency-denom=code` `--database=path` `--from=date` `--to=date` |
-| `chop forex sync` | `--cache-dir=path` `--currency=code` `--currency-denom=code` `--database=path` `--from=date` `--to=date` |
-| `chop index import` | `--command-address=host:port` `--dry-run` `--file=path` `--from-year=year` `--latest` `--to-year=year` `--year=year` |
+| `chop forex sync` | `--cache-dir=path` `--currency=code` `--currency-denom=code` `--database=path` `--from=date` `--noop (-n)` `--to=date` |
+| `chop index import` | `--command-address=host:port` `--file=path` `--from-year=year` `--latest` `--noop (-n, --dry-run)` `--to-year=year` `--year=year` |
 | `chop index refresh` | `--from-year=year (-y)` `--latest (-r)` `--noop (-n)` |
 | `chop index status` | `--command-address=host:port` |
 | `chop ingest run` | `--base-url=url` `--command-address=host:port` `--filings-dir=path` `--from-date=date` `--interval=duration` `--max-attempts=count` `--nats-url=url` `--ownership-db=path` `--polling-db=path` `--user-agent=text` |
@@ -55,29 +77,29 @@ operator reports and enables debug logging on services.
 | `chop ownership backfill` | `--cache-dir=path` `--cik=cik` `--database=path` `--form-type=type (-f)…` `--from-date=date` `--from-year=year` `--master=path` `--noop (-n)` `--reprocess (-r)` `--to-year=year` |
 | `chop ownership holders` | **`--cik=cik`** `--database=path` `--quarter=date` |
 | `chop ownership quality` | `--cik=cik` `--csv` `--database=path` `--issue=issue` `--quarter=date` |
-| `chop ownership replay` | `--cache-dir=path` `--database=path` |
-| `chop ownership resume` | `--filings-dir=path` `--max-attempts=count` `--nats-url=url` `--ownership-db=path` `--polling-db=path` |
+| `chop ownership replay` | `--cache-dir=path` `--database=path` `--noop (-n)` |
+| `chop ownership resume` | `--filings-dir=path` `--max-attempts=count` `--nats-url=url` `--noop (-n)` `--ownership-db=path` `--polling-db=path` |
 | `chop ownership status` | `--database=path` `--from-date=date` |
 | `chop parse` | `--analysis-db=path` `--cik=cik (-c)` `--file=path…` `--form-type=type (-f)…` `--from-year=year` `--noop (-n)` `--reprocess (-r)` `--set=name` `--to-year=year` `--year=year (-y)` |
-| `chop prices fetch` | `--batch-dir=path` `--bootstrap-from=date (--from)` `--database=path` `--manifest=path` `--max-duration=duration` `--max-symbols=count` `--set=name…` `--ticker=symbol (-t)…` `--to=date` |
-| `chop prices repair` | `--batch-dir=path` `--database=path` **`--from=date`** `--manifest=path` `--set=name…` **`--ticker=symbol (-t)…`** **`--to=date`** |
-| `chop prices reprocess` | `--batch-dir=path` `--database=path` `--from=date` `--manifest=path` `--set=name…` `--ticker=symbol (-t)…` `--to=date` |
+| `chop prices fetch` | `--batch-dir=path` `--bootstrap-from=date (--from)` `--database=path` `--manifest=path` `--max-duration=duration` `--max-symbols=count` `--noop (-n)` `--set=name…` `--ticker=symbol (-t)…` `--to=date` |
+| `chop prices repair` | `--batch-dir=path` `--database=path` **`--from=date`** `--manifest=path` `--noop (-n)` `--set=name…` **`--ticker=symbol (-t)…`** **`--to=date`** |
+| `chop prices reprocess` | `--batch-dir=path` `--database=path` `--from=date` `--manifest=path` `--noop (-n)` `--set=name…` `--ticker=symbol (-t)…` `--to=date` |
 | `chop prices status` | `--batch-dir=path` `--bootstrap-from=date (--from)` `--database=path` `--manifest=path` `--set=name…` `--ticker=symbol (-t)…` `--to=date` |
-| `chop prices sync` | `--batch-dir=path` `--bootstrap-from=date (--from)` `--database=path` `--manifest=path` `--max-duration=duration` `--max-symbols=count` `--set=name…` `--sync-timeout=duration` `--ticker=symbol (-t)…` `--to=date` |
+| `chop prices sync` | `--batch-dir=path` `--bootstrap-from=date (--from)` `--database=path` `--manifest=path` `--max-duration=duration` `--max-symbols=count` `--noop (-n)` `--set=name…` `--sync-timeout=duration` `--ticker=symbol (-t)…` `--to=date` |
 | `chop process run` | `--analysis-db=path` `--filings-dir=path` `--max-attempts=count` `--nats-url=url` `--ownership-db=path` `--parsed-dir=path` `--polling-db=path` |
-| `chop rebuild edgar` | **`--confirm`** `--from-date=date` `--from-year=year` `--nats-url=url` `--set=name` |
-| `chop register calendar reprocess` | `--cik=cik…` **`--from=date`** `--set=name` |
+| `chop rebuild edgar` | `--confirm` `--from-date=date` `--from-year=year` `--nats-url=url` `--noop (-n)` `--set=name` |
+| `chop register calendar reprocess` | `--cik=cik…` **`--from=date`** `--noop (-n)` `--set=name` |
 | `chop register calendar status` | `--cik=cik…` **`--from=date`** `--set=name` |
-| `chop register calendar sync` | `--cik=cik…` **`--from=date`** `--set=name` |
-| `chop register map-ownership` | `--apply` |
+| `chop register calendar sync` | `--cik=cik…` **`--from=date`** `--noop (-n)` `--set=name` |
+| `chop register map-ownership` | `--apply` `--noop (-n)` |
 | `chop register report` | `--as-of=date` |
-| `chop register reprocess` | `--source=name` |
+| `chop register reprocess` | `--noop (-n)` `--source=name` |
 | `chop register status` | `--source=name` |
-| `chop register sync` | `--source=name` |
-| `chop setup` | `--analysis` `--analysis-db=path` `--batch-dir=path` `--database=path` `--filings-dir=path` `--forex` `--market` `--nats-url=url` `--ownership` `--ownership-db=path` `--parsed-dir=path` `--polling` `--polling-db=path` `--register` |
+| `chop register sync` | `--noop (-n)` `--source=name` |
+| `chop setup` | `--analysis` `--analysis-db=path` `--batch-dir=path` `--database=path` `--filings-dir=path` `--forex` `--market` `--nats-url=url` `--noop (-n)` `--ownership` `--ownership-db=path` `--parsed-dir=path` `--polling` `--polling-db=path` `--register` |
 | `chop status` | `--command-address=host:port` |
-| `chop taxonomy coverage` | `--cik=cik (-c)` `--file=path (-i)` `--form-type=type (-f)…` `--format=format` `--from-year=year` `--out=path (-o)` `--parsed-dir=path (-d)` `--set=name (-s)` `--taxonomy=path (-t)` `--to-year=year` `--year=year (-y)` |
-| `chop taxonomy lint` | `--cik=cik (-c)` `--file=path (-i)` `--form-type=type (-f)…` `--format=format` `--from-year=year` `--out=path (-o)` `--parsed-dir=path (-d)` `--set=name (-s)` `--taxonomy=path (-t)` `--to-year=year` `--year=year (-y)` |
+| `chop taxonomy coverage` | `--cik=cik (-c)` `--file=path (-i)` `--form-type=type (-f)…` `--format=format` `--from-year=year` `--noop (-n)` `--out=path (-o)` `--parsed-dir=path (-d)` `--set=name (-s)` `--taxonomy=path (-t)` `--to-year=year` `--year=year (-y)` |
+| `chop taxonomy lint` | `--cik=cik (-c)` `--file=path (-i)` `--form-type=type (-f)…` `--format=format` `--from-year=year` `--noop (-n)` `--out=path (-o)` `--parsed-dir=path (-d)` `--set=name (-s)` `--taxonomy=path (-t)` `--to-year=year` `--year=year (-y)` |
 | `chop-web` | `--address=host:port` `--analysis-db=path` `--command-address=host:port` `--help (-h)` `--log=level` `--ownership-db=path` `--parsed-dir=path` `--polling-db=path` `--verbose` `--version (-v)` |
 
 ## Choices and defaults
@@ -110,6 +132,6 @@ operator reports and enables debug logging on services.
 | --- | --- |
 | Database | `--database` for prices, forex and ownership, `--market-db` for ingest status, and `--ownership-db` for workers and web. |
 | Output | `--out` selects a path for coverage and taxonomy. `--output` selects a path for constituents and a format for forex. Taxonomy uses `--format`. |
-| Preview | `--noop` (`-n`) for filings, index refresh, ownership backfill and parse. `--dry-run` for doctor repair and index import. |
+| Preview | Use `--noop`. Doctor repair and index import also accept `--dry-run`. |
 | Short flags | `-n` means `--currency-denom` for forex export and `--noop` elsewhere. `-r` means `--latest` for index refresh and `--reprocess` elsewhere. |
 | Start date | Forex and calendar use `--from`. Ownership history uses `--from-date`. For prices, fetch, status and sync accept `--bootstrap-from` or `--from`. Repair and reprocess accept only `--from`. |

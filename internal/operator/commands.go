@@ -28,6 +28,7 @@ import (
 
 // ArtifactsConfig identifies one filing and an artifact operation.
 type ArtifactsConfig struct {
+	Noop         bool
 	Operation    string
 	CIK          string
 	Accession    string
@@ -163,6 +164,7 @@ func normalizeOwnershipForms(values []string) ([]string, error) {
 
 // TaxonomyConfig selects local filing views for taxonomy inspection.
 type TaxonomyConfig struct {
+	Noop         bool
 	Operation    string
 	File         string
 	TaxonomyPath string
@@ -184,12 +186,18 @@ func DownloadIndex(ctx context.Context, client *http.Client, output io.Writer, l
 		"from_year", cfg.SinceYear, "directory", cfg.Directory,
 		"stitch", cfg.Stitch, "noop", cfg.Noop)
 
-	if !cfg.Noop {
-		return sec.DownloadIndex(ctx, client, cfg)
-	}
-
 	archives, err := cfg.Archives()
 	if err != nil {
+		return err
+	}
+
+	if !cfg.Noop {
+		if err := sec.DownloadIndex(ctx, client, cfg); err != nil {
+			return err
+		}
+
+		_, err = fmt.Fprintf(output, "Index refresh complete. Selected quarters: %d\n", len(archives))
+
 		return err
 	}
 
@@ -217,6 +225,8 @@ func DownloadIndex(ctx context.Context, client *http.Client, output io.Writer, l
 
 		fmt.Fprintf(w, "Would stitch indexes into %s\n", path)
 	}
+
+	fmt.Fprintf(w, "Would refresh %d index quarters\n", len(archives))
 
 	return w.Flush()
 }

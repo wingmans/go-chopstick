@@ -247,7 +247,8 @@ func (r Register) indexAsOf(ctx context.Context, q *dbgen.Queries, index Index, 
 	return constituents.Set{}, nil
 }
 
-func validateIndexSet(set *constituents.Set) error {
+// ValidateIndexSet checks a reviewed index snapshot before import.
+func ValidateIndexSet(set *constituents.Set) error {
 	if _, err := indexDefinition(reviewedIndexes(), set.Name); err != nil {
 		return err
 	}

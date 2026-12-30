@@ -39,6 +39,7 @@ func TestConstituentsListOffline(t *testing.T) {
 		"nasdaq100 Reviewed JSON import, reprocess Register + sets",
 		"russell1000 iShares IWB + SEC sync raw/constituents/",
 		"russell2500 iShares SMMD + SEC sync raw/constituents/",
+		"4 indexes supported",
 	}
 	if len(lines) != len(want) {
 		t.Fatalf("unexpected list:\n%s", out.String())

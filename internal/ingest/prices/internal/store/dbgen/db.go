@@ -60,6 +60,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listPriceDateRangesStmt, err = db.PrepareContext(ctx, listPriceDateRanges); err != nil {
 		return nil, fmt.Errorf("error preparing query ListPriceDateRanges: %w", err)
 	}
+	if q.listSecurityIssuersStmt, err = db.PrepareContext(ctx, listSecurityIssuers); err != nil {
+		return nil, fmt.Errorf("error preparing query ListSecurityIssuers: %w", err)
+	}
 	if q.listStockSplitsStmt, err = db.PrepareContext(ctx, listStockSplits); err != nil {
 		return nil, fmt.Errorf("error preparing query ListStockSplits: %w", err)
 	}
@@ -144,6 +147,11 @@ func (q *Queries) Close() error {
 	if q.listPriceDateRangesStmt != nil {
 		if cerr := q.listPriceDateRangesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listPriceDateRangesStmt: %w", cerr)
+		}
+	}
+	if q.listSecurityIssuersStmt != nil {
+		if cerr := q.listSecurityIssuersStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listSecurityIssuersStmt: %w", cerr)
 		}
 	}
 	if q.listStockSplitsStmt != nil {
@@ -232,6 +240,7 @@ type Queries struct {
 	listChartActionsStmt       *sql.Stmt
 	listDailyBarsStmt          *sql.Stmt
 	listPriceDateRangesStmt    *sql.Stmt
+	listSecurityIssuersStmt    *sql.Stmt
 	listStockSplitsStmt        *sql.Stmt
 	queueRepairStmt            *sql.Stmt
 	recordFailureStmt          *sql.Stmt
@@ -257,6 +266,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		listChartActionsStmt:       q.listChartActionsStmt,
 		listDailyBarsStmt:          q.listDailyBarsStmt,
 		listPriceDateRangesStmt:    q.listPriceDateRangesStmt,
+		listSecurityIssuersStmt:    q.listSecurityIssuersStmt,
 		listStockSplitsStmt:        q.listStockSplitsStmt,
 		queueRepairStmt:            q.queueRepairStmt,
 		recordFailureStmt:          q.recordFailureStmt,

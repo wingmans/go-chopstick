@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -42,6 +43,7 @@ type forexReprocessCLI struct {
 }
 
 type forexExportCLI struct {
+	Noop          bool    `help:"Show the selected ECB series without requesting data"`
 	Currency      *string `help:"Currency code, such as USD"        placeholder:"code"          short:"c"`
 	CurrencyDenom *string `help:"Denomination code, such as EUR"    placeholder:"code"          short:"n"`
 	From          *string `aliases:"start,d"                        help:"First date to export" placeholder:"YYYY-MM-DD" short:"s"`
@@ -50,6 +52,7 @@ type forexExportCLI struct {
 }
 
 type forexCacheOptions struct {
+	Noop         bool `short:"n" help:"Show selected currency pairs without storing observations"`
 	forexOptions `embed:""`
 
 	CacheDir string `default:"${forex_cache_dir}" help:"Retained ECB XML directory" placeholder:"path"`
@@ -68,6 +71,12 @@ func (c *forexSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	filter.StartPeriod = flagEnvOrDefault(runtime.Env, c.From, "CHOP_FOREX_START_PERIOD", "")
 	filter.EndPeriod = flagEnvOrDefault(runtime.Env, c.To, "CHOP_FOREX_END_PERIOD", "")
 
+	if c.Noop {
+		filter.Noop = true
+
+		return operator.ForexSync(ctx, nil, os.Stdout, c.Database, c.CacheDir, filter, runtime.Verbose)
+	}
+
 	client, err := runtime.client(forex.RequestTimeout)
 	if err != nil {
 		return err
@@ -78,13 +87,23 @@ func (c *forexSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 }
 
 func (c *forexReprocessCLI) Run(ctx context.Context) error {
-	return operator.ForexReprocess(ctx, os.Stdout, c.Database, c.CacheDir, c.filter())
+	filter := c.filter()
+	filter.Noop = c.Noop
+
+	return operator.ForexReprocess(ctx, os.Stdout, c.Database, c.CacheDir, filter)
 }
 
 func (c *forexExportCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	config := c.config(runtime.Env, time.Now())
 	if err := config.Validate(); err != nil {
 		return xerr.Wrap(xerr.InvalidInput, "INVALID_FOREX_EXPORT", err.Error(), err)
+	}
+
+	if c.Noop {
+		_, err := fmt.Printf("Would export 1 ECB series (%s/%s from %s through %s)\n",
+			config.Currency, config.CurrencyDenom, config.StartPeriod, config.EndPeriod)
+
+		return err
 	}
 
 	client, err := runtime.client(forex.RequestTimeout)

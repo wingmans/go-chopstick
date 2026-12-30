@@ -275,7 +275,8 @@ func (c *coverageCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		return err
 	}
 
-	return operator.Coverage(ctx, runtime.Logger, operator.CoverageConfig{
+	return operator.Coverage(ctx, os.Stdout, runtime.Logger, operator.CoverageConfig{
+		Noop:       c.Noop,
 		MasterPath: c.Master, IndexesDir: c.IndexesDir,
 		FilingsDir: c.FilingsDir, ParsedDir: c.ParsedDir,
 		AnalysisDB: c.AnalysisDB, OutputPath: c.Output,
@@ -326,7 +327,7 @@ func (c *ownershipBackfillCLI) Run(ctx context.Context, runtime *commandRuntime)
 }
 
 func (c *ownershipReplayCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	return operator.ReplayOwnership(ctx, os.Stdout, runtime.Logger, c.Database, c.CacheDir)
+	return operator.ReplayOwnership(ctx, os.Stdout, runtime.Logger, c.Database, c.CacheDir, c.Noop)
 }
 
 func (c *ownershipStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
@@ -358,16 +359,19 @@ func (c *artifactListCLI) Run(ctx context.Context) error {
 }
 
 func (c *artifactCleanCLI) Run(ctx context.Context) error {
-	if !c.Confirm {
+	if !c.Noop && !c.Confirm {
 		return errors.New("--confirm is required")
 	}
 
-	return operator.Artifacts(ctx, os.Stdout,
-		artifactConfig("clean", c.artifactOptions))
+	cfg := artifactConfig("clean", c.artifactOptions)
+	cfg.Noop = c.Noop
+
+	return operator.Artifacts(ctx, os.Stdout, cfg)
 }
 
 func (c *artifactExtractCLI) Run(ctx context.Context) error {
 	cfg := artifactConfig("extract", c.artifactOptions)
+	cfg.Noop = c.Noop
 	cfg.Types = c.Types
 	cfg.Filenames = c.Documents
 	cfg.All = c.All
@@ -402,7 +406,7 @@ func (c taxonomyOptions) run(ctx context.Context, runtime *commandRuntime, opera
 		Operation: operation, File: c.File, TaxonomyPath: c.Taxonomy,
 		ParsedDir: c.ParsedDir, Filter: filter, SetName: c.Set,
 		FromYear: c.FromYear, ToYear: c.ToYear,
-		Format: c.Format, OutputPath: c.Output,
+		Format: c.Format, OutputPath: c.Output, Noop: c.Noop,
 	})
 }
 

@@ -100,6 +100,7 @@ func TestCalendarReplayAndHistoricalCutoffs(t *testing.T) {
 	const summary = `  Form      Indexed  Cached  Missing  Processed  Empty  Review  Failed
   8-K             1       1        0          1      0       0       0
   8-K/A           1       1        0          1      0       0       0
+Calendar: 2 filings, 1 attempted, 0 failed
 `
 	if output.String() != summary {
 		t.Fatalf("calendar replay summary:\n%s\nwant:\n%s", &output, summary)

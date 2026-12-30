@@ -24,7 +24,7 @@ func PrintHolders(out io.Writer, r store.HolderReport, verbose bool) error {
 	}
 
 	if len(r.Securities) == 0 {
-		fmt.Fprintln(w, "No eligible holdings with dated issuer evidence in these two quarters.")
+		fmt.Fprintln(w, "0 eligible securities with dated issuer evidence in these two quarters.")
 
 		return w.Flush()
 	}
@@ -89,6 +89,8 @@ func PrintHolders(out io.Writer, r store.HolderReport, verbose bool) error {
 			}
 		}
 	}
+
+	fmt.Fprintf(w, "%d securities shown\n", len(r.Securities))
 
 	return w.Flush()
 }

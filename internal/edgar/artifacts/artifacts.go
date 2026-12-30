@@ -64,25 +64,35 @@ func HasManifest(directory string) (bool, error) {
 	return false, fmt.Errorf("inspect artifact manifest: %w", err)
 }
 
+// PlanExtraction validates the destination and selects matching documents.
+func PlanExtraction(filing *parser.ParsedFiling, destination string, selection Selection) ([]parser.SubmissionDocument, error) {
+	if filing == nil {
+		return nil, errors.New("parsed filing is required")
+	}
+
+	documents := selectDocuments(filing.Documents, selection)
+	if len(documents) == 0 {
+		return nil, errors.New("no source documents matched the selection")
+	}
+
+	if _, err := os.Stat(destination); err == nil {
+		return nil, fmt.Errorf("artifact directory already exists: %s",
+			destination)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("inspect artifact directory: %w", err)
+	}
+
+	return documents, nil
+}
+
 // Extract creates a new disposable directory. It never overwrites an existing
 // bundle or modifies the source submission.
 func Extract(ctx context.Context, filing *parser.ParsedFiling, source,
 	destination string, selection Selection,
 ) (Manifest, error) {
-	if filing == nil {
-		return Manifest{}, errors.New("parsed filing is required")
-	}
-
-	documents := selectDocuments(filing.Documents, selection)
-	if len(documents) == 0 {
-		return Manifest{}, errors.New("no source documents matched the selection")
-	}
-
-	if _, err := os.Stat(destination); err == nil {
-		return Manifest{}, fmt.Errorf("artifact directory already exists: %s",
-			destination)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return Manifest{}, fmt.Errorf("inspect artifact directory: %w", err)
+	documents, err := PlanExtraction(filing, destination, selection)
+	if err != nil {
+		return Manifest{}, err
 	}
 
 	input, err := os.Open(source) // #nosec G304 -- caller resolves known source.
@@ -155,8 +165,8 @@ func Extract(ctx context.Context, filing *parser.ParsedFiling, source,
 	return manifest, nil
 }
 
-// RemoveBundle removes only a directory carrying a matching generated manifest.
-func RemoveBundle(destination, cik, accession string) error {
+// ValidateBundle checks the generated manifest before cleanup.
+func ValidateBundle(destination, cik, accession string) error {
 	data, err := os.ReadFile(filepath.Join(destination, ManifestName))
 	if err != nil {
 		return fmt.Errorf("read artifact manifest: %w", err)
@@ -170,6 +180,15 @@ func RemoveBundle(destination, cik, accession string) error {
 	if manifest.GeneratedBy != "chopstick-edgar-artifacts" ||
 		manifest.CIK != cik || manifest.Accession != accession {
 		return errors.New("artifact manifest does not match cleanup target")
+	}
+
+	return nil
+}
+
+// RemoveBundle removes only a directory carrying a matching generated manifest.
+func RemoveBundle(destination, cik, accession string) error {
+	if err := ValidateBundle(destination, cik, accession); err != nil {
+		return err
 	}
 
 	if err := os.RemoveAll(destination); err != nil {

@@ -29,6 +29,8 @@ func (parsed *genericData) writeOutput(w io.Writer, dataset, format string) erro
 }
 
 func (parsed *genericData) writeTextOutput(w io.Writer) error {
+	total := 0
+
 	for i, series := range parsed.DataSet.Series {
 		if i > 0 {
 			if _, err := fmt.Fprintln(w); err != nil {
@@ -50,6 +52,8 @@ func (parsed *genericData) writeTextOutput(w io.Writer) error {
 			return err
 		}
 
+		total += len(series.Obs)
+
 		for _, obs := range series.Obs {
 			if _, err := fmt.Fprintf(w, "  %s = %.4f\n", observationTime(obs), obs.Value); err != nil {
 				return err
@@ -57,7 +61,9 @@ func (parsed *genericData) writeTextOutput(w io.Writer) error {
 		}
 	}
 
-	return nil
+	_, err := fmt.Fprintf(w, "%d observations exported\n", total)
+
+	return err
 }
 
 func (parsed *genericData) writeJSONOutput(w io.Writer, dataset string) error {

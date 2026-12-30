@@ -43,6 +43,10 @@ func DoctorRepair(ctx context.Context, out io.Writer, config appconfig.Config, s
 		fmt.Fprintln(output, "\nDry run. No repairs applied.")
 	}
 
+	if dryRun || len(plan.Manual) > 0 || settingsErr != nil || len(plan.Create) == 0 {
+		fmt.Fprintf(output, "Planned repairs: %d resources, %d manual actions\n", len(plan.Create), len(plan.Manual))
+	}
+
 	if err := output.Flush(); err != nil {
 		return err
 	}
@@ -52,7 +56,7 @@ func DoctorRepair(ctx context.Context, out io.Writer, config appconfig.Config, s
 		return err
 	}
 
-	_, err = fmt.Fprintln(out, "\nInfrastructure repair complete.")
+	_, err = fmt.Fprintf(out, "\nInfrastructure repair complete. %d resources repaired.\n", len(plan.Create))
 
 	return err
 }

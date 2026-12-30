@@ -31,6 +31,7 @@ type ingestRunCLI struct {
 }
 
 type ownershipResumeCLI struct {
+	Noop      bool `short:"n" help:"Show pending ownership downloads without consuming them"`
 	workerCLI `embed:""`
 }
 
@@ -38,12 +39,6 @@ func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) (
 	if c.MaxAttempts <= 0 {
 		return errors.New("maximum attempts must be positive")
 	}
-
-	client, err := runtime.secClient()
-	if err != nil {
-		return err
-	}
-	defer client.CloseIdleConnections()
 
 	bus, err := events.Connect(ctx, c.NATSURL)
 	if err != nil {
@@ -54,6 +49,23 @@ func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) (
 	if err := bus.CheckResources(ctx, events.OwnershipHistoryDurable, events.OwnershipProcessDurable); err != nil {
 		return fmt.Errorf("check ownership queues (run chop setup): %w", err)
 	}
+
+	if c.Noop {
+		info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.OwnershipHistoryDurable)
+		if err != nil {
+			return err
+		}
+
+		_, err = fmt.Printf("Ownership history preview: %d pending, %d in flight\n", info.NumPending, info.NumAckPending)
+
+		return err
+	}
+
+	client, err := runtime.secClient()
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
 
 	var cfg ingest.Config
 
@@ -73,7 +85,9 @@ func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) (
 
 	runtime.Logger.Info("ownership history queue drained", "processing", "chop process run")
 
-	return nil
+	_, err = fmt.Println("Ownership history queue drained. 0 downloads remaining.")
+
+	return err
 }
 
 func (c *ingestRunCLI) Run(ctx context.Context, runtime *commandRuntime) error {

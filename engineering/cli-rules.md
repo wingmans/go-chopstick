@@ -57,6 +57,11 @@ call. When a CLI convention changes, update it here.
   default subcommands, repeated flags, aliases, supported single-dash
   service flags and `-v` for version. Service `--verbose` selects debug
   logging even with `--log`. Operator `--verbose` expands reports.
+- Use `--noop` for finite commands that can preview changes or network
+  work. Use `-n` when available. Preserve `--dry-run` for doctor repair
+  and index import, including the ingest `dry_run` field. A preview must
+  skip writes even with confirmation. Keep read-only reports flag-free
+  when their normal operation already shows the requested information.
 - Before changing commands, flags, launch conventions or output streams,
   check callers in the Makefile, Air configuration, `setup-dev.sh` and
   `scripts/`. Cover affected invocations with compatibility tests and
@@ -68,6 +73,10 @@ call. When a CLI convention changes, update it here.
   errors and progress on stderr and out of structured output. Preserve
   worker and web logs on stdout and the `starting processing` readiness
   message used by `setup-dev.sh`.
+- End finite text results with a count and the unit counted. Give
+  previews a planned count when known. Label selected targets and
+  asynchronous requests distinctly from completed results. Keep JSON,
+  CSV and TSV parseable and honor report file destinations.
 - Use `signal.NotifyContext` for SIGINT and SIGTERM. Stop accepting work,
   cancel workers and wait for handlers and imports before closing stores.
   Give HTTP servers five seconds to shut down, then force close on timeout.
@@ -101,7 +110,7 @@ call. When a CLI convention changes, update it here.
   `CHOP_EDGAR_FROM_YEAR`. Resolve typed or sensitive settings explicitly at
   startup. Use Kong environment tags only for non-secret settings with
   tested precedence. Keep actions and one-off selections such as
-  `--confirm`, `--dry-run` and `--ticker` explicit on the command line.
+  `--confirm`, `--noop` and `--ticker` explicit on the command line.
 - Define defaults once in typed package defaults or Kong tags. Reuse typed
   defaults when constructing the parser. Document or test zero-value
   behavior for callers that bypass Kong. Provide sensible defaults where

@@ -127,7 +127,9 @@ Extraction preserves filenames for HTML references, decodes graphics,
 and limits a bundle to 300 MiB. The viewer filters documents by name,
 type, and graphics. Arrow keys navigate visible results. Cleanup requires
 `--confirm` and a matching generated manifest. It removes only the selected
-bundle and leaves raw and parsed files in place.
+bundle and leaves raw and parsed files in place. Use `--noop` to check
+that the manifest matches before cleanup or to count the documents
+selected for extraction.
 
 ## Filing review and recovery
 

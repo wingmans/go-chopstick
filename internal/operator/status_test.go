@@ -88,6 +88,7 @@ func TestStatusQueues(t *testing.T) {
 `
 		}
 
+		want += "5 queues, 0 accessions, 5 failures\n"
 		if table != want {
 			t.Errorf("verbose=%t, unexpected queues: %s", verbose, table)
 		}

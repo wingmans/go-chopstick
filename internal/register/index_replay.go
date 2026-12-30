@@ -14,7 +14,7 @@ import (
 
 // ImportIndex retains a reviewed snapshot, updates Register and publishes the latest set.
 func (r Register) ImportIndex(ctx context.Context, set constituents.Set, exportPath string, output io.Writer) error {
-	if err := validateIndexSet(&set); err != nil {
+	if err := ValidateIndexSet(&set); err != nil {
 		return err
 	}
 
@@ -28,7 +28,7 @@ func (r Register) ImportIndex(ctx context.Context, set constituents.Set, exportP
 			return err
 		}
 
-		if err := validateIndexSet(retained); err != nil {
+		if err := ValidateIndexSet(retained); err != nil {
 			return err
 		}
 
@@ -71,36 +71,52 @@ func (r Register) ImportIndex(ctx context.Context, set constituents.Set, exportP
 }
 
 // ReprocessIndexes replays retained snapshots and restores the current JSON sets offline.
-func (r Register) ReprocessIndexes(ctx context.Context, id string, output io.Writer) error {
+func (r Register) ReprocessIndexes(ctx context.Context, id string, noop bool, output io.Writer) error {
+	indexes := reviewedIndexes()
 	if id != "" {
-		index, err := indexDefinition(reviewedIndexes(), id)
+		index, err := indexDefinition(indexes, id)
 		if err != nil {
 			return err
 		}
 
-		return r.replayIndex(ctx, index, output)
+		indexes = []Index{index}
 	}
 
-	for _, index := range reviewedIndexes() {
-		if err := r.replayIndex(ctx, index, output); err != nil {
+	root := filepath.Dir(r.Database)
+	total := 0
+
+	for _, index := range indexes {
+		files, err := indexFiles(indexArchive(root, index.ID))
+		if err != nil {
 			return err
+		}
+
+		total += len(files)
+		if !noop && len(files) > 0 {
+			if err := r.replayIndex(ctx, index, files, output); err != nil {
+				return err
+			}
 		}
 	}
 
-	return nil
+	action := "Replayed"
+	if noop {
+		action = "Would replay"
+	}
+
+	_, err := fmt.Fprintf(output, "%s %d retained index snapshots\n", action, total)
+
+	return err
 }
 
-func (r Register) replayIndex(ctx context.Context, index Index, output io.Writer) error {
-	root := filepath.Dir(r.Database)
-	archive := indexArchive(root, index.ID)
-
+func indexFiles(archive string) ([]string, error) {
 	entries, err := os.ReadDir(archive)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil
+		return nil, nil
 	}
 
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	var files []string
@@ -111,9 +127,11 @@ func (r Register) replayIndex(ctx context.Context, index Index, output io.Writer
 		}
 	}
 
-	if len(files) == 0 {
-		return nil
-	}
+	return files, nil
+}
+
+func (r Register) replayIndex(ctx context.Context, index Index, files []string, output io.Writer) error {
+	root := filepath.Dir(r.Database)
 
 	db, err := sqlite.OpenExisting(ctx, r.Database)
 	if err != nil {
@@ -132,7 +150,7 @@ func (r Register) replayIndex(ctx context.Context, index Index, output io.Writer
 			return fmt.Errorf("snapshot identity does not match %s", path)
 		}
 
-		if err := validateIndexSet(set); err != nil {
+		if err := ValidateIndexSet(set); err != nil {
 			return fmt.Errorf("validate %s: %w", path, err)
 		}
 

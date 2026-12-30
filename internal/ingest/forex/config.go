@@ -10,6 +10,7 @@ import (
 
 // Config describes an exchange rate series, period, and export format.
 type Config struct {
+	Noop          bool
 	Currency      string
 	CurrencyDenom string
 	StartPeriod   string

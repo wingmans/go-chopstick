@@ -96,7 +96,7 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 #### Operator improvements
 
 - [x] 18 · CLI4 · Speed up replay without changing extracted results.
-- [ ] 19 · CLI2, CLI3, P2 · Align previews and result counts.
+- [x] 19 · CLI2, CLI3, P2 · Align previews and result counts.
 - [ ] 20 · I1 · Prioritize interactive downloads.
 
 **18 · 2026-12-29.** The initial profile attributed 2.10 s of a 3.75 s
@@ -112,6 +112,19 @@ JSON files matched on corresponding runs, excluding database timestamps.
 A malformed XBRL fixture retained its review key, dismissal and dividend
 evidence. Dividend, workflow and store tests passed. No live replay.
 These timings describe the fixtures only.
+
+**19 · 2026-12-30.** Verified [CLI2, CLI3 and P2][cli19]. Checked all
+51 command help pages against the command table. Local previews on
+disposable fixtures preserved file contents. The sync result includes
+skips from both stored CIKs and conflicting sets. Checked index import,
+retry, ownership resume and doctor repair against temporary listeners.
+The offline Go suite passed in 54 packages, excluding the real NVIDIA
+smoke test. Only `wsl_v5` was run for lint. Markdown checks and
+`git diff --check` passed. No live downloads, repairs or rebuilds.
+Preview counts for remote work reflect the selected scope. Structured
+exports retain their original format.
+
+[cli19]: cli-iaudit-findings.md#december-30-recheck--chunk-19
 
 #### Follow-up verification
 
@@ -242,8 +255,8 @@ Both combined orders skipped SYY with zero chart requests. Separate
 runs in each order kept the first name, CIK and adjusted close of 21.
 The two seeded runs made two total chart requests. No live mapping
 changed. R1 remains separate. The skipped names appeared on stderr
-but were absent from the [final summary][sync-summary]. That step
-remains open under [P2](../../TODO.md#prices-cli).
+but were absent from the [final summary][sync-summary]. Closed in
+[chunk 19](#operator-improvements) under [P2](../../TODO.md#prices-cli).
 
 [syy-check]: ../../cmd/chop/russell_prices_test.go#L18
 [sync-summary]: ../../internal/ingest/prices/run.go#L365

@@ -266,12 +266,14 @@ func TestArtifactsCleanRequiresConfirmationAndMatchingManifest(t *testing.T) {
 		flags     []string
 		accession string
 		wantErr   string
+		removed   bool
 	}{
-		{"omitted", nil, target, "--confirm is required"},
-		{"false", []string{"--confirm=false"}, target, "--confirm is required"},
-		{"confirmed", []string{"--confirm"}, target, ""},
-		{"true", []string{"--confirm=true"}, target, ""},
-		{"mismatched manifest", []string{"--confirm"}, sibling, "manifest does not match"},
+		{"omitted", nil, target, "--confirm is required", false},
+		{"false", []string{"--confirm=false"}, target, "--confirm is required", false},
+		{"preview despite confirmation", []string{"--confirm", "--noop"}, target, "", false},
+		{"confirmed", []string{"--confirm"}, target, "", true},
+		{"true", []string{"--confirm=true"}, target, "", true},
+		{"mismatched manifest", []string{"--confirm"}, sibling, "manifest does not match", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -314,7 +316,7 @@ func TestArtifactsCleanRequiresConfirmationAndMatchingManifest(t *testing.T) {
 
 			for accession, data := range bundles {
 				dir := filepath.Join(root, cik, accession)
-				if accession == target && test.wantErr == "" {
+				if accession == target && test.removed {
 					if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
 						t.Errorf("expected removal of %s, stat error = %v", dir, err)
 					}

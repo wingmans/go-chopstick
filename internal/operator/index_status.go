@@ -57,6 +57,8 @@ func WriteIndexStatus(output io.Writer, status daemon.IndexStatusResponse) error
 			active.Queued, active.Duplicates)
 	}
 
+	fmt.Fprintf(out, "Index quarters: %d available, %d missing, %d imported\n", len(status.AvailablePeriods), len(status.MissingPeriods), len(status.ImportedPeriods))
+
 	return out.Flush()
 }
 
@@ -111,7 +113,7 @@ func listOrNone(values []string) string {
 func WriteFailures(output io.Writer, rows []daemon.Failure) error {
 	out := bufio.NewWriter(output)
 	if len(rows) == 0 {
-		fmt.Fprintln(out, "No unresolved pipeline failures.")
+		fmt.Fprintln(out, "No unresolved pipeline failures. 0 failures shown.")
 
 		return out.Flush()
 	}
@@ -123,6 +125,8 @@ func WriteFailures(output io.Writer, rows []daemon.Failure) error {
 			row.AccessionNumber, row.Attempts,
 			row.LastFailedAt.Format(time.RFC3339), row.LastError)
 	}
+
+	fmt.Fprintf(out, "%d unresolved failures shown\n", len(rows))
 
 	return out.Flush()
 }

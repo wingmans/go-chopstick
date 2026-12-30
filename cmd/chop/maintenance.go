@@ -17,17 +17,30 @@ func (c *backfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		return err
 	}
 
+	if c.Noop {
+		_, err := fmt.Printf("Would backfill %s from %d (ownership from %s), %d selected CIKs\n",
+			config.SetName, config.FromYear, config.OwnershipFrom.Format("2006-01-02"), len(config.CIKs))
+
+		return err
+	}
+
 	client, err := runtime.secClient()
 	if err != nil {
 		return err
 	}
 	defer client.CloseIdleConnections()
 
-	return maintenance.Backfill(ctx, config, client, runtime.Logger)
+	if err := maintenance.Backfill(ctx, config, client, runtime.Logger); err != nil {
+		return err
+	}
+
+	_, err = fmt.Printf("Backfill complete for %s, %d selected CIKs\n", config.SetName, len(config.CIKs))
+
+	return err
 }
 
 func (c *rebuildEdgarCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	if !c.Confirm {
+	if !c.Noop && !c.Confirm {
 		return errors.New("--confirm is required")
 	}
 
@@ -36,13 +49,26 @@ func (c *rebuildEdgarCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 		return err
 	}
 
+	if c.Noop {
+		_, err := fmt.Printf("Would reset EDGAR queues and failure records, then backfill %s from %d (ownership from %s), %d selected CIKs\n",
+			config.SetName, config.FromYear, config.OwnershipFrom.Format("2006-01-02"), len(config.CIKs))
+
+		return err
+	}
+
 	client, err := runtime.secClient()
 	if err != nil {
 		return err
 	}
 	defer client.CloseIdleConnections()
 
-	return maintenance.Rebuild(ctx, config, client, runtime.Logger)
+	if err := maintenance.Rebuild(ctx, config, client, runtime.Logger); err != nil {
+		return err
+	}
+
+	_, err = fmt.Printf("Rebuild complete for %s, %d selected CIKs\n", config.SetName, len(config.CIKs))
+
+	return err
 }
 
 func (defaults commandDefaults) historicalConfig(setName, fromYear, natsURL string, fromDate *string) (appconfig.Config, error) {
@@ -94,13 +120,23 @@ func (c *setupCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	}
 
 	if target != "" {
+		if c.Noop {
+			if database == "" {
+				database = runtime.DataDir.Path(target + ".db")
+			}
+
+			_, err := fmt.Printf("Would set up 1 %s database at %s\n", target, database)
+
+			return err
+		}
+
 		if err := operator.SetupLocal(ctx, runtime.DataDir, target, database, c.BatchDir); err != nil {
 			return err
 		}
 
-		fmt.Printf("%s storage is ready.\n", target)
+		_, err := fmt.Printf("%s storage is ready. Databases checked: 1\n", target)
 
-		return nil
+		return err
 	}
 
 	config, err := c.config(runtime.commandDefaults)
@@ -108,13 +144,19 @@ func (c *setupCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		return err
 	}
 
+	if c.Noop {
+		_, err = fmt.Println("Would set up directories, JetStream and 6 databases (polling, analysis, ownership, register, market, forex)")
+
+		return err
+	}
+
 	if err := operator.Setup(ctx, config, c.BatchDir); err != nil {
 		return err
 	}
 
-	fmt.Println("Chopstick infrastructure is ready. Start chop ingest run, chop process run, and chop-web.")
+	_, err = fmt.Println("Chopstick infrastructure is ready. Start chop ingest run, chop process run, and chop-web.\n6 databases ready.")
 
-	return nil
+	return err
 }
 
 func (options infrastructureOptions) config(defaults commandDefaults) (appconfig.Config, error) {

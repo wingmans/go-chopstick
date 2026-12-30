@@ -16,11 +16,14 @@ func ConstituentSources(out io.Writer) error {
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "INDEX\tSOURCE\tOPERATIONS\tDESTINATION")
 
-	for _, source := range membership.Sources() {
+	sources := membership.Sources()
+	for _, source := range sources {
 		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", source.Index, source.Name, source.Operations, source.Destination); err != nil {
 			return err
 		}
 	}
+
+	fmt.Fprintf(w, "%d indexes supported\n", len(sources))
 
 	return w.Flush()
 }

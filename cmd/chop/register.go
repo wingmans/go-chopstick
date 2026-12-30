@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/register"
 )
@@ -17,12 +18,15 @@ type registerCLI struct {
 	Calendar     registerCalendarCLI     `cmd:"" help:"Acquire and replay EDGAR calendar filings"`
 }
 
-type (
-	registerStatusCLI registerSource
-	registerSyncCLI   registerSource
-)
+type registerStatusCLI registerSource
+
+type registerSyncCLI struct {
+	Noop           bool `short:"n" help:"Show selected SEC sources without downloading them"`
+	registerSource `embed:""`
+}
 
 type registerReprocessCLI struct {
+	Noop   bool   `short:"n" help:"Show replay sources without writing to Register"`
 	Source string `help:"Replay only the selected SEC source (sic-codes or submissions)"`
 }
 
@@ -43,7 +47,14 @@ func (c *registerStatusCLI) Run(ctx context.Context, runtime *commandRuntime) er
 }
 
 func (c *registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	if err := register.ValidateSource(c.Source); err != nil {
+	sources, err := register.SECSources(c.Source)
+	if err != nil {
+		return err
+	}
+
+	if c.Noop {
+		_, err = fmt.Printf("Would sync %d SEC sources (%s)\n", len(sources), strings.Join(sources, ", "))
+
 		return err
 	}
 
@@ -56,12 +67,39 @@ func (c *registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 	}
 	defer client.CloseIdleConnections()
 
-	return runtime.localRegister().Sync(ctx, client, cache, userAgent, c.Source, os.Stdout)
+	if err := runtime.localRegister().Sync(ctx, client, cache, userAgent, c.Source, os.Stdout); err != nil {
+		return err
+	}
+
+	_, err = fmt.Printf("Checked %d SEC sources\n", len(sources))
+
+	return err
 }
 
 func (c *registerReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	return runtime.localRegister().Reprocess(ctx, runtime.DataDir.Path("cache", "register", "sec"),
-		runtime.DataDir.Path("cache", "filings"), c.Source, os.Stdout)
+	sources, err := register.SECSources(c.Source)
+	if err != nil {
+		return err
+	}
+
+	if c.Source == "" {
+		sources = append(sources, "filing profiles", "calendar", "indexes")
+	}
+
+	action := "Would check"
+
+	if !c.Noop {
+		if err := runtime.localRegister().Reprocess(ctx, runtime.DataDir.Path("cache", "register", "sec"),
+			runtime.DataDir.Path("cache", "filings"), c.Source, os.Stdout); err != nil {
+			return err
+		}
+
+		action = "Checked"
+	}
+
+	_, err = fmt.Printf("%s %d replay sources (%s)\n", action, len(sources), strings.Join(sources, ", "))
+
+	return err
 }
 
 func (c *registerReportCLI) Run(ctx context.Context, runtime *commandRuntime) error {
@@ -79,7 +117,8 @@ func (c *registerReportCLI) Run(ctx context.Context, runtime *commandRuntime) er
 }
 
 type registerMapOwnershipCLI struct {
-	Apply bool `help:"Save verified mappings to Register. Defaults to preview"`
+	Noop  bool `short:"n" xor:"mapping" help:"Preview identifier mappings without saving"`
+	Apply bool `xor:"mapping" help:"Save verified mappings to Register. Defaults to preview"`
 }
 
 func (c *registerMapOwnershipCLI) Run(ctx context.Context, runtime *commandRuntime) error {

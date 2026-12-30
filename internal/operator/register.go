@@ -38,5 +38,7 @@ func RegisterStatus(ctx context.Context, output io.Writer, store register.Regist
 		fmt.Fprintln(out)
 	}
 
+	fmt.Fprintf(out, "%d SEC snapshots shown\n", len(imports))
+
 	return out.Flush()
 }

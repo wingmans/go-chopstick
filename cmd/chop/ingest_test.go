@@ -155,6 +155,7 @@ EDGAR (test, 2026-QTR4):
   Downloaded 1 of 2
   Latest indexed 2027-01-01
   Master index stale
+2 indexed filings checked
 `
 		if report.String() != want {
 			t.Fatalf("summary:\n%s\nwant:\n%s", &report, want)

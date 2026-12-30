@@ -173,7 +173,8 @@ action,MSFT,2026-10-23,USD,,,,dividend,1,,,dividend:1
 		t.Fatal(err)
 	}
 
-	if !strings.Contains(diag.String(), "skipped 1 due to stored CIK conflicts: AAPL") {
+	if !strings.Contains(diag.String(), "skipped 1 due to stored CIK conflicts: AAPL") ||
+		!strings.HasSuffix(output.String(), "skipped 1: AAPL\n") {
 		t.Errorf("missing issuer warning: %s", &output)
 	}
 
@@ -333,13 +334,13 @@ func TestPriceSetsIncludeBenchmarks(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		got, err := loadSecurities(Config{DataDir: appdata.Dir(root), ManifestPath: test.path}, io.Discard, io.Discard)
+		got, _, err := loadSecurities(Config{DataDir: appdata.Dir(root), ManifestPath: test.path}, io.Discard, io.Discard)
 		if err != nil || !slices.Equal(got, test.want) {
 			t.Fatalf("%s securities = %+v, %v", test.path, got, err)
 		}
 	}
 
-	got, err := loadSecurities(Config{ManifestPath: DefaultManifest, Tickers: []string{"^GSPC", "^NDX"}}, io.Discard, io.Discard)
+	got, _, err := loadSecurities(Config{ManifestPath: DefaultManifest, Tickers: []string{"^GSPC", "^NDX"}}, io.Discard, io.Discard)
 	if err != nil || !slices.Equal(got, []pricestore.Security{sp500, ndx}) {
 		t.Fatalf("benchmark selection = %+v, %v", got, err)
 	}

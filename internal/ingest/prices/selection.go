@@ -30,7 +30,7 @@ func SetManifestPath(root appdata.Dir, name string) (string, error) {
 	return path, nil
 }
 
-func loadSecurities(cfg Config, out, diagnostics io.Writer) ([]pricestore.Security, error) {
+func loadSecurities(cfg Config, out, diagnostics io.Writer) ([]pricestore.Security, []string, error) {
 	var all []member
 
 	source := cfg.ManifestPath
@@ -39,7 +39,7 @@ func loadSecurities(cfg Config, out, diagnostics io.Writer) ([]pricestore.Securi
 	if len(cfg.Sets) == 0 {
 		manifest, err := readManifest(cfg.DataDir, source)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		all = manifest.Members
@@ -56,7 +56,7 @@ func loadSecurities(cfg Config, out, diagnostics io.Writer) ([]pricestore.Securi
 
 		all, err = combineSets(cfg, names, out, diagnostics)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		source = strings.Join(names, ", ")
@@ -68,12 +68,12 @@ func loadSecurities(cfg Config, out, diagnostics io.Writer) ([]pricestore.Securi
 
 	selected, err := selectMembers(all, tickers)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	if cfg.Command == "sync" {
-		var skipped []string
+	var skipped []string
 
+	if cfg.Command == "sync" {
 		selected = slices.DeleteFunc(selected, func(m member) bool {
 			if m.Name != "" {
 				return false
@@ -91,7 +91,7 @@ func loadSecurities(cfg Config, out, diagnostics io.Writer) ([]pricestore.Securi
 
 	fmt.Fprintf(out, "Yahoo prices %s selected %d symbols from %s\n", cfg.Command, len(selected), source)
 
-	return marketSecurities(selected), nil
+	return marketSecurities(selected), skipped, nil
 }
 
 // Preserve set and member order. The first set supplies the display name

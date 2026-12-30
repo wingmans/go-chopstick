@@ -24,9 +24,9 @@ const (
 	sicURL    = "https://www.sec.gov/search-filings/standard-industrial-classification-sic-code-list"
 )
 
-// secSources returns the list of SEC sources to process based on the input source string.
+// SECSources returns the list of SEC sources to process based on the input source string.
 // If the source is empty, it returns all available sources.
-func secSources(source string) ([]string, error) {
+func SECSources(source string) ([]string, error) {
 	switch source {
 	case "":
 		return []string{sicSource, submissionsSource}, nil
@@ -35,13 +35,6 @@ func secSources(source string) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("%w: --source must be sic-codes or submissions", ErrInput)
 	}
-}
-
-// ValidateSource checks an optional source before client setup.
-func ValidateSource(source string) error {
-	_, err := secSources(source)
-
-	return err
 }
 
 // ImportStatus describes one stored SEC snapshot and its import state.
@@ -57,7 +50,7 @@ type ImportStatus struct {
 
 // SourceStatus reports the stored SEC snapshots and their import state.
 func (r Register) SourceStatus(ctx context.Context, source string) ([]ImportStatus, error) {
-	sources, err := secSources(source)
+	sources, err := SECSources(source)
 	if err != nil {
 		return nil, err
 	}
@@ -106,11 +99,11 @@ func (r Register) Reprocess(ctx context.Context, cache, filings, source string, 
 		return err
 	}
 
-	return r.ReprocessIndexes(ctx, "", output)
+	return r.ReprocessIndexes(ctx, "", false, output)
 }
 
 func (r Register) processSources(ctx context.Context, client *http.Client, cache, userAgent, source string, output io.Writer) error {
-	sources, err := secSources(source)
+	sources, err := SECSources(source)
 	if err != nil {
 		return err
 	}

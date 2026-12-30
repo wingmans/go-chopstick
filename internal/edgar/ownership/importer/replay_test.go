@@ -59,11 +59,11 @@ func TestReplayRetainedFilings(t *testing.T) {
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
 
-	if p, err := Replay(canceled, db, cache, nil); !errors.Is(err, context.Canceled) || p.Scanned != 0 || p.Total != 7 {
+	if p, err := Replay(canceled, db, cache, false, nil); !errors.Is(err, context.Canceled) || p.Scanned != 0 || p.Total != 7 {
 		t.Fatalf("canceled replay: %+v, %v", p, err)
 	}
 
-	got, err := Replay(ctx, db, cache, nil)
+	got, err := Replay(ctx, db, cache, false, nil)
 	if failure, ok := errors.AsType[*BatchError](err); !ok || failure.Count != 2 ||
 		got.Summary != (Summary{Selected: 3, Processed: 1, Unsupported: 1, Failed: 2}) {
 		t.Fatalf("first replay: %+v, %v", got, err)
@@ -86,7 +86,7 @@ func TestReplayRetainedFilings(t *testing.T) {
 		}
 	}
 
-	got, err = Replay(ctx, db, cache, nil)
+	got, err = Replay(ctx, db, cache, false, nil)
 	if err != nil || got.Scanned != 7 || got.Total != 7 || got.Summary != (Summary{Selected: 4, Processed: 2, Reused: 2}) {
 		t.Fatalf("resumed replay: %+v, %v", got, err)
 	}

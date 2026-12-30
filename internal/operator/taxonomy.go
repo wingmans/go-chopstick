@@ -170,6 +170,10 @@ func Taxonomy(ctx context.Context, output io.Writer, cfg TaxonomyConfig) error {
 	fmt.Fprintf(&text, "taxonomy %s summary selected=%d findings=%d failed=%d\n",
 		cfg.Operation, len(paths), findings, failed)
 
+	if cfg.Noop {
+		cfg.OutputPath = ""
+	}
+
 	if cfg.Format == "json" {
 		if err := writeTaxonomyJSON(output, cfg.OutputPath, batch); err != nil {
 			return err

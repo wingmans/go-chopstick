@@ -42,7 +42,7 @@ func TestCombinedPriceSelection(t *testing.T) {
 
 	var output, diag bytes.Buffer
 
-	got, err := loadSecurities(cfg, &output, &diag)
+	got, _, err := loadSecurities(cfg, &output, &diag)
 	if err != nil || len(got) != 3 || got[0].Symbol != "BF-B" || got[1].Symbol != "BF-A" || got[2].Symbol != "^NDX" ||
 		!strings.Contains(output.String(), "unique stocks=2, overlapping entries=2, benchmarks=1") {
 		t.Fatalf("merged securities %+v, output %s, err=%v", got, &output, err)
@@ -50,7 +50,7 @@ func TestCombinedPriceSelection(t *testing.T) {
 
 	cfg.Tickers = []string{"BF.A"}
 
-	got, err = loadSecurities(cfg, io.Discard, io.Discard)
+	got, _, err = loadSecurities(cfg, io.Discard, io.Discard)
 	if err != nil || len(got) != 1 || got[0].Symbol != "BF-A" {
 		t.Fatalf("filtered securities %+v err=%v", got, err)
 	}
@@ -70,14 +70,14 @@ func TestCombinedPriceSelection(t *testing.T) {
 		output.Reset()
 		diag.Reset()
 
-		got, err := loadSecurities(cfg, &output, &diag)
+		got, _, err := loadSecurities(cfg, &output, &diag)
 		if err != nil || len(got) != 1 || got[0].Symbol != "BF-A" ||
 			!strings.Contains(diag.String(), "skipped 1") || !strings.Contains(diag.String(), "BF-B") {
 			t.Errorf("mixed %v: %+v %s %v", names, got, &output, err)
 		}
 
 		cfg.Tickers = []string{"BF.A"}
-		if got, err := loadSecurities(cfg, io.Discard, io.Discard); err != nil || len(got) != 1 || got[0].Symbol != "BF-A" {
+		if got, _, err := loadSecurities(cfg, io.Discard, io.Discard); err != nil || len(got) != 1 || got[0].Symbol != "BF-A" {
 			t.Errorf("unaffected: %+v %v", got, err)
 		}
 
@@ -87,7 +87,7 @@ func TestCombinedPriceSelection(t *testing.T) {
 		diag.Reset()
 
 		if err := Run(t.Context(), cfg, nil, &output, &diag, slog.New(slog.DiscardHandler), time.Now); err != nil ||
-			!strings.Contains(diag.String(), "skipped 1") {
+			!strings.Contains(diag.String(), "skipped 1") || !strings.HasSuffix(output.String(), "skipped 1: BF-B\n") {
 			t.Errorf("conflicts only: %s %v", &output, err)
 		}
 	}
@@ -140,7 +140,7 @@ func checkConflictingIssuerStatus(t *testing.T, status Config) {
 	for _, names := range [][]string{{"one", "two"}, {"two", "one"}} {
 		status.Sets = names
 
-		got, err := loadSecurities(status, io.Discard, io.Discard)
+		got, _, err := loadSecurities(status, io.Discard, io.Discard)
 		if err != nil || len(got) != 1 || got[0].Symbol != "BF-B" || got[0].CIK != "" || got[0].Name != "" {
 			t.Fatalf("status chose an issuer for %v: %+v err=%v", names, got, err)
 		}

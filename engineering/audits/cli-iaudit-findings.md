@@ -1,5 +1,35 @@
 # CLI audit results
 
+## December 30 recheck · chunk 19
+
+**CLI2, CLI3, P2.** On the [CLI contract][contract], `--noop` was rejected
+by setup, price sync and doctor repair. A successful local parse was
+silent with `--log=off`. The [combined price check][combined] failed in
+both set orders because stdout omitted the skipped ticker.
+
+Compared help with the [command table][cmdref] for all 50 Chop commands
+and Chop Web. The 32 previewable commands accept `--noop` and 31 accept
+`-n`. Forex export retains `-n` for denomination. Checked the Makefile,
+Air, development script and scripts directory for callers. Existing
+`--dry-run` aliases and the ingest `dry_run` field remain available.
+JSON, CSV and TSV keep their existing formats. Text results identify
+the unit counted. Async imports report accepted requests and expose
+completed counts through index status.
+
+Temporary CLI checks used explicit database setup, a disabled gateway,
+two conflicting sets and a conflicting stored issuer. Local previews
+left input and output hashes unchanged. Price sync listed both skipped
+symbols, made zero Yahoo requests and preserved the stored issuer.
+The [bundle test][clean-test] checks preview with confirmation. An
+overlay on the existing loopback and JetStream tests checked both alias
+forms, the list request for retry preview, and two ownership downloads
+still pending after preview. The operator [completion register][ops]
+records suite coverage and limits.
+
+[contract]: ../cli-rules.md#3-kong-and-command-compatibility
+[combined]: ../../internal/ingest/prices/selection_test.go
+[ops]: repository-audit-results.md#operator-improvements
+
 ## December 29 recheck
 
 Working tree on `7ac9ae6`, including pending decisions. See the

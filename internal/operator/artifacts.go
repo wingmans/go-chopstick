@@ -23,11 +23,16 @@ func runArtifacts(ctx context.Context, output io.Writer, cfg ArtifactsConfig) er
 	}
 
 	if cfg.Operation == "clean" {
-		if err := artifacts.RemoveBundle(destination, cfg.CIK, cfg.Accession); err != nil {
+		action, clean := "removed", artifacts.RemoveBundle
+		if cfg.Noop {
+			action, clean = "would remove", artifacts.ValidateBundle
+		}
+
+		if err := clean(destination, cfg.CIK, cfg.Accession); err != nil {
 			return err
 		}
 
-		_, err := fmt.Fprintf(output, "removed %s\n", destination)
+		_, err := fmt.Fprintf(output, "%s 1 bundle at %s\n", action, destination)
 
 		return err
 	}
@@ -67,10 +72,19 @@ func runArtifacts(ctx context.Context, output io.Writer, cfg ArtifactsConfig) er
 		return errors.New("raw source changed since parsing; parse it again")
 	}
 
-	manifest, err := artifacts.Extract(ctx, filing, source, destination,
-		artifacts.Selection{
-			All: cfg.All, Types: cfg.Types, Filenames: cfg.Filenames,
-		})
+	selection := artifacts.Selection{All: cfg.All, Types: cfg.Types, Filenames: cfg.Filenames}
+	if cfg.Noop {
+		documents, err := artifacts.PlanExtraction(filing, destination, selection)
+		if err != nil {
+			return err
+		}
+
+		_, err = fmt.Fprintf(output, "Would extract %d documents to %s\n", len(documents), destination)
+
+		return err
+	}
+
+	manifest, err := artifacts.Extract(ctx, filing, source, destination, selection)
 	if err != nil {
 		return err
 	}

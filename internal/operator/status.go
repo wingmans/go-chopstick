@@ -80,6 +80,8 @@ func writeStatus(output io.Writer, status *daemon.Status, verbose bool) error {
 		fmt.Fprintln(&report)
 	}
 
+	fmt.Fprintf(&report, "%d queues, %d accessions, %d failures\n", len(status.Consumers), status.Pipeline.Accessions, status.Pipeline.Failures)
+
 	_, err := io.WriteString(output, report.String())
 
 	return err

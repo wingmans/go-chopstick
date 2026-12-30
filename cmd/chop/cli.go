@@ -44,6 +44,7 @@ type backfillCLI struct {
 }
 
 type historicalOptions struct {
+	Noop             bool `short:"n" help:"Show the selected scope without changing queues or data"`
 	ownershipDateCLI `embed:""`
 
 	Set      string `default:"${set}"       help:"Constituent set to process"   placeholder:"name"`
@@ -80,7 +81,7 @@ type indexImportCLI struct {
 	Year           int    `help:"Import all quarters for one year"      placeholder:"year"`
 	FromYear       int    `help:"First year to import"                  placeholder:"year"`
 	ToYear         int    `help:"Last year to import"                   placeholder:"year"`
-	DryRun         bool   `help:"Read and report without writing"`
+	DryRun         bool   `name:"noop" aliases:"dry-run" short:"n" help:"Read and report without writing"`
 }
 
 type indexStatusCLI struct {
@@ -115,6 +116,7 @@ type parseCLI struct {
 }
 
 type coverageCLI struct {
+	Noop       bool     `short:"n" help:"Count coverage without writing the report"`
 	Set        string   `help:"Select a constituent set"          placeholder:"name"                        short:"s"`
 	CIK        string   `help:"Select filings for this CIK"       placeholder:"cik"                         short:"c"`
 	FormTypes  []string `help:"Select this form type; repeatable" name:"form-type"                          placeholder:"type" short:"f"`
@@ -156,6 +158,7 @@ type ownershipBackfillCLI struct {
 }
 
 type ownershipReplayCLI struct {
+	Noop              bool `short:"n" help:"Count cached ownership filings without importing them"`
 	ownershipPathsCLI `embed:""`
 }
 
@@ -184,11 +187,13 @@ type artifactListCLI struct {
 	artifactOptions `embed:""`
 }
 type artifactCleanCLI struct {
+	Noop            bool `short:"n" help:"Check the bundle without removing it"`
 	artifactOptions `embed:""`
 
 	Confirm bool `help:"Confirm removal of the extracted document bundle"`
 }
 type artifactExtractCLI struct {
+	Noop            bool `short:"n" help:"Show matched documents without extracting them"`
 	artifactOptions `embed:""`
 
 	Types     []string `help:"Extract a document type; repeatable" name:"type"     placeholder:"type"`
@@ -202,6 +207,7 @@ type artifactServeCLI struct {
 }
 
 type taxonomyOptions struct {
+	Noop      bool     `short:"n" help:"Preview the report without writing files"`
 	File      string   `help:"Inspect one filing-view.json or filing.json" placeholder:"path"             short:"i"`
 	CIK       string   `help:"Select locally parsed filings for this CIK"  placeholder:"cik"              short:"c"`
 	Set       string   `help:"Select a constituent set"                    placeholder:"name"             short:"s"`
@@ -250,10 +256,11 @@ type doctorCheckCLI struct {
 }
 
 type doctorRepairCLI struct {
-	DryRun bool `help:"Show the repair plan without applying it"`
+	DryRun bool `name:"noop" aliases:"dry-run" short:"n" help:"Show the repair plan without applying it"`
 }
 
 type setupCLI struct {
+	Noop                  bool `short:"n" help:"Show setup targets without creating resources"`
 	infrastructureOptions `embed:""`
 
 	Polling   bool    `help:"Initialize only the polling database"                    xor:"setup-target"`
@@ -280,6 +287,7 @@ type failuresListCLI struct {
 	Limit          int    `default:"50"                       help:"Maximum failures to show" placeholder:"count"`
 }
 type failuresRetryCLI struct {
+	Noop           bool   `short:"n" help:"Count unresolved failures without requeuing them"`
 	CommandAddress string `default:"${command_address}"      help:"Ingest command address" placeholder:"host:port"`
 	Stage          string `enum:"download,process,ownership" help:"Failure stage to retry" placeholder:"stage"     required:""`
 }

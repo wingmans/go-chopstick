@@ -84,6 +84,7 @@ func TestForexStatusListsStoredPairsAndDateRanges(t *testing.T) {
     2026-11-19 through 2026-11-24
     stored 3
     possible gaps 1
+2 currency pairs shown
 `
 	if report.String() != want {
 		t.Errorf("summary:\n%s\nwant:\n%s", &report, want)

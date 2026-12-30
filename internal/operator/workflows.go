@@ -65,7 +65,14 @@ func parse(ctx context.Context, output io.Writer, cfg ParseConfig) error {
 
 func processingResult(output io.Writer, noop bool, summary workflow.ProcessingSummary, err error) error {
 	if !noop {
-		return err
+		if err != nil && summary.Selected == 0 {
+			return err
+		}
+
+		_, writeErr := fmt.Fprintf(output, "EDGAR selected=%d processed=%d reused=%d failed=%d\n",
+			summary.Selected, summary.Processed, summary.Reused, summary.Failed)
+
+		return errors.Join(err, writeErr)
 	}
 
 	_, writeErr := fmt.Fprintf(output, "EDGAR preview selected=%d planned=%d reused=%d failed=%d\n",
@@ -76,6 +83,7 @@ func processingResult(output io.Writer, noop bool, summary workflow.ProcessingSu
 
 // CoverageConfig selects inputs for a coverage report.
 type CoverageConfig struct {
+	Noop       bool
 	MasterPath string
 	IndexesDir string
 	FilingsDir string
@@ -89,7 +97,7 @@ type CoverageConfig struct {
 }
 
 // Coverage builds and writes a filing coverage report.
-func Coverage(ctx context.Context, logger *slog.Logger, cfg CoverageConfig) error {
+func Coverage(ctx context.Context, output io.Writer, logger *slog.Logger, cfg CoverageConfig) error {
 	taxonomy, err := filingview.LoadTaxonomy("")
 	if err != nil {
 		return err
@@ -112,6 +120,13 @@ func Coverage(ctx context.Context, logger *slog.Logger, cfg CoverageConfig) erro
 		return err
 	}
 
+	if cfg.Noop {
+		_, err = fmt.Fprintf(output, "Preview of %s: expected=%d parsed=%d missing=%d filings\n",
+			cfg.OutputPath, report.Summary.Expected, report.Summary.Parsed, report.Summary.Missing)
+
+		return err
+	}
+
 	if err := filingreport.WriteJSON(cfg.OutputPath, report); err != nil {
 		return err
 	}
@@ -127,7 +142,10 @@ func Coverage(ctx context.Context, logger *slog.Logger, cfg CoverageConfig) erro
 		"acquisition_requests", len(report.Acquisition),
 	)
 
-	return nil
+	_, err = fmt.Fprintf(output, "Coverage in %s: expected=%d parsed=%d missing=%d filings\n",
+		cfg.OutputPath, report.Summary.Expected, report.Summary.Parsed, report.Summary.Missing)
+
+	return err
 }
 
 // processFilings downloads and processes selected filings.

@@ -44,7 +44,8 @@ type priceStorageOptions struct {
 }
 
 type priceBatchOptions struct {
-	MaxSymbols int `default:"${price_max_symbols}" help:"Maximum symbols per batch (0 for unlimited)" name:"max-symbols" placeholder:"count"`
+	Noop       bool `short:"n" help:"Show pending work without fetching or storing prices"`
+	MaxSymbols int  `default:"${price_max_symbols}" help:"Maximum symbols per batch (0 for unlimited)" name:"max-symbols" placeholder:"count"`
 
 	MaxDuration time.Duration `help:"Stop starting work after this time per batch (0 for unlimited)" name:"max-duration" placeholder:"duration"`
 }
@@ -66,6 +67,7 @@ type pricesStatusCLI struct {
 }
 
 type pricesReprocessCLI struct {
+	Noop                bool `short:"n" help:"Count retained rows without importing them"`
 	priceStorageOptions `embed:""`
 
 	From    string   `default:"0001-01-01"                         help:"First retained date to import" placeholder:"YYYY-MM-DD"`
@@ -74,6 +76,7 @@ type pricesReprocessCLI struct {
 }
 
 type pricesRepairCLI struct {
+	Noop                bool `short:"n" help:"Show selected repairs without queuing them"`
 	priceStorageOptions `embed:""`
 
 	From string `help:"First calendar date (YYYY-MM-DD)" placeholder:"date" required:""`
@@ -161,6 +164,7 @@ func (c *pricesFetchCLI) Run(ctx context.Context, runtime *commandRuntime) error
 		return err
 	}
 
+	cfg.Noop = c.Noop
 	cfg.MaxSymbols = c.MaxSymbols
 	cfg.MaxDuration = c.MaxDuration
 
@@ -173,6 +177,7 @@ func (c *pricesSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error 
 		return err
 	}
 
+	cfg.Noop = c.Noop
 	cfg.MaxSymbols = c.MaxSymbols
 	cfg.MaxDuration = c.MaxDuration
 	cfg.SyncTimeout = c.SyncTimeout
@@ -197,6 +202,7 @@ func (c *pricesReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) e
 		return err
 	}
 
+	cfg.Noop = c.Noop
 	cfg.Verbose = runtime.Verbose
 
 	return runPrices(ctx, runtime, cfg)
@@ -209,6 +215,8 @@ func (c *pricesRepairCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 	if err != nil {
 		return err
 	}
+
+	cfg.Noop = c.Noop
 
 	return runPrices(ctx, runtime, cfg)
 }

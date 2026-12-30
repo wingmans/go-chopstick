@@ -54,6 +54,8 @@ func IndexCoverage(output io.Writer, set string, coverage ingest.IndexCoverage, 
 			fmt.Fprintln(out, "  Quarter file missing")
 		}
 
+		fmt.Fprintf(out, "%d indexed filings checked\n", coverage.Indexed)
+
 		return out.Flush()
 	}
 
@@ -71,6 +73,8 @@ func IndexCoverage(output io.Writer, set string, coverage ingest.IndexCoverage, 
 	if filings != nil {
 		printIndexFilings(out, coverage.Filings, *filings)
 	}
+
+	fmt.Fprintf(out, "%d indexed filings checked\n", coverage.Indexed)
 
 	return out.Flush()
 }

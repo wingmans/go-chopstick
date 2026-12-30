@@ -133,6 +133,38 @@ func (q *Queries) ListPriceDateRanges(ctx context.Context, arg ListPriceDateRang
 	return items, nil
 }
 
+const listSecurityIssuers = `-- name: ListSecurityIssuers :many
+SELECT symbol, cik FROM securities WHERE provider = ?1
+`
+
+type ListSecurityIssuersRow struct {
+	Symbol string
+	CIK    string
+}
+
+func (q *Queries) ListSecurityIssuers(ctx context.Context, provider string) ([]ListSecurityIssuersRow, error) {
+	rows, err := q.query(ctx, q.listSecurityIssuersStmt, listSecurityIssuers, provider)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSecurityIssuersRow{}
+	for rows.Next() {
+		var i ListSecurityIssuersRow
+		if err := rows.Scan(&i.Symbol, &i.CIK); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const registerSecurity = `-- name: RegisterSecurity :execrows
 INSERT INTO securities (
     provider,
