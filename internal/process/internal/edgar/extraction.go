@@ -47,6 +47,7 @@ func RunExtraction(ctx context.Context, bus *events.NATS, cfg ExtractionConfig,
 				Register:          register.At(cfg.DataDir.Root()),
 				FormType:          event.FormType,
 				ExpectedAccession: event.AccessionNumber,
+				Reprocess:         cfg.Reprocess,
 			})
 		if err != nil {
 			if source, ok := errors.AsType[*os.PathError](err); ok && source.Path == path && errors.Is(err, os.ErrNotExist) {
@@ -78,6 +79,7 @@ type ExtractionConfig struct {
 	ParsedDirectory  string
 	AnalysisDBPath   string
 	AnalysisStore    *filingstore.Store
+	Reprocess        bool
 	Drain            bool
 	MaxAttempts      int
 	Failures         events.FailureStore

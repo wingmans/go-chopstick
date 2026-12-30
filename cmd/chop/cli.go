@@ -27,7 +27,7 @@ type cli struct {
 	Process  processCLI  `cmd:"" group:"operations" help:"Process retained filings"`
 	Setup    setupCLI    `cmd:"" group:"operations" help:"Initialize application infrastructure"`
 	Status   statusCLI   `cmd:"" group:"operations" help:"Show live application status"`
-	Rebuild  rebuildCLI  `cmd:"" group:"operations" help:"Rebuild disposable state"`
+	Rebuild  rebuildCLI  `cmd:"" group:"operations" help:"Replay historical data"`
 	Failures failuresCLI `cmd:"" group:"operations" help:"Inspect and retry failures"`
 }
 
@@ -52,13 +52,13 @@ type historicalOptions struct {
 }
 
 type rebuildCLI struct {
-	Edgar rebuildEdgarCLI `cmd:"" help:"Rebuild EDGAR state"`
+	Edgar rebuildEdgarCLI `cmd:"" help:"Replay EDGAR history into existing databases"`
 }
 
 type rebuildEdgarCLI struct {
 	historicalOptions `embed:""`
 
-	Confirm bool `help:"Confirm removal of rebuildable EDGAR state"`
+	Confirm bool `help:"Confirm resetting EDGAR queues and failure records"`
 }
 
 type indexCLI struct {
@@ -110,7 +110,7 @@ type parseCLI struct {
 
 	AnalysisDB string   `default:"${analysis_db}"                                help:"SQLite analysis database" placeholder:"path"`
 	Files      []string `help:"Process this local submission; repeatable"        name:"file"                     placeholder:"path"`
-	Reprocess  bool     `help:"Rebuild parsed results even when current"         short:"r"`
+	Reprocess  bool     `help:"Reparse explicit files or scan cached financial filings without the master index" short:"r"`
 	Noop       bool     `help:"Show processing decisions without changing files" short:"n"`
 }
 
@@ -241,7 +241,7 @@ type doctorCLI struct {
 	Set *string `help:"Override the constituent set for this invocation" placeholder:"name"`
 
 	Check  doctorCheckCLI  `cmd:"" default:"withargs"                         help:"Check local dependencies"`
-	Repair doctorRepairCLI `cmd:"" help:"Create missing local infrastructure"`
+	Repair doctorRepairCLI `cmd:"" help:"Create missing directories and JetStream resources"`
 }
 
 type doctorCheckCLI struct {

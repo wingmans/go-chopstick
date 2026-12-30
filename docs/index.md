@@ -87,12 +87,12 @@ To initialize one database without NATS, run `chop setup` with one of
 `--register`. Use `--polling-db`, `--analysis-db`, or `--ownership-db` to
 set a custom path for the corresponding EDGAR database.
 
-Ingest and processing open their SQLite stores at startup and require
-JetStream. Web opens the analysis, ownership, and polling stores at startup.
-When a startup database is missing, the service prints its setup command and
-exits. Web opens the Market, Forex, and Register databases when a request
-needs them. `./bin/chop doctor` reports infrastructure and gateway health
-separately.
+Ingest requires polling and ownership. Processing and web also require
+analysis. If a required database is missing, the service exits with status 1
+and prints the missing path and the `chop setup` command to run. Both
+workers require JetStream. Web opens the Market, Forex, and Register
+databases when a request needs them. `./bin/chop doctor` reports
+infrastructure and gateway health separately.
 
 For an existing installation, preview the repair before applying it.
 
@@ -103,9 +103,9 @@ For an existing installation, preview the repair before applying it.
 
 Both forms show infrastructure actions separately from settings. An optional
 `--set` overrides the constituent set for the invocation. Repair creates
-missing databases, directories, and JetStream resources. It reports
-incompatible resources for manual action and preserves existing events and
-consumer progress.
+only missing directories and JetStream resources. It preserves existing
+events and consumer progress. Missing databases block repair. Run the
+reported `chop setup` command for each missing database before retrying.
 
 The default automatic financial scope is `10-K`, `10-K/A`, `10-Q`,
 `10-Q/A`, `8-K`, and `8-K/A` for the configured constituent set. Startup
@@ -128,8 +128,8 @@ Use another terminal for application commands:
 ```
 
 Backfill and rebuild drain the pipeline queues directly. Stop both workers
-before either command. `chop-web` can keep serving
-committed data during backfill.
+before either command. Keep NATS running. `chop-web` can continue serving
+committed data.
 
 ```bash
 ./bin/chop backfill
@@ -140,12 +140,11 @@ Backfill reports each sequential stage, elapsed time, quarterly-index progress,
 master-index discovery counts, and consumer backlog. It drains the shared
 download queue and ownership history, then processes both filing families.
 
-Rebuild preserves the polling catalog, downloaded filings, quarterly indexes,
-index ZIP files, constituent sets, ownership data, and market data. It clears
-the EDGAR work queue and failure records, removes filing-analysis state, and
-replays discovery for the configured historical scope. Keep NATS running.
-Stop `chop-web` before rebuild replaces `analysis.db`. Start it again when
-rebuild logs `starting backfill`.
+Rebuild requires existing polling, analysis, and ownership databases. It
+checks them before clearing the EDGAR work queue and failure records.
+It replays discovery and refreshes financial results in place for the
+selected history. It reuses retained files and can fetch missing inputs
+from the SEC. It never deletes or creates a database.
 
 Atom and quarterly-index ingestion are application operations. The continuous
 Atom poller belongs to `chop ingest run`. Submit a quarterly-index import to

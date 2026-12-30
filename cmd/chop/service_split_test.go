@@ -131,8 +131,6 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 		t.Fatalf("candidate was scheduled for automatic download: %+v, requests = %d, error = %v", info, downloads.Load(), err)
 	}
 
-	setupViewerDatabases(t, dir)
-
 	webConfig := web.Defaults(dir)
 	webConfig.HTTPAddress, webConfig.CommandAddress = cfg.HTTPAddress, cfg.CommandAddress
 	runTestService(t, ctx, webConfig, viewer.Serve)
@@ -275,8 +273,6 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(cfg.FilingsDirectory, failedOwner+".txt")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("failed download left a final file: %v", err)
 	}
-
-	setupViewerDatabases(t, dir)
 
 	webConfig := web.Defaults(dir)
 	webConfig.HTTPAddress = cfg.HTTPAddress

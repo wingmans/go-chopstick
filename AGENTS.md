@@ -2,10 +2,13 @@
 
 ## Implementation scope
 
-Implement the requested behavior with the smallest readable change that works
-through the existing workflow. Reuse the project's existing code and types.
-Keep changes to flags, tables, configuration, and abstractions to what the
-request requires. Ask before adding optional features or expanding the scope.
+Implement only explicitly requested functionality. Do not introduce additional
+behavior, flags, tables, configuration, abstractions or convenience features
+without prior approval. Record suggestions separately and leave implementation
+to the maintainer's decision.
+
+Make the smallest readable change that works through the existing workflow.
+Reuse the project's existing code and types.
 Avoid premature optimization and abstraction. Add either only when the current
 requirement or measured behavior calls for it.
 

@@ -233,14 +233,19 @@ func readSubmissionMetadata(ctx context.Context, path string) (FilingMetadata, e
 // ReadSubmissionMetadataSource reads only the SEC envelope header without
 // requiring the submission to come from the filesystem.
 func ReadSubmissionMetadataSource(ctx context.Context, source SubmissionSource) (FilingMetadata, error) {
-	var result ParsedFiling
 	if err := validateSubmissionSource(source); err != nil {
-		return result.Metadata, err
+		return FilingMetadata{}, err
 	}
 
-	reader := bufio.NewReader(io.NewSectionReader(source.Reader, 0, source.Size))
+	return ReadSubmissionHeader(ctx, bufio.NewReader(io.NewSectionReader(source.Reader, 0, source.Size)))
+}
 
-	var envelope envelopeReader
+// ReadSubmissionHeader reads the SEC header from a plain or decompressed stream.
+func ReadSubmissionHeader(ctx context.Context, reader *bufio.Reader) (FilingMetadata, error) {
+	var (
+		result   ParsedFiling
+		envelope envelopeReader
+	)
 
 	envelope.state = envelopeStart
 	for envelope.state != envelopeBetween {

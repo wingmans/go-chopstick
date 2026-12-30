@@ -39,6 +39,7 @@ func extractionConfig(cfg Config, failures events.FailureStore) edgar.Extraction
 	return edgar.ExtractionConfig{
 		DataDir:          cfg.DataDir,
 		FilingsDirectory: cfg.FilingsDirectory, ParsedDirectory: cfg.ParsedDirectory,
-		AnalysisDBPath: cfg.AnalysisDB, MaxAttempts: cfg.MaxAttempts, Failures: failures,
+		AnalysisDBPath: cfg.AnalysisDB, Reprocess: cfg.Reprocess,
+		MaxAttempts: cfg.MaxAttempts, Failures: failures,
 	}
 }

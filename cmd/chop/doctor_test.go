@@ -24,7 +24,7 @@ func TestDoctorRepairDryRunReportsSettingsSeparately(t *testing.T) {
 
 	report := output.String()
 	for _, line := range []string{
-		"Infrastructure\n  Would create polling SQLite database",
+		"Manual action required:", "chop setup --polling",
 		"Settings\n  Constituent set: missing (from --set)",
 		"Invalid: constituent set",
 		"Dry run. No repairs applied.",

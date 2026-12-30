@@ -46,10 +46,10 @@ retained inputs.
 ./bin/chop forex reprocess
 ```
 
-A destructive EDGAR rebuild recreates analysis and resets EDGAR work.
-It can contact SEC for missing files. Keep local NATS and the gateway
-running. Stop ingest and process, and stop web until the log reports
-`starting backfill`. This example omits a separate 13F import.
+EDGAR rebuild resets queued work and failure records and replays history
+into existing databases. Use `chop setup` for any missing database. Keep
+local NATS and the gateway running for missing inputs. Stop ingest and
+process. Web can stay up. This example omits a separate 13F import.
 
 ```sh
 ./bin/chop rebuild edgar --confirm --set us-gaap --from-year 2022

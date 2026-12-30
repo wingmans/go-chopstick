@@ -81,6 +81,9 @@ call. When a CLI convention changes, update it here.
 
 ## 5. Settings and defaults
 
+- Only explicit `chop setup` may create application databases. Never delete
+  databases during replay or repair. When a required database is missing,
+  exit with status 1 and report its path and the matching setup command.
 - Use `CHOP_*` names. Share `CHOP_DATA_DIR` and `CHOP_NATS_URL` across
   callers. Use a subsystem prefix for settings with one owner, such as
   `CHOP_INGEST_COMMAND_ADDRESS`. Ignore retired names. Resolve only the

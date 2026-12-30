@@ -6,13 +6,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os"
-	"path/filepath"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest"
-	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/process"
 
 	appconfig "wingmans/chopstick/internal/config"
@@ -97,7 +94,10 @@ func backfill(ctx context.Context, config appconfig.Config, client *http.Client,
 	}
 
 	if err := runBackfillStage(logger, "processing", func() error {
-		return process.DrainExtraction(ctx, bus, config.Processing(), failures, logger.With("role", "process"))
+		processing := config.Processing()
+		processing.Reprocess = rebuild
+
+		return process.DrainExtraction(ctx, bus, processing, failures, logger.With("role", "process"))
 	}); err != nil {
 		return fmt.Errorf("process stage: %w", err)
 	}
@@ -140,13 +140,9 @@ func runBackfillStage(logger *slog.Logger, stage string, run func() error) error
 	return nil
 }
 
-// Rebuild removes rebuildable EDGAR state, resets retained pipeline events,
-// and restores the requested historical scope from retained inputs and SEC.
+// Rebuild resets the EDGAR queue and replays the configured history into
+// existing databases. Only setup may provision SQLite stores.
 func Rebuild(ctx context.Context, config appconfig.Config, client *http.Client, logger *slog.Logger) error {
-	if err := config.Validate(); err != nil {
-		return err
-	}
-
 	if config.SetName == "" || len(config.CIKs) == 0 {
 		return errors.New("a constituent set is required")
 	}
@@ -155,7 +151,7 @@ func Rebuild(ctx context.Context, config appconfig.Config, client *http.Client, 
 		return err
 	}
 
-	if err := resetDerivedState(ctx, config.DataDir); err != nil {
+	if err := CheckInfrastructure(ctx, config); err != nil {
 		return err
 	}
 
@@ -167,61 +163,9 @@ func Rebuild(ctx context.Context, config appconfig.Config, client *http.Client, 
 		return err
 	}
 
-	if err := initializeInfrastructure(ctx, config); err != nil {
+	if err := provisionResources(ctx, config); err != nil {
 		return err
 	}
 
 	return backfill(ctx, config, client, logger, true)
-}
-
-func resetDerivedState(ctx context.Context, dir appdata.Dir) error {
-	root, err := filepath.Abs(dir.Root())
-	if err != nil {
-		return fmt.Errorf("resolve data root: %w", err)
-	}
-
-	workingDirectory, err := os.Getwd()
-	if err != nil {
-		return fmt.Errorf("resolve working directory: %w", err)
-	}
-
-	workingDirectory, err = filepath.Abs(workingDirectory)
-	if err != nil {
-		return fmt.Errorf("resolve working directory: %w", err)
-	}
-
-	if root == string(filepath.Separator) || root == workingDirectory {
-		return fmt.Errorf("refusing to rebuild unsafe data root %s", root)
-	}
-
-	for _, directory := range []string{"parsed", "validation", "tmp"} {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-
-		if err := os.RemoveAll(filepath.Join(root, directory)); err != nil {
-			return fmt.Errorf("remove %s: %w", directory, err)
-		}
-	}
-
-	files := []string{
-		filepath.Join(root, "cache", "indexes", "master.tsv"),
-		filepath.Join(root, "cache", "indexes", "import-state.json"),
-	}
-
-	for _, suffix := range []string{"", "-shm", "-wal", "-journal"} {
-		files = append(files, filepath.Join(root, "analysis.db"+suffix))
-	}
-
-	for _, path := range files {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("remove %s: %w", path, err)
-		}
-	}
-
-	return nil
 }

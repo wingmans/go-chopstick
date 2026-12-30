@@ -9,19 +9,29 @@ resources. [Taxonomy mappings](taxonomy.md) apply after parsing.
 go run ./cmd/chop filings -c 0000789019 -f 10-Q -y 2025
 go run ./cmd/chop filings -c 0000789019 -f 10-Q -y 2025 --reprocess
 go run ./cmd/chop filings -c 0000789019 -n
+go run ./cmd/chop parse --reprocess --noop
+go run ./cmd/chop parse --reprocess
 go run ./cmd/chop parse -c 0000789019 -f 10-Q -y 2025
 go run ./cmd/chop parse --file golden/formtypes/sample_10-K.txt
 go run ./cmd/chop parse --file golden/formtypes/sample_10-K.txt --reprocess
 go run ./cmd/chop-web
 ```
 
-`filings` downloads missing raw submissions and processes them. `parse`
-uses local submissions only. Both select by CIK, form, and filing year
-from `data/cache/indexes/master.tsv`. Omitting the year selects all
-available years. If an indexed submission is missing, `parse` warns with
-the accession and path, skips extraction and continues. Existing views
-remain available. For explicit inputs, repeat `--file` without index
-filters. A missing explicit file is an error. `-f` selects a form type.
+`filings` and plain `parse` select from `data/cache/indexes/master.tsv`.
+`filings` downloads missing raw submissions. Plain `parse` warns with the
+accession and path, skips missing files and leaves existing views intact.
+
+`parse --reprocess` scans `data/cache/filings/` directly. It reads the SEC
+headers of cached `<accession>.txt` files and reprocesses every local 10-K,
+10-Q, 8-K and amendment, including submissions absent from the master index.
+It needs an existing analysis database for writes. It does not download
+files or reset queues.
+
+All issuers and years are included by default. Narrow the scan with
+`--cik`, `--set`, `-f`, `--year`, `--from-year` or `--to-year`. A joint
+filing can match any listed filer and is processed once. For explicit
+inputs, repeat `--file` without filters. This bypasses both the cache scan
+and the index. A missing explicit file is an error.
 See [filing review and recovery](index.md#filing-review-and-recovery).
 
 - `--reprocess` bypasses reuse without forcing a new download.

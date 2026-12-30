@@ -30,8 +30,7 @@ func PlanInfrastructureRepair(ctx context.Context, config appconfig.Config) Infr
 		err := openAndClose(ctx, database.path, database.read)
 		switch {
 		case sqlite.NeedsSetup(err):
-			plan.Create = append(plan.Create, fmt.Sprintf("%s SQLite database at %s",
-				database.label, database.path))
+			plan.Manual = append(plan.Manual, database.setupCommand())
 		case err != nil:
 			plan.Manual = append(plan.Manual, fmt.Sprintf("inspect %s: %v", database.path, err))
 		}
@@ -77,6 +76,25 @@ func (plan *InfrastructureRepair) Apply(ctx context.Context, config appconfig.Co
 	err := RepairInfrastructure(ctx, config)
 
 	return err == nil, err
+}
+
+// RepairInfrastructure rechecks databases in case the plan is stale.
+func RepairInfrastructure(ctx context.Context, config appconfig.Config) error {
+	if err := config.Validate(); err != nil {
+		return ConfigurationError(err)
+	}
+
+	for _, db := range databases(config) {
+		if err := openAndClose(ctx, db.path, db.read); err != nil {
+			return sqlite.SetupError(err, db.label, db.path, db.setupCommand())
+		}
+	}
+
+	if err := provisionResources(ctx, config); err != nil {
+		return err
+	}
+
+	return CheckInfrastructure(ctx, config)
 }
 
 func (plan *InfrastructureRepair) inspectJetStream(ctx context.Context, config appconfig.Config) {

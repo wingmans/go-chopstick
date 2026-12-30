@@ -21,7 +21,7 @@ func DoctorRepair(ctx context.Context, out io.Writer, config appconfig.Config, s
 	fmt.Fprintln(output, "Infrastructure")
 
 	action := "Create"
-	if dryRun {
+	if dryRun || len(plan.Manual) > 0 || settingsErr != nil {
 		action = "Would create"
 	}
 

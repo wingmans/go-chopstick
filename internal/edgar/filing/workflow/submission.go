@@ -49,12 +49,23 @@ func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (
 	}
 	defer closeStore()
 
-	started := time.Now()
-
 	metadata, err := parser.ReadSubmissionMetadata(ctx, path)
 	if err != nil {
 		return result, err
 	}
+
+	return processSubmission(ctx, path, cfg, metadata)
+}
+
+func processSubmission(ctx context.Context, path string, cfg ProcessingConfig,
+	metadata parser.FilingMetadata,
+) (ProcessingResult, error) {
+	var (
+		result ProcessingResult
+		err    error
+	)
+
+	started := time.Now()
 
 	if cfg.ExpectedAccession != "" && metadata.Accession != cfg.ExpectedAccession {
 		return result, fmt.Errorf("selected accession %s does not match submission %s", cfg.ExpectedAccession, metadata.Accession)

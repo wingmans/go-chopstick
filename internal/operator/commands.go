@@ -252,8 +252,17 @@ func DownloadFilings(ctx context.Context, client *http.Client, output io.Writer,
 // ProcessSubmissions runs the finite local parsing workflow.
 func ProcessSubmissions(ctx context.Context, output io.Writer, logger *slog.Logger, cfg ParseConfig) error {
 	ctx = ctxlog.WithLogger(ctx, logger)
+
+	source := slog.String("master", cfg.MasterPath)
+	switch {
+	case len(cfg.Files) > 0:
+		source = slog.Int("files", len(cfg.Files))
+	case cfg.Reprocess:
+		source = slog.String("directory", cfg.DataDir.Path("cache", "filings"))
+	}
+
 	logger.Info("starting EDGAR parse workflow",
-		"master", cfg.MasterPath, "cik", cfg.Filter.CIK,
+		source, "cik", cfg.Filter.CIK,
 		"set_members", len(cfg.Filter.CIKs),
 		"form_types", cfg.Filter.FormTypes, "year", cfg.Filter.Year,
 		"from_year", cfg.Filter.FromYear, "to_year", cfg.Filter.ToYear,

@@ -277,7 +277,7 @@ rebuild. Existing analysis stores need recreation and replay for the
 [v1 review columns][review-06].
 
 [missing-local]: ../../internal/edgar/filing/workflow/workflow_test.go#L325
-[queue-06]: ../../cmd/chop/service_split_test.go#L526
+[queue-06]: ../../cmd/chop/service_split_test.go#L522
 [detail-06]: ../../internal/web/handlers/filings/handlers_test.go#L451
 [delay-06]: ../../internal/process/internal/edgar/extraction_test.go#L10
 [hook-06]: ../../internal/process/internal/edgar/extraction.go#L94
@@ -374,7 +374,7 @@ GOPROXY=off GOTOOLCHAIN=local CHOPSTICK_UI_WARNINGS_AS_ERRORS=true \
 Check for 11 package results marked `ok` and no skipped tests. The CLI
 tests can skip JetStream cases when `.tools/bin/nats-server` is absent.
 
-[test-broker]: ../../cmd/chop/service_setup_test.go#L291
+[test-broker]: ../../cmd/chop/testhelper_test.go#L15
 
 #### Initial run
 
@@ -553,7 +553,7 @@ commands and scope limits below apply to all sprints.
 | F23 | Resolved | [fa759cc](https://github.com/wingmans/go-chopstick/commit/fa759cc) | TestIndexAndFilingPreviewsSkipGateway checks offline success and real gateway validation. |
 | F32 | Resolved | [1a98ee4](https://github.com/wingmans/go-chopstick/commit/1a98ee4) | TestLogLevel checks bad environment and explicit and verbose precedence. |
 | F2 | Resolved | [39aa36a](https://github.com/wingmans/go-chopstick/commit/39aa36a) | Web exit test covers wrapped and plain cancellation and independent close failure. Operator regression passed. |
-| F24 | Resolved | [b4dedd3](https://github.com/wingmans/go-chopstick/commit/b4dedd3) | TestPreflightPreservesCauses and TestExecuteSyncReturnsErrorForTickerFailure check wrapped causes and both timeout identities. |
+| F24 | Resolved | [b4dedd3](https://github.com/wingmans/go-chopstick/commit/b4dedd3) | At resolution, TestPreflightPreservesCauses and TestExecuteSyncReturnsErrorForTickerFailure checked wrapped causes and both timeout identities. The preflight test was later removed. |
 | F36 | Resolved | [56dfd42](https://github.com/wingmans/go-chopstick/commit/56dfd42) | Temporary Go overlay on TestBackfillAndRebuildReuseRetainedSubmission injected acquisition and bus close failures after success and failed discovery. ClassifyError preserved both plus the stage deadline. |
 | TEST-02 | Resolved | [dd24341](https://github.com/wingmans/go-chopstick/commit/dd24341) | Isolated parser case failed with reused before the fix. All eight cases failed with validation disabled via overlay and passed normally. Warm reuse passed. |
 
@@ -669,7 +669,7 @@ Selection has a separate publication boundary.
 ### Minimal reproductions
 
 **A · Interrupted selection.** A temporary Go overlay used
-[the local JetStream fixture](../../cmd/chop/service_setup_test.go#L279).
+[the local JetStream fixture](../../cmd/chop/testhelper_test.go#L15).
 Provision the test stream, set `MaxMsgs=1` and `DiscardNew`, and publish one
 discovery for CIK `0000000123`, form `10-K`, filed `2025-01-31`. Run
 `RunSelection` with this member and form enabled and `Drain=true`.
@@ -745,7 +745,7 @@ was fixed and the remaining web path is a static risk.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | F1 / M06 | High | Open | [§3][cli] · [`cmd/chop/cli.go:185`](../../cmd/chop/cli.go#L185) → [`cmd/chop/run.go:349`](../../cmd/chop/run.go#L349) → [`internal/operator/artifacts.go:26`](../../internal/operator/artifacts.go#L26) | A matching manifest permits removal with no explicit confirmation. The [operator example, line 120](../../docs/edgar/index.md#document-inspection) also omits it. Raw and parsed inputs are outside this operation. | Require affirmative confirmation before removal. Reuse the rebuild convention and update the example. | In a temporary bundle, omitted and false must preserve files. True may remove only the matching bundle. |
-| F25 | High | Open | [§§1,4][cli] · [`internal/operator/maintenance/backfill.go:154`](../../internal/operator/maintenance/backfill.go#L154) and [`internal/operator/maintenance/backfill.go:189`](../../internal/operator/maintenance/backfill.go#L189), [`internal/edgar/events/nats.go:136`](../../internal/edgar/events/nats.go#L136) | A valid confirmed call with an already cancelled context reaches local removal. The loops ignore subsequent cancellation and stream deletion omits the context. | Check before reset and between operations. Bind the stream call to the context. | A cancelled fixture must preserve a sentinel, analysis DB and stream. Check cancellation between steps too. Static only here. |
+| F25 | High | Open | [§§1,4][cli] · [`Rebuild`](../../internal/operator/maintenance/backfill.go#L145) (former removal loop deleted), [`internal/edgar/events/nats.go:136`](../../internal/edgar/events/nats.go#L136) | A valid confirmed call with an already cancelled context reaches local removal. The loops ignore subsequent cancellation and stream deletion omits the context. | Check before reset and between operations. Bind the stream call to the context. | A cancelled fixture must preserve a sentinel, analysis DB and stream. Check cancellation between steps too. Static only here. |
 | F3 | High | Open | [§4][cli] · [`cmd/chop/main.go:97`](../../cmd/chop/main.go#L97) and [`internal/platform/ctxlog/ctxlog.go:99`](../../internal/platform/ctxlog/ctxlog.go#L99) | Probe · `chop --log=off parse --file=x.sql` and `--log=critical` both exited 1 with zero bytes on both streams. | Print the terminal operator error once independently of log filtering. | Assert exit 1, empty stdout and one stderr diagnostic at both levels and info. Preserve service stdout. |
 | F2 / M07 | Medium | Partial | [§4][cli] · [`cmd/chop/main.go:91`](../../cmd/chop/main.go#L91) vs [`cmd/chop-web/main.go:72`](../../cmd/chop-web/main.go#L72) and [`cmd/internal/viewer/viewer.go:33`](../../cmd/internal/viewer/viewer.go#L33) | [Operator regression](../../cmd/chop/main_test.go#L561) passed. Web still ignores any joined error matching cancellation. If serving returns cancellation with a close error, the latter is hidden. No live occurrence established. | Apply the all-causes rule to web startup too. | Test cancellation alone, wrapped cancellation and a joined independent failure at the web exit boundary. |
 | F9 | Medium | Open | [§4][cli] · [`internal/operator/artifacts.go:126`](../../internal/operator/artifacts.go#L126)–148 vs [`internal/web/webserver.go:43`](../../internal/web/webserver.go#L43) | Closing the standalone listener releases Serve before draining finishes. Shutdown error is discarded and a timeout has no force close. | Wait for shutdown, force close on timeout and return errors. | Cancel during a held request. Verify a short request completes and a blocked one times out. |

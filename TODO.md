@@ -11,7 +11,7 @@ See the [audit handoff][audit] for dependencies and verification.
 - [Russell constituents](#russell-constituents)
 - [Ingestion and calendar](#ingestion-and-calendar)
 - [Testing and taxonomy](#testing-and-taxonomy)
-- [CLI exit codes](#in-the-future)
+- [CLI exit codes, previews, result counts and replay speed](#in-the-future)
 
 ## Prices CLI
 
@@ -257,6 +257,41 @@ acquisition was outside those checks.
 - [ ] Evaluate the proposed codes of `2` for invalid arguments or
       configuration, `130` for CLI interruption by SIGINT and `143` for
       SIGTERM. Keep graceful daemon shutdown at `0`.
+
+### CLI2. Standardize preview flags during CLI cleanup
+
+- [ ] Give every command that can preview its work without applying changes
+      a `--noop` flag. Account for commands that already use `--dry-run`
+      and check existing callers before changing those flags.
+
+### CLI3. End CLI commands with a result count
+
+- [ ] Print a final line with the number of results and what was counted.
+- [ ] With `--noop`, show the planned count on the final line whenever it
+      can be determined without applying changes.
+
+### CLI4. Investigate ways to speed up `chop parse --reprocess`
+
+Agent handoff for CLI4 only. Read [AGENTS.md](AGENTS.md) and the
+[parser guide](docs/edgar/parser-xbrl-reader.md#usage). Start from a
+revision containing [the cache scan][replay-scan]. If the code still
+requires a master index for replay, report the revision mismatch.
+
+- [ ] Use an isolated temporary `CHOP_DATA_DIR` and local fixtures. Include
+      financial filings absent from the master index, repeat filings for
+      one issuer and unrelated ownership forms. Initialize the temporary
+      analysis database with `chop setup --analysis`.
+- [ ] Measure the full replay and separate time spent scanning headers,
+      parsing submissions and saving results. Report the fixture size,
+      commands, timings and measurement limits.
+- [ ] Check which accessions were processed, dividend results and any
+      failures. Recommend the smallest change supported by the timings
+      and explain how to verify it preserves those results.
+
+Return findings only. Leave the checkout, live data, running services and
+active replay untouched. Do not implement optimizations or commit changes.
+
+[replay-scan]: internal/edgar/filing/workflow/reprocess.go
 
 [sprint1]: engineering/audits/repository-audit-results.md#sprint-1--2026-12-28
 [decisions]: engineering/audits/cli-iaudit-findings.md#previous-findings-checked

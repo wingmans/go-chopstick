@@ -50,11 +50,6 @@ func Setup(ctx context.Context, config appconfig.Config) error {
 	return CheckInfrastructure(ctx, config)
 }
 
-// RepairInfrastructure provisions missing resources and preserves consumer progress.
-func RepairInfrastructure(ctx context.Context, config appconfig.Config) error {
-	return Setup(ctx, config)
-}
-
 func initializeInfrastructure(ctx context.Context, config appconfig.Config) error {
 	var pending []database
 
@@ -71,6 +66,22 @@ func initializeInfrastructure(ctx context.Context, config appconfig.Config) erro
 		pending = append(pending, database)
 	}
 
+	if err := provisionResources(ctx, config); err != nil {
+		return err
+	}
+
+	for _, database := range pending {
+		if err := SetupDatabase(ctx, database.label, database.path); err != nil {
+			return fmt.Errorf("initialize %s SQLite database at %s: %w",
+				database.label, database.path, err)
+		}
+	}
+
+	return nil
+}
+
+// provisionResources creates only JetStream resources and working directories.
+func provisionResources(ctx context.Context, config appconfig.Config) error {
 	natsCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 
@@ -84,13 +95,6 @@ func initializeInfrastructure(ctx context.Context, config appconfig.Config) erro
 		}
 	}
 
-	for _, database := range pending {
-		if err := SetupDatabase(ctx, database.label, database.path); err != nil {
-			return fmt.Errorf("initialize %s SQLite database at %s: %w",
-				database.label, database.path, err)
-		}
-	}
-
 	return nil
 }
 
@@ -101,11 +105,11 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 	}
 
 	var (
-		problems []string
-		causes   []error
+		problems   []string
+		causes     []error
+		setupHints []string
 	)
 
-	missingStorage := false
 	resetRequired := false
 
 	for _, database := range databases(config) {
@@ -113,24 +117,32 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 			causes = append(causes, err)
 			problems = append(problems, fmt.Sprintf("%s SQLite database at %s: %v",
 				database.label, database.path, err))
-			missingStorage = missingStorage || sqlite.NeedsSetup(err)
+
+			if sqlite.NeedsSetup(err) {
+				setupHints = append(setupHints, database.setupCommand())
+			}
+
 			resetRequired = resetRequired || sqlite.NeedsReset(err)
 		}
 	}
+
+	canRepair := len(problems) == 0
+	missingDirectory := false
 
 	for _, directory := range []string{config.FilingsDirectory, config.ParsedDirectory} {
 		info, err := os.Stat(directory)
 		if err != nil {
 			causes = append(causes, err)
 			problems = append(problems, fmt.Sprintf("data directory %s: %v", directory, err))
-			missingStorage = missingStorage || sqlite.NeedsSetup(err)
+			missingDirectory = missingDirectory || sqlite.NeedsSetup(err)
 		} else if !info.IsDir() {
 			problems = append(problems, directory+" is not a data directory")
 		}
 	}
 
 	if len(problems) != 0 {
-		report := infrastructureError(config, problems, missingStorage, nil)
+		report := infrastructureError(config, problems, canRepair && missingDirectory, nil)
+		report.Hints = append(setupHints, report.Hints...)
 
 		report.Cause = errors.Join(causes...)
 		if resetRequired {
@@ -151,7 +163,7 @@ func CheckInfrastructure(ctx context.Context, config appconfig.Config) error {
 		return nil
 	}
 
-	return infrastructureError(config, problems, missingStorage, natsErr)
+	return infrastructureError(config, problems, false, natsErr)
 }
 
 func infrastructureError(config appconfig.Config, problems []string, needsSetup bool,
@@ -244,6 +256,10 @@ type database struct {
 	path  string
 	open  func(context.Context, string) (io.Closer, error)
 	read  func(context.Context, string) (io.Closer, error)
+}
+
+func (db database) setupCommand() string {
+	return "./bin/chop setup --" + db.label + " --" + db.label + "-db " + xerr.ShellArg(db.path)
 }
 
 func databases(config appconfig.Config) []database {

@@ -83,8 +83,9 @@ the source file is very large.
 ## Filing downloads
 
 `filings` selects from the master, downloads missing submissions, and
-processes them. `parse` uses local submissions only. Both accept `--noop`
-for a preview and `--reprocess` to bypass parsed-result reuse. See the
+processes them. `parse` uses local submissions only. Run
+`chop parse --reprocess` to replay all cached financial submissions,
+including filings absent from the master. Add `--noop` to preview. See the
 [parser guide](parser-xbrl-reader.md) for selection and failure behavior.
 
 The serial downloader uses the SEC-relative filing path for the request

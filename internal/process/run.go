@@ -27,6 +27,7 @@ type Config struct {
 	FilingsDirectory string
 	ParsedDirectory  string
 	MaxAttempts      int
+	Reprocess        bool
 }
 
 // Validate checks the broker and retry settings before opening local stores.

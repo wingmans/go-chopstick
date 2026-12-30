@@ -85,10 +85,13 @@ operator reports and enables debug logging on services.
 | Command or group | Selection rules and common defaults |
 | --- | --- |
 | `artifacts` | `extract` needs `--all`, `--document` or `--type`. The viewer listens on `127.0.0.1:8091`. |
+| `doctor repair` | Creates missing directories and JetStream resources. Missing databases require explicit `setup`. |
+| `rebuild edgar` | Resets EDGAR queues and failure records, then replays history into existing databases. |
 | `backfill`, `rebuild edgar` | Supply `--set` or configure `CHOP_EDGAR_SET`. Financial history starts in 2016 by default. Use `--from-date` for ownership history. |
 | `constituents` | `sync` defaults to `sp500`. Use `russell1000` and/or `russell2500` separately from `sp500`. Only `sp500` accepts `--output` and `--wikipedia-url`. Replay accepts `sp500` and `nasdaq100`. |
 | `failures` | Stages are `download`, `process` and `ownership`. The list limit defaults to 50. |
 | `filings`, `parse`, `taxonomy` | Choose `--year` or a year range. For `parse` and `taxonomy`, a local `--file` excludes filing filters. |
+| `parse --reprocess` | Scans all cached financial submissions across issuers and years without a master index. Filters narrow the scan. Explicit `--file` inputs bypass it. |
 | `forex` | Export defaults to `USD` against `EUR` for the past month in UTC. Choose `text` (default), `json` or `csv`. |
 | `index` | Import requires one selection among `--file`, `--latest`, `--year` or a range with either or both bounds. Refresh starts in 2016 by default. |
 | `ingest run`, `process run`, `ownership resume` | Workers use 5 attempts by default. Ingest polls every `1m`. The command endpoint defaults to `127.0.0.1:8084` and NATS to `nats://127.0.0.1:4222`. |

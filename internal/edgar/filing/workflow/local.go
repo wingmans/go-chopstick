@@ -60,8 +60,8 @@ func sourceNeedsPreparation(path string) (bool, error) {
 	return n == 2 && header[0] == 0x1f && header[1] == 0x8b, nil
 }
 
-// ProcessLocalFilings processes only submissions already present on disk. The
-// master index supplies the same identity and filters used by the download flow.
+// ProcessLocalFilings selects local submissions from the master index for
+// ordinary parsing and from cached SEC headers for forced reprocessing.
 func ProcessLocalFilings(ctx context.Context, master, directory string, processing ProcessingConfig,
 	filter sec.IndexFilter,
 ) (ProcessingSummary, error) {
@@ -75,6 +75,12 @@ func ProcessLocalFilings(ctx context.Context, master, directory string, processi
 		return summary, err
 	}
 	defer closeStore()
+
+	if processing.Reprocess {
+		err := reprocessCache(ctx, directory, batchProcessing, filter, &summary)
+
+		return summary, err
+	}
 
 	file, err := os.Open(master)
 	if err != nil {
