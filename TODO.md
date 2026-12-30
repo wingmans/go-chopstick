@@ -167,7 +167,7 @@ See [post-replay validation][s5].
 See [Review filings](docs/edgar/index.md#filing-review-and-recovery) for
 dismissal, replay and the lifetime of the decision in `analysis.db`.
 
-### I4. Show the source of each annual figure
+### I4. Show the source of each annual figure (verified)
 
 - [x] Show the [source accession][history] for annual figures. Label
       comparatives and flag catalogued 10-Ks without a local view.
@@ -176,7 +176,8 @@ dismissal, replay and the lifetime of the decision in `analysis.db`.
 - [x] Show growth from [verified 2024 and 2025 revenue][comparatives]
       in the 2025 10-K even when the 2024 10-K is missing.
 - [x] Verify that a dispute about either input withholds dependent growth.
-- [ ] Keep the risk comparison pending until both original texts exist.
+- [x] Flag the risk comparison as pending when an original 10-K is
+      missing. Comparing disclosures requires both original texts.
 
 ### C1. Correct completed calendar extractions (partial)
 

@@ -16,7 +16,20 @@ tests and `wsl_v5` passed. Local HTTP recorders and temporary stores only.
 The real NVIDIA smoke test was excluded.
 
 [growth]: ../../internal/edgar/filing/history.go#L39
-[growth-page]: ../../internal/web/templates/pages/filings/company.templ#L56
+[growth-page]: ../../internal/web/templates/pages/filings/company.templ#L60
+
+**22 · I4 · 2026-12-30.** The [HTTP case][annual] at `98510fe` listed
+the missing 10-K without explaining the effect on risk comparisons.
+The [notice][risk-page] now appears alongside verified growth and clears
+after the original view is saved. Filing, handler and site tests and
+`wsl_v5` passed. The real NVIDIA smoke test was excluded.
+
+The [catalog lookup][originals] covers up to 100 local matches. A local
+view alone cannot establish whether both disclosure texts are verified.
+No text comparison or retrieval was performed.
+
+[risk-page]: ../../internal/web/templates/pages/filings/company.templ#L28
+[originals]: ../../internal/web/handlers/filings/dashboard.go#L198
 
 ## December 29 route review
 

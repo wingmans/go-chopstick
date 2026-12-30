@@ -155,13 +155,18 @@ retained filing and ownership resume workflows passed under `-race`.
 #### Company history and quarterly fixtures
 
 - [x] 21 · I4 · Calculate annual revenue growth from verified figures.
-- [ ] 22 · I4 · Flag pending risk comparisons for missing originals.
+- [x] 22 · I4 · Flag pending risk comparisons for missing originals.
 - [ ] 23 · T1 · Use focused quarterly fixtures and an opt-in corpus.
 
 **21 · 2026-12-30.** The [company page test][company21] reproduced the
 missing growth figure. It now shows 25.00% from one filing and withholds
 growth on a dispute about either year. Filing and web tests passed with
 the real NVIDIA smoke test excluded. Temporary stores only.
+
+**22 · 2026-12-30.** The [same scenario][company21] reproduced the
+missing risk notice. It now appears alongside verified growth and clears
+when the missing original has a local view. Filing, handler and site
+tests passed. This checks catalog gaps only.
 
 [company21]: handler-audit-results.md#december-30-company-history
 

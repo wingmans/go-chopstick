@@ -107,9 +107,14 @@ shows the change as a percentage of the prior year's revenue, rounded to
 two decimal places. One 10-K can supply both figures. Growth is absent
 when either figure is missing or disputed, or the prior value is zero.
 
-The page lists original 10-Ks found in the local catalog
-without a corresponding local view. The catalog lists up to 100 matches
-and does not establish the fiscal period of a missing filing.
+The page lists original 10-Ks found in the local catalog without a local
+view. When any are missing, the page marks the risk disclosure comparison
+as pending. Both original texts are required, even when a later filing
+supplies both revenue figures. The warning clears when all listed originals
+have local views. The page does not verify or compare the text.
+
+The catalog lists up to 100 matches and does not establish the fiscal
+period of a missing filing.
 
 ## Taxonomy and validation
 

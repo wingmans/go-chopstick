@@ -646,8 +646,10 @@ func TestCompanyHistoryShowsVerifiedComparativeAndConflictingSource(t *testing.T
 		t.Fatal(err)
 	}
 
+	const pending = "Risk disclosure comparison pending"
+
 	body := requestServer(t, mux, "/companies/123").Body.String()
-	requireMarkers(t, body, "$100", "$125", annual, original, "Missing", "Comparative", "Revenue growth", "25.00%")
+	requireMarkers(t, body, "$100", "$125", annual, original, "Missing", "Comparative", "Revenue growth", "25.00%", pending)
 
 	if strings.Count(body, `href="/filings/123/`+annual+`"`) != 2 {
 		t.Error("expected both revenue figures to link to the 2025 filing")
@@ -671,6 +673,26 @@ func TestCompanyHistoryShowsVerifiedComparativeAndConflictingSource(t *testing.T
 		if strings.Contains(body, "Revenue growth") {
 			t.Errorf("growth shown with disputed %s revenue", period)
 		}
+	}
+
+	view.Metadata = filingview.Metadata{
+		CIK: "123", Accession: original, FormType: "10-K",
+		FilingDate: "2025-01-31", ReportDate: "2024-12-31",
+	}
+	view.Counts.Status = parser.ParseComplete
+	view.Statements.Income.Groups[0].Rows[0].Values = map[string]filingview.FactValue{
+		"FY2024": revenue.Values["FY2024"],
+	}
+
+	if err := db.SaveFilingView(ctx, view); err != nil {
+		t.Fatal(err)
+	}
+
+	body = requestServer(t, mux, "/companies/123").Body.String()
+	requireMarkers(t, body, "$100", "$125", annual)
+
+	if strings.Contains(body, pending) || strings.Contains(body, "Missing local view") {
+		t.Error("missing original warning remained after the original 10-K was added")
 	}
 }
 
