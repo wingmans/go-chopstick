@@ -1,6 +1,7 @@
 package dividend
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -18,7 +19,6 @@ import (
 const datePattern = `(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}`
 
 var (
-	tagPattern         = regexp.MustCompile(`<[^>]*>`)
 	amountPattern      = regexp.MustCompile(`(?i)(?:dividend|dividends)[^$]{0,180}\$([0-9]+(?:\.[0-9]+)?)\s*(?:per|a)\s+share`)
 	exDatePattern      = regexp.MustCompile(`(?i)ex[- ]dividend(?: date)?\s*(?:is|:)?\s*(` + datePattern + `)`)
 	recordDatePattern  = regexp.MustCompile(`(?i)record date\s*(?:is|:)?\s*(` + datePattern + `)`)
@@ -123,7 +123,7 @@ func filingData(parsedDir, filingsDir string, filing *parser.ParsedFiling) ([]Ev
 			return nil, observations, err
 		}
 
-		text := cleanText(string(data))
+		text := cleanText(data)
 
 		match := amountPattern.FindStringSubmatchIndex(text)
 		if match == nil {
@@ -156,8 +156,28 @@ func eventFromText(filing *parser.ParsedFiling, document int, text, amount strin
 	return event
 }
 
-func cleanText(value string) string {
-	value = html.UnescapeString(tagPattern.ReplaceAllString(value, " "))
+// Replace each '<' through the next '>' with one space in the document
+// buffer. Keep unmatched text and decode entities only after removing tags.
+func cleanText(data []byte) string {
+	text := data[:0]
+
+	for {
+		start := bytes.IndexByte(data, '<')
+		if start < 0 {
+			break
+		}
+
+		end := bytes.IndexByte(data[start:], '>')
+		if end < 0 {
+			break
+		}
+
+		text = append(text, data[:start]...)
+		text = append(text, ' ')
+		data = data[start+end+1:]
+	}
+
+	value := html.UnescapeString(string(append(text, data...)))
 
 	return strings.Join(strings.Fields(value), " ")
 }

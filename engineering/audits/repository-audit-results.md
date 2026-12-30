@@ -93,6 +93,26 @@ for guide publication and [ENG-01](#engineering-checks) for lint.
 - [x] 16 · A6, A6a · Reconcile audits and retire the archive.
 - [x] 17 · A7, A8 · Publish and verify the reviewed guides.
 
+#### Operator improvements
+
+- [x] 18 · CLI4 · Speed up replay without changing extracted results.
+- [ ] 19 · CLI2, CLI3, P2 · Align previews and result counts.
+- [ ] 20 · I1 · Prioritize interactive downloads.
+
+**18 · 2026-12-29.** The initial profile attributed 2.10 s of a 3.75 s
+replay to dividend text cleanup. Replacing the markup regex with a scan
+of the document buffer retains XML evidence and entity decoding order.
+Median wall time for three `chop parse --reprocess` runs fell from 11.82 s
+at `e8ddd6c` to 5.76 s on the same host. Temporary roots each contained
+the three form samples, 24 quarterly fixtures and 240 synthetic Form 4
+headers. Analysis and Register were provisioned explicitly, with no index.
+
+All 27 accessions, 5 dividend views, 16 events, 231 observations and 59
+JSON files matched on corresponding runs, excluding database timestamps.
+A malformed XBRL fixture retained its review key, dismissal and dividend
+evidence. Dividend, workflow and store tests passed. No live replay.
+These timings describe the fixtures only.
+
 #### Follow-up verification
 
 **06 · 2026-12-29.** Resumed after chunk 17. See
