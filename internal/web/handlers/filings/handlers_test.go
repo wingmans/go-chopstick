@@ -607,12 +607,12 @@ func TestCompanyHistoryShowsVerifiedComparativeAndConflictingSource(t *testing.T
 
 	defer func() { _ = catalog.Close() }()
 
-	const original = "0000000123-24-000001"
+	const original = "0000000123-25-000001"
 
 	path := "edgar/data/123/" + original + ".txt"
 	if _, err := catalog.SaveDiscoveries(ctx, []events.Event{{
 		EventID: "filing.discovered:" + original, AccessionNumber: original,
-		CIK: "123", CompanyName: "Test", FormType: "10-K", FilingDate: "2024-01-31",
+		CIK: "123", CompanyName: "Test", FormType: "10-K", FilingDate: "2025-01-31",
 		FilingPath: path, FilingURL: "https://www.sec.gov/Archives/" + path,
 	}}); err != nil {
 		t.Fatal(err)
@@ -621,35 +621,57 @@ func TestCompanyHistoryShowsVerifiedComparativeAndConflictingSource(t *testing.T
 	mux := http.NewServeMux()
 	filings.Register(mux, db, "", catalog, constituents.Set{}, nil)
 
-	for i, accession := range []string{"0000000123-25-000001", "0000000123-25-000002"} {
-		value := filingview.FactValue{Value: "100", ContextRef: "c", UnitRef: "u"}
-		status, date := parser.ParseComplete, "2025-01-31"
+	const annual = "0000000123-26-000001"
 
-		if i == 1 {
-			value.Value, value.UnitRef = "110", ""
-			status, date = parser.ParsePartial, "2025-02-01"
-		}
+	revenue := filingview.FactSeries{
+		Key: "revenue", Unit: "USD", Concept: "Revenues",
+		Values: map[string]filingview.FactValue{
+			"FY2024": {Value: "100", ContextRef: "prior", UnitRef: "u"},
+			"FY2025": {Value: "125", ContextRef: "current", UnitRef: "u"},
+		},
+	}
 
-		row := filingview.FactSeries{Key: "revenue", Unit: "USD", Concept: "Revenues", Values: map[string]filingview.FactValue{"FY2023": value}}
+	view := filingview.View{
+		Metadata: filingview.Metadata{
+			CIK: "123", Accession: annual, FormType: "10-K",
+			FilingDate: "2026-01-31", ReportDate: "2025-12-31",
+		},
+		Counts: filingview.Counts{Status: parser.ParseComplete},
+		Statements: filingview.Statements{Income: filingview.StatementView{
+			Title:  "Income statement",
+			Groups: []filingview.SummaryGroup{{Title: "Fiscal year", Rows: []filingview.FactSeries{revenue}}},
+		}},
+	}
+	if err := db.SaveFilingView(ctx, view); err != nil {
+		t.Fatal(err)
+	}
 
-		view := filingview.View{
-			Metadata: filingview.Metadata{
-				CIK: "123", Accession: accession, FormType: "10-K",
-				FilingDate: date, ReportDate: "2024-12-31",
-			},
-			Counts: filingview.Counts{Status: status},
-			Statements: filingview.Statements{Income: filingview.StatementView{
-				Title:  "Income statement",
-				Groups: []filingview.SummaryGroup{{Title: "Fiscal year", Rows: []filingview.FactSeries{row}}},
-			}},
+	body := requestServer(t, mux, "/companies/123").Body.String()
+	requireMarkers(t, body, "$100", "$125", annual, original, "Missing", "Comparative", "Revenue growth", "25.00%")
+
+	if strings.Count(body, `href="/filings/123/`+annual+`"`) != 2 {
+		t.Error("expected both revenue figures to link to the 2025 filing")
+	}
+
+	view.Metadata.Accession = "0000000123-26-000002"
+	view.Metadata.FilingDate = "2026-02-01"
+	view.Counts.Status = parser.ParsePartial
+
+	for _, period := range []string{"FY2024", "FY2025"} {
+		view.Statements.Income.Groups[0].Rows[0].Values = map[string]filingview.FactValue{
+			period: {Value: "110", ContextRef: "c"},
 		}
 		if err := db.SaveFilingView(ctx, view); err != nil {
 			t.Fatal(err)
 		}
-	}
 
-	body := requestServer(t, mux, "/companies/123").Body.String()
-	requireMarkers(t, body, "$100", "0000000123-25-000001", "0000000123-25-000002", "Unverified", "unit", original, "Missing", "Comparative")
+		body := requestServer(t, mux, "/companies/123").Body.String()
+		requireMarkers(t, body, "$100", "$125", annual, view.Metadata.Accession, "Unverified", "unit", original, "Missing", "Comparative")
+
+		if strings.Contains(body, "Revenue growth") {
+			t.Errorf("growth shown with disputed %s revenue", period)
+		}
+	}
 }
 
 func TestCatalogIssuerFilters(t *testing.T) {

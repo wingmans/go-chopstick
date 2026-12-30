@@ -53,6 +53,9 @@ templ CompanyPage(renderCtx context.Context, data CompanyView) {
 														}
 														<a href={ templ.URL("/filings/" + data.History.CIK + "/" + row.Sources[year]) }>{ row.Sources[year] }</a>
 													</small>
+													if growth := row.RevenueGrowth(year); growth != "" {
+														<small class="history-source">Revenue growth { growth }</small>
+													}
 												} else {
 													-
 												}

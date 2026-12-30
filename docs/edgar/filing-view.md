@@ -100,7 +100,14 @@ Annual figures link to the filing that supplied them. A comparative figure
 comes from a later reporting year. When a newer value lacks the required
 evidence, history shows a warning with its accession and retains the last
 supported value. A partial filing can still supply an independently
-supported fact. The page lists original 10-Ks found in the local catalog
+supported fact.
+
+Revenue growth compares consecutive fiscal years in the same unit. It
+shows the change as a percentage of the prior year's revenue, rounded to
+two decimal places. One 10-K can supply both figures. Growth is absent
+when either figure is missing or disputed, or the prior value is zero.
+
+The page lists original 10-Ks found in the local catalog
 without a corresponding local view. The catalog lists up to 100 matches
 and does not establish the fiscal period of a missing filing.
 

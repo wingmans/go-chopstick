@@ -1,5 +1,23 @@
 # HTTP handler audit results
 
+## December 30 company history
+
+**21 · I4 · 2026-12-30.** The [company page test][annual] first showed
+both amounts without growth. The [history calculation][growth] and
+[company page][growth-page] now show 25.00% for FY2024 revenue of 100
+and FY2025 revenue of 125. Both link to the 2025 10-K while the 2024
+original is missing. Disputing either input keeps the verified figures
+and warning visible and withholds growth, as required by the
+[comparative rule](../design-goals.md#comparative-figures-in-later-filings).
+
+Temporary checks covered declining and zero revenue, a zero base, a
+skipped year, different units and rounding. Filing, handler and site
+tests and `wsl_v5` passed. Local HTTP recorders and temporary stores only.
+The real NVIDIA smoke test was excluded.
+
+[growth]: ../../internal/edgar/filing/history.go#L39
+[growth-page]: ../../internal/web/templates/pages/filings/company.templ#L56
+
 ## December 29 route review
 
 Working tree on `7ac9ae6`, including pending decisions. See the
@@ -44,7 +62,7 @@ both input orders. The resolved row covers that evidence. The
 two-year growth scenario and pending risk comparison. Neither is
 rendered by the company history template. No live filing acquisition.
 
-[annual]: ../../internal/web/handlers/filings/handlers_test.go#L517
+[annual]: ../../internal/web/handlers/filings/handlers_test.go#L592
 [partial]: ../../internal/edgar/filing/history_test.go#L46
 
 **I4 · 2026-12-29.** TestHistoryChecksPartialFactsInEitherOrder and

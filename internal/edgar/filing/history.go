@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math/big"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -31,6 +32,40 @@ type HistoryRow struct {
 	Unit        string               `json:"unit"`
 	Values      map[string]FactValue `json:"values"`
 	Sources     map[string]string    `json:"sources"`
+}
+
+// RevenueGrowth compares consecutive fiscal years in this unit. A warning
+// can leave an older figure visible while its replacement is under review.
+func (row HistoryRow) RevenueGrowth(year string) string {
+	if row.Key != "revenue" {
+		return ""
+	}
+
+	fiscalYear, err := strconv.Atoi(year)
+	if err != nil {
+		return ""
+	}
+
+	prior := strconv.Itoa(fiscalYear - 1)
+	if row.Warnings[year] != "" || row.Warnings[prior] != "" {
+		return ""
+	}
+
+	current, ok := new(big.Rat).SetString(row.Values[year].Value)
+	if !ok {
+		return ""
+	}
+
+	base, ok := new(big.Rat).SetString(row.Values[prior].Value)
+	if !ok || base.Sign() == 0 {
+		return ""
+	}
+
+	change := new(big.Rat).Sub(current, base)
+	change.Quo(change, base)
+	change.Mul(change, big.NewRat(100, 1))
+
+	return change.FloatString(2) + "%"
 }
 
 type historyCandidate struct {

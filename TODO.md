@@ -173,10 +173,10 @@ dismissal, replay and the lifetime of the decision in `analysis.db`.
       comparatives and flag catalogued 10-Ks without a local view.
 - [x] Test [conflicting figures][conflicts] for the same period. Keep the
       older verified value visible with a warning and both accessions.
-- [ ] Exercise the [comparative figures rule][comparatives] with a missing
-      2024 10-K and verified 2024 and 2025 revenue in the 2025 10-K. Show
-      growth and keep the risk comparison pending until both texts exist.
-- [ ] Verify that a dispute about either input withholds dependent growth.
+- [x] Show growth from [verified 2024 and 2025 revenue][comparatives]
+      in the 2025 10-K even when the 2024 10-K is missing.
+- [x] Verify that a dispute about either input withholds dependent growth.
+- [ ] Keep the risk comparison pending until both original texts exist.
 
 ### C1. Correct completed calendar extractions (partial)
 

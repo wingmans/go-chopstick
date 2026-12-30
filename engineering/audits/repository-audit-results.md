@@ -2,10 +2,9 @@
 
 ## Agent handoff
 
-**December 29, 2026 · feat/cleanup.** See the [completion register][progress]
-for current status. Chunks 01–17 are complete. Keep SEC wire names intact
-and limit lint checks to `wsl_v5` for now. Earlier lint counts describe
-the checks in effect at the time.
+See the [completion register][progress] for current status. Keep SEC wire
+names intact and limit lint checks to `wsl_v5` for now. Earlier lint
+counts describe the checks in effect at the time.
 
 [progress]: #completion-register
 
@@ -152,6 +151,19 @@ retained filing and ownership resume workflows passed under `-race`.
 [news20]: ../../cmd/chop/service_split_test.go#L36
 [consumer20]: ../../internal/edgar/events/consumer.go#L209
 [upgrade20]: ../../docs/index.md#services-and-prerequisites
+
+#### Company history and quarterly fixtures
+
+- [x] 21 · I4 · Calculate annual revenue growth from verified figures.
+- [ ] 22 · I4 · Flag pending risk comparisons for missing originals.
+- [ ] 23 · T1 · Use focused quarterly fixtures and an opt-in corpus.
+
+**21 · 2026-12-30.** The [company page test][company21] reproduced the
+missing growth figure. It now shows 25.00% from one filing and withholds
+growth on a dispute about either year. Filing and web tests passed with
+the real NVIDIA smoke test excluded. Temporary stores only.
+
+[company21]: handler-audit-results.md#december-30-company-history
 
 #### Follow-up verification
 

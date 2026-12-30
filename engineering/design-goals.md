@@ -48,8 +48,8 @@ parsed and verified. During development, the operator decides when to
 retrieve the missing filing.
 
 The [current history view](../docs/edgar/filing-view.md#company-history)
-shows source evidence. Growth and risk comparisons remain in
-[I4](../TODO.md#ingestion-and-calendar).
+shows source evidence and annual revenue growth. The pending risk
+comparison is tracked in [I4](../TODO.md#ingestion-and-calendar).
 
 ### Conflicting figures
 
