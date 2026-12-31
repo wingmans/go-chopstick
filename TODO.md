@@ -32,8 +32,9 @@ the evidence and proposed changes before editing code or removing tests.
 
 ### TEST-08. Ingest and recovery
 
-- [ ] Check whether missing, duplicate or interrupted inputs can yield
-      incorrect stored results after retry or replay.
+- [ ] Extend the [two recovery checks][review29] to verify the pending
+      accession after restart and the stored value before retry
+      (TEST-08a, TEST-08b).
 
 ### GO-01. Code simplicity
 
@@ -198,6 +199,7 @@ Changing a preview into a write requires explicit approval.
 
 [review27]: engineering/audits/test-audit-results.md#cli-test-baseline
 [review28]: engineering/audits/test-audit-results.md#parsing-and-normalization-baseline
+[review29]: engineering/audits/test-audit-results.md#ingest-and-recovery-baseline
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
 [tests]: engineering/audits/test-audit.md
 [go]: engineering/go-rules.md

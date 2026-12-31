@@ -232,11 +232,12 @@ The [proposed changes](../../TODO.md#code-and-test-reviews) remain open.
 
 - [x] 27 · TEST-06 · [CLI tests][baseline27]
 - [x] 28 · TEST-07 · [Parsing and normalization][baseline28]
-- [ ] 29 · TEST-08 · Ingest and recovery
+- [x] 29 · TEST-08 · [Ingest and recovery][baseline29]
 - [ ] 30 · GO-01 · Code simplicity
 
 [baseline27]: test-audit-results.md#cli-test-baseline
 [baseline28]: test-audit-results.md#parsing-and-normalization-baseline
+[baseline29]: test-audit-results.md#ingest-and-recovery-baseline
 
 #### Follow-up verification
 

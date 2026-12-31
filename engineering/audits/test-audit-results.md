@@ -1,5 +1,63 @@
 # Test effectiveness audit
 
+## Ingest and recovery baseline
+
+**29 · TEST-08 · 2026-12-31 · `3f95f42`.** Reviewed EDGAR discovery
+through publication, then local filing processing through SQLite, using
+the [test criteria](test-audit.md) and [transaction rules][tx29]. Two
+new gaps in existing tests. No persisted result defect reproduced.
+The application and tests were clean and unchanged.
+
+### Retry and persistence findings
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| TEST-08a | Medium | Open | [Outbox][tx29] · [failure case](../../internal/ingest/edgar/polling/outbox_test.go#L32) · [publish loop](../../internal/ingest/edgar/polling/outbox.go#L34) | A single pending count cannot distinguish a lost second message from a repeated first message. | Extend the failure case to acknowledge A, reject B, reopen and retry. | Require B's accession and event ID on retry, then an empty queue. |
+| TEST-08b | Medium | Open | [Analysis][tx29] · [replacement case](../../internal/edgar/filing/workflow/submission_test.go#L209) · [write order](../../internal/edgar/filing/workflow/persistence.go#L61) | The test checks the stored replacement only after retry. Publishing the new amount before a failed JSON write could pass once retry repairs the state. | Read the existing projection immediately after the failed replacement. | Verify the old filing date before retry and retain the existing checks for the new date afterward. |
+
+### Recovery controls
+
+Used two [quarterly inputs](#parsing-and-normalization-baseline), A ending
+in `000090` and B in `000137`. Inspected SQLite after closing and reopening.
+
+- **Polling.** A malformed CIK on the second discovery left zero catalog
+  and outbox rows. A, B, A queued two. A local publisher accepted A then
+  rejected B. In a separate run it accepted B but canceled the context
+  before the acknowledgment could be stored. After rediscovery in reverse
+  order, only B remained pending in both runs. Retry sent only B with the
+  original event ID. A second flush sent nothing. Both rows retained
+  publication timestamps and no error. A consumer can see B twice when
+  cancellation follows delivery. Broker deduplication was outside scope.
+- **Analysis.** Ran `chop parse` with two explicit files in a temporary
+  root. Missing A produced exit 1 and persisted B. Blocking the dividend
+  JSON write for A left only B. Retry processed A and reused B. Repeating
+  A twice with B reused three inputs. Forced replay processed two. Each
+  successful run left exactly A and B with their expected USD totals.
+  Changed A from 262372000000 to 262373000000 in a copy. The same blocked
+  write preserved both old amounts. Retry changed only A.
+
+### Recovery case verdicts
+
+| Test and source | Verdict | Failure caught or change proposed |
+| --- | --- | --- |
+| [TestPublishFailureLeavesOutboxPending](../../internal/ingest/edgar/polling/outbox_test.go#L32) | Rewrite | TEST-08a checks the actual pending accession after partial success. |
+| [TestRecordDiscoveriesCreatesOneOutboxMessagePerAccession](../../internal/ingest/edgar/polling/outbox_test.go#L66) | Keep | Covers duplicate paths across CIKs and one publication per accession. |
+| [TestOutboxPreservesAcknowledgedRows](../../internal/ingest/edgar/polling/store/schema_test.go#L11) | Keep | Late updates must preserve the stored acknowledgment. |
+| [TestRetryWorkFailuresResetsBeforeDelivery](../../internal/ingest/edgar/polling/failures_test.go#L114) | Keep | A worker's new failure must survive the return from publication. |
+| [TestFailedReplacementCannotReusePriorProjection](../../internal/edgar/filing/workflow/submission_test.go#L173) | Rewrite | TEST-08b covers the interval before retry. Keep forced and changed-source cases. |
+| [TestSaveViewsRollsBackDividendReplacementOnFilingError](../../internal/edgar/filing/store/store_test.go#L246) | Keep | A failed filing write must preserve both dividend JSON and queryable rows. |
+| [TestE2ECoverageRequiresTheSelectedAccession](../../internal/edgar/filing/workflow/submission_test.go#L464) and [TestLocalProcessingContinuesAfterFailure](../../internal/edgar/filing/workflow/submission_test.go#L528) | Keep | Rejects unrelated coverage and checks the surviving filing's revenue. |
+
+Ran `go test -mod=readonly -count=1` on `./internal/ingest/edgar`,
+its `polling/...` packages and the filing `workflow` and `store` packages.
+All 61 selected tests passed, including the [M03 and TEST-05
+checks](#selection-and-persistence), TEST-01 reuse and TEST-02 stale
+results. Excluded the four Atom listener cases. No live service, broker
+or full pipeline run. Other prior findings remain unverified.
+[Proposals](../../TODO.md#code-and-test-reviews) await review.
+
+[tx29]: ../database-conventions.md#provisioning-and-transaction-boundaries
+
 ## Parsing and normalization baseline
 
 **28 · TEST-07 · 2026-12-31 · `3f95f42`.** Followed the
