@@ -36,7 +36,9 @@ Start in a clean, isolated checkout on a task branch. Check the branch,
 starting commit and working tree. Use a sandbox that denies access to real
 `data/`, credentials, local `.env` files and external networks. A separate
 checkout alone cannot enforce those restrictions. Use temporary SQLite
-databases and permitted local test listeners.
+databases and permitted local test listeners. Verify isolation with
+[disposable markers][isolation] before running project code in a new
+environment. Defer checks that cannot run within those limits.
 
 Process only the assigned chunks, one at a time, in order.
 
@@ -64,6 +66,7 @@ Report each chunk's result, checks and commit hash if completed. Group
 open decisions with the evidence, impact, options and recommendation.
 
 [limits]: ../../AGENTS.md#operating-boundaries
+[isolation]: #isolated-execution-on-december-30
 [CLI rules]: ../cli-rules.md
 [database conventions]: ../database-conventions.md
 
@@ -218,7 +221,7 @@ a one-time [recreation and replay](../../docs/calendar.md#parser-corrections).
 #### Engineering follow-up
 
 - [x] 25 · ENG-03 · [Reconcile the backlog and verify links][backlog25].
-- [ ] 26 · ENG-04 · Verify unattended execution safeguards in isolation.
+- [x] 26 · ENG-04 · [Verify unattended execution safeguards][isolation].
 
 [backlog25]: documentation-audit-results.md#december-30-backlog-review
 
@@ -476,6 +479,71 @@ the same working tree for the comparison except for chunk 09 changes.
 | Rendering | One contextcheck in charts/handlers.go. ComparisonMessage builds a component. response.HTML calls Render with r.Context(). TestChartsKeepPlotOnMissingComparison checked the notice, target and successful retry. No observed loss of context. |
 | Organization | Four maintidx in CLI, Register and route tests, two tparallel in News tests, two gochecknoglobals in SEC news.go, one nonamedreturns in Register search.go and one recvcheck in iShares equity.go remain. New reports cover receiver choice in maintenance/repair.go and funcorder there and in prices/internal/store/store.go. No failing behavior established. |
 | Formatting since baseline | 120 wsl_v5, 13 nlreturn, 13 lll and five gofumpt across earlier CLI, operator, filing, ingest, price and web changes. Largest whitespace clusters are workflow/submission_test.go (26), filings/handlers_test.go (15) and chop/daemon_test.go (11). Leave these for scoped follow-up. |
+
+#### Isolated execution on December 30
+
+**26 · ENG-04 · 2026-12-30.** A clean, single-branch local clone at
+`f7ea00e` had no `master` branch, application data or local settings.
+Even with a fresh `CHOP_DATA_DIR`, the ordinary process could open all
+seven synthetic paths for reading and writing.
+
+To repeat the check on this Mac, use a fresh task directory under
+`/private/tmp` and a clone in its `src/` subdirectory.
+
+1. Place harmless markers in the clone's `data/` and `.env`, the temporary
+   home's `.aws/credentials`, `.git-credentials` and `.netrc`, and a sibling
+   of the task directory. Link to the sibling marker from the task directory.
+   Confirm all seven paths work before applying restrictions.
+2. Start with `env -i`. Point `HOME`, `TMPDIR`, `CHOP_DATA_DIR` and Go caches
+   at separate task directories. Disable module downloads. The macOS
+   `sandbox-exec` profile below restricts access to the markers, blocks
+   networking and confines file writes to the task and `/dev/null`.
+   SQLite needed metadata access to the parent directories.
+3. Check that reads and writes fail with permission errors in both the
+   parent and child processes.
+   Check that the child cannot connect to a working test listener on
+   loopback. Read back a value from a temporary SQLite file and check the
+   original markers again outside the sandbox.
+
+All 28 file opens were denied. The listener received only the control
+connection. SQLite returned the stored value and the markers were unchanged.
+With `GOPROXY=off`, `GOTOOLCHAIN=local` and `CGO_ENABLED=0`, all 25 top-level
+tests passed under `go test -mod=readonly -count=1` in
+`./internal/platform/envfile` and `./internal/edgar/parser`.
+
+The session blocked nested sandboxes. The profile ran with separate
+approval for individual commands and their children. It has no effect on
+later commands unless reapplied. No live data, real credentials, external
+requests or full test suite. Tests needing listeners require a separate
+check of their isolation.
+
+<details>
+<summary>macOS profile used for ENG-04</summary>
+
+The original checkout was under `/Users`. The `sandbox-exec -D` parameters
+were `PARENT` (a fresh directory under `/private/tmp`), `TASK` (a new
+subdirectory of `PARENT`) and `APPDATA` (`$TASK/src/data`). The working
+directory was `$TASK/src` and `CHOP_DATA_DIR` was `$TASK/data`.
+
+```scheme
+(version 1)
+(allow default)
+(deny network*)
+(deny file-write*)
+(deny file-read* (subpath "/private/tmp"))
+(allow file-read-metadata (literal "/private/tmp") (literal (param "PARENT")))
+(allow file-read* (subpath (param "TASK")))
+(deny mach-lookup (global-name "com.apple.securityd")
+                  (global-name "com.apple.securityd.xpc"))
+(allow file-write* (subpath (param "TASK")) (literal "/dev/null"))
+(deny file-read* file-write*
+  (subpath "/Users") (subpath "/Library/Keychains") (subpath "/Volumes")
+  (subpath "/private/var/root") (subpath "/private/var/folders")
+  (subpath (param "APPDATA")) (regex #"/src/[.]env$")
+  (regex #"/[.](ssh|aws|gnupg)(/|$)") (regex #"/[.](git-credentials|netrc)$"))
+```
+
+</details>
 
 ### Verification on December 29
 
