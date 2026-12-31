@@ -1,5 +1,26 @@
 # Test effectiveness audit
 
+## Recovery across failed writes and restarts
+
+**34 · TEST-08a, TEST-08b · 2026-12-31 · Resolved.** At `cd23eb4`, the
+[outbox test][out34] accepted three independent Go overlays that marked
+the wrong message published, changed the event ID or changed the payload.
+It now catches each. After the first acknowledgment and second failure,
+reopening SQLite and retrying delivers only the second accession with
+its original event ID. The queue is then empty.
+
+The [replacement test][replace34] previously accepted a write to SQLite
+before JSON. It now catches the premature date `20250201` while dividend
+output is blocked. The stored date stays `20250131` until a successful
+retry. A failed forced replay keeps the last successful date.
+
+All 37 polling, workflow and store tests passed offline. The tests used
+temporary databases and a local publisher. No broker was involved.
+Formatting and changed-line `wsl_v5` checks passed.
+
+[out34]: ../../internal/ingest/edgar/polling/outbox_test.go#L38
+[replace34]: ../../internal/edgar/filing/workflow/submission_test.go#L216
+
 ## Quarterly evidence and duplicate facts
 
 **33 · TEST-07a, TEST-07b · 2026-12-31 · Resolved.** At `9523b44`, the
@@ -78,8 +99,8 @@ The application and tests were clean and unchanged.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST-08a | Medium | Open | [Outbox][tx29] · [failure case](../../internal/ingest/edgar/polling/outbox_test.go#L32) · [publish loop](../../internal/ingest/edgar/polling/outbox.go#L34) | A single pending count cannot distinguish a lost second message from a repeated first message. | Extend the failure case to acknowledge A, reject B, reopen and retry. | Require B's accession and event ID on retry, then an empty queue. |
-| TEST-08b | Medium | Open | [Analysis][tx29] · [replacement case](../../internal/edgar/filing/workflow/submission_test.go#L209) · [write order](../../internal/edgar/filing/workflow/persistence.go#L61) | The test checks the stored replacement only after retry. Publishing the new amount before a failed JSON write could pass once retry repairs the state. | Read the existing projection immediately after the failed replacement. | Verify the old filing date before retry and retain the existing checks for the new date afterward. |
+| TEST-08a | Medium | [Resolved](#recovery-across-failed-writes-and-restarts) | [Outbox][tx29] · [failure case][out34] · [publish loop](../../internal/ingest/edgar/polling/outbox.go#L34) | A single pending count cannot distinguish a lost second message from a repeated first message. | Extend the failure case to acknowledge A, reject B, reopen and retry. | Require B's accession and event ID on retry, then an empty queue. |
+| TEST-08b | Medium | [Resolved](#recovery-across-failed-writes-and-restarts) | [Analysis][tx29] · [replacement case][replace34] · [write order](../../internal/edgar/filing/workflow/persistence.go#L61) | The test checks the stored replacement only after retry. Publishing the new amount before a failed JSON write could pass once retry repairs the state. | Read the existing projection immediately after the failed replacement. | Verify the old filing date before retry and retain the existing checks for the new date afterward. |
 
 ### Recovery controls
 
@@ -106,13 +127,13 @@ in `000090` and B in `000137`. Inspected SQLite after closing and reopening.
 
 | Test and source | Verdict | Failure caught or change proposed |
 | --- | --- | --- |
-| [TestPublishFailureLeavesOutboxPending](../../internal/ingest/edgar/polling/outbox_test.go#L32) | Rewrite | TEST-08a checks the actual pending accession after partial success. |
-| [TestRecordDiscoveriesCreatesOneOutboxMessagePerAccession](../../internal/ingest/edgar/polling/outbox_test.go#L66) | Keep | Covers duplicate paths across CIKs and one publication per accession. |
+| [TestPublishFailureLeavesOutboxPending][out34] | Rewritten in 34 | Checks the retried accession, event ID and empty queue after restart. |
+| [TestRecordDiscoveriesCreatesOneOutboxMessagePerAccession](../../internal/ingest/edgar/polling/outbox_test.go#L94) | Keep | Covers duplicate paths across CIKs and one publication per accession. |
 | [TestOutboxPreservesAcknowledgedRows](../../internal/ingest/edgar/polling/store/schema_test.go#L11) | Keep | Late updates must preserve the stored acknowledgment. |
 | [TestRetryWorkFailuresResetsBeforeDelivery](../../internal/ingest/edgar/polling/failures_test.go#L114) | Keep | A worker's new failure must survive the return from publication. |
-| [TestFailedReplacementCannotReusePriorProjection](../../internal/edgar/filing/workflow/submission_test.go#L173) | Rewrite | TEST-08b covers the interval before retry. Keep forced and changed-source cases. |
+| [TestFailedReplacementCannotReusePriorProjection](../../internal/edgar/filing/workflow/submission_test.go#L173) | Rewritten in 34 | Checks the previous date before retry for changed and forced inputs. |
 | [TestSaveViewsRollsBackDividendReplacementOnFilingError](../../internal/edgar/filing/store/store_test.go#L246) | Keep | A failed filing write must preserve both dividend JSON and queryable rows. |
-| [TestE2ECoverageRequiresTheSelectedAccession](../../internal/edgar/filing/workflow/submission_test.go#L464) and [TestLocalProcessingContinuesAfterFailure](../../internal/edgar/filing/workflow/submission_test.go#L528) | Keep | Rejects unrelated coverage and checks the surviving filing's revenue. |
+| [TestE2ECoverageRequiresTheSelectedAccession](../../internal/edgar/filing/workflow/submission_test.go#L473) and [TestLocalProcessingContinuesAfterFailure](../../internal/edgar/filing/workflow/submission_test.go#L537) | Keep | Rejects unrelated coverage and checks the surviving filing's revenue. |
 
 Ran `go test -mod=readonly -count=1` on `./internal/ingest/edgar`,
 its `polling/...` packages and the filing `workflow` and `store` packages.

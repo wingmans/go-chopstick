@@ -252,12 +252,13 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 #### Filing workflow follow-up
 
 - [x] 33 · TEST-07a, TEST-07b · [Quarterly evidence and duplicate facts][work33]
-- [ ] 34 · TEST-08a, TEST-08b · Recovery across failed writes and restarts
+- [x] 34 · TEST-08a, TEST-08b · [Recovery after failure and restart][work34]
 - [ ] 35 · GO-01a, GO-01b · Analysis store lifetime
 - [ ] 36 · GO-01c, GO-01d · Filing download and cache paths
 - [ ] 37 · GO-01e · Period keys
 
 [work33]: test-audit-results.md#quarterly-evidence-and-duplicate-facts
+[work34]: test-audit-results.md#recovery-across-failed-writes-and-restarts
 
 #### Follow-up verification
 

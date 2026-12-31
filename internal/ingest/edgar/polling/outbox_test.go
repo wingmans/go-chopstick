@@ -13,6 +13,9 @@ import (
 
 type recordingPublisher struct {
 	messages int
+	failOn   int
+	id       string
+	payload  []byte
 }
 
 type failingPublisher struct{}
@@ -21,10 +24,13 @@ func (failingPublisher) Publish(context.Context, string, string, []byte) error {
 	return errors.New("NATS unavailable")
 }
 
-func (p *recordingPublisher) Publish(_ context.Context, _, _ string,
-	_ []byte,
-) error {
+func (p *recordingPublisher) Publish(_ context.Context, _, id string, payload []byte) error {
 	p.messages++
+	if p.messages == p.failOn {
+		return errors.New("NATS unavailable")
+	}
+
+	p.id, p.payload = id, payload
 
 	return nil
 }
@@ -32,34 +38,56 @@ func (p *recordingPublisher) Publish(_ context.Context, _, _ string,
 func TestPublishFailureLeavesOutboxPending(t *testing.T) {
 	t.Parallel()
 
-	store, err := pollingstore.Initialize(t.Context(),
-		t.TempDir()+"/polling.db")
+	ctx := t.Context()
+	path := t.TempDir() + "/polling.db"
+
+	store, err := pollingstore.Initialize(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(func() { _ = store.Close() })
+	first := events.Event{AccessionNumber: "0000000001-26-000001", CIK: "1", FormType: "10-K", SourceFeed: "ATOM"}
+	second := events.Event{AccessionNumber: "0000000001-26-000002", CIK: "1", FormType: "10-Q", SourceFeed: "ATOM"}
 
-	if _, err := RecordDiscoveries(t.Context(), store, []events.Event{{
-		AccessionNumber: "0000000001-26-000002",
-		CIK:             "1",
-		FormType:        "10-Q",
-		SourceFeed:      "ATOM",
-	}}); err != nil {
+	if _, err := RecordDiscoveries(ctx, store, []events.Event{first, second}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := PublishPending(t.Context(), store, failingPublisher{}); err == nil {
-		t.Fatal("PublishPending() succeeded, want failure")
+	publisher := &recordingPublisher{failOn: 2}
+	if err := PublishPending(ctx, store, publisher); err == nil || publisher.id != "filing.discovered:"+first.AccessionNumber {
+		t.Fatalf("expected failure after publishing the first filing, published %q, error %v", publisher.id, err)
 	}
 
-	pending, err := store.PendingOutbox(t.Context())
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := pollingstore.OpenExisting(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer reopened.Close()
 
-	if pending != 1 {
-		t.Fatalf("pending outbox after failure = %d, want 1", pending)
+	retry := &recordingPublisher{}
+	if err := PublishPending(ctx, reopened, retry); err != nil {
+		t.Fatal(err)
+	}
+
+	if retry.messages != 1 || retry.id != "filing.discovered:"+second.AccessionNumber {
+		t.Fatalf("retry published %d messages, last ID %q, want only the second filing", retry.messages, retry.id)
+	}
+
+	var event events.Event
+	if err := json.Unmarshal(retry.payload, &event); err != nil {
+		t.Fatal(err)
+	}
+
+	if event.AccessionNumber != second.AccessionNumber {
+		t.Fatalf("retry accession = %q, want %q", event.AccessionNumber, second.AccessionNumber)
+	}
+
+	if pending, err := reopened.PendingOutbox(ctx); err != nil || pending != 0 {
+		t.Fatalf("pending after retry = %d, want 0, error %v", pending, err)
 	}
 }
 

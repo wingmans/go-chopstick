@@ -23,12 +23,6 @@ implementation or test changes.
 - [ ] Use the [CLI verdicts][review27] to strengthen startup and preview
       checks and trim redundant parsing cases (TEST-06a–c).
 
-### TEST-08. Ingest and recovery
-
-- [ ] Extend the [two recovery checks][review29] to verify the pending
-      accession after restart and the stored value before retry
-      (TEST-08a, TEST-08b).
-
 ### GO-01. Code simplicity
 
 - [ ] Preserve close errors at the [analysis store boundary][review30]
@@ -193,7 +187,6 @@ Changing a preview into a write requires explicit approval.
       the summary would cover.
 
 [review27]: engineering/audits/test-audit-results.md#cli-test-baseline
-[review29]: engineering/audits/test-audit-results.md#ingest-and-recovery-baseline
 [review30]: engineering/audits/go-audit-results.md#code-simplicity-baseline
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
 [tests]: engineering/audits/test-audit.md

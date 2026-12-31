@@ -197,6 +197,8 @@ func TestFailedReplacementCannotReusePriorProjection(t *testing.T) {
 	}
 
 	// A forced replacement of the same bytes also has a matching old marker.
+	priorDate := "20250131"
+
 	for _, force := range []bool{false, true} {
 		if err := os.Remove(blocked); err != nil {
 			t.Fatal(err)
@@ -209,6 +211,11 @@ func TestFailedReplacementCannotReusePriorProjection(t *testing.T) {
 		cfg.Reprocess = force
 		if _, err := ProcessSubmission(ctx, path, cfg); err == nil || !strings.Contains(err.Error(), "write dividend") {
 			t.Fatalf("replacement error = %v", err)
+		}
+
+		prior, err := db.LoadFilingView(ctx, cik, "0000000123-24-000001")
+		if err != nil || prior.Metadata.FilingDate != priorDate {
+			t.Fatalf("after failed replacement, stored filing date = %q, want %q, error %v", prior.Metadata.FilingDate, priorDate, err)
 		}
 
 		if err := os.Remove(blocked); err != nil {
@@ -241,6 +248,8 @@ func TestFailedReplacementCannotReusePriorProjection(t *testing.T) {
 		if err != nil || len(saved.Observations) != 1 || saved.Observations[0].FilingDate != "20250201" {
 			t.Fatalf("dividend file %+v: %v", saved.Observations, err)
 		}
+
+		priorDate = "20250201"
 	}
 }
 
