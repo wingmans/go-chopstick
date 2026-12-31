@@ -475,8 +475,11 @@ func TestFilingDetailWithholdsCalculationsWithUnresolvedUnits(t *testing.T) {
 			},
 			Status: parser.ParseComplete,
 			Instances: []parser.XBRLInstance{{
-				Contexts: []parser.FactContext{{ID: "fy", StartDate: "2024-01-01", EndDate: "2024-12-31"}, {ID: "end", Instant: "2024-12-31"}},
-				Units:    []parser.FactUnit{{ID: "usd", Measures: []parser.QName{{Local: "USD", Namespace: "http://www.xbrl.org/2003/iso4217"}}}},
+				Contexts: []parser.FactContext{
+					{ID: "fy", Entity: "123", Scheme: "http://www.sec.gov/CIK", StartDate: "2024-01-01", EndDate: "2024-12-31"},
+					{ID: "end", Entity: "123", Scheme: "http://www.sec.gov/CIK", Instant: "2024-12-31"},
+				},
+				Units: []parser.FactUnit{{ID: "usd", Measures: []parser.QName{{Local: "USD", Namespace: "http://www.xbrl.org/2003/iso4217"}}}},
 				Facts: []parser.Fact{
 					fact("Revenues", "fy", "100"),
 					fact("GrossProfit", "fy", "40"),

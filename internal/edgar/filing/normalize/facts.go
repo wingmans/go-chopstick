@@ -12,6 +12,8 @@ type selectedFact struct {
 	Fact     parser.Fact
 	Priority int
 	Instance int
+	Entity   string
+	Scheme   string
 }
 
 func selectPreferredFact(selections map[*filing.FactSeries]map[string]selectedFact,

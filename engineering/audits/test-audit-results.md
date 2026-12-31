@@ -1,5 +1,32 @@
 # Test effectiveness audit
 
+## Ratios across issuers
+
+**32 · EDGAR-11 · 2026-12-31 · Resolved.** At `22c20f6`, the
+[current ratio check][current32] returned 1.67x for current assets of
+150 and current liabilities of 90 from different issuers in one instance.
+It also returned 1.67x for matching numbers under different schemes.
+
+[Ratio selection][scope32] now requires matching, nonempty XBRL entity
+identifiers and schemes. All eight XML controls passed. The three valid
+pairs retained 1.67x, including a pair in separate instances. The other
+five kept both source amounts and omitted the ratio. Two further controls
+with an empty identifier or missing scheme withheld the ratio as well.
+The [equity fallback][equity32] retained the valid 0.67x result.
+The six [liabilities checks](#liabilities-across-instances) still passed.
+
+The [unit test fixture][page32] lacked issuer metadata. Adding its CIK and
+scheme restored the 40.00% margin for USD. Unresolved units still suppress
+the margin. Ran `go test -mod=readonly -count=1` on `./internal/edgar/parser`,
+`./internal/edgar/filing/...` and `./internal/web/handlers/filings`.
+All 102 selected tests passed. Changed Go lines passed `wsl_v5`. The
+opt-in corpus and live NVIDIA smoke test were excluded. No live replay.
+
+[current32]: ../../internal/edgar/filing/normalize/statements_test.go#L71
+[scope32]: ../../internal/edgar/filing/normalize/statements.go#L308
+[equity32]: ../../internal/edgar/filing/normalize/statements_test.go#L123
+[page32]: ../../internal/web/handlers/filings/handlers_test.go#L451
+
 ## Liabilities across instances
 
 **31 · EDGAR-10 · 2026-12-31 · Resolved.** At `f6c3883`, the
@@ -17,7 +44,7 @@ The opt-in corpus and live NVIDIA smoke test were excluded. Normalization
 passed `wsl_v5`. No live replay. Existing stored views were untouched.
 
 [liability31]: ../../internal/edgar/filing/normalize/statements_test.go#L9
-[guard31]: ../../internal/edgar/filing/normalize/statements.go#L191
+[guard31]: ../../internal/edgar/filing/normalize/statements.go#L194
 
 ## Ingest and recovery baseline
 
@@ -89,8 +116,8 @@ clean and unchanged. No evidence about the prevalence in live filings.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| EDGAR-10 | High | [Resolved](#liabilities-across-instances) | [Local IDs](../../docs/edgar/parser-xbrl-reader.md#L83) · [Shared instant](../../docs/edgar/filing-view.md#L86) · [statements.go:191](../../internal/edgar/filing/normalize/statements.go#L191) | Two documents reuse `c-15`. The view reported liabilities of 60 by subtracting another entity's equity. | Require the same source instance and instant context for both operands. | [Build regression][liability31]. Omit the derived row for the split case below. Preserve both source facts and the single-context result of 60. |
-| EDGAR-11 | High | Open | [Evidence](../design-goals.md#correctness-when-evidence-is-incomplete) · [selection](../../internal/edgar/filing/normalize/statements.go#L35) · [ratioValues](../../internal/edgar/filing/normalize/statements.go#L279) | Date and unit match across issuers. The view reports a current ratio of 1.67x even with distinct contexts in one document. | Check that the selected operands belong to the same entity before calculating the ratio. | Exercise the mixed pair and a valid pair through Build. Withhold the mixed ratio. Retain 1.67x for a valid pair. |
+| EDGAR-10 | High | [Resolved](#liabilities-across-instances) | [Local IDs](../../docs/edgar/parser-xbrl-reader.md#L83) · [Shared instant](../../docs/edgar/filing-view.md#L90) · [statements.go:194](../../internal/edgar/filing/normalize/statements.go#L194) | Two documents reuse `c-15`. The view reported liabilities of 60 by subtracting another entity's equity. | Require the same source instance and instant context for both operands. | [Build regression][liability31]. Omit the derived row for the split case below. Preserve both source facts and the single-context result of 60. |
+| EDGAR-11 | High | [Resolved](#ratios-across-issuers) | [Evidence](../design-goals.md#correctness-when-evidence-is-incomplete) · [selection](../../internal/edgar/filing/normalize/statements.go#L35) · [ratioValues](../../internal/edgar/filing/normalize/statements.go#L308) | Date and unit match across issuers. The view reported a current ratio of 1.67x even with distinct contexts in one document. | Check that the selected operands belong to the same entity before calculating the ratio. | [Build regression][current32]. Withhold the mixed ratio. Retain 1.67x for a valid pair. |
 
 Used the [April excerpt][apr28] as a template. Kept the header, USD and
 2025-04-30 instant. Replaced the asset facts with these synthetic inputs.

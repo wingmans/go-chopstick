@@ -81,9 +81,10 @@ Dimensional facts are excluded from summary and statement projection. They
 remain available in `filing.json`, and the compact view records their count in
 `counts.dimensional_facts_excluded`.
 
-Ratios are explicitly derived values. They are only emitted when both source
-values exist for the same period, have matching resolved units and can be
-parsed exactly. Examples include gross margin, operating margin, net margin,
+Ratios require two exact numeric values for the same period with matching
+resolved units. Both contexts must identify the same entity using the same
+identifier and scheme. If either is missing, the ratio is omitted. Context
+IDs may differ. Examples include gross margin, operating margin, net margin,
 current ratio and liabilities to equity.
 
 Chopstick derives missing liabilities only when the balance sheet total

@@ -77,8 +77,10 @@ func buildStatements(source *parser.ParsedFiling, taxonomy filing.Taxonomy) (
 				accumulator.Rows[group][key] = row
 			}
 
-			selectPreferredFact(accumulator.Selections, row, periodKey,
-				selectedFact{Fact: fact, Priority: reference.Priority, Instance: index})
+			selectPreferredFact(accumulator.Selections, row, periodKey, selectedFact{
+				Fact: fact, Priority: reference.Priority, Instance: index,
+				Entity: context.Entity, Scheme: context.Scheme,
+			})
 			accumulator.Rows[group][key] = row
 			_ = periodLabel
 		}
@@ -141,6 +143,7 @@ func fallbackMissingEquity(accumulator *statementAccumulator) {
 
 		if len(fallback.Values) > 0 {
 			rows[equityKey] = fallback
+			accumulator.Selections[fallback] = accumulator.Selections[nci]
 		}
 	}
 }
@@ -209,6 +212,7 @@ func deriveMissingLiabilities(accumulator *statementAccumulator) {
 
 		if len(derived.Values) > 0 {
 			rows[liabilitiesKey] = derived
+			accumulator.Selections[derived] = accumulator.Selections[total]
 		}
 	}
 }
@@ -295,6 +299,13 @@ func ratioValues(accumulator *statementAccumulator, definition filing.RatioDefin
 			for period, numeratorValue := range numerator.Values {
 				denominatorValue, ok := denominator.Values[period]
 				if !ok || numeratorValue.Nil || denominatorValue.Nil {
+					continue
+				}
+
+				num := accumulator.Selections[numerator][period]
+				den := accumulator.Selections[denominator][period]
+
+				if num.Entity == "" || num.Scheme == "" || num.Entity != den.Entity || num.Scheme != den.Scheme {
 					continue
 				}
 

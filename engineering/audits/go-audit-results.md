@@ -34,7 +34,7 @@ No SQLite close failure was induced.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-01e | Low | Open | [Readable workflows][simple30] · [classifyPeriod](../../internal/edgar/filing/normalize/view.go#L191) · [statements.go:83](../../internal/edgar/filing/normalize/statements.go#L83) | Every branch returns the key twice. Statements discard the label and the [summary](../../internal/edgar/filing/normalize/view.go#L163) reads only map keys. | Return group and key. Collect summary periods as a set, as [statementGroups](../../internal/edgar/filing/normalize/statements.go#L229) does. | Check the two production callers and both period tests. Preserve quarterly, fiscal, year-to-date and instant keys and their order. |
+| GO-01e | Low | Open | [Readable workflows][simple30] · [classifyPeriod](../../internal/edgar/filing/normalize/view.go#L191) · [statements.go:85](../../internal/edgar/filing/normalize/statements.go#L85) | Every branch returns the key twice. Statements discard the label and the [summary](../../internal/edgar/filing/normalize/view.go#L163) reads only map keys. | Return group and key. Collect summary periods as a set, as [statementGroups](../../internal/edgar/filing/normalize/statements.go#L238) does. | Check the two production callers and both period tests. Preserve quarterly, fiscal, year-to-date and instant keys and their order. |
 
 ### Boundaries worth keeping
 
@@ -63,8 +63,10 @@ stored both expected USD totals. Source bytes were unchanged.
 See the [CLI](test-audit-results.md#cli-test-baseline), [normalization
 findings](test-audit-results.md#parsing-and-normalization-baseline) and
 [recovery checks](test-audit-results.md#ingest-and-recovery-baseline).
-EDGAR-10 and EDGAR-11 remain open. No live services, full-suite run,
-lint or performance claims. Other workflows remain unreviewed.
+EDGAR-10 and EDGAR-11 were open at review time. See the
+[subsequent fixes](repository-audit-results.md#filing-calculations).
+No live services, full-suite run, lint or performance claims.
+Other workflows remain unreviewed.
 [Follow-up](../../TODO.md#code-and-test-reviews) requires approval.
 
 [simple30]: ../go-rules.md#readable-workflows
