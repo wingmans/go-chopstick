@@ -14,17 +14,10 @@ lint to `wsl_v5` for now.
 
 ## Code and test reviews
 
-The reviews at `3f95f42` used the [test criteria][tests] and
-[Go conventions][go]. The CLI test proposals still await review.
-
-### TEST-06. CLI tests
-
-Use Aserto's Topaz as a reference for a thin CLI. Test behavior in the
-package that owns it. Skip tests that only check argument forwarding.
-
-- [ ] Revisit the [CLI verdicts][review27] (TEST-06a–c). Check what the
-      existing workflows already cover before adding CLI checks for
-      startup failures or preview writes. Trim redundant parsing cases.
+Use the [test criteria][tests] and [Go conventions][go] for the remaining
+technical reviews. Keep the CLI thin, with Aserto's Topaz as a reference.
+Test behavior in the package that owns it. Skip tests that only check
+argument forwarding.
 
 ## Register and ownership
 
@@ -193,7 +186,6 @@ Changing a preview into a write requires explicit approval.
 
 [cli-review]: engineering/audits/cli-iaudit-findings.md#december-29-recheck
 [cli-ref]: docs/cli-reference.md
-[review27]: engineering/audits/test-audit-results.md#cli-test-baseline
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
 [tests]: engineering/audits/test-audit.md
 [go]: engineering/go-rules.md

@@ -326,15 +326,11 @@ func TestIndexAndFilingPreviewsSkipGateway(t *testing.T) {
 	t.Setenv(appdata.EnvName, root)
 	t.Setenv("CHOP_OUTBOUND_GATEWAY_URL", "invalid")
 
-	dir := filepath.Join(root, "cache", "indexes")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	const rows = "123|Demo|10-K|2025-01-31|edgar/data/123/0000000123-24-000001.txt\n" +
+		"456|Other|10-K|2025-01-31|edgar/data/456/0000000456-24-000002.txt\n"
 
-	const row = "123|Demo|10-K|2025-01-31|edgar/data/123/0000000123-24-000001.txt\n"
-	if err := os.WriteFile(filepath.Join(dir, "master.tsv"), []byte(row), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	master := filepath.Join(root, "cache", "indexes", "master.tsv")
+	writeIngestFixture(t, master, rows)
 
 	source := filepath.Join(root, "preview.txt")
 
@@ -345,16 +341,15 @@ CONFORMED SUBMISSION TYPE: 10-K
 CENTRAL INDEX KEY: 123
 </SEC-HEADER>
 `
-	if err := os.WriteFile(source, []byte(header), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeIngestFixture(t, source, header)
 
 	for _, test := range []struct {
 		args []string
 		want string
 	}{
 		{[]string{"index", "refresh", "--from-year=2025"}, "2025-QTR1"},
-		{[]string{"filings", "--cik=123"}, "planned=1"},
+		{[]string{"filings", "--cik=123"}, "selected=1 planned=1"},
+		{[]string{"filings", "--cik=999"}, "selected=0 planned=0"},
 		{[]string{"parse", "--file", source}, "planned=1"},
 	} {
 		code, out, diag := captureCommand(t, append(test.args, "--noop", "--log=off")...)
@@ -365,6 +360,10 @@ CENTRAL INDEX KEY: 123
 
 	if entries, err := os.ReadDir(root); err != nil || len(entries) != 2 {
 		t.Errorf("preview changed root: %v %v", entries, err)
+	}
+
+	if got, err := os.ReadFile(master); err != nil || string(got) != rows {
+		t.Errorf("preview changed the master index: %q, %v", got, err)
 	}
 
 	for _, args := range [][]string{

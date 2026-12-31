@@ -263,6 +263,15 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 [work36]: go-audit-results.md#filing-download-and-cache-paths
 [work37]: go-audit-results.md#period-keys
 
+#### CLI tests and Go reviews
+
+- [x] 38 · TEST-06a–c · [CLI startup and filing previews][work38]
+- [ ] 39 · GO-02 · Operator workflows
+- [ ] 40 · GO-03 · Command handlers
+- [ ] 41 · GO-04 · Filing packages
+
+[work38]: test-audit-results.md#cli-startup-and-filing-previews
+
 #### Follow-up verification
 
 **06 · 2026-12-29.** Resumed after chunk 17. See

@@ -1,7 +1,8 @@
 package main
 
 import (
-	"log/slog"
+	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,29 +22,19 @@ func TestProcessingSkipsIngestSettings(t *testing.T) {
 	t.Setenv(outbound.GatewayUserEnv, "")
 	t.Setenv(outbound.GatewayPassEnv, "")
 
-	var model cli
-
-	parser, err := newParser(&model, environmentDefaults())
-	if err != nil {
-		t.Fatal(err)
+	if code, _, diag := captureCommand(t, "setup", "--polling"); code != 0 {
+		t.Fatal(diag)
 	}
 
-	args := []string{"process", "run", "-parsed-dir", "local", "--analysis-db", "custom.db", "--verbose"}
+	path := filepath.Join(root, "custom analysis.db")
 
-	parsed, err := parser.Parse(argsWithDefaultHelp(args))
-	if err != nil {
-		t.Fatal(err)
+	diag := failedCommand(t, "process", "run", "-parsed-dir", "local", "--analysis-db", path, "--verbose")
+	if !strings.Contains(diag, path) || !strings.Contains(diag, "chop setup --analysis") {
+		t.Fatalf("missing analysis database should identify the path and setup command: %s", diag)
 	}
 
-	cfg := model.Process.Run.config(environmentDefaults().DataDir)
-	if cfg.ParsedDirectory != "local" || cfg.AnalysisDB != "custom.db" || cfg.PollingDB != filepath.Join(root, "polling.db") ||
-		cfg.NATSURL != "nats://test:4222" || !model.Verbose {
-		t.Fatalf("processing config = %+v", cfg)
-	}
-
-	err = runCommand(parsed, t.Context(), &commandRuntime{commandDefaults: environmentDefaults(), Logger: slog.New(slog.DiscardHandler)})
-	if err == nil || !strings.Contains(err.Error(), cfg.PollingDB) {
-		t.Fatalf("expected missing local polling database, got %v", err)
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("analysis database should still be absent: %v", err)
 	}
 
 	if _, err := environmentDefaults().configForSet(nil); err == nil || !strings.Contains(err.Error(), "CHOP_EDGAR_FROM_YEAR") {

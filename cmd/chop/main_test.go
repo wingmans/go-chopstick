@@ -32,11 +32,6 @@ func TestKongParsesCommandHierarchy(t *testing.T) {
 		check   func(*testing.T, cli)
 	}{
 		{
-			name:    "backfill",
-			args:    []string{"backfill"},
-			command: "backfill",
-		},
-		{
 			name:    "repeated filing forms",
 			args:    []string{"filings", "-f", "10-K", "-f", "10-Q", "-r"},
 			command: "filings",
@@ -98,11 +93,6 @@ func TestKongParsesCommandHierarchy(t *testing.T) {
 			command: "index status",
 		},
 		{
-			name:    "ingest status",
-			args:    []string{"ingest", "status"},
-			command: "ingest status",
-		},
-		{
 			name:    "forex status",
 			args:    []string{"forex", "status", "--currency-denom", "EUR", "--verbose"},
 			command: "forex status",
@@ -158,11 +148,6 @@ func TestKongParsesCommandHierarchy(t *testing.T) {
 			name:    "artifacts serve",
 			args:    []string{"artifacts", "serve", "--cik", "1", "--accession", "a"},
 			command: "artifacts serve",
-		},
-		{
-			name:    "artifacts clean",
-			args:    []string{"artifacts", "clean", "--cik", "1", "--accession", "a"},
-			command: "artifacts clean",
 		},
 		{
 			name:    "taxonomy lint",

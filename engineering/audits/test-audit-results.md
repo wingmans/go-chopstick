@@ -1,5 +1,40 @@
 # Test effectiveness audit
 
+## CLI startup and filing previews
+
+**38 · TEST-06a, TEST-06b, TEST-06c · 2026-12-31 · Resolved.**
+Rechecked the [CLI baseline](#cli-test-baseline) at `8a3665d` using the
+[test criteria](test-audit.md). The six original tests passed. Five
+temporary Go overlays also passed. The revised tests rejected all five.
+
+- **TEST-06a.** The [startup case][start38] now runs setup for polling
+  and starts processing with invalid ingest settings and a missing custom
+  analysis path. It caught exit 0, a wrong setup command and an unwanted
+  database file. [The existing helper][exit38] requires exit 1 and empty
+  stdout. The diagnostic must identify the path and `chop setup --analysis`.
+- **TEST-06b.** [Index filtering][filter38] and [preview safety][noop38]
+  already cover selection and cached submissions. The [CLI case][plan38]
+  now catches a dropped CIK and a modified master index. Two issuers
+  produce one planned filing for a match and zero for an unknown CIK.
+- **TEST-06c.** Removed three name-only cases after verifying the existing
+  checks for [backfill defaults][back38], [ingest status][ing38] and
+  [artifact confirmation][clean38]. The other 24 cases still pass.
+
+The temporary binary also reported each missing database before readiness
+and preserved the entire preview tree. All 53 selected command tests and
+three related SEC and workflow tests passed. Skipped 18 listener and
+JetStream tests. Formatting and changed-line `wsl_v5` passed. No production
+changes. Other CLI test proposals were outside this pass.
+
+[start38]: ../../cmd/chop/workers_test.go#L14
+[exit38]: ../../cmd/chop/main_test.go#L659
+[filter38]: ../../internal/edgar/sec/index_reader_test.go#L11
+[noop38]: ../../internal/edgar/filing/workflow/workflow_test.go#L234
+[plan38]: ../../cmd/chop/config_test.go#L324
+[back38]: ../../cmd/chop/main_test.go#L581
+[ing38]: ../../cmd/chop/ingest_test.go#L124
+[clean38]: ../../cmd/chop/main_test.go#L239
+
 ## Recovery across failed writes and restarts
 
 **34 · TEST-08a, TEST-08b · 2026-12-31 · Resolved.** At `cd23eb4`, the
@@ -232,21 +267,21 @@ Reviewed a clean revision. No changes to code or tests.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST-06a | Medium | Open | [Startup](../cli-rules.md#5-settings-and-defaults) · [workers_test.go:45](../../cmd/chop/workers_test.go#L45) | A path alone satisfies the assertion. Losing the setup hint or reporting success at the process boundary would escape it. | Check one missing database through the executable in the existing startup workflow. | Require exit 1, the path, the matching setup command and no database creation. |
-| TEST-06b | Medium | Open | [Previews](../cli-rules.md#3-kong-and-command-compatibility) · [config_test.go:324](../../cmd/chop/config_test.go#L324) | The selected filing is the only row. Ignoring the CIK still gives one. Counting root entries misses writes under the cache. | Add a second issuer to the existing fixture and compare the retained input before and after. | Selecting one issuer must plan one filing and a missing issuer zero. Both preserve the cache. |
-| TEST-06c | Low | Open | [Duplication](test-audit.md#review-one-risk-at-a-time) · [main_test.go:25](../../cmd/chop/main_test.go#L25) | 21 of 27 cases stop at the command name. Some repeat stronger checks, while others protect aliases and defaults. | Trim only the three rows with named replacements. | Run the named replacements and preserve the unique invocations. |
+| TEST-06a | Medium | [Resolved](#cli-startup-and-filing-previews) | [Startup](../cli-rules.md#5-settings-and-defaults) · [startup][start38] | A path alone satisfies the assertion. Losing the setup hint or reporting success at the process boundary would escape it. | Check one missing database through the executable in the existing startup workflow. | Require exit 1, the path, the matching setup command and no database creation. |
+| TEST-06b | Medium | [Resolved](#cli-startup-and-filing-previews) | [Previews](../cli-rules.md#3-kong-and-command-compatibility) · [config_test.go:324](../../cmd/chop/config_test.go#L324) | The selected filing is the only row. Ignoring the CIK still gives one. Counting root entries misses writes under the cache. | Add a second issuer to the existing fixture and compare the retained input before and after. | Selecting one issuer must plan one filing and a missing issuer zero. Both preserve the cache. |
+| TEST-06c | Low | [Resolved](#cli-startup-and-filing-previews) | [Duplication](test-audit.md#review-one-risk-at-a-time) · [main_test.go:25](../../cmd/chop/main_test.go#L25) | 21 of 27 cases stop at the command name. Some repeat stronger checks, while others protect aliases and defaults. | Trim only the three rows with named replacements. | Run the named replacements and preserve the unique invocations. |
 
 ### CLI case verdicts
 
 | Test and line | Verdict | What to preserve or change |
 | --- | --- | --- |
-| [TestKongParsesCommandHierarchy](../../cmd/chop/main_test.go#L25) | Delete three rows | Plain `backfill` is parsed by [TestEnvironmentDefaultsReachKong](../../cmd/chop/main_test.go#L596). [TestIngestStatusReadsLocalCoverage](../../cmd/chop/ingest_test.go#L124) checks the selected set and report. [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](../../cmd/chop/main_test.go#L254) executes cleanup with and without confirmation. Preserve default commands, aliases, repeated options and the doctor dry-run spelling. |
-| [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](../../cmd/chop/main_test.go#L254) | Keep | Checks both bundles, mismatches, false confirmation and preview despite confirmation. Retains the F1 safeguard. |
-| [TestKongParsesPriceCommands](../../cmd/chop/main_test.go#L336) | Rewrite | Combine the three name-only rows with [TestPriceSetSelection](../../cmd/chop/main_test.go#L398). Keep repeated tickers, fetch limits and [omitted versus explicit zero](../../cmd/chop/config_test.go#L52). |
-| [TestIngestRunFlags](../../cmd/chop/workers_test.go#L54) | Rewrite | Keep the valid date overriding an invalid environment value, separate database paths and zero interval rejection. Trim unrelated assignments. |
-| [TestNoArgumentsSelectHelp and TestForexSelectsHelpWithoutSubcommand](../../cmd/chop/main_test.go#L576) | Rewrite | Check exit and actual help for no args, `forex` and `forex -?` together. The private argument slice could be correct while dispatch fails. |
-| [TestProcessingSkipsIngestSettings](../../cmd/chop/workers_test.go#L13) | Rewrite | Preserve malformed ingest settings and the custom path. Cover TEST-06a once at startup. |
-| [TestIndexAndFilingPreviewsSkipGateway](../../cmd/chop/config_test.go#L324) | Rewrite | Keep the invalid gateway and quiet output checks. Use TEST-06b for the filing case. |
+| [TestKongParsesCommandHierarchy](../../cmd/chop/main_test.go#L25) | Removed three rows in 38 | Plain `backfill` is parsed by [TestEnvironmentDefaultsReachKong](../../cmd/chop/main_test.go#L581). [TestIngestStatusReadsLocalCoverage](../../cmd/chop/ingest_test.go#L124) checks the selected set and report. [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](../../cmd/chop/main_test.go#L239) executes cleanup with and without confirmation. Preserve default commands, aliases, repeated options and the doctor dry-run spelling. |
+| [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](../../cmd/chop/main_test.go#L239) | Keep | Checks both bundles, mismatches, false confirmation and preview despite confirmation. Retains the F1 safeguard. |
+| [TestKongParsesPriceCommands](../../cmd/chop/main_test.go#L321) | Rewrite | Combine the three name-only rows with [TestPriceSetSelection](../../cmd/chop/main_test.go#L383). Keep repeated tickers, fetch limits and [omitted versus explicit zero](../../cmd/chop/config_test.go#L52). |
+| [TestIngestRunFlags](../../cmd/chop/workers_test.go#L45) | Rewrite | Keep the valid date overriding an invalid environment value, separate database paths and zero interval rejection. Trim unrelated assignments. |
+| [TestNoArgumentsSelectHelp and TestForexSelectsHelpWithoutSubcommand](../../cmd/chop/main_test.go#L561) | Rewrite | Check exit and actual help for no args, `forex` and `forex -?` together. The private argument slice could be correct while dispatch fails. |
+| [TestProcessingSkipsIngestSettings][start38] | Rewritten in 38 | Checks startup with invalid ingest settings and a missing custom analysis path. |
+| [TestIndexAndFilingPreviewsSkipGateway][plan38] | Rewritten in 38 | Verifies selection and retained bytes with logging off and an invalid gateway. |
 | [TestOwnershipPreviewSkipsGateway](../../cmd/chop/config_test.go#L259) and [TestSetupInitializesOnlyTheSelectedEDGARDatabase](../../cmd/chop/setup_test.go#L10) | Keep | Preview leaves ownership absent. Explicit setup creates only the selected store. |
 
 ### CLI verification
@@ -268,7 +303,7 @@ A temporary master index held one 10-K each for CIKs 123 and 456.
 `chop filings --noop --log=off` with `--cik=123` and then `--cik=999`
 reported one and zero planned filings. The tree and bytes were unchanged.
 All three help invocations above returned usage on stdout and exit 0.
-[Proposed follow-up](../../TODO.md#code-and-test-reviews) requires review.
+See the [CLI follow-up](#cli-startup-and-filing-previews) for TEST-06a–c.
 
 [guard27]: repository-audit-results.md#isolated-execution-on-december-30
 
