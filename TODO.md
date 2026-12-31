@@ -33,6 +33,14 @@ argument forwarding.
 - [ ] Review forex reporting and the CLI test capture helper
       ([GO-03d–e][go40]).
 
+### GO-04. Filing packages
+
+- [ ] Preserve output, index and analysis store close errors in filing
+      coverage reports ([GO-04a–b][go41]).
+- [ ] Review duplicate year bounds and the order of acquisition requests
+      ([GO-04c–d][go41]).
+- [ ] Remove the redundant statement row assignment ([GO-04e][go41]).
+
 ## Register and ownership
 
 ### R1. Resolve the SYY issuer conflict (partial)
@@ -200,6 +208,7 @@ Changing a preview into a write requires explicit approval.
 
 [go39]: engineering/audits/go-audit-results.md#operator-workflows
 [go40]: engineering/audits/cli-iaudit-findings.md#command-handlers
+[go41]: engineering/audits/go-audit-results.md#filing-packages
 [cli-review]: engineering/audits/cli-iaudit-findings.md#december-29-recheck
 [cli-ref]: docs/cli-reference.md
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation

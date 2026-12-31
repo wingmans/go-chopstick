@@ -1,5 +1,65 @@
 # Go code review
 
+## Filing packages
+
+**41 · GO-04 · 2026-12-31 · Review complete.** At `e61494c`, five
+findings opened. Two concern lost errors in coverage reports. Three
+cover year selection, request order and a redundant assignment.
+[Implementation][todo41] awaits review.
+
+Applied the [review strategy](README.md#review-strategy) to the 30
+handwritten production Go files in `internal/edgar/filing` and its
+subpackages. Scanned 159 functions for forwarding, extra arguments and
+discarded results. Traced report selection, resource ownership and fact
+selection through their callers and tests. Excluded four generated files.
+
+### Coverage report completion
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-04a | Medium | Open | [Cleanup][io41] · [WriteJSON](../../internal/edgar/filing/report/json.go#L25) · [caller](../../internal/operator/workflows.go#L124) | A temporary Go overlay returned os.ErrClosed after closing the output file. WriteJSON returned nil, so Coverage can announce success after a late output failure. | Join the file close error with the encoding result. | Repeat with a temporary destination. Require errors.Is to find the close error and preserve any earlier write error. |
+| GO-04b | Medium | Open | [Cleanup][io41] · [Build](../../internal/edgar/filing/report/report.go#L113) · [master index](../../internal/edgar/filing/report/report.go#L119) | Build discarded simulated close failures from both the read-only analysis store and master file. With an absent master only the open error survived. | Preserve both cleanup errors alongside the build result. | Repeat with a disposable store, first with the master present and then missing. Check each applicable cause with errors.Is. |
+
+### Coverage selection and ordering
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-04c | Low | Open | [Coverage][coverage41] · [Filter](../../internal/edgar/sec/index_reader.go#L198) · [copied bounds](../../internal/edgar/filing/report/report.go#L125) · [quarters](../../internal/edgar/filing/report/inventory.go#L105) | With one filing each in 2024 and 2025, setting 2025 only in Filter selected one filing but omitted both year bounds from selection and all four missing quarters. Copying the range into Config restored them. The [CLI](../../cmd/chop/run.go#L283) supplies both copies today. | Use Filter for validation, selection and index requests. Remove the extra bounds in [CoverageConfig](../../internal/operator/workflows.go#L89) and Config and the [second filter](../../internal/edgar/filing/report/report.go#L160). Preserve JSON field names. | Update the [existing case](../../internal/edgar/filing/report/report_test.go#L40) to check the selected year and missing quarters together. Compare CLI counts and JSON. |
+| GO-04d | Low | Open | [Coverage][coverage41] · [grouping](../../internal/edgar/filing/report/inventory.go#L141) · [sort](../../internal/edgar/filing/report/report.go#L225) | Three missing filings for CIK 123 produced three request orders in 24 identical CLI runs. Map iteration varies. The sort compares Year, which is zero for all filing requests. Counts and contents were stable. | Break ties for the same CIK using the requested form and year. Keep index requests ordered by year. | Repeat coverage for a 2024 10-K and 10-Q plus a 2025 10-Q. Compare the acquisition arrays. Exact ordering is a reproducibility improvement. |
+
+### Statement rows
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-04e | Low | Open | [Simplicity][simple41] · [row creation](../../internal/edgar/filing/normalize/statements.go#L69) · [selection](../../internal/edgar/filing/normalize/facts.go#L31) | The map already holds the row pointer. Selection changes the row in place. Writing the pointer back after each fact suggests it could have changed. | Remove only the [second assignment](../../internal/edgar/filing/normalize/statements.go#L83). | A temporary overlay omitted that line. All 13 available normalization tests passed. Normalized JSON was byte-identical for the 10-K, 10-Q, 8-K and both quarterly excerpts. Repeat on implementation. |
+
+### Filing verification
+
+- Rechecked [GO-01a–b](#analysis-store-lifetime). The four processing
+  paths preserved close errors and left borrowed stores usable. GO-04b
+  concerns a separate reader in the coverage report.
+- Rechecked [GO-01c–d](#filing-download-and-cache-paths) and
+  [GO-01e](#period-keys). Offline replay stored both quarterly USD totals
+  and relative paths. Explicit and indexed parsing reused one filing each.
+  Preview left files unchanged. Both period tests passed.
+- The checks for [EDGAR-10][liabilities41] and [EDGAR-11][ratios41] passed.
+  [TEST-07a–b][quarter41] and [TEST-08a–b][recovery41] rejected all eleven
+  earlier faulty inputs and code variants. Other prior findings outside
+  these paths remain unverified.
+- The combined run passed 133 parser, filing, handler, operator, processing
+  and polling tests and 53 command tests. The optional quarterly corpus
+  was unavailable. Excluded real-data, listener and broker cases. Close
+  failures were simulated. No production files changed.
+
+[io41]: ../cli-rules.md#4-io-signals-and-exit-codes
+[coverage41]: ../../docs/edgar/validation.md#expected-set-coverage
+[simple41]: ../go-rules.md#readable-workflows
+[todo41]: ../../TODO.md#go-04-filing-packages
+[liabilities41]: test-audit-results.md#liabilities-across-instances
+[ratios41]: test-audit-results.md#ratios-across-issuers
+[quarter41]: test-audit-results.md#quarterly-evidence-and-duplicate-facts
+[recovery41]: test-audit-results.md#recovery-across-failed-writes-and-restarts
+
 ## Command handlers
 
 **40 · GO-03 · 2026-12-31 · Review complete.** At `bfe8eea`, the
