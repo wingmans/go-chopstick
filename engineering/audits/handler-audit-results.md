@@ -70,10 +70,11 @@ passed for N2. Local HTTP requests and temporary stores only.
 **I4 · 2026-12-29 · chunk 13.** The [HTTP case][annual] showed the
 verified comparative, warning, two source accessions and missing
 original. The [history test][partial] retained the verified value in
-both input orders. The resolved row covers that evidence. The
-[backlog](../../TODO.md#ingestion-and-calendar) still calls for a
-two-year growth scenario and pending risk comparison. Neither is
-rendered by the company history template. No live filing acquisition.
+both input orders. At the time, the template still lacked two-year
+growth and the pending risk comparison notice. [Chunks 21 and 22][i4-done]
+verified both on December 30. No live filing acquisition.
+
+[i4-done]: #december-30-company-history
 
 [annual]: ../../internal/web/handlers/filings/handlers_test.go#L592
 [partial]: ../../internal/edgar/filing/history_test.go#L46

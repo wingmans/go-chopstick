@@ -1,7 +1,8 @@
 # Calendar follow-ups
 
 See the [pilot evidence](../engineering/audits/calendar-pilot.md), current
-[Calendar](../docs/calendar.md) and [C1–C3](../TODO.md#ingestion-and-calendar).
+[Calendar](../docs/calendar.md) and the remaining
+[C2 and C3 tasks](../TODO.md#ingestion-and-calendar).
 
 - **C1**. [Parser corrections](../docs/calendar.md#parser-corrections)
   run during replay and sync. Bump `calendar.ParserVersion` when extraction

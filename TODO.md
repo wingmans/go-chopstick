@@ -1,40 +1,42 @@
 # Remaining work
 
-Each numbered item is one task. Use the checkboxes to track its steps.
-See the [audit handoff][audit] for dependencies and verification.
+Use the [audit handoff][audit] for assigned chunks. The [verified tasks][done]
+link to the checks for completed work. Keep SEC wire names intact and limit
+lint to `wsl_v5` for now.
 
-- [Audit completion register][register] and [recovery checks][recovery]
-- [Engineering checks][checks] record the remaining diagnostics.
-  Keep the SEC wire names and limit lint runs to `wsl_v5` for now.
-- [Prices CLI](#prices-cli) and [market data](#database-and-market)
+- [Code and test reviews](#code-and-test-reviews)
 - [Register and ownership](#register-and-ownership)
 - [Russell constituents](#russell-constituents)
+- [Database and market](#database-and-market)
 - [Ingestion and calendar](#ingestion-and-calendar)
 - [Testing and taxonomy](#testing-and-taxonomy)
-- [CLI exit codes, previews, result counts and replay speed](#in-the-future)
+- [Portfolio and CLI decisions](#in-the-future)
 
-## Prices CLI
+## Code and test reviews
 
-### P1. Make price sets discoverable (verified)
+Establish a baseline at one recorded revision. Review one workflow at a
+time against the [test criteria][tests] and [Go conventions][go]. Record
+the evidence and proposed changes before editing code or removing tests.
 
-See the [Sprint 1 checks][sprint1] and [CLI recheck][decisions].
+### TEST-06. CLI tests
 
-- [x] Show the repeatable `--set` flag in `chop prices --help`.
-- [x] List `sp500`, `nasdaq100`, `russell1000` and `russell2500`.
-- [x] Include `chop prices sync --set sp500 --set russell1000` as an example.
+- [ ] Identify redundant parsing and wiring checks. Preserve protections
+      for destructive operations, previews, selection and startup failures.
 
-### P2. Keep price sync running through CIK conflicts (verified)
+### TEST-07. Parsing and normalization
 
-- [x] For combined sets, warn about each conflicting ticker, skip it and
-      continue syncing the remaining symbols.
-- [x] List skipped tickers in the final summary for sync and preview.
-      See [chunk 19][register] for both kinds of conflict.
-- [x] Check each incoming CIK against the stored mapping, even on separate
-      runs. Warn and skip the ticker until the maintainer approves the
-      change under [R1](#register-and-ownership).
-- [x] Test `sp500` and `russell1000` together and separately in both orders
-      using [SYY](#register-and-ownership). Verify issuer metadata survives.
-      Follow [M05][registration] before [M04][selection].
+- [ ] Check whether realistic filings expose wrong periods, units, entity
+      scopes or values. Verify expected figures independently of the parser.
+
+### TEST-08. Ingest and recovery
+
+- [ ] Check whether missing, duplicate or interrupted inputs can yield
+      incorrect stored results after retry or replay.
+
+### GO-01. Code simplicity
+
+- [ ] Trace each reviewed workflow from input to result. Identify helpers,
+      types or layers that can be removed without changing behavior.
 
 ## Register and ownership
 
@@ -49,19 +51,16 @@ During development, every change to an existing ticker's CIK requires
 [explicit maintainer approval][cik-approval]. This applies to replay too.
 
 - [ ] Verify the issuer transition and effective date, then obtain approval
-      before changing SYY.
-- [x] Require a filing or official notice naming both companies, confirming
-      succession and giving the effective date before treating a CIK change
-      as issuer succession.
-- [x] Keep rejecting same-day conflicts. Correct the dated archive file
-      manually and rebuild Register from the cache during development.
+      before changing SYY. The filing or official notice must name both
+      companies, confirm succession and give the effective date.
 - [ ] Resolve the S&P 500 sync conflict and verify that filing and price
       history remain intact.
 
+The operator handles manual archive corrections and Register rebuilds
+during development.
+
 See `chop constituents sync --index sp500` on 2026-12-18 and
 [Register snapshot rules](docs/register.md#comparing-snapshots).
-
-[cik-approval]: engineering/design-goals.md#conflicting-ticker-assignments
 
 ### R2. Record index membership dates (postponed)
 
@@ -114,7 +113,7 @@ See [post-replay validation][s5].
 
 ## Database and market
 
-### M1. Verify missing trading sessions (missing)
+### M1. Verify missing trading sessions (design needed)
 
 - [ ] Keep a dated exchange calendar and trusted source for each venue.
 - [ ] Check apparent gaps against the calendar and queue repairs.
@@ -139,54 +138,6 @@ See [post-replay validation][s5].
 
 ## Ingestion and calendar
 
-### I1. Prioritize interactive downloads (verified)
-
-- [x] Finish the active download, serve queued News requests in arrival
-      order and resume automatic work with the same SEC request gate.
-- [x] Verify cached access during a download, serial acquisition and
-      request pacing. See [chunk 20][register] and the
-      [upgrade steps](docs/index.md#services-and-prerequisites).
-
-### I2. Revisit processing retries (verified)
-
-- [x] The [December 29 check][recovery] found a fixed one-minute delay
-      in both financial and ownership processing.
-- [x] Apply the [A2 retry rule][retry] to remaining temporary failures.
-      Verify that delays grow up to a cap and repeatable input defects
-      go to the operator for review.
-
-### I3. Keep filing defects open for review
-
-- [x] Apply the [filing review rule][filing-review] to malformed XBRL and
-      [broken references][recovery]. Verify that saving and acknowledging
-      a message leave the review open until a clean replay or dismissal.
-- [x] Verify that dismissal preserves the diagnostic and keeps dependent
-      calculations withheld while independently supported figures remain
-      visible.
-
-See [Review filings](docs/edgar/index.md#filing-review-and-recovery) for
-dismissal, replay and the lifetime of the decision in `analysis.db`.
-
-### I4. Show the source of each annual figure (verified)
-
-- [x] Show the [source accession][history] for annual figures. Label
-      comparatives and flag catalogued 10-Ks without a local view.
-- [x] Test [conflicting figures][conflicts] for the same period. Keep the
-      older verified value visible with a warning and both accessions.
-- [x] Show growth from [verified 2024 and 2025 revenue][comparatives]
-      in the 2025 10-K even when the 2024 10-K is missing.
-- [x] Verify that a dispute about either input withholds dependent growth.
-- [x] Flag the risk comparison as pending when an original 10-K is
-      missing. Comparing disclosures requires both original texts.
-
-### C1. Correct completed calendar extractions (verified)
-
-- [x] Replay earlier calendar parser versions automatically. Preserve
-      previous evidence and unrelated Register history. See the
-      [replay checks][calendar-replay].
-
-[calendar-replay]: engineering/audits/calendar-pilot.md#parser-corrections-on-december-30
-
 ### C2. Expand calendar evidence (postponed)
 
 - [ ] Add supplemental issuer and official event sources. Retain evidence.
@@ -200,46 +151,13 @@ dismissal, replay and the lifetime of the decision in `analysis.db`.
 
 ## Testing and taxonomy
 
-### T1. Replace the large fixture corpus (verified)
-
-- [x] Replace the tracked quarterly corpus with [focused fixtures][corpus].
-- [x] Move broad checks to an [opt-in cache][quarterly] with pinned
-      accessions and checksum verification. See the [original backlog][s8].
-
 ### T2. Coordinate Git history cleanup (postponed)
 
 - [ ] After T1, document the fresh clone or rebase procedure.
 - [ ] Coordinate removal of the historical corpus before rewriting shared
       branches. See the [original testing backlog][s8].
 
-### T3. Strengthen EDGAR end-to-end tests (verified)
-
-[Sprint 1][sprint1] fixed both index callers (M01 and M02). Chunk 05
-verified [M03 and TEST-05][validation] with local fixtures. Live
-acquisition was outside those checks.
-
-- [x] Update obsolete index invocation flags in [the E2E script][s9].
-- [x] Check filing views against [expected accessions][validation]. A count
-      alone is insufficient. See the [original testing backlog][s8].
-
-### T4. Review EDGAR workflow tests (verified)
-
-- [x] Apply the [test audit](engineering/audits/test-audit.md) to filing
-      selection, processing, persistence and reuse. Leave parser internals
-      out of this first pass.
-- [x] Check whether a missing expected accession escapes detection when
-      unrelated rows already exist. Use a small fixture with independently
-      chosen accessions and a known filing value. Feed the result into T3.
-- [x] Record [case verdicts][cases] with evidence for each decision. Identify
-      which failures need a workflow test before proposing any removals.
-
-### X1. Update taxonomy validation (verified)
-
-- [x] Use `index refresh` with automatic stitching in the
-      [validation script][s10]. Pass `--latest` when requested.
-- [x] Set the default start year no earlier than 2016.
-
-### X2. Build the external taxonomy tuner (missing)
+### X2. Build the external taxonomy tuner (postponed)
 
 - [ ] Use filing HTML as evidence for deterministic suggestions. Leave the
       registry unchanged.
@@ -262,26 +180,9 @@ acquisition was outside those checks.
       configuration, `130` for CLI interruption by SIGINT and `143` for
       SIGTERM. Keep graceful daemon shutdown at `0`.
 
-### CLI2. Standardize preview flags (verified)
-
-- [x] Offer `--noop` on 32 commands. Keep `--dry-run` as an alias on
-      doctor repair and index import. See the [command table][commands].
-
-### CLI3. End CLI commands with a result count (verified)
-
-- [x] End finite text results with a count and identify the unit.
-- [x] Report the planned scope when available. Keep structured output
-      parseable. See [chunk 19][register] for limits.
-
-[commands]: docs/cli-reference.md#previews-and-counts
-
-### CLI4. Speed up `chop parse --reprocess` (verified)
-
-- [x] Measure cache scanning, parsing and persistence on local fixtures.
-- [x] Reduce dividend text processing time and verify replay results.
-      See [chunk 18][register] for measurements and limits.
-
 ### CLI5. Align `chop register map-ownership` with the preview convention
+
+Changing a preview into a write requires explicit approval.
 
 - [ ] Apply verified mappings by default and use `--noop` (`-n`) to
       preview. Retire `--apply`. Check existing callers first because
@@ -293,34 +194,21 @@ acquisition was outside those checks.
       alongside security coverage. Consider which filing dates and issuers
       the summary would cover.
 
-[sprint1]: engineering/audits/repository-audit-results.md#sprint-1--2026-12-28
-[decisions]: engineering/audits/cli-iaudit-findings.md#previous-findings-checked
+[done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
+[tests]: engineering/audits/test-audit.md
+[go]: engineering/go-rules.md
+[commands]: docs/cli-reference.md#previews-and-counts
+[cik-approval]: engineering/design-goals.md#conflicting-ticker-assignments
 [audit]: engineering/audits/repository-audit-results.md#agent-handoff
-[register]: engineering/audits/repository-audit-results.md#completion-register
-[checks]: engineering/audits/repository-audit-results.md#engineering-checks
-[registration]: engineering/audits/database-follow-ups.md#issuer-identity
-[selection]: engineering/audits/repository-audit-results.md#price-selection
-[recovery]: engineering/audits/repository-audit-results.md#processing-and-recovery
-[history]: engineering/audits/handler-audit-results.md#financial-evidence
-[corpus]: engineering/audits/test-audit-results.md#december-30-quarterly-fixtures
-[quarterly]: engineering/development.md#quarterly-regression-checks
-[validation]: engineering/audits/test-audit-results.md#selection-and-persistence
-[cases]: engineering/audits/test-audit-results.md#case-verdicts
 [portfolio]: roadmap/portfolio.md
 [s2]: roadmap/calendar.md
 [s3]: roadmap/register.md
 [s4]: docs/ownership-scope.md#load-older-history-explicitly
 [s5]: engineering/audits/ownership/ownership-plan.md#post-replay-validation
 [s6]: engineering/audits/database-follow-ups.md#new-findings
-[retry]: engineering/architecture-rules.md#retry-and-recovery
-[filing-review]: engineering/architecture-rules.md#filing-review
-[comparatives]: engineering/design-goals.md#comparative-figures-in-later-filings
-[conflicts]: engineering/design-goals.md#conflicting-figures
 [catalog]: engineering/audits/database-follow-ups.md#corporate-calendar-follow-up
 [s7]: docs/market-inspection.md
 [s8]: https://github.com/wingmans/go-chopstick/blob/3040cdd3064ddfa9ee85b77a4a9be141154572f3/.docs/01-overview/todo.md
-[s9]: scripts/edgar-e2e.sh
-[s10]: scripts/taxonomy-validation.sh
 [s11]: roadmap/taxonomy-tuner.md
 [s12]: docs/russel.md
 [s13]: zz-Russel.md

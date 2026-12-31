@@ -173,7 +173,7 @@ the PDF chapter list as material moves.
       and documentation audits. Track one regression safeguard per
       confirmed bug.
 - [x] Add [test review criteria][tests] and record the first proposed
-      workflow review in [T4](TODO.md#t4-review-edgar-workflow-tests-verified).
+      workflow review in [T4][verdicts].
 - [x] Preserve the [SQLite and sqlc audit][sql] with its results and
       follow-up review. Link the two deferred checks to D1 and D2.
 - [x] Move proposals, including cache work and [Graphviewer extraction][graph],
@@ -332,7 +332,8 @@ or draft promotion. A6a, A7 and A8 remain separate.
 [missing]: engineering/architecture-rules.md#missing-raw-filings
 [retry]: engineering/architecture-rules.md#retry-and-recovery
 [filing-review]: engineering/architecture-rules.md#filing-review
-[backoff]: TODO.md#i2-revisit-processing-retries-verified
+[backoff]: engineering/audits/repository-audit-results.md#processing-and-recovery
+[verdicts]: engineering/audits/test-audit-results.md#case-verdicts
 [calculations]: engineering/architecture-rules.md#report-calculations
 [architecture]: engineering/architecture-rules.md
 [edgar]: engineering/architecture-rules.md#filing-ownership-and-recovery

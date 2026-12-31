@@ -46,13 +46,13 @@ Use the [review strategy](audits/README.md#review-strategy) to scope
 each pass and the [audit reporting guide](audits/README.md#audit-reports)
 to prioritize findings and track regression checks across reviews.
 
-Start with the [repository audit and agent handoff][handoff]. It orders
-the open findings by dependency and links each chunk to its checks.
+Start with the [repository audit and agent handoff][handoff]. It links
+completed chunks to their checks. See [TODO](../TODO.md) for remaining work.
 
 | Review | Status |
 | --- | --- |
-| [CLI](audits/cli-iaudit.md) | [December 29 recheck](audits/cli-iaudit-findings.md#december-29-recheck) covers both binaries. See [completed fixes][done] and [deferred exit compatibility](../TODO.md#cli1-review-exit-code-compatibility-postponed). |
-| [HTTP handlers](audits/handler-audit.md) | [Route review](audits/handler-audit-results.md#december-29-route-review) retains [resolved fixes](audits/handler-audit-results.md#handler-fixes) and records the remaining [I4 work](../TODO.md#ingestion-and-calendar). |
+| [CLI](audits/cli-iaudit.md) | [December 30 recheck](audits/cli-iaudit-findings.md#december-30-recheck--chunk-19) covers both binaries. See [completed fixes][done] and [deferred exit compatibility](../TODO.md#cli1-review-exit-code-compatibility-postponed). |
+| [HTTP handlers](audits/handler-audit.md) | [Route review](audits/handler-audit-results.md#december-29-route-review) and [verified I4 company history](audits/handler-audit-results.md#december-30-company-history). |
 | [Test effectiveness](audits/test-audit.md) | [Filing workflow and quarterly corpus](audits/test-audit-results.md) with case verdicts and follow-ups |
 | [Ownership evidence](audits/ownership/README.md) | Dated coverage checks, valuation review and Duquesne SEC inquiry |
 | [SQLite and sqlc](audits/database-audit.md) | [Store review](audits/database-follow-ups.md#december-29-store-review) records the M05 guard. The [repeat audit][repeat] accounts for all 27 [original findings][sql]. [D1][d1] and [D2][d2] remain deferred. |

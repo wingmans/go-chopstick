@@ -215,6 +215,13 @@ a one-time [recreation and replay](../../docs/calendar.md#parser-corrections).
 
 [calendar24]: calendar-pilot.md#parser-corrections-on-december-30
 
+#### Engineering follow-up
+
+- [x] 25 · ENG-03 · [Reconcile the backlog and verify links][backlog25].
+- [ ] 26 · ENG-04 · Verify unattended execution safeguards in isolation.
+
+[backlog25]: documentation-audit-results.md#december-30-backlog-review
+
 #### Follow-up verification
 
 **06 · 2026-12-29.** Resumed after chunk 17. See
@@ -345,7 +352,7 @@ runs in each order kept the first name, CIK and adjusted close of 21.
 The two seeded runs made two total chart requests. No live mapping
 changed. R1 remains separate. The skipped names appeared on stderr
 but were absent from the [final summary][sync-summary]. Closed in
-[chunk 19](#operator-improvements) under [P2](../../TODO.md#prices-cli).
+[chunk 19](#operator-improvements) under [P2][prices].
 
 [syy-check]: ../../cmd/chop/russell_prices_test.go#L18
 [sync-summary]: ../../internal/ingest/prices/run.go#L365
@@ -594,14 +601,15 @@ was reopened.
 
 ## EDGAR-06 decision · 2026-12-29
 
-**Display agreed. Implementation open.** Always show the accession number.
-When the CIKs differ, label the index CIK **Selected company** and the
-storage CIK **Filed under**. When they match, show the CIK once.
+**Resolved in [chunk 03](#filing-identity-and-financial-evidence).**
+Always show the accession number. When the CIKs differ, label the index
+CIK **Selected company** and the storage CIK **Filed under**. When they
+match, show the CIK once.
 
 The [parser][joint-parser] stores a joint filing under the first filer
-in the SEC header. The [coverage lookup][joint-report] still uses the
-selected company's CIK. Verify that selecting either filer finds the same
-accession and reported value while preserving the selected company.
+in the SEC header. The [coverage lookup][joint-report] used to miss the
+other filer. Selecting either filer now finds the same accession and
+reported value while preserving the selected company.
 
 [joint-parser]: ../../internal/edgar/parser/submission_reader.go
 [joint-report]: ../../internal/edgar/filing/report/inventory.go
@@ -846,7 +854,7 @@ selected keys and values, allowing unrelated historical rows to remain.
 | EDGAR-06 | High | Open | [Canonical filer][persist] · [`internal/edgar/filing/report/inventory.go:70`](../../internal/edgar/filing/report/inventory.go#L70) vs [`internal/edgar/filing/workflow/submission_test.go:194`](../../internal/edgar/filing/workflow/submission_test.go#L194) | Probe C with A in both headers and FILER entries 456 then 123 saved A under 0000000456. Coverage for master CIK 123 reported parsed 0 and unparsed 1 despite the valid view. | Resolve an exact accession to its canonical stored filer on a CIK miss. Preserve the selected issuer in the report and handle ambiguous evidence explicitly. | Add a two-filer coverage case with known revenue. Both selections should find the same filing without attributing another accession to either. |
 | M01 / T3 | High | Open | [CLI §3][cli] · [`scripts/edgar-e2e.sh:41`](../../scripts/edgar-e2e.sh#L41) vs [`cmd/chop/run.go:153`](../../cmd/chop/run.go#L153) | Both retired options fail in the current binary. The script stops before processing. | Use `index refresh --from-year` and conditional `--latest`. Stitching is automatic. | Exercise both argument lists against the parser in preview mode. |
 | M02 / X1 | High | Open | [CLI §3][cli] · [`scripts/taxonomy-validation.sh:11`](../../scripts/taxonomy-validation.sh#L11), [`scripts/taxonomy-validation.sh:79`](../../scripts/taxonomy-validation.sh#L79) and [`cmd/chop/config.go:31`](../../cmd/chop/config.go#L31) | Same rejected options. Even with those removed, 2015 exits 1 with a 2016 minimum. | Use the current invocation and a supported default. | Check omitted year, 2016, latest and explicit 2015 rejection. Preserve later report generation. |
-| M03 / T3 | High | Open | [T3][testing] · [`scripts/edgar-e2e.sh:60`](../../scripts/edgar-e2e.sh#L60) vs [`internal/edgar/filing/report/report.go:175`](../../internal/edgar/filing/report/report.go#L175) | Probe C. One unrelated row satisfies the only database assertion. A valid but empty selection can also leave that row untouched. | Derive expected accessions from the fixed input and compare them with persisted results. Include a known metric for the small fixture. | The B-only case must fail, A with wrong revenue must fail, A with 42 and unrelated B must pass. |
+| M03 / T3 | High | Open | [T3](test-audit-results.md#selection-and-persistence) · [`scripts/edgar-e2e.sh:60`](../../scripts/edgar-e2e.sh#L60) vs [`internal/edgar/filing/report/report.go:175`](../../internal/edgar/filing/report/report.go#L175) | Probe C. One unrelated row satisfies the only database assertion. A valid but empty selection can also leave that row untouched. | Derive expected accessions from the fixed input and compare them with persisted results. Include a known metric for the small fixture. | The B-only case must fail, A with wrong revenue must fail, A with 42 and unrelated B must pass. |
 
 The [taxonomy script](../../scripts/taxonomy-validation.sh#L530) allows
 partial runs and later generates coverage and lint reports. Its count
@@ -1066,7 +1074,7 @@ snapshot. No additional application lock is warranted.
 
 ## Test effectiveness
 
-[Test procedure](test-audit.md) · [T4][testing].
+[Test procedure](test-audit.md) · [T4](test-audit-results.md#case-verdicts).
 The workflow suite covers important side effects, but a success count
 alone misses the wrong accession. Probe C demonstrates the gap using
 a source value independent of the production projection code.
@@ -1197,9 +1205,27 @@ Keep its provenance until reviewed. Neither file is an additional backlog.
 
 ## Backlog reconciliation
 
-Keep one owner per task. Link work to the existing item when implementing
-a fix. The following accounts for all 25 IDs without changing priorities
-in the source backlog.
+[TODO.md](../../TODO.md) tracks unfinished work. The following 14 tasks
+had passed their checks by December 30. The original checklists remain
+available in `3ce9ee5:TODO.md`.
+
+| Verified tasks | Evidence |
+| --- | --- |
+| P1 · Price set help | [Sprint 1](#sprint-1--2026-12-28) |
+| P2 · Skip conflicting tickers and report them | [Issuer guard](database-follow-ups.md#issuer-identity), [selection](#price-selection) and [summary][cli19] |
+| I1 · Interactive download priority | [Chunk 20](#operator-improvements) |
+| I2 · Processing retries, I3 · Filing review and dismissal | [Chunk 06](#chunk-06-verification--2026-12-29) |
+| I4 · Annual sources, growth and risk comparison warnings | [Financial evidence](handler-audit-results.md#financial-evidence) and [chunks 21–22][company21] |
+| C1 · Parser corrections during replay | [Chunk 24][calendar24] |
+| T1 · Focused quarterly fixtures | [Chunk 23][quarterly23] |
+| T3 · Selected accessions, T4 · Filing workflow tests | [Verification](test-audit-results.md#selection-and-persistence) and [case verdicts](test-audit-results.md#case-verdicts) |
+| X1 · Taxonomy validation script | [Sprint 1](#sprint-1--2026-12-28) |
+| CLI2 · Previews, CLI3 · Counts, CLI4 · Replay performance | [Chunks 18–19](#operator-improvements) |
+
+### Original backlog
+
+The table below records the earlier 25-task inventory. Use the
+[completion register][progress] for subsequent decisions and checks.
 
 | Tasks | State and next verification |
 | --- | --- |
@@ -1208,9 +1234,9 @@ in the source backlog.
 | [RU1–RU4](../../TODO.md#russell-constituents) | Deferred until authoritative lists and reviewed identifier evidence exist. Compare additions and removals separately from weight changes before publishing validated revisions. ETF price selection alone proves no official coverage. |
 | [M1, M2][market] | Weekday estimates and a seven-day heuristic in [market inspection](../../docs/market-inspection.md#synchronization-and-coverage) leave M1 open. Require a dated venue calendar before automatic repairs. M2 needs a decision on stale lists, delistings and invalid prices. |
 | [D1, D2][market] | Deferred under the accepted read consistency policy. See database scorecard. |
-| [I1](../../TODO.md#ingestion-and-calendar) | The [on-demand path](../../internal/ingest/on_demand.go) shares the downloader. [Chunk 20](#operator-improvements) verified interactive ordering, retained pacing and batch resume. |
+| [I1](#operator-improvements) | The [on-demand path](../../internal/ingest/on_demand.go) shares the downloader. [Chunk 20](#operator-improvements) verified interactive ordering, retained pacing and batch resume. |
 | [C1–C3](../../TODO.md#ingestion-and-calendar) | [Chunk 24][calendar24] verified corrections and historical reports. C2 and C3 remain postponed. |
-| [T3, T4, X1][testing] | T4 review and negative control supplied here. Incorporate EDGAR-03 and TEST-01 in T3. Update both callers together while preserving X1 diagnostic output. |
+| [T3, T4, X1](#backlog-reconciliation) | T4 review and negative control supplied here. Incorporate EDGAR-03 and TEST-01 in T3. Update both callers together while preserving X1 diagnostic output. |
 | [T1, T2][testing] | T1 follows verified workflow coverage. Keep history changes deferred until fixture replacement and separate coordination. |
 | [X2][testing] | External tuner still proposed. Retain evidence and human review before any registry change. |
 | [CLI1](../../TODO.md#in-the-future) | Defer new exit codes pending caller compatibility. F2 and F3 fit the existing 0/1 contract. |
@@ -1235,7 +1261,9 @@ The isolated regression probes here add no infrastructure.
 
 ### Issuer approval decision
 
-**Decided 2026-12-29. Implementation open.** During development, the
+**Decided 2026-12-29.** [M05](database-follow-ups.md#issuer-identity)
+and [M04](#price-selection) verified the guards in chunk 02. The SYY
+issuer decision remains open under R1. During development, the
 maintainer must approve every change to an existing ticker's CIK after
 verification of the issuer change and effective date. Until approval,
 preserve the mapping, warn and skip that ticker during price sync.
@@ -1288,7 +1316,7 @@ to the corresponding fix and recheck the open finding before closing it.
 [repeat]: database-follow-ups.md#original-findings
 [resume]: ../../cmd/chop/ownership_resume_test.go#L29
 [market]: ../../TODO.md#database-and-market
-[prices]: ../../TODO.md#prices-cli
+[prices]: #backlog-reconciliation
 [testing]: ../../TODO.md#testing-and-taxonomy
 [cleanup]: ../../cleanup-plan.md
 [road]: ../../roadmap/README.md

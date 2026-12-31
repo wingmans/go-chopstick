@@ -1,5 +1,25 @@
 # Documentation audit
 
+## December 30 backlog review
+
+**25 · ENG-03 · 2026-12-30.** At `3ce9ee5`, 14 of 34 tasks in `TODO.md`
+were complete. I3 lacked its verified label. The engineering index
+still called I4 outstanding and two decision notes still said the
+implementations were open. The proposed code and test reviews had no IDs.
+
+Linked the [verified tasks][verified25] to their checks and kept the
+original 20 unfinished tasks in [TODO.md](../../TODO.md). The issuer
+checks remain distinct from the open SYY decision. TEST-06 through TEST-08
+and GO-01 cover review only.
+
+The same inventory check now finds all 14 verified IDs in the audit and
+all 35 outstanding steps under their original tasks. Local links, heading
+fragments, the 26 PDF inputs, prose width and `git diff --check` passed.
+No external links, PDF rendering or application behavior were tested.
+
+[verified25]: repository-audit-results.md#backlog-reconciliation
+[interactive25]: repository-audit-results.md#operator-improvements
+
 ## December 29 review
 
 Working tree on `7ac9ae6`, including pending decisions. See the
@@ -67,7 +87,7 @@ proposals had already moved to the roadmap by `eab732a`.
 5. [Register](../../docs/register.md) supersedes the proposed CLI and
    schema. Keep succession, listing and effective-date questions in the
    [R1–R2 notes](../../roadmap/register.md).
-6. [I1](../../TODO.md#ingestion-and-calendar) retains serial acquisition,
+6. [I1][interactive25] retains serial acquisition,
    pacing, oldest interactive request first, cache hits and batch resume.
 7. [Market inspection](../../docs/market-inspection.md) distinguishes
    holdings from official membership. Keep [provider evaluation][ru]
@@ -145,7 +165,7 @@ were outside this rerun. No PDF rendering, browser or live imports.
 | DOC-04 / A6a | Medium | Resolved | [Move procedure](documentation-audit-plan.md#current-review-procedure) · [roadmap/plan-multi-market.md:130](../../roadmap/plan-multi-market.md#L130) | The staged move left eight definitions pointing outside the repository. From roadmap, two parent steps overshoot the root. | In the move owner's patch, change only the local prefixes at 130–131, 135–137 and 139–141 to `../`. Leave external sources intact. | Resolve every definition from its new parent and check all eight files. Recheck the index links when the move is final. |
 | DOC-05 / A5 | Medium | Resolved | [docs/edgar/validation.md:64](../../docs/edgar/validation.md#L64) vs [scripts/edgar-e2e.sh:40](../../scripts/edgar-e2e.sh#L40), [scripts/taxonomy-validation.sh:11](../../scripts/taxonomy-validation.sh#L11), [scripts/taxonomy-validation.sh:79](../../scripts/taxonomy-validation.sh#L79), [scripts/taxonomy-validation.sh:523](../../scripts/taxonomy-validation.sh#L523) | The guide still warns of retired index options and a 2015 default. Both scripts use index refresh with 2016 and optional latest. This sends readers away from valid commands. | Correct the invocation and year note now. Keep the count warning until M03 is fixed. State the existing analysis DB prerequisite, which [internal/edgar/filing/workflow/persistence.go:102](../../internal/edgar/filing/workflow/persistence.go#L102) enforces. | Compare default, explicit year and latest arguments with [cmd/chop/config.go:31](../../cmd/chop/config.go#L31) and [cmd/chop/run.go:136](../../cmd/chop/run.go#L136). Use shell syntax checks and static argument inspection only. |
 | M12 / A5a | Low | Resolved | [Placement](../../AGENTS.md#documentation-placement) · [docs/architecture.md:8](../architecture.md#L8), [docs/index.md:76](../../docs/index.md#L76), [docs/edgar/json-benchmark.md:1](json-benchmark.md#L1), [scripts/docs-pdf.sh:74](../../scripts/docs-pdf.sh#L74) | Engineering steps and dated measurements still share the operator chapters. | Work through the [36-file inventory](repository-audit-results.md#a5a--disposition-of-all-36-docs) in the batches below. Preserve user-visible behavior. | After each batch check incoming links, anchors, chapter list and ownership evidence. No deletion without reconciliation. |
-| DOC-06 / A6 | Low | Resolved | [Reporting](README.md#follow-up-and-repeat-audits) · [TODO.md:16](../../TODO.md#L16) for [P1](../../TODO.md#prices-cli) and [T3 and X1](../../TODO.md#testing-and-taxonomy) vs [Sprint 1](repository-audit-results.md#sprint-1--2026-12-28) | P1, the T3 invocation step and X1 still look undone. The old index also described the completed workflow review as a proposal. | The index now links this run. Reconcile just the proven steps in TODO, preserve M03 and TEST-05, and cross-link the dated CLI decisions. | Verify [cmd/chop/prices.go:22](../../cmd/chop/prices.go#L22), both script argument lists, T4 verdicts and the latest status for each historical ID. |
+| DOC-06 / A6 | Low | Resolved | [Reporting](README.md#follow-up-and-repeat-audits) · `TODO.md:16` at intake for [P1, T3 and X1][verified25] vs [Sprint 1](repository-audit-results.md#sprint-1--2026-12-28) | P1, the T3 invocation step and X1 still look undone. The old index also described the completed workflow review as a proposal. | The index now links this run. Reconcile just the proven steps in TODO, preserve M03 and TEST-05, and cross-link the dated CLI decisions. | Verify [cmd/chop/prices.go:22](../../cmd/chop/prices.go#L22), both script argument lists, T4 verdicts and the latest status for each historical ID. |
 
 **M12 · 2026-12-29.** Checked the 36 original chapters in batches below.
 Verified 26 PDF inputs, script syntax, local Markdown links, headings and line

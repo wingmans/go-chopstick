@@ -44,7 +44,7 @@ for scope, exclusions and test limits.
 
 [Procedure](test-audit.md) ·
 [Previous verdicts](repository-audit-results.md#case-level-verdicts)
-· [T3 and T4](../../TODO.md#testing-and-taxonomy) ·
+· [T3 and T4](#selection-and-persistence) ·
 [Handoff](repository-audit-results.md#agent-handoff)
 
 Reviewed all 16 tests in the financial filing workflow and the two
