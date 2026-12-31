@@ -11,6 +11,7 @@ import (
 type selectedFact struct {
 	Fact     parser.Fact
 	Priority int
+	Instance int
 }
 
 func selectPreferredFact(selections map[*filing.FactSeries]map[string]selectedFact,

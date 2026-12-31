@@ -32,7 +32,7 @@ func buildStatements(source *parser.ParsedFiling, taxonomy filing.Taxonomy) (
 		},
 	}
 
-	for _, instance := range source.Instances {
+	for index, instance := range source.Instances {
 		units := unitMap(instance)
 
 		contexts := make(map[string]parser.FactContext, len(instance.Contexts))
@@ -78,7 +78,7 @@ func buildStatements(source *parser.ParsedFiling, taxonomy filing.Taxonomy) (
 			}
 
 			selectPreferredFact(accumulator.Selections, row, periodKey,
-				selectedFact{Fact: fact, Priority: reference.Priority})
+				selectedFact{Fact: fact, Priority: reference.Priority, Instance: index})
 			accumulator.Rows[group][key] = row
 			_ = periodLabel
 		}
@@ -185,6 +185,11 @@ func deriveMissingLiabilities(accumulator *statementAccumulator) {
 			equityValue, ok := equity.Values[period]
 			if !ok || totalValue.Nil || equityValue.Nil ||
 				totalValue.ContextRef == "" || totalValue.ContextRef != equityValue.ContextRef {
+				continue
+			}
+
+			// A context ID is local to its XBRL instance.
+			if accumulator.Selections[total][period].Instance != accumulator.Selections[equity][period].Instance {
 				continue
 			}
 

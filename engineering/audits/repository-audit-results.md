@@ -240,6 +240,13 @@ The [proposed changes](../../TODO.md#code-and-test-reviews) remain open.
 [baseline29]: test-audit-results.md#ingest-and-recovery-baseline
 [baseline30]: go-audit-results.md#code-simplicity-baseline
 
+#### Filing calculations
+
+- [x] 31 · EDGAR-10 · [Derive liabilities within one instance][liability31].
+- [ ] 32 · EDGAR-11 · Prevent cross-issuer ratios.
+
+[liability31]: test-audit-results.md#liabilities-across-instances
+
 #### Follow-up verification
 
 **06 · 2026-12-29.** Resumed after chunk 17. See

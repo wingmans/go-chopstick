@@ -3,64 +3,68 @@ package normalize
 import (
 	"testing"
 	"wingmans/chopstick/internal/edgar/filing"
+	"wingmans/chopstick/internal/edgar/parser"
 )
 
-func TestDeriveMissingLiabilitiesUsesSameContextAndUnit(t *testing.T) {
-	accumulator := &statementAccumulator{Rows: map[string]map[string]*filing.FactSeries{
-		"Instant": {
-			"liabilities_and_equity\x00USD": {
-				Key: "liabilities_and_equity", Label: "Liabilities and equity",
-				Namespace: "us-gaap", Concept: "LiabilitiesAndStockholdersEquity", Unit: "USD",
-				Values: map[string]filing.FactValue{
-					"2025-12-31": testFactValue("150", "balance"),
-				},
-			},
-			"equity\x00USD": {
-				Key: "equity", Label: "Shareholders' equity",
-				Namespace: "us-gaap", Concept: "StockholdersEquity", Unit: "USD",
-				Values: map[string]filing.FactValue{
-					"2025-12-31": testFactValue("90", "balance"),
-				},
-			},
-		},
-	}}
-
-	deriveMissingLiabilities(accumulator)
-
-	derived := accumulator.Rows["Instant"]["liabilities\x00USD"]
-	if derived == nil {
-		t.Fatal("expected derived liabilities row")
+func TestLiabilitiesRequireOneInstanceAndContext(t *testing.T) {
+	balance := parser.FactContext{
+		ID: "balance", Instant: "2025-04-30", Entity: "0000104169", Scheme: "http://www.sec.gov/CIK",
 	}
+	restated := balance
+	restated.ID = "restated"
 
-	if got := derived.Values["2025-12-31"].Value; got != "60" {
-		t.Fatalf("derived liabilities = %q, want 60", got)
+	other := balance
+	other.Entity = "0000999999"
+
+	units := []parser.FactUnit{{ID: "usd", Measures: []parser.QName{{Local: "USD"}}}}
+	total := parser.Fact{
+		Concept:    parser.QName{Namespace: testUSGAAPNamespace, Local: "LiabilitiesAndStockholdersEquity"},
+		ContextRef: balance.ID, UnitRef: "usd", Value: "150",
 	}
-}
+	equity := parser.Fact{
+		Concept:    parser.QName{Namespace: testUSGAAPNamespace, Local: "StockholdersEquity"},
+		ContextRef: balance.ID, UnitRef: "usd", Value: "90",
+	}
+	restatedEquity := equity
+	restatedEquity.ContextRef = restated.ID
 
-func TestDeriveMissingLiabilitiesSkipsMismatchedContexts(t *testing.T) {
-	accumulator := &statementAccumulator{Rows: map[string]map[string]*filing.FactSeries{
-		"Instant": {
-			"liabilities_and_equity\x00USD": {
-				Key: "liabilities_and_equity", Label: "Liabilities and equity",
-				Namespace: "us-gaap", Concept: "LiabilitiesAndStockholdersEquity", Unit: "USD",
-				Values: map[string]filing.FactValue{
-					"2025-12-31": testFactValue("150", "balance"),
-				},
-			},
-			"equity\x00USD": {
-				Key: "equity", Label: "Shareholders' equity",
-				Namespace: "us-gaap", Concept: "StockholdersEquity", Unit: "USD",
-				Values: map[string]filing.FactValue{
-					"2025-12-31": testFactValue("90", "restated-balance"),
-				},
-			},
-		},
-	}}
+	for _, tc := range []struct {
+		name      string
+		instances []parser.XBRLInstance
+		want      string
+	}{
+		{"same context", []parser.XBRLInstance{
+			{Contexts: []parser.FactContext{balance}, Units: units, Facts: []parser.Fact{total, equity}},
+		}, "60"},
+		{"different contexts", []parser.XBRLInstance{
+			{Contexts: []parser.FactContext{balance, restated}, Units: units, Facts: []parser.Fact{total, restatedEquity}},
+		}, ""},
+		{"another issuer reuses the context ID", []parser.XBRLInstance{
+			{Contexts: []parser.FactContext{balance}, Units: units, Facts: []parser.Fact{total}},
+			{DocumentIndex: 1, Contexts: []parser.FactContext{other}, Units: units, Facts: []parser.Fact{equity}},
+		}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			view, err := Build(&parser.ParsedFiling{Instances: tc.instances})
+			if err != nil {
+				t.Fatal(err)
+			}
 
-	deriveMissingLiabilities(accumulator)
+			rows := findSummaryGroup(view.Statements.Balance.Groups, "Instant").Rows
+			values := make(map[string]string)
 
-	if _, ok := accumulator.Rows["Instant"]["liabilities\x00USD"]; ok {
-		t.Fatal("did not expect derived liabilities for mismatched contexts")
+			for _, row := range rows {
+				values[row.Key] = row.Values[balance.Instant].Value
+			}
+
+			if values["liabilities_and_equity"] != "150" || values["equity"] != "90" {
+				t.Fatalf("lost reported values: %v", values)
+			}
+
+			if got, present := values["liabilities"]; got != tc.want || present != (tc.want != "") {
+				t.Fatalf("liabilities = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

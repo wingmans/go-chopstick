@@ -1,5 +1,24 @@
 # Test effectiveness audit
 
+## Liabilities across instances
+
+**31 · EDGAR-10 · 2026-12-31 · Resolved.** At `f6c3883`, the
+[Build regression][liability31] reproduced liabilities of 60 from
+one issuer's total of 150 and another's equity of 90. Both documents
+used the same context ID, USD and instant. The [selection check][guard31]
+now requires one XBRL instance as well as one context. Both reported
+amounts remain visible. Only the shared context produces 60.
+
+Six temporary XML checks based on the [April excerpt][apr28] confirmed
+the result, including separate instances for the same issuer, distinct
+contexts within one instance and different currencies. All 101 selected
+parser, filing and filing-page tests passed with `-mod=readonly -count=1`.
+The opt-in corpus and live NVIDIA smoke test were excluded. Normalization
+passed `wsl_v5`. No live replay. Existing stored views were untouched.
+
+[liability31]: ../../internal/edgar/filing/normalize/statements_test.go#L9
+[guard31]: ../../internal/edgar/filing/normalize/statements.go#L191
+
 ## Ingest and recovery baseline
 
 **29 · TEST-08 · 2026-12-31 · `3f95f42`.** Reviewed EDGAR discovery
@@ -70,8 +89,8 @@ clean and unchanged. No evidence about the prevalence in live filings.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| EDGAR-10 | High | Open | [Local IDs](../../docs/edgar/parser-xbrl-reader.md#L83) · [Shared instant](../../docs/edgar/filing-view.md#L86) · [statements.go:185](../../internal/edgar/filing/normalize/statements.go#L185) | Two documents reuse `c-15`. The view reports liabilities of 60 by subtracting another entity's equity. | Require the same source instance and instant context for both operands. | Extend the liabilities check through Build. Omit the derived row for the split case below. Preserve both source facts and the single-context result of 60. |
-| EDGAR-11 | High | Open | [Evidence](../design-goals.md#correctness-when-evidence-is-incomplete) · [selection](../../internal/edgar/filing/normalize/statements.go#L35) · [ratioValues](../../internal/edgar/filing/normalize/statements.go#L274) | Date and unit match across issuers. The view reports a current ratio of 1.67x even with distinct contexts in one document. | Check that the selected operands belong to the same entity before calculating the ratio. | Exercise the mixed pair and a valid pair through Build. Withhold the mixed ratio. Retain 1.67x for a valid pair. |
+| EDGAR-10 | High | [Resolved](#liabilities-across-instances) | [Local IDs](../../docs/edgar/parser-xbrl-reader.md#L83) · [Shared instant](../../docs/edgar/filing-view.md#L86) · [statements.go:191](../../internal/edgar/filing/normalize/statements.go#L191) | Two documents reuse `c-15`. The view reported liabilities of 60 by subtracting another entity's equity. | Require the same source instance and instant context for both operands. | [Build regression][liability31]. Omit the derived row for the split case below. Preserve both source facts and the single-context result of 60. |
+| EDGAR-11 | High | Open | [Evidence](../design-goals.md#correctness-when-evidence-is-incomplete) · [selection](../../internal/edgar/filing/normalize/statements.go#L35) · [ratioValues](../../internal/edgar/filing/normalize/statements.go#L279) | Date and unit match across issuers. The view reports a current ratio of 1.67x even with distinct contexts in one document. | Check that the selected operands belong to the same entity before calculating the ratio. | Exercise the mixed pair and a valid pair through Build. Withhold the mixed ratio. Retain 1.67x for a valid pair. |
 
 Used the [April excerpt][apr28] as a template. Kept the header, USD and
 2025-04-30 instant. Replaced the asset facts with these synthetic inputs.
@@ -116,7 +135,7 @@ value 1000001 with decimals INF. Both orders selected 1000001 in both views.
 | --- | --- | --- |
 | [TestXBRLSourceValues](../../internal/edgar/parser/xbrl_reader_test.go#L12) | Keep | Detects precision loss and confusion between zero and nil. |
 | [TestSubmissionMultipleInstancesKeepReferenceScopes](../../internal/edgar/parser/submission_reader_test.go#L383) | Keep | Checks distinct occurrences and the second document's identity. EDGAR-10 and EDGAR-11 arise downstream. |
-| [TestDeriveMissingLiabilitiesUsesSameContextAndUnit and mismatched case](../../internal/edgar/filing/normalize/statements_test.go#L8) | Rewrite | Move the pair to the filing view boundary for EDGAR-10. Constructing only the rows loses the source instance. |
+| [TestLiabilitiesRequireOneInstanceAndContext][liability31] | Rewritten in 31 | Replaced both row-only checks with a filing view check that retains instance identity for EDGAR-10. |
 | [TestQuarterlyAssetsUseCompanyTotalAtReportDate](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L16) | Rewrite | Retain segment and prior-year alternatives. Extend in place for TEST-07a. |
 | [TestBuildSelectsDeterministicDuplicateFact](../../internal/edgar/filing/normalize/view_test.go#L11) | Keep | Compares summary and statement with a less preferred concept and a segment. |
 | [TestBuildSelectsDuplicateFactIndependentOfEncounterOrder](../../internal/edgar/filing/normalize/view_test.go#L113) | Rewrite | Use TEST-07b. Preserve nil handling separately from precision. |

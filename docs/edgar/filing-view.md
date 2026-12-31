@@ -83,11 +83,13 @@ remain available in `filing.json`, and the compact view records their count in
 
 Ratios are explicitly derived values. They are only emitted when both source
 values exist for the same period, have matching resolved units and can be
-parsed exactly. Derived liabilities also require resolved units and a
-shared instant context. Detail keeps source values and diagnostics visible.
-Examples include
-gross margin, operating margin, net margin, current ratio, and liabilities to
-equity. They are not XBRL facts and must not be mistaken for reported values.
+parsed exactly. Examples include gross margin, operating margin, net margin,
+current ratio and liabilities to equity.
+
+Chopstick derives missing liabilities only when the balance sheet total
+and equity share a resolved unit and an instant context in the same XBRL
+instance. Context IDs can repeat in separate documents. The filing detail
+keeps the reported values and diagnostics visible.
 
 `quality.identity_checks` records accounting identity checks evaluated during
 the compact-view build. These findings currently focus on balance-sheet

@@ -25,8 +25,8 @@ implementation or test changes.
 
 ### TEST-07. Parsing and normalization
 
-- [ ] Prevent cross-issuer [liabilities and ratios][review28] (EDGAR-10,
-      EDGAR-11). Verify the valid same-issuer results too.
+- [ ] Prevent [cross-issuer ratios][review28] and verify a valid
+      same-issuer pair (EDGAR-11).
 - [ ] Strengthen the two [quarterly and duplicate checks][review28]
       (TEST-07a, TEST-07b).
 
