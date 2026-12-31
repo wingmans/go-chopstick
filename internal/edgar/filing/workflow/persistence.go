@@ -41,16 +41,10 @@ func saveViews(ctx context.Context, cfg ProcessingConfig, filing *parser.ParsedF
 		return fmt.Errorf("build filing view: %w", err)
 	}
 
-	store, closeStore, err := getAnalysisStore(ctx, cfg)
-	if err != nil {
-		return err
-	}
-	defer closeStore()
-
 	var dividends *dividendview.View
 
 	if !cfg.SkipDividendView {
-		built, err := buildDividendView(ctx, store, cfg, filing)
+		built, err := buildDividendView(ctx, cfg, filing)
 		if err != nil {
 			return err
 		}
@@ -69,13 +63,13 @@ func saveViews(ctx context.Context, cfg ProcessingConfig, filing *parser.ParsedF
 		}
 	}
 
-	return store.SaveViews(ctx, view, dividends)
+	return cfg.AnalysisStore.SaveViews(ctx, view, dividends)
 }
 
-func buildDividendView(ctx context.Context, store *filingstore.Store, cfg ProcessingConfig,
+func buildDividendView(ctx context.Context, cfg ProcessingConfig,
 	filing *parser.ParsedFiling,
 ) (dividendview.View, error) {
-	view, err := store.LoadDividendView(ctx, filing.Metadata.CIK)
+	view, err := cfg.AnalysisStore.LoadDividendView(ctx, filing.Metadata.CIK)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return dividendview.View{}, fmt.Errorf("load dividend view for %s: %w", filing.Metadata.CIK, err)
 	}
@@ -89,9 +83,9 @@ func buildDividendView(ctx context.Context, store *filingstore.Store, cfg Proces
 	return view, nil
 }
 
-func getAnalysisStore(ctx context.Context, cfg ProcessingConfig) (*filingstore.Store, func(), error) {
+func getAnalysisStore(ctx context.Context, cfg ProcessingConfig) (*filingstore.Store, func() error, error) {
 	if cfg.AnalysisStore != nil {
-		return cfg.AnalysisStore, func() {}, nil
+		return cfg.AnalysisStore, func() error { return nil }, nil
 	}
 
 	path := cfg.AnalysisDBPath
@@ -104,12 +98,12 @@ func getAnalysisStore(ctx context.Context, cfg ProcessingConfig) (*filingstore.S
 		return nil, nil, filingstore.SetupError(path, err)
 	}
 
-	return store, func() { _ = store.Close() }, nil
+	return store, store.Close, nil
 }
 
-func attachAnalysisStore(ctx context.Context, cfg ProcessingConfig) (ProcessingConfig, func(), error) {
-	if cfg.Noop || cfg.AnalysisStore != nil {
-		return cfg, func() {}, nil
+func attachAnalysisStore(ctx context.Context, cfg ProcessingConfig) (ProcessingConfig, func() error, error) {
+	if cfg.Noop {
+		return cfg, func() error { return nil }, nil
 	}
 
 	store, closeStore, err := getAnalysisStore(ctx, cfg)

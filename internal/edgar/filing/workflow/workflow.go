@@ -20,8 +20,7 @@ import (
 // reuses or rebuilds parsed results. Download-only APIs remain available separately.
 func ProcessFilings(ctx context.Context, client *http.Client, master string, download sec.FilingDownloadConfig,
 	processing ProcessingConfig, filter sec.IndexFilter,
-) (ProcessingSummary, error) {
-	var summary ProcessingSummary
+) (summary ProcessingSummary, err error) {
 	defer func() { summary.log(ctx, download.Noop) }()
 
 	if processing.Directory == "" {
@@ -34,7 +33,7 @@ func ProcessFilings(ctx context.Context, client *http.Client, master string, dow
 	if err != nil {
 		return summary, err
 	}
-	defer closeStore()
+	defer func() { err = errors.Join(err, closeStore()) }()
 
 	file, err := os.Open(master)
 	if err != nil {

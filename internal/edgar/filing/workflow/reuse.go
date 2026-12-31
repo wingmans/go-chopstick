@@ -63,13 +63,8 @@ func reuseSubmission(ctx context.Context, source string, cfg ProcessingConfig,
 func hasReusableFilingView(ctx context.Context, cfg ProcessingConfig,
 	source *parser.ParsedFiling,
 ) (bool, error) {
-	store, closeStore, err := getAnalysisStore(ctx, cfg)
-	if err != nil {
-		return false, err
-	}
-	defer closeStore()
-
-	exists, err := store.HasReusableFilingView(ctx, source.Metadata.CIK, source.Metadata.Accession, source.SourcePath)
+	exists, err := cfg.AnalysisStore.HasReusableFilingView(ctx, source.Metadata.CIK,
+		source.Metadata.Accession, source.SourcePath)
 	if err != nil {
 		return false, fmt.Errorf("check filing view: %w", err)
 	}

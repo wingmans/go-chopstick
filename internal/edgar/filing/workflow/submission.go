@@ -4,6 +4,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"wingmans/chopstick/internal/edgar/parser"
@@ -40,14 +41,12 @@ type ProcessingResult struct {
 // ProcessSubmission parses one SEC submission and writes filing.json plus
 // filing-view.json. Noop checks existing results but never parses or persists a
 // stale result.
-func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (ProcessingResult, error) {
-	var result ProcessingResult
-
+func ProcessSubmission(ctx context.Context, path string, cfg ProcessingConfig) (result ProcessingResult, err error) {
 	cfg, closeStore, err := attachAnalysisStore(ctx, cfg)
 	if err != nil {
 		return result, err
 	}
-	defer closeStore()
+	defer func() { err = errors.Join(err, closeStore()) }()
 
 	metadata, err := parser.ReadSubmissionMetadata(ctx, path)
 	if err != nil {

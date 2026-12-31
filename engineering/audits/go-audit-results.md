@@ -1,21 +1,46 @@
 # Go code review
 
+## Analysis store lifetime
+
+**35 · GO-01a, GO-01b · 2026-12-31 · Resolved.** At `c191754`, a
+temporary Go overlay made the [store][close35]
+return a sentinel error after closing a disposable database. All four
+owners reported success. Missing files and cancellation hid the close
+error too.
+
+[Download][download35], [local files][local30], [local selection][batch30]
+and [single submission][single30] now return the close failure. The same
+probe found both errors with `errors.Is` for missing inputs and for
+cancellation after opening. All four left a borrowed store readable.
+Preview worked with an absent database. [Saving][save35] and
+[reuse][read35] use the attached store directly.
+
+All 30 workflow, analysis store and worker tests passed offline, including
+cold processing, reuse and failed replacement. Changed lines passed
+`wsl_v5` and formatting checks. The close error was simulated. No live
+worker or broker ran.
+
+[download35]: ../../internal/edgar/filing/workflow/workflow.go#L32
+[save35]: ../../internal/edgar/filing/workflow/persistence.go#L66
+[read35]: ../../internal/edgar/filing/workflow/reuse.go#L66
+[close35]: ../../internal/edgar/filing/store/store.go#L71
+
 ## Code simplicity baseline
 
 **30 · GO-01 · 2026-12-31 · `3f95f42`.** First review of these paths
 against the [Go conventions](../go-rules.md) using the
 [review strategy](README.md#review-strategy). Reviewed clean application
 code. No code or test changes. One cleanup error risk and four local
-simplifications. All five proposals await review.
+simplifications. The [register][follow35] tracks the proposals.
 
-### Analysis store lifetime
+### Analysis store findings at review
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-01a | Medium | Open | [Cleanup](../cli-rules.md#4-io-signals-and-exit-codes) · [persistence.go:107](../../internal/edgar/filing/workflow/persistence.go#L107) · [store.go:71](../../internal/edgar/filing/store/store.go#L71) | The store joins statement and database close errors. The callback discards both, so the caller can report success after a cleanup failure. Static finding only. | Return the close error to the owner and join it with any processing error. | Check all four attachment sites below. Preserve errors on early return and cancellation. Never close a borrowed store. |
-| GO-01b | Low | Open | [Explicit dependencies][simple30] · [saveViews](../../internal/edgar/filing/workflow/persistence.go#L44) · [hasReusableFilingView](../../internal/edgar/filing/workflow/reuse.go#L66) | Both functions request a store and defer an empty callback. Every non-preview path already attached the handle. | Use the attached store in these two functions. Keep acquisition and cleanup at the entry points. | Run cold processing, reuse, failed replacement and preview. Preserve the worker's borrowed connection. |
+| GO-01a | Medium | [Resolved](#analysis-store-lifetime) | [Cleanup](../cli-rules.md#4-io-signals-and-exit-codes) · [persistence.go:101](../../internal/edgar/filing/workflow/persistence.go#L101) · [store.go:71](../../internal/edgar/filing/store/store.go#L71) | The store joins statement and database close errors. The callback discards both, so the caller can report success after a cleanup failure. Static finding only. | Return the close error to the owner and join it with any processing error. | Check all four attachment sites below. Preserve errors on early return and cancellation. Never close a borrowed store. |
+| GO-01b | Low | [Resolved](#analysis-store-lifetime) | [Explicit dependencies][simple30] · [saveViews][save35] · [hasReusableFilingView][read35] | Both functions request a store and defer an empty callback. Every non-preview path already attached the handle. | Use the attached store in these two functions. Keep acquisition and cleanup at the entry points. | Run cold processing, reuse, failed replacement and preview. Preserve the worker's borrowed connection. |
 
-The owners are [download](../../internal/edgar/filing/workflow/workflow.go#L33),
+The owners are [download][download35],
 [explicit files][local30], [indexed or cached filings][batch30] and a
 [single submission][single30]. The single path can borrow a batch store.
 Cache replay calls [processSubmission][replay30] with the attached config.
@@ -27,8 +52,8 @@ No SQLite close failure was induced.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-01c | Low | Open | [Single use][simple30] · [DownloadFilings](../../internal/operator/commands.go#L246) · [processFilings](../../internal/operator/workflows.go#L152) | One caller unpacks the config into nine arguments across two files. The helper sets the directory and preview fields that [ProcessFilings](../../internal/edgar/filing/workflow/workflow.go#L31) immediately overwrites. | Call the workflow directly from DownloadFilings using the existing config and shared result writer. | Preserve logging, preview counts, selected paths, reuse and output errors. |
-| GO-01d | Low | Open | [Parameters][simple30] · [operator](../../internal/operator/workflows.go#L37) · [ProcessLocalFilings][batch30] · [processIndexRecord](../../internal/edgar/filing/workflow/workflow.go#L133) | Passing the cache root twice allows file lookup and stored source paths to disagree. The one production caller and four local test calls supply the same directory as FilingsDirectory. | Use ProcessingConfig.FilingsDirectory for local selection, cache replay and indexed records. Remove the duplicate directory argument at those calls. | Repeat explicit file, indexed, preview and index-free replay checks. Keep wrong-accession rejection. |
+| GO-01c | Low | Open | [Single use][simple30] · [DownloadFilings](../../internal/operator/commands.go#L246) · [processFilings](../../internal/operator/workflows.go#L152) | One caller unpacks the config into nine arguments across two files. The helper sets the directory and preview fields that [ProcessFilings](../../internal/edgar/filing/workflow/workflow.go#L30) immediately overwrites. | Call the workflow directly from DownloadFilings using the existing config and shared result writer. | Preserve logging, preview counts, selected paths, reuse and output errors. |
+| GO-01d | Low | Open | [Parameters][simple30] · [operator](../../internal/operator/workflows.go#L37) · [ProcessLocalFilings][batch30] · [processIndexRecord](../../internal/edgar/filing/workflow/workflow.go#L132) | Passing the cache root twice allows file lookup and stored source paths to disagree. The one production caller and four local test calls supply the same directory as FilingsDirectory. | Use ProcessingConfig.FilingsDirectory for local selection, cache replay and indexed records. Remove the duplicate directory argument at those calls. | Repeat explicit file, indexed, preview and index-free replay checks. Keep wrong-accession rejection. |
 
 ### Normalization
 
@@ -67,14 +92,15 @@ EDGAR-10 and EDGAR-11 were open at review time. See the
 [subsequent fixes](repository-audit-results.md#filing-calculations).
 No live services, full-suite run, lint or performance claims.
 Other workflows remain unreviewed.
-[Follow-up](../../TODO.md#code-and-test-reviews) requires approval.
+
+[follow35]: repository-audit-results.md#filing-workflow-follow-up
 
 [simple30]: ../go-rules.md#readable-workflows
 [local30]: ../../internal/edgar/filing/workflow/local.go#L17
 [batch30]: ../../internal/edgar/filing/workflow/local.go#L65
-[single30]: ../../internal/edgar/filing/workflow/submission.go#L46
+[single30]: ../../internal/edgar/filing/workflow/submission.go#L45
 [replay30]: ../../internal/edgar/filing/workflow/reprocess.go#L73
-[save30]: ../../internal/edgar/filing/workflow/submission.go#L111
+[save30]: ../../internal/edgar/filing/workflow/submission.go#L110
 [reuse30]: ../../internal/edgar/filing/workflow/reuse.go#L12
 [art30]: ../../cmd/chop/run.go#L348
 [worker30]: ../../cmd/chop/worker_startup.go#L73

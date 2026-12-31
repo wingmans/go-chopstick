@@ -10,15 +10,15 @@ import (
 )
 
 // ProcessLocalSubmissions never downloads; individual failures do not stop a batch.
-func ProcessLocalSubmissions(ctx context.Context, paths []string, cfg ProcessingConfig) (ProcessingSummary, error) {
-	var summary ProcessingSummary
+func ProcessLocalSubmissions(ctx context.Context, paths []string, cfg ProcessingConfig,
+) (summary ProcessingSummary, err error) {
 	defer func() { summary.log(ctx, cfg.Noop) }()
 
 	batchConfig, closeStore, err := attachAnalysisStore(ctx, cfg)
 	if err != nil {
 		return summary, err
 	}
-	defer closeStore()
+	defer func() { err = errors.Join(err, closeStore()) }()
 
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
@@ -64,8 +64,7 @@ func sourceNeedsPreparation(path string) (bool, error) {
 // ordinary parsing and from cached SEC headers for forced reprocessing.
 func ProcessLocalFilings(ctx context.Context, master, directory string, processing ProcessingConfig,
 	filter sec.IndexFilter,
-) (ProcessingSummary, error) {
-	var summary ProcessingSummary
+) (summary ProcessingSummary, err error) {
 	defer func() { summary.log(ctx, processing.Noop) }()
 
 	var failed ProcessingResult
@@ -74,7 +73,7 @@ func ProcessLocalFilings(ctx context.Context, master, directory string, processi
 	if err != nil {
 		return summary, err
 	}
-	defer closeStore()
+	defer func() { err = errors.Join(err, closeStore()) }()
 
 	if processing.Reprocess {
 		err := reprocessCache(ctx, directory, batchProcessing, filter, &summary)

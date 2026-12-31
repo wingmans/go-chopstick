@@ -25,8 +25,6 @@ implementation or test changes.
 
 ### GO-01. Code simplicity
 
-- [ ] Preserve close errors at the [analysis store boundary][review30]
-      (GO-01a). Review the redundant store lookups there (GO-01b).
 - [ ] Review the [filing helper, cache path and period label][review30]
       for removal (GO-01c–e).
 
