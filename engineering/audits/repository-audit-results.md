@@ -228,7 +228,8 @@ a one-time [recreation and replay](../../docs/calendar.md#parser-corrections).
 #### Baseline reviews
 
 All four reviews use `3f95f42`. A check marks the review complete.
-The [proposed changes](../../TODO.md#code-and-test-reviews) remain open.
+See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
+[follow-up work](#filing-workflow-follow-up).
 
 - [x] 27 · TEST-06 · [CLI tests][baseline27]
 - [x] 28 · TEST-07 · [Parsing and normalization][baseline28]
@@ -247,6 +248,16 @@ The [proposed changes](../../TODO.md#code-and-test-reviews) remain open.
 
 [liability31]: test-audit-results.md#liabilities-across-instances
 [ratio32]: test-audit-results.md#ratios-across-issuers
+
+#### Filing workflow follow-up
+
+- [x] 33 · TEST-07a, TEST-07b · [Quarterly evidence and duplicate facts][work33]
+- [ ] 34 · TEST-08a, TEST-08b · Recovery across failed writes and restarts
+- [ ] 35 · GO-01a, GO-01b · Analysis store lifetime
+- [ ] 36 · GO-01c, GO-01d · Filing download and cache paths
+- [ ] 37 · GO-01e · Period keys
+
+[work33]: test-audit-results.md#quarterly-evidence-and-duplicate-facts
 
 #### Follow-up verification
 

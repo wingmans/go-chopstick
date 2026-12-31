@@ -31,9 +31,19 @@ func TestQuarterlyAssetsUseCompanyTotalAtReportDate(t *testing.T) {
 
 			instant := findSummaryGroup(view.Summary, "Instant")
 			assets := findFactRow(t, instant.Rows, "assets")
+			value := assets.Values[want.date]
 
-			if got := assets.Values[want.date].Value; got != want.assets {
-				t.Errorf("assets at %s = %q, want %q", want.date, got, want.assets)
+			if view.Metadata.ReportDate != strings.ReplaceAll(want.date, "-", "") {
+				t.Errorf("report date = %q, want %s", view.Metadata.ReportDate, want.date)
+			}
+
+			if assets.Unit != "USD" || value.Value != want.assets {
+				t.Errorf("assets at %s = %s %s, want %s USD", want.date, value.Value, assets.Unit, want.assets)
+			}
+
+			context, ok := submission.Instances[0].Context(value.ContextRef)
+			if !ok || context.Entity != "0000104169" {
+				t.Errorf("asset context %q has issuer %q, want Walmart (0000104169)", value.ContextRef, context.Entity)
 			}
 		})
 	}

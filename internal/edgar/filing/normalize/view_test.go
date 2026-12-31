@@ -111,29 +111,45 @@ func TestBuildSelectsDeterministicDuplicateFact(t *testing.T) {
 }
 
 func TestBuildSelectsDuplicateFactIndependentOfEncounterOrder(t *testing.T) {
-	row := &filing.FactSeries{
-		Values: map[string]filing.FactValue{},
+	rounded := parser.Fact{
+		Concept:    parser.QName{Namespace: testUSGAAPNamespace, Local: "Assets"},
+		ContextRef: "balance", UnitRef: "usd", ID: "a", Value: "1000000", Decimals: "-6",
 	}
-	selections := map[*filing.FactSeries]map[string]selectedFact{}
-	second := selectedFact{Fact: parser.Fact{
-		Namespaces: nil,
-		Concept:    parser.QName{Namespace: testUSGAAPNamespace, Local: "Revenues"},
-		Value:      "nil-loses", ContextRef: "c2", UnitRef: "usd", Nil: true, ID: "b",
-		Decimals: "", Precision: "", Language: "", Attributes: nil, Structured: nil,
-	}, Priority: 1}
-	third := selectedFact{Fact: parser.Fact{
-		Namespaces: nil,
-		Concept:    parser.QName{Namespace: testUSGAAPNamespace, Local: "Revenues"},
-		Value:      "exact-wins", ContextRef: "c1", UnitRef: "usd", Decimals: "INF", ID: "a",
-		Precision: "", Language: "", Nil: false, Attributes: nil, Structured: nil,
-	}, Priority: 1}
+	exact := rounded
+	exact.ID, exact.Value, exact.Decimals = "b", "1000001", "INF"
 
-	selectPreferredFact(selections, row, "period", second)
-	selectPreferredFact(selections, row, "period", third)
+	missing := exact
+	missing.ID, missing.Value, missing.Nil = "a", "", true
 
-	selected := row.Values["period"]
-	if selected.Value != "exact-wins" || selected.ContextRef != "c1" {
-		t.Fatalf("unexpected selected fact: %+v", selected)
+	for _, tc := range []struct {
+		name  string
+		facts []parser.Fact
+	}{
+		{"exact first", []parser.Fact{exact, rounded}},
+		{"exact last", []parser.Fact{rounded, exact}},
+		{"nil with lower ID", []parser.Fact{exact, missing}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			instance := parser.XBRLInstance{
+				Contexts: []parser.FactContext{
+					{ID: "balance", Instant: "2025-04-30", Entity: "0000104169", Scheme: "http://www.sec.gov/CIK"},
+				},
+				Units: []parser.FactUnit{{ID: "usd", Measures: []parser.QName{{Local: "USD"}}}},
+				Facts: tc.facts,
+			}
+
+			view, err := Build(&parser.ParsedFiling{Instances: []parser.XBRLInstance{instance}})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			summary := onlyRow(t, view.Summary, "Instant").Values["2025-04-30"]
+			balance := onlyRow(t, view.Statements.Balance.Groups, "Instant").Values["2025-04-30"]
+
+			if summary.Value != "1000001" || balance.Value != "1000001" {
+				t.Errorf("want exact assets 1000001, got summary %q and balance sheet %q", summary.Value, balance.Value)
+			}
+		})
 	}
 }
 

@@ -23,11 +23,6 @@ implementation or test changes.
 - [ ] Use the [CLI verdicts][review27] to strengthen startup and preview
       checks and trim redundant parsing cases (TEST-06a–c).
 
-### TEST-07. Parsing and normalization
-
-- [ ] Strengthen the two [quarterly and duplicate checks][review28]
-      (TEST-07a, TEST-07b).
-
 ### TEST-08. Ingest and recovery
 
 - [ ] Extend the [two recovery checks][review29] to verify the pending
@@ -198,7 +193,6 @@ Changing a preview into a write requires explicit approval.
       the summary would cover.
 
 [review27]: engineering/audits/test-audit-results.md#cli-test-baseline
-[review28]: engineering/audits/test-audit-results.md#parsing-and-normalization-baseline
 [review29]: engineering/audits/test-audit-results.md#ingest-and-recovery-baseline
 [review30]: engineering/audits/go-audit-results.md#code-simplicity-baseline
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation

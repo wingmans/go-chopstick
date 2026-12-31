@@ -1,5 +1,25 @@
 # Test effectiveness audit
 
+## Quarterly evidence and duplicate facts
+
+**33 · TEST-07a, TEST-07b · 2026-12-31 · Resolved.** At `9523b44`, the
+[quarterly test][q33] passed after independently changing USD to EUR,
+the April report date to July or the selected issuer. It rejected an
+incorrect amount. It now rejects all four changes.
+
+The [duplicate test][dupe33] passed three temporary Go overlays that
+kept the last fact, preferred the lower ID or ignored nil status. The
+revised test rejected each. Both input orders yield 1000001 in summary
+and balance sheet, ahead of rounded 1000000. A nil fact cannot displace
+that exact amount.
+
+All 36 parser and normalization tests selected offline passed. The
+optional corpus was absent. Changed lines passed `wsl_v5` and formatting
+checks. Production code and stored fixtures stayed unchanged.
+
+[q33]: ../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L16
+[dupe33]: ../../internal/edgar/filing/normalize/view_test.go#L113
+
 ## Ratios across issuers
 
 **32 · EDGAR-11 · 2026-12-31 · Resolved.** At `22c20f6`, the
@@ -140,8 +160,8 @@ The entity defects are separate. No web or history check in this pass.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST-07a | Medium | Open | [Source evidence](../../docs/edgar/filing-view.md#L60) · [quarterly check](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L33) | The right number survives a change in currency, header period or context entity. The assertion still passes. | Extend the two existing cases to check reporting date, USD and the entity of the selected fact. | Reuse the three controls below. Each should fail independently. |
-| TEST-07b | Low | Open | [Test criteria](test-audit.md#review-one-risk-at-a-time) · [view_test.go:113](../../internal/edgar/filing/normalize/view_test.go#L113) | The order test supplies the winner last, with better precision and a lower ID. Always keeping the last fact passes. | Check the same two facts in both orders with precision and ID pointing to different winners. | Both orders must select the exact amount in the summary and statement. |
+| TEST-07a | Medium | [Resolved](#quarterly-evidence-and-duplicate-facts) | [Source evidence](../../docs/edgar/filing-view.md#L60) · [quarterly check](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L33) | The right number survives a change in currency, header period or context entity. The assertion still passes. | Extend the two existing cases to check reporting date, USD and the entity of the selected fact. | Reuse the three controls below. Each should fail independently. |
+| TEST-07b | Low | [Resolved](#quarterly-evidence-and-duplicate-facts) | [Test criteria](test-audit.md#review-one-risk-at-a-time) · [view_test.go:113](../../internal/edgar/filing/normalize/view_test.go#L113) | The order test supplies the winner last, with better precision and a lower ID. Always keeping the last fact passes. | Check the same two facts in both orders with precision and ID pointing to different winners. | Both orders must select the exact amount in the summary and statement. |
 
 Read the raw XML independently with ElementTree. Matched header CIK and
 report date to contexts, excluded segments and resolved measures by ID.
@@ -163,9 +183,9 @@ value 1000001 with decimals INF. Both orders selected 1000001 in both views.
 | [TestXBRLSourceValues](../../internal/edgar/parser/xbrl_reader_test.go#L12) | Keep | Detects precision loss and confusion between zero and nil. |
 | [TestSubmissionMultipleInstancesKeepReferenceScopes](../../internal/edgar/parser/submission_reader_test.go#L383) | Keep | Checks distinct occurrences and the second document's identity. EDGAR-10 and EDGAR-11 arise downstream. |
 | [TestLiabilitiesRequireOneInstanceAndContext][liability31] | Rewritten in 31 | Replaced both row-only checks with a filing view check that retains instance identity for EDGAR-10. |
-| [TestQuarterlyAssetsUseCompanyTotalAtReportDate](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L16) | Rewrite | Retain segment and prior-year alternatives. Extend in place for TEST-07a. |
+| [TestQuarterlyAssetsUseCompanyTotalAtReportDate][q33] | Rewritten in 33 | Checks the amount, issuer, reporting date and unit with segment and prior-year alternatives. |
 | [TestBuildSelectsDeterministicDuplicateFact](../../internal/edgar/filing/normalize/view_test.go#L11) | Keep | Compares summary and statement with a less preferred concept and a segment. |
-| [TestBuildSelectsDuplicateFactIndependentOfEncounterOrder](../../internal/edgar/filing/normalize/view_test.go#L113) | Rewrite | Use TEST-07b. Preserve nil handling separately from precision. |
+| [TestBuildSelectsDuplicateFactIndependentOfEncounterOrder][dupe33] | Rewritten in 33 | Checks both orders through Build and tests nil handling separately. |
 
 Ran `go test -mod=readonly -count=1` on `./internal/edgar/parser` and
 `./internal/edgar/filing/normalize`. All 36 selected tests passed.
