@@ -1,5 +1,59 @@
 # Test effectiveness audit
 
+## CLI test baseline
+
+**27 · TEST-06 · 2026-12-31 · `3f95f42`.** Applied the
+[test criteria](test-audit.md) to CLI parsing, previews, selection and
+worker startup. Compared the
+[prior CLI checks](cli-iaudit-findings.md#december-29-recheck) and
+[command contract](../cli-rules.md). Two gaps and one cleanup opportunity.
+No CLI defect reproduced. Other CLI findings remain unverified.
+Reviewed a clean revision. No changes to code or tests.
+
+### CLI findings
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| TEST-06a | Medium | Open | [Startup](../cli-rules.md#5-settings-and-defaults) · [workers_test.go:45](../../cmd/chop/workers_test.go#L45) | A path alone satisfies the assertion. Losing the setup hint or reporting success at the process boundary would escape it. | Check one missing database through the executable in the existing startup workflow. | Require exit 1, the path, the matching setup command and no database creation. |
+| TEST-06b | Medium | Open | [Previews](../cli-rules.md#3-kong-and-command-compatibility) · [config_test.go:324](../../cmd/chop/config_test.go#L324) | The selected filing is the only row. Ignoring the CIK still gives one. Counting root entries misses writes under the cache. | Add a second issuer to the existing fixture and compare the retained input before and after. | Selecting one issuer must plan one filing and a missing issuer zero. Both preserve the cache. |
+| TEST-06c | Low | Open | [Duplication](test-audit.md#review-one-risk-at-a-time) · [main_test.go:25](../../cmd/chop/main_test.go#L25) | 21 of 27 cases stop at the command name. Some repeat stronger checks, while others protect aliases and defaults. | Trim only the three rows with named replacements. | Run the named replacements and preserve the unique invocations. |
+
+### CLI case verdicts
+
+| Test and line | Verdict | What to preserve or change |
+| --- | --- | --- |
+| [TestKongParsesCommandHierarchy](../../cmd/chop/main_test.go#L25) | Delete three rows | Plain `backfill` is parsed by [TestEnvironmentDefaultsReachKong](../../cmd/chop/main_test.go#L596). [TestIngestStatusReadsLocalCoverage](../../cmd/chop/ingest_test.go#L124) checks the selected set and report. [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](../../cmd/chop/main_test.go#L254) executes cleanup with and without confirmation. Preserve default commands, aliases, repeated options and the doctor dry-run spelling. |
+| [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](../../cmd/chop/main_test.go#L254) | Keep | Checks both bundles, mismatches, false confirmation and preview despite confirmation. Retains the F1 safeguard. |
+| [TestKongParsesPriceCommands](../../cmd/chop/main_test.go#L336) | Rewrite | Combine the three name-only rows with [TestPriceSetSelection](../../cmd/chop/main_test.go#L398). Keep repeated tickers, fetch limits and [omitted versus explicit zero](../../cmd/chop/config_test.go#L52). |
+| [TestIngestRunFlags](../../cmd/chop/workers_test.go#L54) | Rewrite | Keep the valid date overriding an invalid environment value, separate database paths and zero interval rejection. Trim unrelated assignments. |
+| [TestNoArgumentsSelectHelp and TestForexSelectsHelpWithoutSubcommand](../../cmd/chop/main_test.go#L576) | Rewrite | Check exit and actual help for no args, `forex` and `forex -?` together. The private argument slice could be correct while dispatch fails. |
+| [TestProcessingSkipsIngestSettings](../../cmd/chop/workers_test.go#L13) | Rewrite | Preserve malformed ingest settings and the custom path. Cover TEST-06a once at startup. |
+| [TestIndexAndFilingPreviewsSkipGateway](../../cmd/chop/config_test.go#L324) | Rewrite | Keep the invalid gateway and quiet output checks. Use TEST-06b for the filing case. |
+| [TestOwnershipPreviewSkipsGateway](../../cmd/chop/config_test.go#L259) and [TestSetupInitializesOnlyTheSelectedEDGARDatabase](../../cmd/chop/setup_test.go#L10) | Keep | Preview leaves ownership absent. Explicit setup creates only the selected store. |
+
+### CLI verification
+
+In the [isolated checkout][guard27], generated the ignored templ output
+needed to build the CLI. Ran `go test -mod=readonly -count=1` on
+`./cmd/...` with the 18 listener and JetStream cases excluded. All 53
+selected tests passed, including F1, F28, F29 and F31 checks. The case
+verdicts cover the named risks. Other cases remain unclassified.
+
+Used a temporary data path containing a space. Ran `chop process run --verbose`
+on an empty root, after `chop setup --polling` and then after
+`chop setup --analysis`. Each run exited 1 before readiness. Stderr named
+the missing polling, analysis or ownership file and the corresponding
+setup command. Each file stayed absent until explicit setup.
+[Startup order](../../cmd/chop/worker_startup.go#L73) explains the sequence.
+
+A temporary master index held one 10-K each for CIKs 123 and 456.
+`chop filings --noop --log=off` with `--cik=123` and then `--cik=999`
+reported one and zero planned filings. The tree and bytes were unchanged.
+All three help invocations above returned usage on stdout and exit 0.
+[Proposed follow-up](../../TODO.md#code-and-test-reviews) requires review.
+
+[guard27]: repository-audit-results.md#isolated-execution-on-december-30
+
 ## December 30 quarterly fixtures
 
 **23 · T1 / TEST-03 · 2026-12-30 · Resolved.** At `3ac94a9`, running

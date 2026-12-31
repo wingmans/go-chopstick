@@ -225,6 +225,18 @@ a one-time [recreation and replay](../../docs/calendar.md#parser-corrections).
 
 [backlog25]: documentation-audit-results.md#december-30-backlog-review
 
+#### Baseline reviews
+
+All four reviews use `3f95f42`. A check marks the review complete.
+The [proposed changes](../../TODO.md#code-and-test-reviews) remain open.
+
+- [x] 27 · TEST-06 · [CLI tests][baseline27]
+- [ ] 28 · TEST-07 · Parsing and normalization
+- [ ] 29 · TEST-08 · Ingest and recovery
+- [ ] 30 · GO-01 · Code simplicity
+
+[baseline27]: test-audit-results.md#cli-test-baseline
+
 #### Follow-up verification
 
 **06 · 2026-12-29.** Resumed after chunk 17. See

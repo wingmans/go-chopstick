@@ -20,8 +20,8 @@ the evidence and proposed changes before editing code or removing tests.
 
 ### TEST-06. CLI tests
 
-- [ ] Identify redundant parsing and wiring checks. Preserve protections
-      for destructive operations, previews, selection and startup failures.
+- [ ] Use the [CLI verdicts][review27] to strengthen startup and preview
+      checks and trim redundant parsing cases (TEST-06a–c).
 
 ### TEST-07. Parsing and normalization
 
@@ -194,6 +194,7 @@ Changing a preview into a write requires explicit approval.
       alongside security coverage. Consider which filing dates and issuers
       the summary would cover.
 
+[review27]: engineering/audits/test-audit-results.md#cli-test-baseline
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
 [tests]: engineering/audits/test-audit.md
 [go]: engineering/go-rules.md
