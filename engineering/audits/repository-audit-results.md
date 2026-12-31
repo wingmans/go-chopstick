@@ -266,11 +266,12 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 #### CLI tests and Go reviews
 
 - [x] 38 · TEST-06a–c · [CLI startup and filing previews][work38]
-- [ ] 39 · GO-02 · Operator workflows
+- [x] 39 · GO-02 · [Operator workflows][work39]
 - [ ] 40 · GO-03 · Command handlers
 - [ ] 41 · GO-04 · Filing packages
 
 [work38]: test-audit-results.md#cli-startup-and-filing-previews
+[work39]: go-audit-results.md#operator-workflows
 
 #### Follow-up verification
 

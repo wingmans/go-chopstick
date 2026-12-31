@@ -1,5 +1,57 @@
 # Go code review
 
+## Operator workflows
+
+**39 · GO-02 · 2026-12-31 · Review complete.** At `397412d`, five
+findings opened. Two report paths hide close failures. The other three
+are simplifications. No implementation changes.
+
+Used the [review strategy](README.md#review-strategy) and
+[Go conventions](../go-rules.md). Scanned all 21 production Go files
+(104 functions) under `internal/operator`, including maintenance, for
+forwarding calls, large argument lists and ignored results. Traced the
+callers below and checked the relevant tests. This was a technical review.
+[Follow-up][todo39] awaits approval.
+
+### Report completion
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-02a | Medium | Open | [Cleanup][io39] · [JSON file](../../internal/operator/taxonomy.go#L300) | A temporary Go overlay wrapped the file returned by Create. Close released the file and returned io.ErrClosedPipe. Taxonomy returned nil. A late report failure can go unnoticed. | Join the owned file's close error with the encoding result. Leave the supplied writer open. | Repeat with a file destination. Require the close error. Retain [writer and destination checks](../../internal/operator/reports_test.go#L126). |
+| GO-02b | Medium | Open | [Cleanup][io39] · [ownership status](../../internal/operator/ownership.go#L120) · [store](../../internal/edgar/ownership/store/store.go#L120) | Injecting a sentinel after closing a temporary read-only store left Ownership returning nil. With a failed writer only the write error survived. | Join the close error with the status result on every return. | Repeat [status](../../internal/operator/reports_test.go#L102) with both writers. Check both causes with errors.Is. |
+
+### Selection and dispatch
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-02c | Low | Open | [Existing types][simple39] · [caller](../../cmd/chop/run.go#L399) · [lint](../../internal/operator/taxonomy.go#L216) · [coverage](../../internal/operator/taxonomy.go#L265) | The CLI passes both validated year bounds in Filter and copies of them in TaxonomyConfig. Both scans repeat the [SEC year check](../../internal/edgar/sec/index_reader.go#L198). The JSON selection uses the copies. | Use Filter for selection and JSON metadata. Remove the duplicate bounds, arguments and inYearRange in this package. Preserve JSON field names. | Repeat the eight selections below and compare both counts and metadata. |
+| GO-02d | Low | Open | [Forwarding][simple39] · [caller](../../internal/operator/ownership.go#L21) · [ImportOwnership](../../internal/operator/workflows.go#L146) | The only caller already imports the importer. This exported function forwards all three arguments and both results unchanged. | Call ownershipimporter.Run directly in runOwnership and remove the wrapper. | Search tracked Go files for ImportOwnership. Rerun importer, preview and writer checks. |
+| GO-02e | Low | Open | [Single use][simple39] · [ProcessSubmissions](../../internal/operator/commands.go#L273) · [parse](../../internal/operator/workflows.go#L34) | One file selects the source to log. Another repeats that choice to dispatch the same config. Only ProcessSubmissions calls parse. | Keep the local processing config and the explicit file or index call together in ProcessSubmissions. Retain the shared processingResult. | Compare explicit, indexed and index-free replay, previews, logging and output errors. |
+
+### Operator verification
+
+- Rechecked [GO-01c and GO-01d](#filing-download-and-cache-paths). The
+  direct call and single cache root remain. The offline CLI replayed both
+  quarterly excerpts with the expected USD totals. Explicit and indexed
+  parsing each reused one. Previews preserved files and a bad writer
+  produced exit 1.
+- For each of taxonomy lint and coverage, a 2025 range and a single 2025
+  year selected both excerpts. Ending in 2024 or starting in 2026 selected
+  none. The JSON recorded the requested bounds in each case.
+- Keep [backfill and rebuild][rebuild39]
+  distinct. Rebuild checks infrastructure before changing the stream.
+  [Doctor repair](../../internal/operator/maintenance/repair.go#L82)
+  rechecks the databases because its plan may be stale.
+- All 44 selected operator, importer and filing workflow tests passed.
+  Two listener cases were excluded, including the only maintenance test.
+  No real close failure, live rebuild, broker or upstream was exercised.
+  Prior findings outside these paths remain unverified.
+
+[io39]: ../cli-rules.md#4-io-signals-and-exit-codes
+[simple39]: ../go-rules.md#readable-workflows
+[todo39]: ../../TODO.md#go-02-operator-workflows
+[rebuild39]: ../../internal/operator/maintenance/backfill.go#L145
+
 ## Period keys
 
 **37 · GO-01e · 2026-12-31 · Resolved.** At `79abbfc`, every

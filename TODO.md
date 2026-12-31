@@ -19,6 +19,13 @@ technical reviews. Keep the CLI thin, with Aserto's Topaz as a reference.
 Test behavior in the package that owns it. Skip tests that only check
 argument forwarding.
 
+### GO-02. Operator workflows
+
+- [ ] Preserve close failures in taxonomy JSON reports and ownership status
+      ([GO-02a–b][go39]).
+- [ ] Review the duplicate taxonomy year bounds, ownership wrapper and
+      local parsing dispatch ([GO-02c–e][go39]).
+
 ## Register and ownership
 
 ### R1. Resolve the SYY issuer conflict (partial)
@@ -184,6 +191,7 @@ Changing a preview into a write requires explicit approval.
       Include the preview convention in CLI5. Present proposed changes and
       their impact on existing callers for approval before implementation.
 
+[go39]: engineering/audits/go-audit-results.md#operator-workflows
 [cli-review]: engineering/audits/cli-iaudit-findings.md#december-29-recheck
 [cli-ref]: docs/cli-reference.md
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
