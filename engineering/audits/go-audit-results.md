@@ -1,5 +1,15 @@
 # Go code review
 
+## Command handlers
+
+**40 · GO-03 · 2026-12-31 · Review complete.** At `bfe8eea`, the
+[technical CLI review](cli-iaudit-findings.md#command-handlers) found
+five local simplifications in `cmd/chop`. All remain open. The temporary
+comparison of 50 command help pages found no change from omitting three
+unused Kong variables. No command, flag, default or test was changed.
+The [functional review](../../TODO.md#cli7-review-cli-consistency-and-syntax)
+still awaits maintainer sign-off.
+
 ## Operator workflows
 
 **39 · GO-02 · 2026-12-31 · Review complete.** At `397412d`, five

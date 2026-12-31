@@ -26,6 +26,13 @@ argument forwarding.
 - [ ] Review the duplicate taxonomy year bounds, ownership wrapper and
       local parsing dispatch ([GO-02c–e][go39]).
 
+### GO-03. Command handlers
+
+- [ ] Review the unused Kong variables, repeated stage checks and process
+      configuration ([GO-03a–c][go40]).
+- [ ] Review forex reporting and the CLI test capture helper
+      ([GO-03d–e][go40]).
+
 ## Register and ownership
 
 ### R1. Resolve the SYY issuer conflict (partial)
@@ -192,6 +199,7 @@ Changing a preview into a write requires explicit approval.
       their impact on existing callers for approval before implementation.
 
 [go39]: engineering/audits/go-audit-results.md#operator-workflows
+[go40]: engineering/audits/cli-iaudit-findings.md#command-handlers
 [cli-review]: engineering/audits/cli-iaudit-findings.md#december-29-recheck
 [cli-ref]: docs/cli-reference.md
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation

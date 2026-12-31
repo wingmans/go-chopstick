@@ -1,5 +1,62 @@
 # CLI audit results
 
+## Command handlers
+
+**40 · GO-03 · 2026-12-31 · `bfe8eea`.** Five new low-priority findings.
+Reviewed all 18 production Go files in `cmd/chop` (94 functions) using
+the [CLI procedure](cli-iaudit.md#scope-and-passes). Scanned function
+bodies, compared Kong variables with tagged fields and traced forwarding
+calls into the application and relevant tests. Compared the
+[prior review](#december-29-recheck). No production defect reproduced.
+The [proposals][todo40] await review.
+
+### Command binding and dispatch
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-03a | Low | Open | [Defaults][defaults40] · [variables](../../cmd/chop/run.go#L76) · [binding](../../cmd/chop/main.go#L162) | Of 25 entries, http_address, market_manifest and index_zips have no consumers. The HTTP address, price manifest and ZIP directory are set elsewhere. | Remove only the three unused map entries. Preserve the actual settings and the version lookup. | Repeat the help and defaults comparison below. |
+| GO-03b | Low | Open | [Kong validation][kong40] · [stage tags](../../cmd/chop/cli.go#L284) · [second check](../../cmd/chop/daemon.go#L36) | Retry requires a stage and enumerates the choices. The parser rejects invalid inputs before the handler can repeat those rules. List has an optional stage and still needs its check. | Remove the retry check and simplify the [list validator](../../cmd/chop/daemon.go#L110) to accept empty or valid stages. Keep [daemon validation](../../internal/ingest/commands.go#L339). | Repeat the invalid cases below. Preserve valid requests, list limits and the retry preview. |
+| GO-03c | Low | Open | [Single use][simple40] · [process configuration](../../cmd/chop/workers.go#L144) | After TEST-06a only Run calls processRunCLI.config. The method copies fields into a literal and sends the reader to a separate function for the sole call. | Build the existing process.Config in Run. Keep [startup](../../cmd/chop/worker_startup.go#L73) responsible for stores and cleanup. | Run [missing storage](../../cmd/chop/workers_test.go#L14) and [worker flags](../../cmd/chop/workers_test.go#L90). |
+
+### Report and test ownership
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-03d | Low | Open | [Thin handlers][thin40] · [forex status](../../cmd/chop/forex.go#L61) · [test](../../cmd/chop/forex_test.go#L45) | Run calls printStatus only to pass a writer and time to [ForexStatus](../../internal/operator/forex.go#L14). Only the test supplies alternatives. It checks stored rates, formatting and broken output. | Call ForexStatus from Run and exercise the report directly in the operator package. Keep the filter conversion at dispatch. | Preserve the two-pair summary, USD date gaps, invalid writer and explicit date selection. |
+| GO-03e | Low | Open | [Standalone helpers](../go-rules.md#tests) · [captureCommand](../../cmd/chop/main_test.go#L670) | The local capture helper creates two temporary files and registers cleanup. It captures only the test handle. That setup obscures when process streams are replaced and restored. | Move the file creation and cleanup to a standalone test helper. Keep stream restoration in captureCommand. | Recheck worker startup, quiet previews and filtered error output in the same run. |
+
+### Command checks and limits
+
+- A temporary Go overlay omitted only the three entries in GO-03a.
+  Both binaries returned identical stdout, stderr and exit codes for
+  all 50 [documented commands][cmdref] with `--help`, top-level help
+  and version. Six defaults, selection and preview tests passed with
+  the overlay. The map is the only occurrence of each key in `cmd/chop`.
+- With an invalid command address, retry previews rejected omitted,
+  empty, unknown, uppercase and repeated invalid stages before dialing.
+  List rejected an unknown stage. Forex status on an empty temporary
+  store reported zero pairs. A USD/EUR preview selected one without
+  gateway access.
+- All 53 offline command and 13 forex tests passed. Rechecked F1, F6,
+  F18, F28, F29, F31 and TEST-06a–c. F30 still shares historical flags.
+  F14 still uses typed daemon calls. Skipped 18 listener or JetStream
+  cases, including live request verification. Other past findings and
+  `cmd/chop-web` internals were outside this review.
+
+### Subcommand cleanup and overrides
+
+No command or override changes proposed. The [functional review][later40]
+remains separate. Keep the [launch flags](../../setup-dev.sh#L196),
+the [independent worker startup](../../cmd/chop/worker_startup.go#L24)
+and the CLI's existing exit status contract.
+
+[defaults40]: ../cli-rules.md#5-settings-and-defaults
+[kong40]: ../cli-rules.md#3-kong-and-command-compatibility
+[thin40]: ../cli-rules.md#1-thin-cli-boundary-cmdname
+[simple40]: ../go-rules.md#readable-workflows
+[todo40]: ../../TODO.md#go-03-command-handlers
+[later40]: ../../TODO.md#cli7-review-cli-consistency-and-syntax
+
 ## December 30 recheck · chunk 19
 
 **CLI2, CLI3, P2.** On the [CLI contract][contract], `--noop` was rejected
