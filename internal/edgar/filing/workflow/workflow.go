@@ -58,7 +58,7 @@ func ProcessFilings(ctx context.Context, client *http.Client, master string, dow
 		recordProcessing := batchProcessing
 		recordProcessing.FormType = record.FormType
 		recordProcessing.ExpectedAccession = record.Accession()
-		result, err := processIndexRecord(ctx, downloader, download.Directory, recordProcessing, record)
+		result, err := processIndexRecord(ctx, downloader, recordProcessing, record)
 		summary.record(ctx, record.FilingPath, result, err)
 	}
 
@@ -129,7 +129,7 @@ func resolveAccessions(ctx context.Context, reader *sec.IndexReader, requested m
 	return records, nil
 }
 
-func processIndexRecord(ctx context.Context, downloader *sec.FilingDownloader, directory string,
+func processIndexRecord(ctx context.Context, downloader *sec.FilingDownloader,
 	processing ProcessingConfig, record sec.EdgarIndex,
 ) (ProcessingResult, error) {
 	var result ProcessingResult
@@ -140,7 +140,7 @@ func processIndexRecord(ctx context.Context, downloader *sec.FilingDownloader, d
 		return result, err
 	}
 
-	path, err := sec.LocalFilingPath(directory, record.FilingPath)
+	path, err := sec.LocalFilingPath(processing.FilingsDirectory, record.FilingPath)
 	if err != nil {
 		return result, err
 	}

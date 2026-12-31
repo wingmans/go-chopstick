@@ -52,13 +52,7 @@ func parse(ctx context.Context, output io.Writer, cfg ParseConfig) error {
 		return processingResult(output, cfg.Noop, summary, err)
 	}
 
-	summary, err := workflow.ProcessLocalFilings(
-		ctx,
-		cfg.MasterPath,
-		dir.Path("cache", "filings"),
-		processing,
-		cfg.Filter,
-	)
+	summary, err := workflow.ProcessLocalFilings(ctx, cfg.MasterPath, processing, cfg.Filter)
 
 	return processingResult(output, cfg.Noop, summary, err)
 }
@@ -146,36 +140,6 @@ func Coverage(ctx context.Context, output io.Writer, logger *slog.Logger, cfg Co
 		cfg.OutputPath, report.Summary.Expected, report.Summary.Parsed, report.Summary.Missing)
 
 	return err
-}
-
-// processFilings downloads and processes selected filings.
-func processFilings(
-	ctx context.Context,
-	client *http.Client, output io.Writer,
-	dir appdata.Dir,
-	masterPath string,
-	analysisDB string,
-	config sec.FilingDownloadConfig,
-	filter sec.IndexFilter,
-	reprocess bool,
-) error {
-	summary, err := workflow.ProcessFilings(
-		ctx,
-		client,
-		masterPath,
-		config,
-		workflow.ProcessingConfig{
-			Directory:        dir.Path("parsed"),
-			FilingsDirectory: config.Directory,
-			AnalysisDBPath:   analysisDB,
-			Register:         register.At(dir.Root()),
-			Reprocess:        reprocess,
-			Noop:             config.Noop,
-		},
-		filter,
-	)
-
-	return processingResult(output, config.Noop, summary, err)
 }
 
 // ImportOwnership runs the finite ownership import workflow.

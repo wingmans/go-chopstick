@@ -1,5 +1,30 @@
 # Go code review
 
+## Filing download and cache paths
+
+**36 · GO-01c, GO-01d · 2026-12-31 · Resolved.** At `bc1a7cb`,
+[DownloadFilings][cmd36] passed nine arguments to a helper used nowhere
+else. The operator and four tests passed the cache root twice. All agreed, so
+no incorrect selection was observed. The command now calls the workflow
+directly. [Local selection][path36], [replay][cache36] and [indexed
+downloads][index36] read the cache root from the processing config.
+
+Before and after, the offline CLI planned two quarterly excerpts without
+a master index. Replay stored both expected USD totals with relative
+source paths. Indexed and explicit parsing each reused the selected
+filing. Preview counts, logging and unchanged files matched. An unwritable
+output stream still produced exit 1.
+
+All 37 selected operator, workflow and CLI tests passed, including
+wrong-accession rejection. Formatting and changed-line `wsl_v5` checks
+passed. Download tests used a local transport. The unrelated artifact
+listener test was excluded. No external services ran.
+
+[cmd36]: ../../internal/operator/commands.go#L248
+[path36]: ../../internal/edgar/filing/workflow/local.go#L114
+[cache36]: ../../internal/edgar/filing/workflow/reprocess.go#L21
+[index36]: ../../internal/edgar/filing/workflow/workflow.go#L143
+
 ## Analysis store lifetime
 
 **35 · GO-01a, GO-01b · 2026-12-31 · Resolved.** At `c191754`, a
@@ -52,8 +77,8 @@ No SQLite close failure was induced.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-01c | Low | Open | [Single use][simple30] · [DownloadFilings](../../internal/operator/commands.go#L246) · [processFilings](../../internal/operator/workflows.go#L152) | One caller unpacks the config into nine arguments across two files. The helper sets the directory and preview fields that [ProcessFilings](../../internal/edgar/filing/workflow/workflow.go#L30) immediately overwrites. | Call the workflow directly from DownloadFilings using the existing config and shared result writer. | Preserve logging, preview counts, selected paths, reuse and output errors. |
-| GO-01d | Low | Open | [Parameters][simple30] · [operator](../../internal/operator/workflows.go#L37) · [ProcessLocalFilings][batch30] · [processIndexRecord](../../internal/edgar/filing/workflow/workflow.go#L132) | Passing the cache root twice allows file lookup and stored source paths to disagree. The one production caller and four local test calls supply the same directory as FilingsDirectory. | Use ProcessingConfig.FilingsDirectory for local selection, cache replay and indexed records. Remove the duplicate directory argument at those calls. | Repeat explicit file, indexed, preview and index-free replay checks. Keep wrong-accession rejection. |
+| GO-01c | Low | [Resolved](#filing-download-and-cache-paths) | [Single use][simple30] · [DownloadFilings][cmd36] · [direct call](../../internal/operator/commands.go#L267) | One caller unpacks the config into nine arguments across two files. The helper sets the directory and preview fields that [ProcessFilings](../../internal/edgar/filing/workflow/workflow.go#L30) immediately overwrites. | Call the workflow directly from DownloadFilings using the existing config and shared result writer. | Preserve logging, preview counts, selected paths, reuse and output errors. |
+| GO-01d | Low | [Resolved](#filing-download-and-cache-paths) | [Parameters][simple30] · [operator](../../internal/operator/workflows.go#L37) · [ProcessLocalFilings][batch30] · [processIndexRecord](../../internal/edgar/filing/workflow/workflow.go#L132) | Passing the cache root twice allows file lookup and stored source paths to disagree. The one production caller and four local test calls supply the same directory as FilingsDirectory. | Use ProcessingConfig.FilingsDirectory for local selection, cache replay and indexed records. Remove the duplicate directory argument at those calls. | Repeat explicit file, indexed, preview and index-free replay checks. Keep wrong-accession rejection. |
 
 ### Normalization
 

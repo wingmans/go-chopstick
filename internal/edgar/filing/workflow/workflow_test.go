@@ -156,7 +156,7 @@ func TestIndexedFilingRejectsWrongCachedAccession(t *testing.T) {
 		t.Errorf("download accepted wrong accession: %+v, %v", result, err)
 	}
 
-	if result, err := ProcessLocalFilings(ctx, master, download.Directory, processing, filter); err == nil || result.Failed != 1 {
+	if result, err := ProcessLocalFilings(ctx, master, processing, filter); err == nil || result.Failed != 1 {
 		t.Errorf("local parse accepted wrong accession: %+v, %v", result, err)
 	}
 
@@ -364,14 +364,14 @@ func TestProcessLocalFilingsProcessesAvailableUnprocessedRecords(t *testing.T) {
 
 	ctx := ctxlog.WithLogger(t.Context(), slog.New(slog.NewTextHandler(&warnings, nil)))
 
-	first, err := ProcessLocalFilings(ctx, master, filings, processing, filter)
+	first, err := ProcessLocalFilings(ctx, master, processing, filter)
 	if err != nil || first.Selected != 1 || first.Processed != 1 {
 		t.Fatalf("first=%+v error=%v", first, err)
 	}
 
 	checkRevenue(t, db)
 
-	second, err := ProcessLocalFilings(t.Context(), master, filings, processing, filter)
+	second, err := ProcessLocalFilings(t.Context(), master, processing, filter)
 	if err != nil || second.Selected != 1 || second.Reused != 1 {
 		t.Fatalf("second=%+v error=%v", second, err)
 	}
@@ -388,7 +388,7 @@ func TestProcessLocalFilingsProcessesAvailableUnprocessedRecords(t *testing.T) {
 
 	warnings.Reset()
 
-	if _, err := ProcessLocalFilings(ctx, master, filings, processing, filter); err != nil {
+	if _, err := ProcessLocalFilings(ctx, master, processing, filter); err != nil {
 		t.Fatal(err)
 	}
 

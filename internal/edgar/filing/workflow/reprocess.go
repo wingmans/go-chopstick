@@ -15,10 +15,10 @@ import (
 
 // Scan the flat cache once, including submissions received before an index
 // listed them. Ownership and other non-financial forms share this directory.
-func reprocessCache(ctx context.Context, directory string, cfg ProcessingConfig,
+func reprocessCache(ctx context.Context, cfg ProcessingConfig,
 	filter sec.IndexFilter, summary *ProcessingSummary,
 ) error {
-	entries, err := os.ReadDir(directory)
+	entries, err := os.ReadDir(cfg.FilingsDirectory)
 	if err != nil {
 		return fmt.Errorf("read filing cache: %w", err)
 	}
@@ -33,7 +33,7 @@ func reprocessCache(ctx context.Context, directory string, cfg ProcessingConfig,
 			continue
 		}
 
-		path := filepath.Join(directory, name)
+		path := filepath.Join(cfg.FilingsDirectory, name)
 
 		meta, compressed, err := cachedHeader(ctx, path)
 		if meta.FormType != "" && !forms.SupportsFormType(meta.FormType) {

@@ -62,7 +62,7 @@ func sourceNeedsPreparation(path string) (bool, error) {
 
 // ProcessLocalFilings selects local submissions from the master index for
 // ordinary parsing and from cached SEC headers for forced reprocessing.
-func ProcessLocalFilings(ctx context.Context, master, directory string, processing ProcessingConfig,
+func ProcessLocalFilings(ctx context.Context, master string, processing ProcessingConfig,
 	filter sec.IndexFilter,
 ) (summary ProcessingSummary, err error) {
 	defer func() { summary.log(ctx, processing.Noop) }()
@@ -76,7 +76,7 @@ func ProcessLocalFilings(ctx context.Context, master, directory string, processi
 	defer func() { err = errors.Join(err, closeStore()) }()
 
 	if processing.Reprocess {
-		err := reprocessCache(ctx, directory, batchProcessing, filter, &summary)
+		err := reprocessCache(ctx, batchProcessing, filter, &summary)
 
 		return summary, err
 	}
@@ -111,7 +111,7 @@ func ProcessLocalFilings(ctx context.Context, master, directory string, processi
 			"path", record.FilingPath,
 		)
 
-		path, err := sec.LocalFilingPath(directory, record.FilingPath)
+		path, err := sec.LocalFilingPath(processing.FilingsDirectory, record.FilingPath)
 		if err != nil {
 			return summary, err
 		}

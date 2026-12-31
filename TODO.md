@@ -25,8 +25,7 @@ implementation or test changes.
 
 ### GO-01. Code simplicity
 
-- [ ] Review the [filing helper, cache path and period label][review30]
-      for removal (GO-01c–e).
+- [ ] Review the [redundant period label][review30] for removal (GO-01e).
 
 ## Register and ownership
 

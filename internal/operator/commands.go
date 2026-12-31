@@ -16,12 +16,14 @@ import (
 	"time"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/events"
+	"wingmans/chopstick/internal/edgar/filing/workflow"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/ownership/importer"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/platform/xerr"
+	"wingmans/chopstick/internal/register"
 
 	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
 )
@@ -255,8 +257,16 @@ func DownloadFilings(ctx context.Context, client *http.Client, output io.Writer,
 		"from_year", cfg.Filter.FromYear, "to_year", cfg.Filter.ToYear,
 		"noop", cfg.Download.Noop, "reprocess", cfg.Reprocess)
 
-	return processFilings(ctx, client, output, cfg.DataDir, cfg.MasterPath, cfg.AnalysisDB,
-		cfg.Download, cfg.Filter, cfg.Reprocess)
+	processing := workflow.ProcessingConfig{
+		Directory:      cfg.DataDir.Path("parsed"),
+		AnalysisDBPath: cfg.AnalysisDB,
+		Register:       register.At(cfg.DataDir.Root()),
+		Reprocess:      cfg.Reprocess,
+	}
+
+	summary, err := workflow.ProcessFilings(ctx, client, cfg.MasterPath, cfg.Download, processing, cfg.Filter)
+
+	return processingResult(output, cfg.Download.Noop, summary, err)
 }
 
 // ProcessSubmissions runs the finite local parsing workflow.
