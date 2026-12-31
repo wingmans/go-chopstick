@@ -24,22 +24,48 @@ Implementation tasks below are separate assignments.
 
 ### Instructions for the next agent
 
-> Take one assigned chunk below. Read [AGENTS](../../AGENTS.md), the
-> linked finding, its contract and the local working tree before editing.
-> Recheck the failure against current code. For each bug, show the
-> smallest failing case first, then make the smallest fix and verify the
-> caller-visible result. Keep independent fixes separate. Record the ID,
-> date, test result, remaining limits and commit if available in the
-> latest area entry. Check a chunk only after verifying every ID. If a
-> decision or unavailable environment blocks one item, record it and
-> continue with the next independent item. Leave unrelated work intact.
+Use this request for an unattended batch of defined chunks.
 
-Use local fixtures, temporary SQLite and permitted local listeners.
-No live acquisition, rebuild, backup, dependency, lock, migration,
-schema change, mass formatting, suppression or history rewrite is
-needed for this audit. Do not infer authorization for those operations
-from a queue entry. Check [CLI rules](../cli-rules.md) before command
-changes and [database conventions](../database-conventions.md) for stores.
+> Execute chunks NN through MM unattended. Follow AGENTS.md and
+> the audit procedures. Make one local commit per completed chunk. Defer
+> decisions requiring approval and continue with independent work. Report
+> the results and outstanding decisions together at the end.
+
+Read [AGENTS.md](../../AGENTS.md) and its [operating boundaries][limits].
+Start in a clean, isolated checkout on a task branch. Check the branch,
+starting commit and working tree. Use a sandbox that denies access to real
+`data/`, credentials, local `.env` files and external networks. A separate
+checkout alone cannot enforce those restrictions. Use temporary SQLite
+databases and permitted local test listeners.
+
+Process only the assigned chunks, one at a time, in order.
+
+1. Read the finding, its contract and dependencies. Check the [CLI rules]
+   before command changes and [database conventions] for stores. Compare
+   the proposed change with the approved scope before editing.
+2. Reproduce each bug on current code before fixing it. Show the smallest
+   failing case, then verify the caller-visible result after the fix.
+   Run the relevant tests and checks. Avoid mass formatting and lint
+   suppressions.
+3. Record the date, IDs, before and after results and limits in the latest
+   area entry. Mark the chunk complete in the [register][progress] only
+   after verifying every ID.
+4. Stage only this chunk. Review `git diff --cached` for changes outside
+   the assignment, especially CLI, schema, dependency and configuration
+   changes. Run `git diff --cached --check`. Commit once with the chunk
+   number and all finding IDs in the message. Continue automatically.
+
+Resolve routine failures within scope. If a decision or a required check
+still blocks a chunk, record the blocker and leave the chunk unchecked and
+uncommitted. Keep partial edits out of later chunks. Skip dependent work
+and continue with the next independent chunk without waiting for a reply.
+
+Report each chunk's result, checks and commit hash if completed. Group
+open decisions with the evidence, impact, options and recommendation.
+
+[limits]: ../../AGENTS.md#operating-boundaries
+[CLI rules]: ../cli-rules.md
+[database conventions]: ../database-conventions.md
 
 ### Ordered work
 

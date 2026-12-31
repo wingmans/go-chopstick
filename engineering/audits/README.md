@@ -40,8 +40,10 @@ style advice already covered by [golangci-lint](../../.golangci.yml).
 
 ## Regression safeguards
 
-For each confirmed bug, record one durable safeguard in the finding.
-Reuse an existing check when it covers the failure.
+Reproduce each confirmed bug before fixing it. Run the same check after
+the fix and record both results in the finding. The reproduction may be
+temporary. Retain a regression test when the likelihood or impact of
+recurrence justifies it. Reuse or extend an existing check first.
 
 | Failure | Safeguard |
 | --- | --- |
@@ -49,10 +51,9 @@ Reuse an existing check when it covers the failure.
 | Observable behavior | A focused `go test` case that fails on the defect and passes after the fix. |
 | A decision that needs human judgment | A three-line **Non-negotiables** table in AGENTS.md with a header, separator and one row giving the rule, review check and source finding. |
 
-During an audit, propose the safeguard and how to verify it. Implement it
-with the authorized fix. Keep the finding open until verification links
-to the check or recorded rule. On repeat audits, verify that the check
-still catches the failure. Record any check that could not be run.
+When a lasting safeguard is warranted, propose it during the audit and
+verify it with the authorized fix. On repeat audits, check that it still
+catches the failure. Record any check that could not be run.
 
 ## Audit reports
 
@@ -90,7 +91,7 @@ from confirmed violations.
    highest open priority and findings within each group by priority.
 4. Record one independently verifiable action per finding. Include the
    [review evidence](#review-strategy), smallest corrective action and
-   [regression safeguard](#regression-safeguards) for confirmed bugs.
+   [verification steps](#regression-safeguards) for confirmed bugs.
 
 Use this table for each group. Add area-specific columns where useful.
 

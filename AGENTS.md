@@ -2,41 +2,40 @@
 
 ## Implementation scope
 
-Implement only explicitly requested functionality. Do not introduce additional
-behavior, flags, tables, configuration, abstractions or convenience features
-without prior approval. Record suggestions separately and leave implementation
-to the maintainer's decision.
+Implement only explicitly requested functionality. Check the
+[operating boundaries](#operating-boundaries) before editing. Within scope,
+investigate, reproduce each bug, make the smallest readable fix and update
+the related documentation and audit evidence. Leave extras as suggestions.
 
-Make the smallest readable change that works through the existing workflow.
-Reuse the project's existing code and types.
-Avoid premature optimization and abstraction. Add either only when the current
-requirement or measured behavior calls for it.
+Reuse the existing workflow, code and types. Keep single-threaded workflows
+simple. Get approval before introducing new abstractions. Add parallelism,
+application-level locks or lock files only when explicitly requested.
+Optimize only when the task or measured behavior calls for it.
 
-Keep single-threaded workflows simple. Add application-level locks or lock
-files only when the user explicitly requests them.
+Verify offline with disposable fixtures and task-owned test services.
+Point `CHOP_DATA_DIR` at a fresh system temporary directory for the task.
+Keep verification artifacts there and remove them when finished.
 
-Run live imports or rebuilds, and create backups, only when requested. Keep
-verification artifacts in task-owned system temporary directories and remove
-them when verification finishes.
-
-SQLite databases are disposable. Keep persistent DDL in each store's current
-schema. Stamp new databases with `PRAGMA user_version = 1`. Keep all stores
-on v1 unless the user explicitly directs a version change. Apply schema
-changes by recreating the database and replaying inputs. Do not add version
-checks, migrations, or legacy schema paths.
+Keep persistent DDL in each store's current schema. Stamp new databases
+with `PRAGMA user_version = 1`. Keep all stores on v1 unless the user
+explicitly directs a version change. Do not add version checks, migrations
+or legacy schema paths. The maintainer recreates application databases
+and replays inputs after schema changes.
 
 ## Tests
 
-Before adding a test, state the realistic failure it should catch in one
-sentence. A descriptive test name or table case can do this. Choose the
-smallest boundary where the failure is observable. Assert a result the
-caller relies on, using an expectation independent of the implementation.
+Every test must justify its maintenance cost. Prioritize parsing, ingest,
+financial accuracy, data integrity and recovery. Use realistic inputs with
+independently known results. A new feature or a coverage target alone
+does not justify a new test. Reuse or extend existing tests first.
 
-Prefer real values, temporary SQLite databases and `httptest`. When a
-failure spans packages, test the workflow. Avoid assertions about private
-calls, mock wiring, trivial assignments or generated internals. Group
-cases that share setup and assertions. Coverage alone never justifies a
-test. See the [test review criteria](engineering/audits/test-audit.md).
+Before adding a test, name a realistic failure in a sentence or case name.
+Check the caller's result at the smallest useful boundary. Test the workflow
+when a failure spans packages. Prefer temporary SQLite and `httptest`.
+Group cases with shared setup and assertions. Skip tests of third-party
+library behavior, routine wiring, trivial validation and generated internals.
+
+Removing a redundant test is an improvement. See [test review criteria][tests].
 
 ## Database names
 
@@ -69,6 +68,23 @@ Use the simplest shell syntax in Bash scripts and Make recipes. Do not use
 `if ... fi` blocks. Use `&&` or `||` for conditional execution.
 
 Do not add `//nolint` to suppress lint warnings without permission.
+
+## Operating boundaries
+
+Get explicit approval before adding, removing or changing CLI commands,
+flags, defaults, schemas, dependencies, configuration or business rules.
+Approval can be part of the assignment. A queue entry or agreement on an
+outcome alone does not authorize those changes.
+
+Live imports, rebuilds, backups and changes to application data each need
+an explicit request. Never drop, delete, reset or replace an application
+database, directly or through a script or command.
+
+Work on a task branch. Preserve unrelated work. Never commit to `master`,
+merge, push or rewrite history. Leave review drafts uncommitted. Follow
+the [audit handoff][batch] for unattended batches.
+
+[batch]: engineering/audits/repository-audit-results.md#agent-handoff
 
 ## Engineering guidance
 
@@ -104,12 +120,13 @@ Use the full procedures and report format only for explicit audits.
 For every audit, follow the [audit reporting guide][reporting]. Save a
 Markdown report with grouped, prioritized actions, rule and source links,
 and verification steps. Recheck prior findings by ID. For each confirmed
-bug, track a [regression safeguard][safeguards] through resolution.
+bug, record the [verification results][safeguards] before and after the fix.
 
 Choose the applicable [audit procedure](engineering/README.md#audits).
 
 [reporting]: engineering/audits/README.md
 [strategy]: engineering/audits/README.md#review-strategy
+[tests]: engineering/audits/test-audit.md
 [safeguards]: engineering/audits/README.md#regression-safeguards
 [http-checks]: engineering/audits/handler-audit.md#decision-rule
 
