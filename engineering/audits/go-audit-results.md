@@ -1,5 +1,29 @@
 # Go code review
 
+## Period keys
+
+**37 · GO-01e · 2026-12-31 · Resolved.** At `79abbfc`, every
+[classification][class37] returned the period key twice. The
+[statement builder][stat37] discarded the second copy. The
+[summary][sum37] now collects unique keys from the selected rows, using
+the same ordering as before. Both callers and the two period tests now
+use just the group and key.
+
+Normalized JSON matched byte for byte on the tracked 10-K, 10-Q and 8-K
+samples and both quarterly excerpts. The comparison covered fiscal years,
+quarters, year-to-date periods and instants, including their order.
+Formatting and changed-line `wsl_v5` checks passed.
+
+Across 33–37, 134 selected tests passed on the combined code. The optional
+quarterly corpus was unavailable. The live-data smoke test and the TCP
+listener test were excluded. The eleven bad-input and faulty-code cases
+in 33–34 were rejected again. The close-error probe and offline CLI
+comparisons in 35–36 also passed again.
+
+[class37]: ../../internal/edgar/filing/normalize/view.go#L190
+[stat37]: ../../internal/edgar/filing/normalize/statements.go#L56
+[sum37]: ../../internal/edgar/filing/normalize/view.go#L157
+
 ## Filing download and cache paths
 
 **36 · GO-01c, GO-01d · 2026-12-31 · Resolved.** At `bc1a7cb`,
@@ -84,7 +108,7 @@ No SQLite close failure was induced.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-01e | Low | Open | [Readable workflows][simple30] · [classifyPeriod](../../internal/edgar/filing/normalize/view.go#L191) · [statements.go:85](../../internal/edgar/filing/normalize/statements.go#L85) | Every branch returns the key twice. Statements discard the label and the [summary](../../internal/edgar/filing/normalize/view.go#L163) reads only map keys. | Return group and key. Collect summary periods as a set, as [statementGroups](../../internal/edgar/filing/normalize/statements.go#L238) does. | Check the two production callers and both period tests. Preserve quarterly, fiscal, year-to-date and instant keys and their order. |
+| GO-01e | Low | [Resolved](#period-keys) | [Readable workflows][simple30] · [classifyPeriod][class37] · [statements][stat37] | Every branch returns the key twice. Statements discard the label and the [summary][sum37] reads only map keys. | Return group and key. Collect summary periods as a set, as [statementGroups](../../internal/edgar/filing/normalize/statements.go#L236) does. | Check the two production callers and both period tests. Preserve quarterly, fiscal, year-to-date and instant keys and their order. |
 
 ### Boundaries worth keeping
 

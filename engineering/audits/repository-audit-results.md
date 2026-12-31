@@ -255,12 +255,13 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 34 · TEST-08a, TEST-08b · [Recovery after failure and restart][work34]
 - [x] 35 · GO-01a, GO-01b · [Analysis store lifetime][work35]
 - [x] 36 · GO-01c, GO-01d · [Filing download and cache paths][work36]
-- [ ] 37 · GO-01e · Period keys
+- [x] 37 · GO-01e · [Period keys][work37]
 
 [work33]: test-audit-results.md#quarterly-evidence-and-duplicate-facts
 [work34]: test-audit-results.md#recovery-across-failed-writes-and-restarts
 [work35]: go-audit-results.md#analysis-store-lifetime
 [work36]: go-audit-results.md#filing-download-and-cache-paths
+[work37]: go-audit-results.md#period-keys
 
 #### Follow-up verification
 

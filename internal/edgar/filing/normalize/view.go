@@ -88,7 +88,6 @@ func countDimensionalFacts(instance parser.XBRLInstance) int {
 func financialSummary(source *parser.ParsedFiling,
 	taxonomy filing.Taxonomy,
 ) []filing.SummaryGroup {
-	periodsByGroup := map[string]map[string]string{}
 	seriesByGroup := map[string]map[string]*filing.FactSeries{}
 	selections := map[*filing.FactSeries]map[string]selectedFact{}
 
@@ -114,8 +113,7 @@ func financialSummary(source *parser.ParsedFiling,
 				continue
 			}
 
-			group, periodKey, periodLabel := classifyPeriod(
-				context, source.Metadata.ReportDate)
+			group, periodKey := classifyPeriod(context, source.Metadata.ReportDate)
 			if group == "" {
 				continue
 			}
@@ -123,8 +121,7 @@ func financialSummary(source *parser.ParsedFiling,
 			unit := normalizedUnit(fact, units)
 			key := definition.Key + "\x00" + unit
 
-			if periodsByGroup[group] == nil {
-				periodsByGroup[group] = map[string]string{}
+			if seriesByGroup[group] == nil {
 				seriesByGroup[group] = map[string]*filing.FactSeries{}
 			}
 
@@ -139,25 +136,32 @@ func financialSummary(source *parser.ParsedFiling,
 				seriesByGroup[group][key] = row
 			}
 
-			periodsByGroup[group][periodKey] = periodLabel
 			selectPreferredFact(selections, row, periodKey,
 				selectedFact{Fact: fact, Priority: reference.Priority})
 		}
 	}
 
-	return summaryGroups(periodsByGroup, seriesByGroup)
+	return summaryGroups(seriesByGroup)
 }
 
-func summaryGroups(periodsByGroup map[string]map[string]string,
-	seriesByGroup map[string]map[string]*filing.FactSeries,
-) []filing.SummaryGroup {
-	groups := make([]filing.SummaryGroup, 0, len(periodsByGroup))
+func summaryGroups(seriesByGroup map[string]map[string]*filing.FactSeries) []filing.SummaryGroup {
+	groups := make([]filing.SummaryGroup, 0, len(seriesByGroup))
 	for _, title := range []string{
 		"Fiscal year", "Quarterly", "Year to date", "Instant",
 	} {
-		periods, ok := periodsByGroup[title]
+		series, ok := seriesByGroup[title]
 		if !ok {
 			continue
+		}
+
+		periods := map[string]struct{}{}
+
+		rows := make([]filing.FactSeries, 0, len(series))
+		for _, row := range series {
+			rows = append(rows, *row)
+			for period := range row.Values {
+				periods[period] = struct{}{}
+			}
 		}
 
 		periodKeys := make([]string, 0, len(periods))
@@ -166,11 +170,6 @@ func summaryGroups(periodsByGroup map[string]map[string]string,
 		}
 
 		sort.Sort(sort.Reverse(sort.StringSlice(periodKeys)))
-
-		rows := make([]filing.FactSeries, 0, len(seriesByGroup[title]))
-		for _, row := range seriesByGroup[title] {
-			rows = append(rows, *row)
-		}
 
 		sort.Slice(rows, func(i, j int) bool {
 			if rows[i].Label != rows[j].Label {
@@ -188,19 +187,16 @@ func summaryGroups(periodsByGroup map[string]map[string]string,
 	return groups
 }
 
-func classifyPeriod(context parser.FactContext,
-	reportDate string,
-) (string, string, string) {
+func classifyPeriod(context parser.FactContext, reportDate string) (string, string) {
 	if context.Instant != "" {
-		return "Instant", displayDate(context.Instant),
-			displayDate(context.Instant)
+		return "Instant", displayDate(context.Instant)
 	}
 
 	start, startErr := parseDate(context.StartDate)
 
 	end, endErr := parseDate(context.EndDate)
 	if startErr != nil || endErr != nil || start.After(end) {
-		return "", "", ""
+		return "", ""
 	}
 
 	fiscalEnd, err := parseDate(reportDate)
@@ -217,26 +213,21 @@ func classifyPeriod(context parser.FactContext,
 	}
 
 	if months >= 10 {
-		label := fmt.Sprintf("FY%d", fiscalYear)
-
-		return "Fiscal year", label, label
+		return "Fiscal year", fmt.Sprintf("FY%d", fiscalYear)
 	}
 
 	if months == 3 {
 		fiscalStartMonth := fiscalEnd.Month()%12 + 1
 		quarter := (int(start.Month())-int(fiscalStartMonth)+12)%12/3 + 1
-		label := fmt.Sprintf("Q%d FY%d", quarter, fiscalYear)
 
-		return "Quarterly", label, label
+		return "Quarterly", fmt.Sprintf("Q%d FY%d", quarter, fiscalYear)
 	}
 
 	if months > 3 {
-		label := fmt.Sprintf("YTD FY%d", fiscalYear)
-
-		return "Year to date", label, label
+		return "Year to date", fmt.Sprintf("YTD FY%d", fiscalYear)
 	}
 
-	return "", "", ""
+	return "", ""
 }
 
 func displayDate(value string) string {

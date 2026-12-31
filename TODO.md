@@ -15,17 +15,16 @@ lint to `wsl_v5` for now.
 ## Code and test reviews
 
 The reviews at `3f95f42` used the [test criteria][tests] and
-[Go conventions][go]. The proposals below await review before any
-implementation or test changes.
+[Go conventions][go]. The CLI test proposals still await review.
 
 ### TEST-06. CLI tests
 
-- [ ] Use the [CLI verdicts][review27] to strengthen startup and preview
-      checks and trim redundant parsing cases (TEST-06a–c).
+Use Aserto's Topaz as a reference for a thin CLI. Test behavior in the
+package that owns it. Skip tests that only check argument forwarding.
 
-### GO-01. Code simplicity
-
-- [ ] Review the [redundant period label][review30] for removal (GO-01e).
+- [ ] Revisit the [CLI verdicts][review27] (TEST-06a–c). Check what the
+      existing workflows already cover before adding CLI checks for
+      startup failures or preview writes. Trim redundant parsing cases.
 
 ## Register and ownership
 
@@ -183,8 +182,18 @@ Changing a preview into a write requires explicit approval.
       alongside security coverage. Consider which filing dates and issuers
       the summary would cover.
 
+### CLI7. Review CLI consistency and syntax
+
+- [ ] After maintainer sign-off on the [technical CLI cleanup][cli-review],
+      review the commands, their help and the [CLI reference][cli-ref]
+      from the operator's perspective. Compare command names, argument
+      order, flag names, shorthand and defaults across similar operations.
+      Include the preview convention in CLI5. Present proposed changes and
+      their impact on existing callers for approval before implementation.
+
+[cli-review]: engineering/audits/cli-iaudit-findings.md#december-29-recheck
+[cli-ref]: docs/cli-reference.md
 [review27]: engineering/audits/test-audit-results.md#cli-test-baseline
-[review30]: engineering/audits/go-audit-results.md#code-simplicity-baseline
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
 [tests]: engineering/audits/test-audit.md
 [go]: engineering/go-rules.md

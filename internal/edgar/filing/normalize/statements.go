@@ -53,8 +53,7 @@ func buildStatements(source *parser.ParsedFiling, taxonomy filing.Taxonomy) (
 				continue
 			}
 
-			group, periodKey, periodLabel := classifyPeriod(
-				context, source.Metadata.ReportDate)
+			group, periodKey := classifyPeriod(context, source.Metadata.ReportDate)
 			if !allowsPeriodGroup(definition.Statement, group) {
 				continue
 			}
@@ -82,7 +81,6 @@ func buildStatements(source *parser.ParsedFiling, taxonomy filing.Taxonomy) (
 				Entity: context.Entity, Scheme: context.Scheme,
 			})
 			accumulator.Rows[group][key] = row
-			_ = periodLabel
 		}
 	}
 
