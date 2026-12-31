@@ -1,5 +1,78 @@
 # Test effectiveness audit
 
+## Parsing and normalization baseline
+
+**28 · TEST-07 · 2026-12-31 · `3f95f42`.** Followed the
+[test review](test-audit.md) from SEC submission through `ParseSubmission`
+and `normalize.Build` to the summary, balance sheet and ratios. Two new
+calculation defects and two test gaps. The application and tests were
+clean and unchanged. No evidence about the prevalence in live filings.
+
+### Calculations across issuers
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| EDGAR-10 | High | Open | [Local IDs](../../docs/edgar/parser-xbrl-reader.md#L83) · [Shared instant](../../docs/edgar/filing-view.md#L86) · [statements.go:185](../../internal/edgar/filing/normalize/statements.go#L185) | Two documents reuse `c-15`. The view reports liabilities of 60 by subtracting another entity's equity. | Require the same source instance and instant context for both operands. | Extend the liabilities check through Build. Omit the derived row for the split case below. Preserve both source facts and the single-context result of 60. |
+| EDGAR-11 | High | Open | [Evidence](../design-goals.md#correctness-when-evidence-is-incomplete) · [selection](../../internal/edgar/filing/normalize/statements.go#L35) · [ratioValues](../../internal/edgar/filing/normalize/statements.go#L274) | Date and unit match across issuers. The view reports a current ratio of 1.67x even with distinct contexts in one document. | Check that the selected operands belong to the same entity before calculating the ratio. | Exercise the mixed pair and a valid pair through Build. Withhold the mixed ratio. Retain 1.67x for a valid pair. |
+
+Used the [April excerpt][apr28] as a template. Kept the header, USD and
+2025-04-30 instant. Replaced the asset facts with these synthetic inputs.
+In each split pair CIK `0000104169` supplies 150 and `0000999999` supplies
+90. Both XML instances parsed completely, with distinct entities and no
+diagnostics. Neither entity supplied enough facts to derive either result.
+
+| Pair of US GAAP facts | One context, one issuer | Separate instances, both `c-15` | Separate instances, `c-15` and `c-16` |
+| --- | --- | --- | --- |
+| LiabilitiesAndStockholdersEquity, StockholdersEquity | 60 | **60** | Omitted |
+| AssetsCurrent, LiabilitiesCurrent | 1.67x | **1.67x** | **1.67x** |
+
+Changing only the second measure to EUR suppressed both calculations.
+Two unresolved unit references suppressed the ratio and produced two
+diagnostics. This rechecks the unit protection in
+[EDGAR-08](repository-audit-results.md#filing-identity-and-financial-evidence).
+The entity defects are separate. No web or history check in this pass.
+
+### Parser and normalization tests
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| TEST-07a | Medium | Open | [Source evidence](../../docs/edgar/filing-view.md#L60) · [quarterly check](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L33) | The right number survives a change in currency, header period or context entity. The assertion still passes. | Extend the two existing cases to check reporting date, USD and the entity of the selected fact. | Reuse the three controls below. Each should fail independently. |
+| TEST-07b | Low | Open | [Test criteria](test-audit.md#review-one-risk-at-a-time) · [view_test.go:113](../../internal/edgar/filing/normalize/view_test.go#L113) | The order test supplies the winner last, with better precision and a lower ID. Always keeping the last fact passes. | Check the same two facts in both orders with precision and ID pointing to different winners. | Both orders must select the exact amount in the summary and statement. |
+
+Read the raw XML independently with ElementTree. Matched header CIK and
+report date to contexts, excluded segments and resolved measures by ID.
+
+| Source | Instant | USD assets | Excluded alternative |
+| --- | --- | --- | --- |
+| [April][apr28] | 2025-04-30 | 262372000000 | US segment 150796000000 |
+| [July][jul28] | 2025-07-31 | 270837000000 | Prior year 254440000000 |
+
+Ran the unchanged quarterly test binary against temporary copies. It failed
+when the total changed by a million, its instant moved back a year or only
+the segment remained. It passed after each separate change to EUR, a July
+header date or a different context CIK. These are assertion limits.
+A second probe gave fact `a` value 1000000 with decimals -6 and fact `b`
+value 1000001 with decimals INF. Both orders selected 1000001 in both views.
+
+| Test and source | Verdict | Failure caught or change proposed |
+| --- | --- | --- |
+| [TestXBRLSourceValues](../../internal/edgar/parser/xbrl_reader_test.go#L12) | Keep | Detects precision loss and confusion between zero and nil. |
+| [TestSubmissionMultipleInstancesKeepReferenceScopes](../../internal/edgar/parser/submission_reader_test.go#L383) | Keep | Checks distinct occurrences and the second document's identity. EDGAR-10 and EDGAR-11 arise downstream. |
+| [TestDeriveMissingLiabilitiesUsesSameContextAndUnit and mismatched case](../../internal/edgar/filing/normalize/statements_test.go#L8) | Rewrite | Move the pair to the filing view boundary for EDGAR-10. Constructing only the rows loses the source instance. |
+| [TestQuarterlyAssetsUseCompanyTotalAtReportDate](../../internal/edgar/filing/normalize/view_golden_10q_2026_test.go#L16) | Rewrite | Retain segment and prior-year alternatives. Extend in place for TEST-07a. |
+| [TestBuildSelectsDeterministicDuplicateFact](../../internal/edgar/filing/normalize/view_test.go#L11) | Keep | Compares summary and statement with a less preferred concept and a segment. |
+| [TestBuildSelectsDuplicateFactIndependentOfEncounterOrder](../../internal/edgar/filing/normalize/view_test.go#L113) | Rewrite | Use TEST-07b. Preserve nil handling separately from precision. |
+
+Ran `go test -mod=readonly -count=1` on `./internal/edgar/parser` and
+`./internal/edgar/filing/normalize`. All 36 selected tests passed.
+[TEST-03](#december-30-quarterly-fixtures) still runs both excerpts.
+The 24-file opt-in corpus was absent and skipped. No downloads.
+Other prior findings remain unverified. [Proposals][next28] await review.
+
+[apr28]: ../../internal/edgar/filing/normalize/testdata/0000104169-25-000090.txt#L44
+[jul28]: ../../internal/edgar/filing/normalize/testdata/0000104169-25-000137.txt#L37
+[next28]: ../../TODO.md#code-and-test-reviews
+
 ## CLI test baseline
 
 **27 · TEST-06 · 2026-12-31 · `3f95f42`.** Applied the

@@ -25,8 +25,10 @@ the evidence and proposed changes before editing code or removing tests.
 
 ### TEST-07. Parsing and normalization
 
-- [ ] Check whether realistic filings expose wrong periods, units, entity
-      scopes or values. Verify expected figures independently of the parser.
+- [ ] Prevent cross-issuer [liabilities and ratios][review28] (EDGAR-10,
+      EDGAR-11). Verify the valid same-issuer results too.
+- [ ] Strengthen the two [quarterly and duplicate checks][review28]
+      (TEST-07a, TEST-07b).
 
 ### TEST-08. Ingest and recovery
 
@@ -195,6 +197,7 @@ Changing a preview into a write requires explicit approval.
       the summary would cover.
 
 [review27]: engineering/audits/test-audit-results.md#cli-test-baseline
+[review28]: engineering/audits/test-audit-results.md#parsing-and-normalization-baseline
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
 [tests]: engineering/audits/test-audit.md
 [go]: engineering/go-rules.md

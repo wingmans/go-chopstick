@@ -231,11 +231,12 @@ All four reviews use `3f95f42`. A check marks the review complete.
 The [proposed changes](../../TODO.md#code-and-test-reviews) remain open.
 
 - [x] 27 · TEST-06 · [CLI tests][baseline27]
-- [ ] 28 · TEST-07 · Parsing and normalization
+- [x] 28 · TEST-07 · [Parsing and normalization][baseline28]
 - [ ] 29 · TEST-08 · Ingest and recovery
 - [ ] 30 · GO-01 · Code simplicity
 
 [baseline27]: test-audit-results.md#cli-test-baseline
+[baseline28]: test-audit-results.md#parsing-and-normalization-baseline
 
 #### Follow-up verification
 
