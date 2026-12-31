@@ -1,0 +1,82 @@
+# Go code review
+
+## Code simplicity baseline
+
+**30 · GO-01 · 2026-12-31 · `3f95f42`.** First review of these paths
+against the [Go conventions](../go-rules.md) using the
+[review strategy](README.md#review-strategy). Reviewed clean application
+code. No code or test changes. One cleanup error risk and four local
+simplifications. All five proposals await review.
+
+### Analysis store lifetime
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-01a | Medium | Open | [Cleanup](../cli-rules.md#4-io-signals-and-exit-codes) · [persistence.go:107](../../internal/edgar/filing/workflow/persistence.go#L107) · [store.go:71](../../internal/edgar/filing/store/store.go#L71) | The store joins statement and database close errors. The callback discards both, so the caller can report success after a cleanup failure. Static finding only. | Return the close error to the owner and join it with any processing error. | Check all four attachment sites below. Preserve errors on early return and cancellation. Never close a borrowed store. |
+| GO-01b | Low | Open | [Explicit dependencies][simple30] · [saveViews](../../internal/edgar/filing/workflow/persistence.go#L44) · [hasReusableFilingView](../../internal/edgar/filing/workflow/reuse.go#L66) | Both functions request a store and defer an empty callback. Every non-preview path already attached the handle. | Use the attached store in these two functions. Keep acquisition and cleanup at the entry points. | Run cold processing, reuse, failed replacement and preview. Preserve the worker's borrowed connection. |
+
+The owners are [download](../../internal/edgar/filing/workflow/workflow.go#L33),
+[explicit files][local30], [indexed or cached filings][batch30] and a
+[single submission][single30]. The single path can borrow a batch store.
+Cache replay calls [processSubmission][replay30] with the attached config.
+Previews return before [persistence][save30] and skip both
+[reuse queries][reuse30]. The extra lookups do not open more connections.
+No SQLite close failure was induced.
+
+### Command and filing workflow
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-01c | Low | Open | [Single use][simple30] · [DownloadFilings](../../internal/operator/commands.go#L246) · [processFilings](../../internal/operator/workflows.go#L152) | One caller unpacks the config into nine arguments across two files. The helper sets the directory and preview fields that [ProcessFilings](../../internal/edgar/filing/workflow/workflow.go#L31) immediately overwrites. | Call the workflow directly from DownloadFilings using the existing config and shared result writer. | Preserve logging, preview counts, selected paths, reuse and output errors. |
+| GO-01d | Low | Open | [Parameters][simple30] · [operator](../../internal/operator/workflows.go#L37) · [ProcessLocalFilings][batch30] · [processIndexRecord](../../internal/edgar/filing/workflow/workflow.go#L133) | Passing the cache root twice allows file lookup and stored source paths to disagree. The one production caller and four local test calls supply the same directory as FilingsDirectory. | Use ProcessingConfig.FilingsDirectory for local selection, cache replay and indexed records. Remove the duplicate directory argument at those calls. | Repeat explicit file, indexed, preview and index-free replay checks. Keep wrong-accession rejection. |
+
+### Normalization
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| GO-01e | Low | Open | [Readable workflows][simple30] · [classifyPeriod](../../internal/edgar/filing/normalize/view.go#L191) · [statements.go:83](../../internal/edgar/filing/normalize/statements.go#L83) | Every branch returns the key twice. Statements discard the label and the [summary](../../internal/edgar/filing/normalize/view.go#L163) reads only map keys. | Return group and key. Collect summary periods as a set, as [statementGroups](../../internal/edgar/filing/normalize/statements.go#L229) does. | Check the two production callers and both period tests. Preserve quarterly, fiscal, year-to-date and instant keys and their order. |
+
+### Boundaries worth keeping
+
+- [Command dispatch](../../cmd/chop/main.go#L122) binds context for the
+  executable and five test calls. [Artifact options][art30] serve four
+  operations. Confirmation stays in the cleanup command. [Worker
+  startup][worker30] checks each store before connecting to JetStream.
+- [matchesFiler](../../internal/edgar/filing/workflow/reprocess.go#L85)
+  handles joint filers. Keep the separate checks for [source identity
+  and reuse][reuse30] and the order of JSON, SQLite and fingerprint writes.
+- [Discovery](../../internal/ingest/edgar/polling/polling.go#L11) assigns
+  event identity. [Storage][store30] commits accession and message
+  together. [Publication][pub30] records acknowledgment after delivery.
+  These steps have distinct retry behavior. The [failure store][fail30]
+  limits the worker's access through the [ingest API][boundary30].
+
+### Verification and limits
+
+Checked tracked callers in `cmd` and `internal`, including tests. Reran
+32 focused tests with `go test -mod=readonly -count=1` across the CLI,
+operator, normalization, workflow, polling and polling store. All passed.
+In a new temporary root without a master index, preview planned both
+quarterly excerpts and stored zero rows. Unfiltered `chop parse --reprocess`
+stored both expected USD totals. Source bytes were unchanged.
+
+See the [CLI](test-audit-results.md#cli-test-baseline), [normalization
+findings](test-audit-results.md#parsing-and-normalization-baseline) and
+[recovery checks](test-audit-results.md#ingest-and-recovery-baseline).
+EDGAR-10 and EDGAR-11 remain open. No live services, full-suite run,
+lint or performance claims. Other workflows remain unreviewed.
+[Follow-up](../../TODO.md#code-and-test-reviews) requires approval.
+
+[simple30]: ../go-rules.md#readable-workflows
+[local30]: ../../internal/edgar/filing/workflow/local.go#L17
+[batch30]: ../../internal/edgar/filing/workflow/local.go#L65
+[single30]: ../../internal/edgar/filing/workflow/submission.go#L46
+[replay30]: ../../internal/edgar/filing/workflow/reprocess.go#L73
+[save30]: ../../internal/edgar/filing/workflow/submission.go#L111
+[reuse30]: ../../internal/edgar/filing/workflow/reuse.go#L12
+[art30]: ../../cmd/chop/run.go#L348
+[worker30]: ../../cmd/chop/worker_startup.go#L73
+[store30]: ../../internal/ingest/edgar/polling/store/discoveries.go#L42
+[pub30]: ../../internal/ingest/edgar/polling/outbox.go#L34
+[fail30]: ../../internal/ingest/polling.go#L10
+[boundary30]: ../architecture.md#source-tree

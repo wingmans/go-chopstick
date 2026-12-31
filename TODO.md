@@ -14,9 +14,9 @@ lint to `wsl_v5` for now.
 
 ## Code and test reviews
 
-Establish a baseline at one recorded revision. Review one workflow at a
-time against the [test criteria][tests] and [Go conventions][go]. Record
-the evidence and proposed changes before editing code or removing tests.
+The reviews at `3f95f42` used the [test criteria][tests] and
+[Go conventions][go]. The proposals below await review before any
+implementation or test changes.
 
 ### TEST-06. CLI tests
 
@@ -38,8 +38,10 @@ the evidence and proposed changes before editing code or removing tests.
 
 ### GO-01. Code simplicity
 
-- [ ] Trace each reviewed workflow from input to result. Identify helpers,
-      types or layers that can be removed without changing behavior.
+- [ ] Preserve close errors at the [analysis store boundary][review30]
+      (GO-01a). Review the redundant store lookups there (GO-01b).
+- [ ] Review the [filing helper, cache path and period label][review30]
+      for removal (GO-01c–e).
 
 ## Register and ownership
 
@@ -200,6 +202,7 @@ Changing a preview into a write requires explicit approval.
 [review27]: engineering/audits/test-audit-results.md#cli-test-baseline
 [review28]: engineering/audits/test-audit-results.md#parsing-and-normalization-baseline
 [review29]: engineering/audits/test-audit-results.md#ingest-and-recovery-baseline
+[review30]: engineering/audits/go-audit-results.md#code-simplicity-baseline
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
 [tests]: engineering/audits/test-audit.md
 [go]: engineering/go-rules.md

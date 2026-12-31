@@ -54,6 +54,7 @@ completed chunks to their checks. See [TODO](../TODO.md) for remaining work.
 | [CLI](audits/cli-iaudit.md) | [December 30 recheck](audits/cli-iaudit-findings.md#december-30-recheck--chunk-19) covers both binaries. See [completed fixes][done] and [deferred exit compatibility](../TODO.md#cli1-review-exit-code-compatibility-postponed). |
 | [HTTP handlers](audits/handler-audit.md) | [Route review](audits/handler-audit-results.md#december-29-route-review) and [verified I4 company history](audits/handler-audit-results.md#december-30-company-history). |
 | [Test effectiveness](audits/test-audit.md) | [Baseline reviews and prior case verdicts](audits/test-audit-results.md) |
+| [Go conventions](go-rules.md) | [Code simplicity review](audits/go-audit-results.md) |
 | [Ownership evidence](audits/ownership/README.md) | Dated coverage checks, valuation review and Duquesne SEC inquiry |
 | [SQLite and sqlc](audits/database-audit.md) | [Store review](audits/database-follow-ups.md#december-29-store-review) records the M05 guard. The [repeat audit][repeat] accounts for all 27 [original findings][sql]. [D1][d1] and [D2][d2] remain deferred. |
 | [Documentation](audits/documentation-audit-plan.md) | [Guidance, links and backlog](audits/documentation-audit-results.md) and [archive disposition](audits/documentation-audit-results.md#archive-disposition) |
