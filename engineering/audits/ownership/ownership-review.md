@@ -158,7 +158,7 @@ Both causes remain available to the caller when they occur together.
 [coverage]: ../../../internal/edgar/ownership/importer/coverage.go#L127
 [coverage-tests]: ../../../internal/edgar/ownership/importer/coverage_test.go
 [holders]: ../../../internal/edgar/ownership/store/holders.go#L65
-[backfill]: ../../../cmd/chop/run.go#L276
+[backfill]: ../../../cmd/chop/ownership.go#L50
 [workflow]: ../../../internal/edgar/ownership/importer/workflow.go#L120
 [operator]: ../../../internal/operator/ownership.go#L20
 [shares]: ../../../internal/edgar/ownership/store/shares.go#L210
@@ -186,7 +186,7 @@ Both causes remain available to the caller when they occur together.
 [resume-test]: ../../../cmd/chop/ownership_resume_test.go
 [trigger]: ../../../cmd/chop/ownership_resume_test.go#L211
 [shutdown]: ../../../cmd/chop/main.go#L110
-[shutdown-test]: ../../../cmd/chop/main_test.go#L561
+[shutdown-test]: ../../../cmd/internal/startup/startup_test.go#L40
 [processing]: ../../../internal/process/internal/edgar/ownership.go
 [save]: ../../../internal/edgar/ownership/store/store.go#L179
 [batch]: ownership-plan.md#replay-step-5b--bounded-batch-design

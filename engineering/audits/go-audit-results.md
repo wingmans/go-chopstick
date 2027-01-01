@@ -1,17 +1,22 @@
 # Go code review
 
-## CLI follow-up verification  **57 · GO-02c · 2026-12-31.** Removed the second
-pair of bounds and the repeated checks in both taxonomy scans. Compared JSON
-against 6ed7cc2 apart from generation time. Lint and coverage each selected
-both local fixtures for 2025 and neither for either excluding bound. All eight
-selections, counts and metadata matched.
+## CLI follow-up verification
 
-## CLI follow-up verification  **58 · GO-04c · 2026-12-31.** Reproduced zero
-selection bounds with a 2024 filter and filings in two years. The existing
-report test now checks one filing, both year fields and the four missing
-quarters together. Report, workflow and operator tests passed. CLI preview,
-totals and JSON excluding generation time matched 6ed7cc2 with disposable
-analysis storage.
+The [register](repository-audit-results.md#cli-follow-up) records the
+commits for the [taxonomy scans](../../internal/operator/taxonomy.go)
+and [coverage report](../../internal/edgar/filing/report/report_test.go).
+
+**57 · GO-02c · 2026-12-31.** Removed the second pair of bounds and the
+repeated checks in both taxonomy scans. Compared JSON against 6ed7cc2 apart
+from generation time. Lint and coverage each selected both local fixtures for
+2025. Neither fixture matched ranges ending in 2024 or starting in 2026.
+All eight selections, counts and metadata matched.
+
+**58 · GO-04c · 2026-12-31.** Reproduced zero selection bounds with a 2024
+filter and filings in two years. The existing report test now checks one
+filing, both year fields and the four missing quarters together. Report,
+workflow and operator tests passed. CLI preview, totals and JSON excluding
+generation time matched 6ed7cc2 with disposable analysis storage.
 
 ## Filing packages
 
@@ -37,7 +42,7 @@ selection through their callers and tests. Excluded four generated files.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-04c | Low | Resolved | [Coverage][coverage41] · [Filter](../../internal/edgar/sec/index_reader.go#L198) · [copied bounds](../../internal/edgar/filing/report/report.go#L125) · [quarters](../../internal/edgar/filing/report/inventory.go#L105) | With one filing each in 2024 and 2025, setting 2025 only in Filter selected one filing but omitted both year bounds from selection and all four missing quarters. Copying the range into Config restored them. The [CLI](../../cmd/chop/run.go#L283) supplies both copies today. | Use Filter for validation, selection and index requests. Remove the extra bounds in [CoverageConfig](../../internal/operator/workflows.go#L89) and Config and the [second filter](../../internal/edgar/filing/report/report.go#L160). Preserve JSON field names. | Update the [existing case](../../internal/edgar/filing/report/report_test.go#L40) to check the selected year and missing quarters together. Compare CLI counts and JSON. |
+| GO-04c | Low | Resolved | [Coverage][coverage41] · [Filter](../../internal/edgar/sec/index_reader.go#L198) · [copied bounds](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/edgar/filing/report/report.go#L125) · [quarters](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/edgar/filing/report/inventory.go#L105) | With one filing each in 2024 and 2025, setting 2025 only in Filter selected one filing but omitted both year bounds from selection and all four missing quarters. Copying the range into Config restored them. The [CLI](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/run.go#L283) supplies both copies today. | Use Filter for validation, selection and index requests. Remove the extra bounds in [CoverageConfig](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/operator/workflows.go#L89) and Config and the [second filter](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/edgar/filing/report/report.go#L160). Preserve JSON field names. | Update the [existing case](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/edgar/filing/report/report_test.go#L40) to check the selected year and missing quarters together. Compare CLI counts and JSON. |
 | GO-04d | Low | Open | [Coverage][coverage41] · [grouping](../../internal/edgar/filing/report/inventory.go#L141) · [sort](../../internal/edgar/filing/report/report.go#L225) | Three missing filings for CIK 123 produced three request orders in 24 identical CLI runs. Map iteration varies. The sort compares Year, which is zero for all filing requests. Counts and contents were stable. | Break ties for the same CIK using the requested form and year. Keep index requests ordered by year. | Repeat coverage for a 2024 10-K and 10-Q plus a 2025 10-Q. Compare the acquisition arrays. Exact ordering is a reproducibility improvement. |
 
 ### Statement rows
@@ -77,9 +82,9 @@ selection through their callers and tests. Excluded four generated files.
 
 **40 · GO-03 · 2026-12-31 · Review complete.** At `bfe8eea`, the
 [technical CLI review](cli-iaudit-findings.md#command-handlers) found
-five local simplifications in `cmd/chop`. All remain open. The temporary
-comparison of 50 command help pages found no change from omitting three
-unused Kong variables. No command, flag, default or test was changed.
+five local simplifications. The temporary comparison of 50 command help
+pages found no change from omitting three unused Kong variables. The
+[follow-up](cli-iaudit-findings.md#cli-follow-up) resolved all five.
 The [functional review](../../TODO.md#cli7-review-cli-consistency-and-syntax)
 still awaits maintainer sign-off.
 
@@ -107,7 +112,7 @@ callers below and checked the relevant tests. This was a technical review.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-02c | Low | Resolved | [Existing types][simple39] · [caller](../../cmd/chop/run.go#L399) · [lint](../../internal/operator/taxonomy.go#L216) · [coverage](../../internal/operator/taxonomy.go#L265) | The CLI passes both validated year bounds in Filter and copies of them in TaxonomyConfig. Both scans repeat the [SEC year check](../../internal/edgar/sec/index_reader.go#L198). The JSON selection uses the copies. | Use Filter for selection and JSON metadata. Remove the duplicate bounds, arguments and inYearRange in this package. Preserve JSON field names. | Repeat the eight selections below and compare both counts and metadata. |
+| GO-02c | Low | Resolved | [Existing types][simple39] · [caller](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/run.go#L399) · [lint](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/operator/taxonomy.go#L216) · [coverage](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/operator/taxonomy.go#L265) | The CLI passes both validated year bounds in Filter and copies of them in TaxonomyConfig. Both scans repeat the [SEC year check](../../internal/edgar/sec/index_reader.go#L198). The JSON selection uses the copies. | Use Filter for selection and JSON metadata. Remove the duplicate bounds, arguments and inYearRange in this package. Preserve JSON field names. | Repeat the eight selections below and compare both counts and metadata. |
 | GO-02d | Low | Open | [Forwarding][simple39] · [caller](../../internal/operator/ownership.go#L21) · [ImportOwnership](../../internal/operator/workflows.go#L146) | The only caller already imports the importer. This exported function forwards all three arguments and both results unchanged. | Call ownershipimporter.Run directly in runOwnership and remove the wrapper. | Search tracked Go files for ImportOwnership. Rerun importer, preview and writer checks. |
 | GO-02e | Low | Open | [Single use][simple39] · [ProcessSubmissions](../../internal/operator/commands.go#L273) · [parse](../../internal/operator/workflows.go#L34) | One file selects the source to log. Another repeats that choice to dispatch the same config. Only ProcessSubmissions calls parse. | Keep the local processing config and the explicit file or index call together in ProcessSubmissions. Retain the shared processingResult. | Compare explicit, indexed and index-free replay, previews, logging and output errors. |
 
@@ -286,7 +291,7 @@ Other workflows remain unreviewed.
 [replay30]: ../../internal/edgar/filing/workflow/reprocess.go#L73
 [save30]: ../../internal/edgar/filing/workflow/submission.go#L110
 [reuse30]: ../../internal/edgar/filing/workflow/reuse.go#L12
-[art30]: ../../cmd/chop/run.go#L348
+[art30]: https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/run.go#L348
 [worker30]: ../../cmd/chop/worker_startup.go#L73
 [store30]: ../../internal/ingest/edgar/polling/store/discoveries.go#L42
 [pub30]: ../../internal/ingest/edgar/polling/outbox.go#L34

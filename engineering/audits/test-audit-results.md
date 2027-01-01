@@ -1,86 +1,101 @@
 # Test effectiveness audit
 
-## CLI follow-up verification  **60 · TEST-09a · 2026-12-31.** The old combined
-rejection test accepted a missing set. The new check fails when an overlay
-bypasses confirmation. The set is absent and the year invalid, so neither path
-ran a rebuild. Checked the specific filter and form errors with their previews.
+## CLI follow-up verification
 
-## CLI follow-up verification  **61 · TEST-09b · 2026-12-31.** Replaced manual
-configuration reconstruction with one-issuer previews for an explicit year over
-an invalid environment value and for inherited settings. The test caught an
-overlay ignoring the explicit year at dispatch. Ingest still checks forms,
-NATS, date precedence, distinct stores and interval rejection.
+**2026-12-31 · TEST-09 resolved.** The [batch register][batch09] lists
+the verified commits. Of 63 top-level command tests, 19 were removed or
+consolidated and 21 moved to their owners. Splitting the viewer port and
+price limits left 24 tests in [cmd/chop](../../cmd/chop/), including the
+four protected workflows. Test files there fell from 4,190 to 1,982 lines.
+The [shared fixtures](../../internal/testhelper/) serve tests only.
+Neither executable depends on them.
 
-## CLI follow-up verification  **62 · TEST-09c · 2026-12-31.** Replaced price
-command-name and repeated-set checks with the two-set workflow. It selects IWB
-and SMMD, requests one chart and still verifies adjusted price, dividend and
-the two SYY positions. Ignoring the cap failed the fetch assertion. Omitted and
-zero sync limits are checked separately from the viewer address.
+The [confirmation and previews](../../cmd/chop/config_test.go),
+[price limit](../../cmd/chop/russell_prices_test.go),
+[help](../../cmd/chop/workers_test.go),
+[CSV](../../cmd/chop/ownership_replay_test.go) and
+[retry diagnostic](../../cmd/chop/daemon_test.go) caught the temporary
+faults described below.
 
-## CLI follow-up verification  **63 · TEST-09d · 2026-12-31.** The preview now
-distinguishes the one leap-day filing from both filings in the year. Sending
-the preview to the wrong stream failed the test. The checks cover the missing
-store, gateway error, conflicting selectors, status date and invalid dates
-without downloading filings.
+[batch09]: repository-audit-results.md#cli-follow-up
 
-## CLI follow-up verification  **64 · TEST-09e · 2026-12-31.** Checked actual
-root, forex, constituents and worker usage, worker versions and the rejected
-flags under invalid settings. An overlay returning success without help failed
-the combined test. Removed three redundant tests of arguments and help.
+**60 · TEST-09a · 2026-12-31.** The old combined rejection test accepted a
+missing set. The new check fails when an overlay bypasses confirmation. The set
+is absent and the year invalid, so neither path ran a rebuild. Checked the
+specific filter and form errors with their previews.
 
-## CLI follow-up verification  **65 · TEST-09f · 2026-12-31.** The replay
-workflow now reads the June value issue as CSV and checks its accession.
-Suppressing CSV at dispatch failed the workflow. Removed the flag-only check.
-The replay used the bundled Duquesne filings and a temporary store.
+**61 · TEST-09b · 2026-12-31.** Replaced manual configuration reconstruction
+with one-issuer previews for an explicit year over an invalid environment value
+and for inherited settings. The test caught an overlay ignoring the explicit
+year at dispatch. Ingest still checks forms, NATS, date precedence, distinct
+stores and interval rejection.
 
-## CLI follow-up verification  **66 · TEST-09g · 2026-12-31.** The listener
-accepts a retry and a closed output file fails. Ignoring the write error failed
-the test. It makes no claim about a second attempt. Consolidated
-invalid-address checks and moved range conflicts to the selection validator.
-Both suites passed locally.
+**62 · TEST-09c · 2026-12-31.** Replaced price command-name and repeated-set
+checks with the two-set workflow. It selects IWB and SMMD, requests one chart
+and still verifies adjusted price, dividend and the two SYY positions. Ignoring
+the cap failed the fetch assertion. Omitted and zero sync limits are checked
+separately from the viewer address.
 
-## CLI follow-up verification  **67 · TEST-09 · 2026-12-31.** Consolidated
-invalid currency, index, replay and retry choices. Each must give the specific
-input error with a broken gateway. Listing now checks the four indexes on
-actual stdout and an unchanged temporary root. Resume passed against the local
-broker.
+**63 · TEST-09d · 2026-12-31.** The preview now distinguishes the one leap-day
+filing from both filings in the year. Sending the preview to the wrong stream
+failed the test. The checks cover the missing store, gateway error, conflicting
+selectors, status date and invalid dates without downloading filings.
 
-## CLI follow-up verification  **68 · TEST-09 · 2026-12-31.** Conflicting setup
-targets leave the temporary directory empty. A repeated accession selects one
-of two issuers and matches its CIK. A malformed second line names the file and
-line. The price workflow checks source conflicts before fetching. Removed
-generic parser and private map checks.
+**64 · TEST-09e · 2026-12-31.** Checked actual root, forex, constituents and
+worker usage, worker versions and the rejected flags under invalid settings. An
+overlay returning success without help failed the combined test. Removed three
+redundant tests of arguments and help.
 
-## CLI follow-up verification  **69 · TEST-09 · 2026-12-31.** Reduced the
-24-case parser table to defaults, aliases and repeated inputs. Focused checks
-passed for the four implicit subcommands, repeated selections, previews,
-confirmation, worker help and daemon validation. The command inventory is
-covered by the binary help comparison.
+**65 · TEST-09f · 2026-12-31.** The replay workflow now reads the June value
+issue as CSV and checks its accession. Suppressing CSV at dispatch failed the
+workflow. Removed the flag-only check. The replay used the bundled Duquesne
+filings and a temporary store.
 
-## CLI follow-up verification  **70 · TEST-09 · 2026-12-31.** Replaced a
-private path comparison with ingest status using a temporary market store. Both
-Yahoo and EDGAR report the chosen set over a missing default. Source conflicts
-fail at the CLI. Invalid names and missing manifests are checked in prices.
+**66 · TEST-09g · 2026-12-31.** The listener accepts a retry and a closed
+output file fails. Ignoring the write error failed the test. It makes no claim
+about a second attempt. Consolidated invalid-address checks and moved range
+conflicts to the selection validator. Both suites passed locally.
 
-## CLI follow-up verification  **71 · TEST-09 · 2026-12-31.** Moved the
-application source scan, its alias control and the joined cancellation test to
-startup. The scan now walks ../../../internal. The alias control and the
-classification checks preserve coverage of process access and cleanup failures.
+**67 · TEST-09 · 2026-12-31.** Consolidated invalid currency, index, replay and
+retry choices. Each must give the specific input error with a broken gateway.
+Listing now checks the four indexes on actual stdout and an unchanged temporary
+root. Resume passed against the local broker.
 
-## CLI follow-up verification  **72 · TEST-09 · 2026-12-31.** Config preserves
-the missing file cause. Operator reports the requested set, setup hint and
-blocked repair with a settings error and no polling file. CLI precedence
-remains covered by backfill previews. No repairs ran.
+**68 · TEST-09 · 2026-12-31.** Conflicting setup targets leave the temporary
+directory empty. A repeated accession selects one of two issuers and matches
+its CIK. A malformed second line names the file and line. The price workflow
+checks source conflicts before fetching. Removed generic parser and private map
+checks.
 
-## CLI follow-up verification  **73 · TEST-09 · 2026-12-31.** Register now
-checks that a named set and two extra issuers survive normalization together. A
-malformed extra CIK fails even alongside a valid one. Used a local set file. No
-calendar sync or replay ran.
+**69 · TEST-09 · 2026-12-31.** Reduced the 24-case parser table to defaults,
+aliases and repeated inputs. Focused checks passed for the four implicit
+subcommands, repeated selections, previews, confirmation, worker help and
+daemon validation. The command inventory is covered by the binary help
+comparison.
 
-## CLI follow-up verification  **74 · TEST-09 · 2026-12-31.** The operator test
-calls SyncConstituents using a loopback gateway. It checks 500 members, repeat
-imports, an incomplete directory, export and the unchanged snapshot after an
-identity conflict. The Russell price workflow still passed.
+**70 · TEST-09 · 2026-12-31.** Replaced a private path comparison with ingest
+status using a temporary market store. Both Yahoo and EDGAR report the chosen
+set over a missing default. Source conflicts fail at the CLI. Invalid names and
+missing manifests are checked in prices.
+
+**71 · TEST-09 · 2026-12-31.** Moved the application source scan, its alias
+control and the joined cancellation test to startup. The scan now walks
+../../../internal. The alias control and the classification checks preserve
+coverage of process access and cleanup failures.
+
+**72 · TEST-09 · 2026-12-31.** Config preserves the missing file cause.
+Operator reports the requested set, setup hint and blocked repair with a
+settings error and no polling file. CLI precedence remains covered by backfill
+previews. No repairs ran.
+
+**73 · TEST-09 · 2026-12-31.** Register now checks that a named set and two
+extra issuers survive normalization together. A malformed extra CIK fails even
+alongside a valid one. Used a local set file. No calendar sync or replay ran.
+
+**74 · TEST-09 · 2026-12-31.** The operator test calls SyncConstituents using a
+loopback gateway. It checks 500 members, repeat imports, an incomplete
+directory, export and the unchanged snapshot after an identity conflict. The
+Russell price workflow still passed.
 
 **75 · TEST-09 · 2026-12-31.** The membership cases call SyncRussell directly
 with local gateway responses. They cover fund choice and request counts,
@@ -112,7 +127,7 @@ local requests.
 [test criteria](test-audit.md) and the
 [review strategy](README.md#review-strategy). Reviewed all 63 top-level
 tests in `cmd/chop` and their helpers. Of the 19 test files,
-[one](../../cmd/chop/testhelper_test.go#L15) only starts a temporary broker.
+[one][src-testhelper-test-15] only starts a temporary broker.
 
 **Start with the rebuild check.** It passed even when a temporary variant
 skipped confirmation. The test accepted a missing set as proof that the
@@ -155,7 +170,7 @@ existing checks below. Keep cases with different setups separate.
 
 The last retirement depends on [F31][defaults09]. Once the CLI inherits
 the supported forms, use a known amendment with the default settings in
-[TestIngestStatusReadsLocalCoverage](../../cmd/chop/ingest_test.go#L21).
+[TestIngestStatusReadsLocalCoverage][src-ingest-test-21].
 Then retire TestConfigDefaultFinancialFormsIncludeAmendments. Comparing
 two values from the same function would miss a form lost at the source.
 
@@ -175,32 +190,32 @@ comparison. No Topaz code was run.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST-09a | Medium | Resolved | [Confirmation][args09] · [guard](../../cmd/chop/maintenance.go#L43) · [test](../../cmd/chop/main_test.go#L552) | All 46 offline tests passed after bypassing confirmation. The rebuild case accepted missing `sets/golden.json` instead. The probe would stop before client creation. | Require the confirmation error for a parsed, unconfirmed rebuild. Never run a rebuild to prove this. | The narrower assertion passed on current code and failed on the bypass. Keep the fixture offline with a missing set. |
-| TEST-09b | Medium | Resolved | [Precedence][env09] · [dispatch](../../cmd/chop/maintenance.go#L15) · [test](../../cmd/chop/config_test.go#L161) | All 46 passed when backfill ignored the explicit year at dispatch. With an invalid environment year, the binary preview changed from exit 0 to 1. | Exercise `backfill --noop` on the existing one-member set. | Checking success, set, 2024 and one selected issuer caught the fault. |
-| TEST-09c | Medium | Resolved | [Explicit limits][env09] · [fetch](../../cmd/chop/prices.go#L168) · [fixture](../../cmd/chop/russell_prices_test.go#L119) | Dropping the fetch symbol cap passed all 46 and the Russell price workflow. One eligible ticker cannot exceed a cap of one. | Use IWB and SMMD with `--max-symbols=1` in the existing fetch. | The local gateway saw one request on current code and a second chart request in the faulty version. |
+| TEST-09a | Medium | Resolved | [Confirmation][args09] · [guard](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/maintenance.go#L43) · [test](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L552) | All 46 offline tests passed after bypassing confirmation. The rebuild case accepted missing `sets/golden.json` instead. The probe would stop before client creation. | Require the confirmation error for a parsed, unconfirmed rebuild. Never run a rebuild to prove this. | The narrower assertion passed on current code and failed on the bypass. Keep the fixture offline with a missing set. |
+| TEST-09b | Medium | Resolved | [Precedence][env09] · [dispatch](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/maintenance.go#L15) · [test](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L161) | All 46 passed when backfill ignored the explicit year at dispatch. With an invalid environment year, the binary preview changed from exit 0 to 1. | Exercise `backfill --noop` on the existing one-member set. | Checking success, set, 2024 and one selected issuer caught the fault. |
+| TEST-09c | Medium | Resolved | [Explicit limits][env09] · [fetch](../../cmd/chop/prices.go#L168) · [fixture](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/russell_prices_test.go#L119) | Dropping the fetch symbol cap passed all 46 and the Russell price workflow. One eligible ticker cannot exceed a cap of one. | Use IWB and SMMD with `--max-symbols=1` in the existing fetch. | The local gateway saw one request on current code and a second chart request in the faulty version. |
 
 ### Output and diagnostics
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST-09d | Medium | Resolved | [Previews][io09] · [test](../../cmd/chop/config_test.go#L259) | Discarding the [preview output](../../cmd/chop/run.go#L318) left stdout empty. All 46 offline tests passed. | Check the result alongside the existing file check. | Requiring one planned filing passed normally and rejected the empty preview. |
-| TEST-09e | Low | Resolved | [Help][args09] · [tests](../../cmd/chop/main_test.go#L561) | All 46 passed when bare `chop` and `chop forex` returned zero without help. The tests only call the argument helper. | Check actual usage in one table covering both commands and `forex -?`. | The table passed normally and rejected both blank results. |
-| TEST-09f | Low | Resolved | [CSV][io09] · [dispatch](../../cmd/chop/quality.go#L29) · [test](../../cmd/chop/main_test.go#L605) | Ignoring CSV after parsing passed all 46 offline tests. | Read CSV from the CLI using the existing replay fixture. Leave field calculations to the operator test. | The June 2026 value report included accession `0001536411-26-000006`. The faulty version failed CSV decoding. |
+| TEST-09d | Medium | Resolved | [Previews][io09] · [test](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L259) | Discarding the [preview output](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/run.go#L318) left stdout empty. All 46 offline tests passed. | Check the result alongside the existing file check. | Requiring one planned filing passed normally and rejected the empty preview. |
+| TEST-09e | Low | Resolved | [Help][args09] · [tests](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L561) | All 46 passed when bare `chop` and `chop forex` returned zero without help. The tests only call the argument helper. | Check actual usage in one table covering both commands and `forex -?`. | The table passed normally and rejected both blank results. |
+| TEST-09f | Low | Resolved | [CSV][io09] · [dispatch](../../cmd/chop/quality.go#L29) · [test](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L605) | Ignoring CSV after parsing passed all 46 offline tests. | Read CSV from the CLI using the existing replay fixture. Leave field calculations to the operator test. | The June 2026 value report included accession `0001536411-26-000006`. The faulty version failed CSV decoding. |
 | TEST-09g | Low | Resolved | [Write errors][io09] · [listener](../../cmd/chop/daemon_test.go#L95) · [assertion](../../cmd/chop/daemon_test.go#L122) | The test caught a discarded write error. It accepted a second retry attempt because the listener had closed. The second request never reached a receiver. | Name the test for reporting failed output after an accepted retry. | Retain the broken writer case. A claim about exactly one attempt would require an observer that can receive another request. |
 
 ### Keep at the CLI
 
 | Test | File and line | Evidence and recommendation |
 | --- | --- | --- |
-| TestInvalidSyncChoicesBeforeGateway | [config_test.go:35](../../cmd/chop/config_test.go#L35) | Bypassing index validation exposed the broken gateway. Only this test failed among the 46 offline cases (F29). |
-| TestConfigDefaultFinancialFormsIncludeAmendments | [config_test.go:136](../../cmd/chop/config_test.go#L136) | Removing amendments from the CLI defaults dropped three forms. Keep while [the CLI](../../cmd/chop/config.go#L41) and [filing forms](../../internal/edgar/filing/forms/forms.go#L11) have independent lists. |
-| TestIndexAndFilingPreviewsSkipGateway | [config_test.go:324](../../cmd/chop/config_test.go#L324) | Dropping the CIK selected both issuers. The two previews require one match and zero matches, and the master must stay intact (F23, TEST-06b). |
+| TestInvalidSyncChoicesBeforeGateway | [config_test.go:35](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L35) | Bypassing index validation exposed the broken gateway. Only this test failed among the 46 offline cases (F29). |
+| TestConfigDefaultFinancialFormsIncludeAmendments | [config_test.go:136](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L136) | Removing amendments from the CLI defaults dropped three forms. Keep while [the CLI](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/config.go#L41) and [filing forms](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/edgar/filing/forms/forms.go#L11) have independent lists. |
+| TestIndexAndFilingPreviewsSkipGateway | [config_test.go:324](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L324) | Dropping the CIK selected both issuers. The two previews require one match and zero matches, and the master must stay intact (F23, TEST-06b). |
 | TestSubmitIndexImportSendsTypedRequest | [daemon_test.go:15](../../cmd/chop/daemon_test.go#L15) | Forcing the outgoing dry-run field to false failed against the local receiver. This protects the command-to-daemon handoff (F20). |
-| TestForexExportFlagsOverrideEnvironment | [forex_test.go:17](../../cmd/chop/forex_test.go#L17) | Treating an explicit empty start date as absent brought back the environment date. The caller needs to be able to clear it (F22). |
-| TestArtifactsCleanRequiresConfirmationAndMatchingManifest | [main_test.go:239](../../cmd/chop/main_test.go#L239) | Bypassing confirmation removed a disposable bundle on omission and false. The [artifact check](../../internal/edgar/artifacts/artifacts_test.go#L60) only sees a request to remove it (F1). |
-| TestOperatorErrorSurvivesLogFiltering | [main_test.go:650](../../cmd/chop/main_test.go#L650) | Routing errors through the logger hid the diagnostic under quiet settings. Only this test failed among the 46 offline cases (F3). |
-| TestSetupInitializesOnlyTheSelectedEDGARDatabase | [setup_test.go:10](../../cmd/chop/setup_test.go#L10) | Routing analysis setup to ownership created the wrong schema at the requested path. The command exited successfully. |
-| TestProcessingSkipsIngestSettings | [workers_test.go:14](../../cmd/chop/workers_test.go#L14) | Substituting the polling setup hint for analysis made this fail. It also requires exit 1, the configured path and no implicit database creation (TEST-06a). |
+| TestForexExportFlagsOverrideEnvironment | [forex_test.go:17](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/forex_test.go#L17) | Treating an explicit empty start date as absent brought back the environment date. The caller needs to be able to clear it (F22). |
+| TestArtifactsCleanRequiresConfirmationAndMatchingManifest | [main_test.go:239](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L239) | Bypassing confirmation removed a disposable bundle on omission and false. The [artifact check](../../internal/edgar/artifacts/artifacts_test.go#L60) only sees a request to remove it (F1). |
+| TestOperatorErrorSurvivesLogFiltering | [main_test.go:650](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L650) | Routing errors through the logger hid the diagnostic under quiet settings. Only this test failed among the 46 offline cases (F3). |
+| TestSetupInitializesOnlyTheSelectedEDGARDatabase | [setup_test.go:10](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/setup_test.go#L10) | Routing analysis setup to ownership created the wrong schema at the requested path. The command exited successfully. |
+| TestProcessingSkipsIngestSettings | [workers_test.go:14](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/workers_test.go#L14) | Substituting the polling setup hint for analysis made this fail. It also requires exit 1, the configured path and no implicit database creation (TEST-06a). |
 
 ### Protect the workflow
 
@@ -209,35 +224,35 @@ them requires preserving the same observable behavior across packages.
 
 | Test | File and line | Evidence and recommendation |
 | --- | --- | --- |
-| TestOwnershipReplayOffline | [ownership_replay_test.go:10](../../cmd/chop/ownership_replay_test.go#L10) | Two offline replays recover old and current filings and 65 positions despite an ownership cutoff and unusable services. Reuse the populated store for TEST-09f. |
-| TestOwnershipResume | [ownership_resume_test.go:29](../../cmd/chop/ownership_resume_test.go#L29) | Interrupted resume must publish before resolving the failure, preserve live work and eventually store the holding. Runs the actual resume command and ingest startup. |
-| TestNewsCandidateSeedAndOnDemandDownload | [service_split_test.go:36](../../cmd/chop/service_split_test.go#L36) | Seeding candidates must avoid automatic downloads. A viewer request must get priority over queued work. Exercises ingest startup and the web viewer. |
-| TestServicesDrainRetainedFilingsAfterIngestStops | [service_split_test.go:225](../../cmd/chop/service_split_test.go#L225) | After ingest stops, processing must drain retained financial and ownership work. The viewer must still serve cached data. Exercises both worker startup paths. |
+| TestOwnershipReplayOffline | [ownership_replay_test.go:10](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/ownership_replay_test.go#L10) | Two offline replays recover old and current filings and 65 positions despite an ownership cutoff and unusable services. Reuse the populated store for TEST-09f. |
+| TestOwnershipResume | [ownership_resume_test.go:29](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/ownership_resume_test.go#L29) | Interrupted resume must publish before resolving the failure, preserve live work and eventually store the holding. Runs the actual resume command and ingest startup. |
+| TestNewsCandidateSeedAndOnDemandDownload | [service_split_test.go:36](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/service_split_test.go#L36) | Seeding candidates must avoid automatic downloads. A viewer request must get priority over queued work. Exercises ingest startup and the web viewer. |
+| TestServicesDrainRetainedFilingsAfterIngestStops | [service_split_test.go:225](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/service_split_test.go#L225) | After ingest stops, processing must drain retained financial and ownership work. The viewer must still serve cached data. Exercises both worker startup paths. |
 
 ### Rewrite around observable results
 
 | Test | File and line | Evidence and recommendation |
 | --- | --- | --- |
-| TestServiceFlagsAfterGlobalOptions | [config_test.go:18](../../cmd/chop/config_test.go#L18) | Fold the working `--log info process run -help` and ingest cases into the worker help check. Bypassing argument conversion broke them (F28). Avoid comparing private argument slices. |
-| TestViewerAndPriceDefaults | [config_test.go:52](../../cmd/chop/config_test.go#L52) | Separate the viewer port conflict (F18) from omitted versus explicitly unlimited price settings (F31). Drop unrelated path assignments. |
-| TestHistoricalFlagsOverrideInvalidEnvironment | [config_test.go:161](../../cmd/chop/config_test.go#L161) | Use the real backfill preview. The test rebuilds the config with the right year even when dispatch passes the wrong one (TEST-09b). |
-| TestOwnershipFilingDate | [config_test.go:211](../../cmd/chop/config_test.go#L211) | Keep the distinction between financial history and ownership start dates. Exercise date overrides through a preview. [TestSettingPriority](../../cmd/internal/startup/environment_test.go#L67) already checks generic precedence. |
-| TestOwnershipPreviewSkipsGateway | [config_test.go:259](../../cmd/chop/config_test.go#L259) | Assert the planned filing count and the absent store. The invalid gateway case also needs the gateway diagnostic (TEST-09d). |
-| TestConstituentsListOffline | [constituents_test.go:16](../../cmd/chop/constituents_test.go#L16) | Capture the one command invocation. Require the four available indexes offline and no writes. Calling the formatter separately misses an empty CLI result. |
-| TestRetryReportsBrokenOutputAfterOneRequest | [daemon_test.go:77](../../cmd/chop/daemon_test.go#L77) | Keep the failed-write check (F16). The listener closes after one accept. Limit the claim to what the test proves (TEST-09g). |
-| TestFailureLimitBeforeDial | [daemon_test.go:131](../../cmd/chop/daemon_test.go#L131) | Keep a rejected limit and an accepted boundary before dialing (F19). Group with the invalid command-address cases. Avoid pinning the network library's error wording. |
-| TestIndexSelectionBeforeDial | [daemon_test.go:149](../../cmd/chop/daemon_test.go#L149) | Retain one invalid selection before connecting (F20). Put conflicting and reversed ranges beside [TestConfigRequiresOneSelection](../../internal/ingest/edgar/index_test.go#L39), which only covers an empty selection. |
-| TestForexExportValidatesCodesBeforeGateway | [forex_test.go:143](../../cmd/chop/forex_test.go#L143) | Fold invalid currency and denomination into TestInvalidSyncChoicesBeforeGateway with a broader test name. Require the input error before any gateway error (F22). |
-| TestKongParsesCommandHierarchy | [main_test.go:25](../../cmd/chop/main_test.go#L25) | Of 24 cases, 18 stop at the command name. Retain defaults, documented aliases, repeated inputs and script invocations. Retire ordinary name checks where a workflow already invokes the command. |
-| TestIngestSetManifest | [main_test.go:413](../../cmd/chop/main_test.go#L413) | Keep unsafe paths and missing sets with [SetManifestPath](../../internal/ingest/prices/selection.go#L19). Check the selected set through ingest status. Retain conflicting source rejection. |
-| TestKongRejectsInvalidArguments | [main_test.go:455](../../cmd/chop/main_test.go#L455) | Prioritize conflicting setup targets and price sources. Drop generic parser rejection like an unknown command. Check that ambiguous setup leaves storage untouched. |
-| TestReadAccessions | [main_test.go:481](../../cmd/chop/main_test.go#L481) | Use the existing two-issuer preview with a repeated accession and malformed input. Require the correct selection or a diagnostic with the source line. Avoid comparing a private map. |
-| TestTypedCommandsRejectInvalidCombinations | [main_test.go:524](../../cmd/chop/main_test.go#L524) | Require the confirmation diagnostic before configuration (TEST-09a). Keep conflicting file and form diagnostics. Drop duplicate limit and extension checks once covered. |
-| TestResumeValidatesAttemptsBeforeGateway | [main_test.go:707](../../cmd/chop/main_test.go#L707) | Fold nonpositive attempts into the invalid-gateway table. Preserve the default of five only where it controls retry behavior (F15). |
-| TestRussellPriceCommands | [russell_prices_test.go:18](../../cmd/chop/russell_prices_test.go#L18) | Use two eligible tickers with a cap of one (TEST-09c). Preserve both SYY holdings, one price listing, the adjusted price and dividend. |
-| TestRussellRejectsFlagsBeforeFetch | [russell_test.go:158](../../cmd/chop/russell_test.go#L158) | Retain zero requests for unsupported flag combinations. Exercise both shorthand and long forms only where spelling is part of the contract. |
-| TestIngestRunFlags | [workers_test.go:45](../../cmd/chop/workers_test.go#L45) | Keep the date override, separate store paths and rejected zero interval. The long list of copied fields obscures which input won. |
-| TestWorkerHelpVersionAndInvalidFlags | [workers_test.go:90](../../cmd/chop/workers_test.go#L90) | Combine with service flag compatibility. Require actual help or version output despite bad settings. An invalid flag must report that flag, since a startup error also exits 1. |
+| TestServiceFlagsAfterGlobalOptions | [config_test.go:18](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L18) | Fold the working `--log info process run -help` and ingest cases into the worker help check. Bypassing argument conversion broke them (F28). Avoid comparing private argument slices. |
+| TestViewerAndPriceDefaults | [config_test.go:52](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L52) | Separate the viewer port conflict (F18) from omitted versus explicitly unlimited price settings (F31). Drop unrelated path assignments. |
+| TestHistoricalFlagsOverrideInvalidEnvironment | [config_test.go:161](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L161) | Use the real backfill preview. The test rebuilds the config with the right year even when dispatch passes the wrong one (TEST-09b). |
+| TestOwnershipFilingDate | [config_test.go:211](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L211) | Keep the distinction between financial history and ownership start dates. Exercise date overrides through a preview. [TestSettingPriority](../../cmd/internal/startup/environment_test.go#L67) already checks generic precedence. |
+| TestOwnershipPreviewSkipsGateway | [config_test.go:259](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L259) | Assert the planned filing count and the absent store. The invalid gateway case also needs the gateway diagnostic (TEST-09d). |
+| TestConstituentsListOffline | [constituents_test.go:16](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/constituents_test.go#L16) | Capture the one command invocation. Require the four available indexes offline and no writes. Calling the formatter separately misses an empty CLI result. |
+| TestRetryReportsBrokenOutputAfterOneRequest | [daemon_test.go:77](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/daemon_test.go#L77) | Keep the failed-write check (F16). The listener closes after one accept. Limit the claim to what the test proves (TEST-09g). |
+| TestFailureLimitBeforeDial | [daemon_test.go:131](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/daemon_test.go#L131) | Keep a rejected limit and an accepted boundary before dialing (F19). Group with the invalid command-address cases. Avoid pinning the network library's error wording. |
+| TestIndexSelectionBeforeDial | [daemon_test.go:149](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/daemon_test.go#L149) | Retain one invalid selection before connecting (F20). Put conflicting and reversed ranges beside [TestConfigRequiresOneSelection](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/ingest/edgar/index_test.go#L39), which only covers an empty selection. |
+| TestForexExportValidatesCodesBeforeGateway | [forex_test.go:143](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/forex_test.go#L143) | Fold invalid currency and denomination into TestInvalidSyncChoicesBeforeGateway with a broader test name. Require the input error before any gateway error (F22). |
+| TestKongParsesCommandHierarchy | [main_test.go:25](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L25) | Of 24 cases, 18 stop at the command name. Retain defaults, documented aliases, repeated inputs and script invocations. Retire ordinary name checks where a workflow already invokes the command. |
+| TestIngestSetManifest | [main_test.go:413](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L413) | Keep unsafe paths and missing sets with [SetManifestPath](../../internal/ingest/prices/selection.go#L19). Check the selected set through ingest status. Retain conflicting source rejection. |
+| TestKongRejectsInvalidArguments | [main_test.go:455](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L455) | Prioritize conflicting setup targets and price sources. Drop generic parser rejection like an unknown command. Check that ambiguous setup leaves storage untouched. |
+| TestReadAccessions | [main_test.go:481](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L481) | Use the existing two-issuer preview with a repeated accession and malformed input. Require the correct selection or a diagnostic with the source line. Avoid comparing a private map. |
+| TestTypedCommandsRejectInvalidCombinations | [main_test.go:524](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L524) | Require the confirmation diagnostic before configuration (TEST-09a). Keep conflicting file and form diagnostics. Drop duplicate limit and extension checks once covered. |
+| TestResumeValidatesAttemptsBeforeGateway | [main_test.go:707](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L707) | Fold nonpositive attempts into the invalid-gateway table. Preserve the default of five only where it controls retry behavior (F15). |
+| TestRussellPriceCommands | [russell_prices_test.go:18](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/russell_prices_test.go#L18) | Use two eligible tickers with a cap of one (TEST-09c). Preserve both SYY holdings, one price listing, the adjusted price and dividend. |
+| TestRussellRejectsFlagsBeforeFetch | [russell_test.go:158](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/russell_test.go#L158) | Retain zero requests for unsupported flag combinations. Exercise both shorthand and long forms only where spelling is part of the contract. |
+| TestIngestRunFlags | [workers_test.go:45](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/workers_test.go#L45) | Keep the date override, separate store paths and rejected zero interval. The long list of copied fields obscures which input won. |
+| TestWorkerHelpVersionAndInvalidFlags | [workers_test.go:90](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/workers_test.go#L90) | Combine with service flag compatibility. Require actual help or version output despite bad settings. An invalid flag must report that flag, since a startup error also exits 1. |
 
 ### Move to the owner
 
@@ -248,27 +263,27 @@ before moving any file.
 
 | Test | File and line | Evidence and recommendation |
 | --- | --- | --- |
-| TestInternalStartupBoundaries | [boundary_test.go:15](../../cmd/chop/boundary_test.go#L15) | Move with its companion to `cmd/internal/startup`. It scans application Go files for process access. Adjust the scan root and verify it still covers top-level `internal/`. |
-| TestStartupGuardRecognizesAliases | [boundary_test.go:96](../../cmd/chop/boundary_test.go#L96) | Move with the scan. A clean tree alone would pass if the scan silently stopped detecting aliased imports. |
-| TestConfigurationReportsMissingSet | [config_test.go:152](../../cmd/chop/config_test.go#L152) | Check a missing named set through [Config.LoadConstituentSet](../../internal/config/config.go#L76). Preserve the missing-file cause. |
-| TestConstituentsSyncPublishesRegisterSnapshot | [constituents_sync_test.go:21](../../cmd/chop/constituents_sync_test.go#L21) | Exercise [SyncConstituents](../../internal/operator/constituents.go#L31) with the local gateway. Preserve 500 members, repeat imports and the prior snapshot on identity conflict. |
-| TestConstituentsRegisterCommands | [constituents_test.go:55](../../cmd/chop/constituents_test.go#L55) | Extend [TestIndexImportAndReplay](../../internal/register/indexes_test.go#L48) with the Nasdaq fixture. Compare the restored members after offline replay. File existence alone misses empty output. |
-| TestCalendarScopeKeepsSetMembersAndExplicitIssuers | [constituents_test.go:100](../../cmd/chop/constituents_test.go#L100) | Test [NewCalendarScope](../../internal/register/calendar_sync.go#L33) in Register. Check the set plus both explicit issuers and rejection of a malformed extra CIK. |
-| TestDirectSyncRejectsImportOnlyAndUnsupportedIndexes | [constituents_test.go:122](../../cmd/chop/constituents_test.go#L122) | Test [SyncOptions.Validate](../../internal/ingest/membership/sources.go#L19) in membership. The direct call distinguishes import-only and unsupported indexes without invoking a command. |
-| TestDoctorRepairDryRunReportsSettingsSeparately | [doctor_test.go:13](../../cmd/chop/doctor_test.go#L13) | Exercise DoctorRepair in `internal/operator` with a settings error. Preserve the requested set, recovery hint, blocked repair and absent database. |
-| TestForexStatusListsStoredPairsAndDateRanges | [forex_test.go:45](../../cmd/chop/forex_test.go#L45) | Move the two-pair summary, date gaps, filter and broken writer to `internal/operator` with [GO-03d][cli09]. |
-| TestForexReprocessFindsAllPairsInCache | [forex_test.go:107](../../cmd/chop/forex_test.go#L107) | Exercise ForexReprocess in `internal/operator` with both cached pairs. Verify both persisted currencies. |
-| TestIngestStatusReadsLocalCoverage | [ingest_test.go:21](../../cmd/chop/ingest_test.go#L21) | Move with [the report](../../cmd/chop/ingest.go#L45) once its owner is settled. Preserve selected listings, cutoff, partial failure, missing storage and failed output (F16). |
-| TestCancellationWithCleanupFailure | [main_test.go:629](../../cmd/chop/main_test.go#L629) | Move the joined-error check to [startup](../../cmd/internal/startup/startup.go#L49). Preserve both cancellation and a close failure through classification (F2). |
-| TestRussellSync | [russell_test.go:68](../../cmd/chop/russell_test.go#L68) | Exercise the sync operation in `internal/ingest/membership` with the fake gateway. Keep request counts, chosen funds, share classes and unresolved identities. |
-| TestRussellFailureIsolation | [russell_test.go:175](../../cmd/chop/russell_test.go#L175) | Keep with fund sync in `internal/ingest/membership`. An empty directory publishes nothing. A failed first fund still allows the second to publish. |
-| TestRussellVersionHistory | [russell_test.go:216](../../cmd/chop/russell_test.go#L216) | Move to [SyncRussell](../../internal/ingest/membership/russell.go#L27) in membership. Retain unchanged timestamps, distinct versions, revisions that restore an older digest and tamper rejection. |
-| TestSelectionRedeliversAfterRejectedPublish | [selection_test.go:16](../../cmd/chop/selection_test.go#L16) | Exercise selection in `internal/ingest/edgar`. Rejected publication must leave both annual and ownership events eligible for redelivery (EDGAR-01). |
-| TestCanceledConsumerLeavesMixedBacklogForNextRun | [selection_test.go:101](../../cmd/chop/selection_test.go#L101) | Exercise Consume in `internal/edgar/events`. After cancellation the next consumer must receive all four outstanding messages (F27). |
-| TestBackfillAndRebuildReuseRetainedSubmission | [service_rebuild_test.go:25](../../cmd/chop/service_rebuild_test.go#L25) | Move to `internal/operator/maintenance`. Both paths must import the cached submission and preserve the Atom-only discovery without fetching it (F36). |
-| TestCanceledRebuildPreservesFilesAndStream | [service_rebuild_test.go:131](../../cmd/chop/service_rebuild_test.go#L131) | Move with rebuild. Cancellation must preserve the file, nonempty analysis file and retained stream message (F25). |
-| TestExtractionRecordsWrongAccessionAsFailure | [service_split_test.go:547](../../cmd/chop/service_split_test.go#L547) | Exercise DrainExtraction in `internal/process`. The failure must identify the requested accession when cached content belongs to another filing (EDGAR-03). |
-| TestExtractionDrainsPastDefectsAndKeepsReviewAfterRestart | [service_split_test.go:592](../../cmd/chop/service_split_test.go#L592) | Keep the restart case with `internal/process` if the review response can run there. Preserve unrelated progress, review across restart, retry and successful recovery. Keep the HTTP evidence. |
+| TestInternalStartupBoundaries | [boundary_test.go:15](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/boundary_test.go#L15) | Move with its companion to `cmd/internal/startup`. It scans application Go files for process access. Adjust the scan root and verify it still covers top-level `internal/`. |
+| TestStartupGuardRecognizesAliases | [boundary_test.go:96](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/boundary_test.go#L96) | Move with the scan. A clean tree alone would pass if the scan silently stopped detecting aliased imports. |
+| TestConfigurationReportsMissingSet | [config_test.go:152](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L152) | Check a missing named set through [Config.LoadConstituentSet](../../internal/config/config.go#L76). Preserve the missing-file cause. |
+| TestConstituentsSyncPublishesRegisterSnapshot | [constituents_sync_test.go:21](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/constituents_sync_test.go#L21) | Exercise [SyncConstituents](../../internal/operator/constituents.go#L31) with the local gateway. Preserve 500 members, repeat imports and the prior snapshot on identity conflict. |
+| TestConstituentsRegisterCommands | [constituents_test.go:55](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/constituents_test.go#L55) | Extend [TestIndexImportAndReplay](../../internal/register/indexes_test.go#L48) with the Nasdaq fixture. Compare the restored members after offline replay. File existence alone misses empty output. |
+| TestCalendarScopeKeepsSetMembersAndExplicitIssuers | [constituents_test.go:100](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/constituents_test.go#L100) | Test [NewCalendarScope](../../internal/register/calendar_sync.go#L33) in Register. Check the set plus both explicit issuers and rejection of a malformed extra CIK. |
+| TestDirectSyncRejectsImportOnlyAndUnsupportedIndexes | [constituents_test.go:122](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/constituents_test.go#L122) | Test [SyncOptions.Validate](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/ingest/membership/sources.go#L19) in membership. The direct call distinguishes import-only and unsupported indexes without invoking a command. |
+| TestDoctorRepairDryRunReportsSettingsSeparately | [doctor_test.go:13](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/doctor_test.go#L13) | Exercise DoctorRepair in `internal/operator` with a settings error. Preserve the requested set, recovery hint, blocked repair and absent database. |
+| TestForexStatusListsStoredPairsAndDateRanges | [forex_test.go:45](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/forex_test.go#L45) | Move the two-pair summary, date gaps, filter and broken writer to `internal/operator` with [GO-03d][cli09]. |
+| TestForexReprocessFindsAllPairsInCache | [forex_test.go:107](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/forex_test.go#L107) | Exercise ForexReprocess in `internal/operator` with both cached pairs. Verify both persisted currencies. |
+| TestIngestStatusReadsLocalCoverage | [ingest_test.go:21](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/ingest_test.go#L21) | Move with [the report](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/ingest.go#L45) once its owner is settled. Preserve selected listings, cutoff, partial failure, missing storage and failed output (F16). |
+| TestCancellationWithCleanupFailure | [main_test.go:629](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L629) | Move the joined-error check to [startup](../../cmd/internal/startup/startup.go#L49). Preserve both cancellation and a close failure through classification (F2). |
+| TestRussellSync | [russell_test.go:68](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/russell_test.go#L68) | Exercise the sync operation in `internal/ingest/membership` with the fake gateway. Keep request counts, chosen funds, share classes and unresolved identities. |
+| TestRussellFailureIsolation | [russell_test.go:175](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/russell_test.go#L175) | Keep with fund sync in `internal/ingest/membership`. An empty directory publishes nothing. A failed first fund still allows the second to publish. |
+| TestRussellVersionHistory | [russell_test.go:216](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/russell_test.go#L216) | Move to [SyncRussell](../../internal/ingest/membership/russell.go#L27) in membership. Retain unchanged timestamps, distinct versions, revisions that restore an older digest and tamper rejection. |
+| TestSelectionRedeliversAfterRejectedPublish | [selection_test.go:16](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/selection_test.go#L16) | Exercise selection in `internal/ingest/edgar`. Rejected publication must leave both annual and ownership events eligible for redelivery (EDGAR-01). |
+| TestCanceledConsumerLeavesMixedBacklogForNextRun | [selection_test.go:101](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/selection_test.go#L101) | Exercise Consume in `internal/edgar/events`. After cancellation the next consumer must receive all four outstanding messages (F27). |
+| TestBackfillAndRebuildReuseRetainedSubmission | [service_rebuild_test.go:25](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/service_rebuild_test.go#L25) | Move to `internal/operator/maintenance`. Both paths must import the cached submission and preserve the Atom-only discovery without fetching it (F36). |
+| TestCanceledRebuildPreservesFilesAndStream | [service_rebuild_test.go:131](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/service_rebuild_test.go#L131) | Move with rebuild. Cancellation must preserve the file, nonempty analysis file and retained stream message (F25). |
+| TestExtractionRecordsWrongAccessionAsFailure | [service_split_test.go:547](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/service_split_test.go#L547) | Exercise DrainExtraction in `internal/process`. The failure must identify the requested accession when cached content belongs to another filing (EDGAR-03). |
+| TestExtractionDrainsPastDefectsAndKeepsReviewAfterRestart | [service_split_test.go:592](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/service_split_test.go#L592) | Keep the restart case with `internal/process` if the review response can run there. Preserve unrelated progress, review across restart, retry and successful recovery. Keep the HTTP evidence. |
 
 ### Retire after consolidation
 
@@ -278,15 +293,15 @@ does not prove equivalent protection.
 
 | Test | File and line | Evidence and recommendation |
 | --- | --- | --- |
-| TestConfigFromEnvironment | [config_test.go:106](../../cmd/chop/config_test.go#L106) | Fold year and set precedence into TestHistoricalFlagsOverrideInvalidEnvironment and explicit form selection into TestIngestRunFlags. Drop incidental field checks. Preserve any live path or address override at the consuming command. |
-| TestOwnershipDateFlags | [config_test.go:285](../../cmd/chop/config_test.go#L285) | Fold date selection into TestOwnershipFilingDate and TestOwnershipPreviewSkipsGateway. Preserve status and the date/year conflict before retiring the pointer checks. |
-| TestConstituentsUnsupportedOperations | [constituents_test.go:83](../../cmd/chop/constituents_test.go#L83) | A gateway failure can satisfy the same exit check. Fold into TestInvalidSyncChoicesBeforeGateway and TestRussellRejectsFlagsBeforeFetch. Keep the mixed-index and replay rejection reasons. |
-| TestKongParsesPriceCommands | [main_test.go:321](../../cmd/chop/main_test.go#L321) | Consolidate repeated tickers and batch bounds in TestRussellPriceCommands. Three cases only check the command name. The fetch row accepts a lost cap at dispatch (TEST-09c). |
-| TestPriceSetSelection | [main_test.go:383](../../cmd/chop/main_test.go#L383) | Fold both sets into TestRussellPriceCommands once it proves members from both survive. Today it checks success for several commands. Preserve repeated-set compatibility across all five (P1). |
-| TestNoArgumentsSelectHelp | [main_test.go:561](../../cmd/chop/main_test.go#L561) | Fold bare invocation into TestWorkerHelpVersionAndInvalidFlags, renamed for general help. Check the usage output (TEST-09e). |
-| TestForexSelectsHelpWithoutSubcommand | [main_test.go:570](../../cmd/chop/main_test.go#L570) | Use the same help table for `forex` and `forex -?`. The argument slice can be correct while stdout stays empty (TEST-09e). |
-| TestEnvironmentDefaultsReachKong | [main_test.go:581](../../cmd/chop/main_test.go#L581) | Fold omitted flags into TestHistoricalFlagsOverrideInvalidEnvironment. Retain the selected set, year and broker override. Keep the plain backfill invocation covered (TEST-06c). |
-| TestOwnershipQualityCLI | [main_test.go:605](../../cmd/chop/main_test.go#L605) | Use TestOwnershipReplayOffline for the CLI export and [TestOwnershipQualityEvidence](../../internal/operator/quality_test.go#L16) for field values and issue filtering (TEST-09f). |
+| TestConfigFromEnvironment | [config_test.go:106](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L106) | Fold year and set precedence into TestHistoricalFlagsOverrideInvalidEnvironment and explicit form selection into TestIngestRunFlags. Drop incidental field checks. Preserve any live path or address override at the consuming command. |
+| TestOwnershipDateFlags | [config_test.go:285](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L285) | Fold date selection into TestOwnershipFilingDate and TestOwnershipPreviewSkipsGateway. Preserve status and the date/year conflict before retiring the pointer checks. |
+| TestConstituentsUnsupportedOperations | [constituents_test.go:83](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/constituents_test.go#L83) | A gateway failure can satisfy the same exit check. Fold into TestInvalidSyncChoicesBeforeGateway and TestRussellRejectsFlagsBeforeFetch. Keep the mixed-index and replay rejection reasons. |
+| TestKongParsesPriceCommands | [main_test.go:321](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L321) | Consolidate repeated tickers and batch bounds in TestRussellPriceCommands. Three cases only check the command name. The fetch row accepts a lost cap at dispatch (TEST-09c). |
+| TestPriceSetSelection | [main_test.go:383](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L383) | Fold both sets into TestRussellPriceCommands once it proves members from both survive. Today it checks success for several commands. Preserve repeated-set compatibility across all five (P1). |
+| TestNoArgumentsSelectHelp | [main_test.go:561](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L561) | Fold bare invocation into TestWorkerHelpVersionAndInvalidFlags, renamed for general help. Check the usage output (TEST-09e). |
+| TestForexSelectsHelpWithoutSubcommand | [main_test.go:570](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L570) | Use the same help table for `forex` and `forex -?`. The argument slice can be correct while stdout stays empty (TEST-09e). |
+| TestEnvironmentDefaultsReachKong | [main_test.go:581](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L581) | Fold omitted flags into TestHistoricalFlagsOverrideInvalidEnvironment. Retain the selected set, year and broker override. Keep the plain backfill invocation covered (TEST-06c). |
+| TestOwnershipQualityCLI | [main_test.go:605](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L605) | Use TestOwnershipReplayOffline for the CLI export and [TestOwnershipQualityEvidence](../../internal/operator/quality_test.go#L16) for field values and issue filtering (TEST-09f). |
 
 ### Verification and limits
 
@@ -347,14 +362,14 @@ three related SEC and workflow tests passed. Skipped 18 listener and
 JetStream tests. Formatting and changed-line `wsl_v5` passed. No production
 changes. Other CLI test proposals were outside this pass.
 
-[start38]: ../../cmd/chop/workers_test.go#L14
-[exit38]: ../../cmd/chop/main_test.go#L659
+[start38]: https://github.com/wingmans/go-chopstick/blob/397412d865c6f9425a6f015c5ddcc4d65147fc8d/cmd/chop/workers_test.go#L14
+[exit38]: https://github.com/wingmans/go-chopstick/blob/397412d865c6f9425a6f015c5ddcc4d65147fc8d/cmd/chop/main_test.go#L659
 [filter38]: ../../internal/edgar/sec/index_reader_test.go#L11
 [noop38]: ../../internal/edgar/filing/workflow/workflow_test.go#L234
-[plan38]: ../../cmd/chop/config_test.go#L324
-[back38]: ../../cmd/chop/main_test.go#L581
-[ing38]: ../../cmd/chop/ingest_test.go#L124
-[clean38]: ../../cmd/chop/main_test.go#L239
+[plan38]: https://github.com/wingmans/go-chopstick/blob/397412d865c6f9425a6f015c5ddcc4d65147fc8d/cmd/chop/config_test.go#L324
+[back38]: https://github.com/wingmans/go-chopstick/blob/397412d865c6f9425a6f015c5ddcc4d65147fc8d/cmd/chop/main_test.go#L581
+[ing38]: https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/ingest_test.go#L124
+[clean38]: https://github.com/wingmans/go-chopstick/blob/397412d865c6f9425a6f015c5ddcc4d65147fc8d/cmd/chop/main_test.go#L239
 
 ## Recovery across failed writes and restarts
 
@@ -589,21 +604,21 @@ Reviewed a clean revision. No changes to code or tests.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | TEST-06a | Medium | [Resolved](#cli-startup-and-filing-previews) | [Startup](../cli-rules.md#5-settings-and-defaults) · [startup][start38] | A path alone satisfies the assertion. Losing the setup hint or reporting success at the process boundary would escape it. | Check one missing database through the executable in the existing startup workflow. | Require exit 1, the path, the matching setup command and no database creation. |
-| TEST-06b | Medium | [Resolved](#cli-startup-and-filing-previews) | [Previews](../cli-rules.md#3-kong-and-command-compatibility) · [config_test.go:324](../../cmd/chop/config_test.go#L324) | The selected filing is the only row. Ignoring the CIK still gives one. Counting root entries misses writes under the cache. | Add a second issuer to the existing fixture and compare the retained input before and after. | Selecting one issuer must plan one filing and a missing issuer zero. Both preserve the cache. |
-| TEST-06c | Low | [Resolved](#cli-startup-and-filing-previews) | [Duplication](test-audit.md#review-one-risk-at-a-time) · [main_test.go:25](../../cmd/chop/main_test.go#L25) | 21 of 27 cases stop at the command name. Some repeat stronger checks, while others protect aliases and defaults. | Trim only the three rows with named replacements. | Run the named replacements and preserve the unique invocations. |
+| TEST-06b | Medium | [Resolved](#cli-startup-and-filing-previews) | [Previews](../cli-rules.md#3-kong-and-command-compatibility) · [config_test.go:324](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/config_test.go#L324) | The selected filing is the only row. Ignoring the CIK still gives one. Counting root entries misses writes under the cache. | Add a second issuer to the existing fixture and compare the retained input before and after. | Selecting one issuer must plan one filing and a missing issuer zero. Both preserve the cache. |
+| TEST-06c | Low | [Resolved](#cli-startup-and-filing-previews) | [Duplication](test-audit.md#review-one-risk-at-a-time) · [main_test.go:25](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/main_test.go#L25) | 21 of 27 cases stop at the command name. Some repeat stronger checks, while others protect aliases and defaults. | Trim only the three rows with named replacements. | Run the named replacements and preserve the unique invocations. |
 
 ### CLI case verdicts
 
 | Test and line | Verdict | What to preserve or change |
 | --- | --- | --- |
-| [TestKongParsesCommandHierarchy](../../cmd/chop/main_test.go#L25) | Removed three rows in 38 | Plain `backfill` is parsed by [TestEnvironmentDefaultsReachKong](../../cmd/chop/main_test.go#L581). [TestIngestStatusReadsLocalCoverage](../../cmd/chop/ingest_test.go#L124) checks the selected set and report. [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](../../cmd/chop/main_test.go#L239) executes cleanup with and without confirmation. Preserve default commands, aliases, repeated options and the doctor dry-run spelling. |
-| [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](../../cmd/chop/main_test.go#L239) | Keep | Checks both bundles, mismatches, false confirmation and preview despite confirmation. Retains the F1 safeguard. |
-| [TestKongParsesPriceCommands](../../cmd/chop/main_test.go#L321) | Rewrite | Combine the three name-only rows with [TestPriceSetSelection](../../cmd/chop/main_test.go#L383). Keep repeated tickers, fetch limits and [omitted versus explicit zero](../../cmd/chop/config_test.go#L52). |
-| [TestIngestRunFlags](../../cmd/chop/workers_test.go#L45) | Rewrite | Keep the valid date overriding an invalid environment value, separate database paths and zero interval rejection. Trim unrelated assignments. |
-| [TestNoArgumentsSelectHelp and TestForexSelectsHelpWithoutSubcommand](../../cmd/chop/main_test.go#L561) | Rewrite | Check exit and actual help for no args, `forex` and `forex -?` together. The private argument slice could be correct while dispatch fails. |
+| [TestKongParsesCommandHierarchy](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/main_test.go#L25) | Removed three rows in 38 | Plain `backfill` is parsed by [TestEnvironmentDefaultsReachKong](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/main_test.go#L581). [TestIngestStatusReadsLocalCoverage](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/ingest_test.go#L124) checks the selected set and report. [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/main_test.go#L239) executes cleanup with and without confirmation. Preserve default commands, aliases, repeated options and the doctor dry-run spelling. |
+| [TestArtifactsCleanRequiresConfirmationAndMatchingManifest](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/main_test.go#L239) | Keep | Checks both bundles, mismatches, false confirmation and preview despite confirmation. Retains the F1 safeguard. |
+| [TestKongParsesPriceCommands](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/main_test.go#L321) | Rewrite | Combine the three name-only rows with [TestPriceSetSelection](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/main_test.go#L383). Keep repeated tickers, fetch limits and [omitted versus explicit zero](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/config_test.go#L52). |
+| [TestIngestRunFlags](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/workers_test.go#L45) | Rewrite | Keep the valid date overriding an invalid environment value, separate database paths and zero interval rejection. Trim unrelated assignments. |
+| [TestNoArgumentsSelectHelp and TestForexSelectsHelpWithoutSubcommand](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/main_test.go#L561) | Rewrite | Check exit and actual help for no args, `forex` and `forex -?` together. The private argument slice could be correct while dispatch fails. |
 | [TestProcessingSkipsIngestSettings][start38] | Rewritten in 38 | Checks startup with invalid ingest settings and a missing custom analysis path. |
 | [TestIndexAndFilingPreviewsSkipGateway][plan38] | Rewritten in 38 | Verifies selection and retained bytes with logging off and an invalid gateway. |
-| [TestOwnershipPreviewSkipsGateway](../../cmd/chop/config_test.go#L259) and [TestSetupInitializesOnlyTheSelectedEDGARDatabase](../../cmd/chop/setup_test.go#L10) | Keep | Preview leaves ownership absent. Explicit setup creates only the selected store. |
+| [TestOwnershipPreviewSkipsGateway](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/config_test.go#L259) and [TestSetupInitializesOnlyTheSelectedEDGARDatabase](https://github.com/wingmans/go-chopstick/blob/3f95f42a9e47e1240fa060d9acfc95d15b9fe802/cmd/chop/setup_test.go#L10) | Keep | Preview leaves ownership absent. Explicit setup creates only the selected store. |
 
 ### CLI verification
 
@@ -754,3 +769,6 @@ TEST-01 and TEST-02 retain their recorded fixes. TEST-04's print-only
 test remains removed. A focused run passed all seven deterministic
 [index reader cases](../../internal/edgar/sec/index_reader_test.go).
 The December 29 rerun passed all 30 top-level tests in the SEC package.
+
+[src-testhelper-test-15]: https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/testhelper_test.go#L15
+[src-ingest-test-21]: https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/ingest_test.go#L21

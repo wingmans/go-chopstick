@@ -177,7 +177,7 @@ services, data or SEC access were used. The offline suite passed in
 retained filing and ownership resume workflows passed under `-race`.
 `wsl_v5`, Markdown checks and `git diff --check` passed.
 
-[news20]: ../../cmd/chop/service_split_test.go#L36
+[news20]: https://github.com/wingmans/go-chopstick/blob/70f49f4dc74b87374b137f160792ba76703b373b/cmd/chop/service_split_test.go#L36
 [consumer20]: ../../internal/edgar/events/consumer.go#L209
 [upgrade20]: ../../docs/index.md#services-and-prerequisites
 
@@ -277,46 +277,79 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 
 #### CLI follow-up
 
-- [x] 42 · [CLI rules][cli42] and [TEST-09 review][tests42]
-- [x] 43 · F37 · reject blank setup paths before preview or execution.
-- [x] 44 · F38 · derive setup counts from the provisioned stores.
-- [x] 45 · F16 · move local ingest reporting to operator.
-- [x] 46 · F39 · let Register select replay sources.
-- [x] 47 · F40 · resolve constituent indexes in membership.
-- [x] 48 · F41 · handle reviewed snapshots in Register.
-- [x] 49 · F42 · interpret capped retry previews in the daemon client.
-- [x] 50 · F43 · share cancellable queue reads with resume.
-- [x] 51 · F31 · share service defaults and test amendment coverage.
-- [x] 52 · GO-03a · remove three unused Kong variables.
-- [x] 53 · GO-03b · use the required retry stage from Kong.
-- [x] 54 · GO-03c · build process configuration at dispatch.
-- [x] 55 · GO-03d · dispatch forex status directly to operator.
-- [x] 56 · GO-03e · keep output capture helpers standalone.
-- [x] 57 · GO-02c · use the SEC filter for both taxonomy scans.
+**2026-12-31.** Each item passed its focused checks. See the
+[CLI results][cli42], [Go results][go57] and [test results][tests42]
+for the cases, before and after behavior and limits.
+
+**79 · CLI, TEST-09.** The offline Go suite passed 477 top-level tests
+and 244 subtests in 55 packages. Excluded the local NVIDIA smoke test.
+The optional 10-Q corpus, two ownership samples and browser chart test
+skipped. The first source scan stopped at the denied data marker.
+Moving that marker out of the disposable tree let the scan finish.
+The sandbox still denied data creation, the moved marker and local
+environment files. Only `wsl_v5` ran for lint. It passed.
+
+The original and final binaries matched on all 50 command help pages,
+root help, version, register, sync, import, failure stages, year selection
+and ingest error cases. Rechecked five setup targets, the six-store setup
+and queue previews with temporary storage and loopback services. No live
+data or external services were used.
+
+Verified local links and pinned source lines against Git. Some historical
+links reference local commits. Their GitHub URLs require publication of
+those commits. The local check used no remote requests.
+
+- [x] 42 · [CLI rules][cli42] and [TEST-09 review][tests42] `ce02768`
+- [x] 43 · F37 · reject blank setup paths before preview or execution. `b58800c`
+- [x] 44 · F38 · derive setup counts from the provisioned stores. `b68da63`
+- [x] 45 · F16 · move local ingest reporting to operator. `e93cc26`
+- [x] 46 · F39 · let Register select replay sources. `c7e9fcf`
+- [x] 47 · F40 · resolve constituent indexes in membership. `2d7365e`
+- [x] 48 · F41 · handle reviewed snapshots in Register. `f7c34f5`
+- [x] 49 · F42 · interpret capped retry previews in the daemon client. `6b57013`
+- [x] 50 · F43 · share cancellable queue reads with resume. `071a2ff`
+- [x] 51 · F31 · share service defaults and test amendment coverage. `87a5100`
+- [x] 52 · GO-03a · remove three unused Kong variables. `769f442`
+- [x] 53 · GO-03b · use the required retry stage from Kong. `2daaef2`
+- [x] 54 · GO-03c · build process configuration at dispatch. `841addf`
+- [x] 55 · GO-03d · dispatch forex status directly to operator. `a9da132`
+- [x] 56 · GO-03e · keep output capture helpers standalone. `e32928f`
+- [x] 57 · GO-02c · use the SEC filter for both taxonomy scans. `0ffb6f4`
 - [x] 58 · GO-04c · keep coverage years and missing quarters consistent.
-- [x] 59 · CLI · place command flags alongside their handlers.
-- [x] 60 · TEST-09a · require the rebuild confirmation diagnostic.
+  `bd40caf`
+- [x] 59 · CLI · place command flags alongside their handlers. `28d2caf`
+- [x] 60 · TEST-09a · require the rebuild confirmation diagnostic. `84af6b7`
 - [x] 61 · TEST-09b · exercise year precedence through a backfill preview.
-- [x] 62 · TEST-09c · prove price fetch respects the symbol limit.
+  `5c673e0`
+- [x] 62 · TEST-09c · prove price fetch respects the symbol limit. `fde02ef`
 - [x] 63 · TEST-09d · check ownership preview counts and date selection.
-- [x] 64 · TEST-09e · verify help and worker errors through the CLI.
-- [x] 65 · TEST-09f · read quality CSV after offline ownership replay.
-- [x] 66 · TEST-09g · check failed output after an accepted retry.
-- [x] 67 · TEST-09 · consolidate validation before gateway access.
+  `19d8ff1`
+- [x] 64 · TEST-09e · verify help and worker errors through the CLI. `f90302b`
+- [x] 65 · TEST-09f · read quality CSV after offline ownership replay. `f44154b`
+- [x] 66 · TEST-09g · check failed output after an accepted retry. `3bd508d`
+- [x] 67 · TEST-09 · consolidate validation before gateway access. `caee8ac`
 - [x] 68 · TEST-09 · check setup conflicts and accession selection offline.
-- [x] 69 · TEST-09 · retain defaults aliases and repeated CLI inputs.
-- [x] 70 · TEST-09 · check the selected set through ingest status.
-- [x] 71 · TEST-09 · move process boundary checks to startup.
+  `6044650`
+- [x] 69 · TEST-09 · retain defaults aliases and repeated CLI inputs. `16b9009`
+- [x] 70 · TEST-09 · check the selected set through ingest status. `bd55fdc`
+- [x] 71 · TEST-09 · move process boundary checks to startup. `9ec83e5`
 - [x] 72 · TEST-09 · keep missing set and repair checks with their owners.
-- [x] 73 · TEST-09 · verify calendar scope in Register.
-- [x] 74 · TEST-09 · verify S&P snapshot publication in operator.
+  `8398cf2`
+- [x] 73 · TEST-09 · verify calendar scope in Register. `6ddb7f4`
+- [x] 74 · TEST-09 · verify S&P snapshot publication in operator. `598ab45`
 - [x] 75 · TEST-09 · move Russell sync and history checks to membership.
+  `007f6b1`
 - [x] 76 · TEST-09 · test redelivery and cancellation with their consumers.
+  `60ae28a`
 - [x] 77 · TEST-09 · test retained filings and cancellation in maintenance.
+  `09b87c6`
 - [x] 78 · TEST-09 · move extraction recovery and HTTP review to process.
+  `f4fa8ab`
+- [x] 79 · CLI, TEST-09 · verify the batch and preserve source links.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
-[tests42]: test-audit-results.md#cli-test-ownership
+[tests42]: test-audit-results.md#cli-follow-up-verification
+[go57]: go-audit-results.md#cli-follow-up-verification
 
 #### Follow-up verification
 
@@ -402,7 +435,7 @@ produced zero parsed and one missing. No raw cache was supplied.
 [report-build]: ../../internal/edgar/filing/report/report.go#L91
 
 **EDGAR-07 reproduction.** Start with two ordinary
-[explicit files](../../cmd/chop/run.go#L236) with the same CIK, form and
+[explicit files][src-run-236] with the same CIK, form and
 accession in separate directories. Give them different revenue. The
 [first pass](../../internal/edgar/filing/workflow/persistence.go#L22)
 invalidates only that path's marker. B has no marker, so it writes its
@@ -450,7 +483,7 @@ changed. R1 remains separate. The skipped names appeared on stderr
 but were absent from the [final summary][sync-summary]. Closed in
 [chunk 19](#operator-improvements) under [P2][prices].
 
-[syy-check]: ../../cmd/chop/russell_prices_test.go#L18
+[syy-check]: https://github.com/wingmans/go-chopstick/blob/aa62cc0314c46587358b4bd7f08ddba5033dcf6d/cmd/chop/russell_prices_test.go#L18
 [sync-summary]: ../../internal/ingest/prices/run.go#L365
 
 **M04 · 2026-12-29.** TestCombinedPriceSelection failed in either set order
@@ -502,7 +535,7 @@ rebuild. Existing analysis stores need recreation and replay for the
 [v1 review columns][review-06].
 
 [missing-local]: ../../internal/edgar/filing/workflow/workflow_test.go#L325
-[queue-06]: ../../cmd/chop/service_split_test.go#L522
+[queue-06]: https://github.com/wingmans/go-chopstick/blob/aa62cc0314c46587358b4bd7f08ddba5033dcf6d/cmd/chop/service_split_test.go#L522
 [detail-06]: ../../internal/web/handlers/filings/handlers_test.go#L451
 [delay-06]: ../../internal/process/internal/edgar/extraction_test.go#L10
 [hook-06]: ../../internal/process/internal/edgar/extraction.go#L94
@@ -664,7 +697,7 @@ GOPROXY=off GOTOOLCHAIN=local CHOPSTICK_UI_WARNINGS_AS_ERRORS=true \
 Check for 11 package results marked `ok` and no skipped tests. The CLI
 tests can skip JetStream cases when `.tools/bin/nats-server` is absent.
 
-[test-broker]: ../../cmd/chop/testhelper_test.go#L15
+[test-broker]: https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/testhelper_test.go#L15
 
 #### Initial run
 
@@ -960,7 +993,7 @@ Selection has a separate publication boundary.
 ### Minimal reproductions
 
 **A · Interrupted selection.** A temporary Go overlay used
-[the local JetStream fixture](../../cmd/chop/testhelper_test.go#L15).
+[the local JetStream fixture][src-testhelper-test-15].
 Provision the test stream, set `MaxMsgs=1` and `DiscardNew`, and publish one
 discovery for CIK `0000000123`, form `10-K`, filed `2025-01-31`. Run
 `RunSelection` with this member and form enabled and `Drain=true`.
@@ -1013,7 +1046,7 @@ selected keys and values, allowing unrelated historical rows to remain.
 | EDGAR-04 | High | Open | [Coverage][validation] · [`internal/edgar/filing/report/report.go:178`](../../internal/edgar/filing/report/report.go#L178) and [`internal/edgar/filing/report/report.go:186`](../../internal/edgar/filing/report/report.go#L186) | Probe C with a nonempty raw file and no view returned expected 1, downloaded 2, unparsed 1. Both raw availability and the downloaded case increment the count. | Count each available source once. | In [report tests][reports], expect downloaded 1 before and after projection, then 0 with just the projection. |
 | EDGAR-05 | High | Open | [Coverage][validation] · [`internal/edgar/filing/report/inventory.go:57`](../../internal/edgar/filing/report/inventory.go#L57) and [`internal/edgar/filing/report/inventory.go:129`](../../internal/edgar/filing/report/inventory.go#L129) vs [`internal/edgar/sec/filings.go:367`](../../internal/edgar/sec/filings.go#L367) | Probe C with a zero-byte file and no row marked raw available, status downloaded, zero acquisition requests. Stat alone also accepts a directory. A needed fetch disappears. | Use the shared nonempty regular-file rule. Keep inspection errors distinct and retain usable projections without raw files. | Test empty, absent, nonregular, valid and unreadable inputs. Expect a filing request for an empty cache without a view. |
 | EDGAR-06 | High | Open | [Canonical filer][persist] · [`internal/edgar/filing/report/inventory.go:70`](../../internal/edgar/filing/report/inventory.go#L70) vs [`internal/edgar/filing/workflow/submission_test.go:194`](../../internal/edgar/filing/workflow/submission_test.go#L194) | Probe C with A in both headers and FILER entries 456 then 123 saved A under 0000000456. Coverage for master CIK 123 reported parsed 0 and unparsed 1 despite the valid view. | Resolve an exact accession to its canonical stored filer on a CIK miss. Preserve the selected issuer in the report and handle ambiguous evidence explicitly. | Add a two-filer coverage case with known revenue. Both selections should find the same filing without attributing another accession to either. |
-| M01 / T3 | High | Open | [CLI §3][cli] · [`scripts/edgar-e2e.sh:41`](../../scripts/edgar-e2e.sh#L41) vs [`cmd/chop/run.go:153`](../../cmd/chop/run.go#L153) | Both retired options fail in the current binary. The script stops before processing. | Use `index refresh --from-year` and conditional `--latest`. Stitching is automatic. | Exercise both argument lists against the parser in preview mode. |
+| M01 / T3 | High | Open | [CLI §3][cli] · [`scripts/edgar-e2e.sh:41`](../../scripts/edgar-e2e.sh#L41) vs [`cmd/chop/run.go:153`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/run.go#L153) | Both retired options fail in the current binary. The script stops before processing. | Use `index refresh --from-year` and conditional `--latest`. Stitching is automatic. | Exercise both argument lists against the parser in preview mode. |
 | M02 / X1 | High | Open | [CLI §3][cli] · [`scripts/taxonomy-validation.sh:11`](../../scripts/taxonomy-validation.sh#L11), [`scripts/taxonomy-validation.sh:79`](../../scripts/taxonomy-validation.sh#L79) and [`cmd/chop/config.go:31`](../../cmd/chop/config.go#L31) | Same rejected options. Even with those removed, 2015 exits 1 with a 2016 minimum. | Use the current invocation and a supported default. | Check omitted year, 2016, latest and explicit 2015 rejection. Preserve later report generation. |
 | M03 / T3 | High | Open | [T3](test-audit-results.md#selection-and-persistence) · [`scripts/edgar-e2e.sh:60`](../../scripts/edgar-e2e.sh#L60) vs [`internal/edgar/filing/report/report.go:175`](../../internal/edgar/filing/report/report.go#L175) | Probe C. One unrelated row satisfies the only database assertion. A valid but empty selection can also leave that row untouched. | Derive expected accessions from the fixed input and compare them with persisted results. Include a known metric for the small fixture. | The B-only case must fail, A with wrong revenue must fail, A with 42 and unrelated B must pass. |
 
@@ -1035,13 +1068,13 @@ was fixed and the remaining web path is a static risk.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| F1 / M06 | High | Open | [§3][cli] · [`cmd/chop/cli.go:185`](../../cmd/chop/cli.go#L185) → [`cmd/chop/run.go:349`](../../cmd/chop/run.go#L349) → [`internal/operator/artifacts.go:26`](../../internal/operator/artifacts.go#L26) | A matching manifest permits removal with no explicit confirmation. The [operator example, line 120](../../docs/edgar/index.md#document-inspection) also omits it. Raw and parsed inputs are outside this operation. | Require affirmative confirmation before removal. Reuse the rebuild convention and update the example. | In a temporary bundle, omitted and false must preserve files. True may remove only the matching bundle. |
+| F1 / M06 | High | Open | [§3][cli] · [`cmd/chop/cli.go:185`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L185) → [`cmd/chop/run.go:349`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/run.go#L349) → [`internal/operator/artifacts.go:26`](../../internal/operator/artifacts.go#L26) | A matching manifest permits removal with no explicit confirmation. The [operator example, line 120](../../docs/edgar/index.md#document-inspection) also omits it. Raw and parsed inputs are outside this operation. | Require affirmative confirmation before removal. Reuse the rebuild convention and update the example. | In a temporary bundle, omitted and false must preserve files. True may remove only the matching bundle. |
 | F25 | High | Open | [§§1,4][cli] · [`Rebuild`](../../internal/operator/maintenance/backfill.go#L145) (former removal loop deleted), [`internal/edgar/events/nats.go:136`](../../internal/edgar/events/nats.go#L136) | A valid confirmed call with an already cancelled context reaches local removal. The loops ignore subsequent cancellation and stream deletion omits the context. | Check before reset and between operations. Bind the stream call to the context. | A cancelled fixture must preserve a sentinel, analysis DB and stream. Check cancellation between steps too. Static only here. |
 | F3 | High | Open | [§4][cli] · [`cmd/chop/main.go:97`](../../cmd/chop/main.go#L97) and [`internal/platform/ctxlog/ctxlog.go:99`](../../internal/platform/ctxlog/ctxlog.go#L99) | Probe · `chop --log=off parse --file=x.sql` and `--log=critical` both exited 1 with zero bytes on both streams. | Print the terminal operator error once independently of log filtering. | Assert exit 1, empty stdout and one stderr diagnostic at both levels and info. Preserve service stdout. |
-| F2 / M07 | Medium | Partial | [§4][cli] · [`cmd/chop/main.go:91`](../../cmd/chop/main.go#L91) vs [`cmd/chop-web/main.go:72`](../../cmd/chop-web/main.go#L72) and [`cmd/internal/viewer/viewer.go:33`](../../cmd/internal/viewer/viewer.go#L33) | [Operator regression](../../cmd/chop/main_test.go#L561) passed. Web still ignores any joined error matching cancellation. If serving returns cancellation with a close error, the latter is hidden. No live occurrence established. | Apply the all-causes rule to web startup too. | Test cancellation alone, wrapped cancellation and a joined independent failure at the web exit boundary. |
+| F2 / M07 | Medium | Partial | [§4][cli] · [`cmd/chop/main.go:91`](../../cmd/chop/main.go#L91) vs [`cmd/chop-web/main.go:72`](../../cmd/chop-web/main.go#L72) and [`cmd/internal/viewer/viewer.go:33`](../../cmd/internal/viewer/viewer.go#L33) | [Operator regression](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/main_test.go#L561) passed. Web still ignores any joined error matching cancellation. If serving returns cancellation with a close error, the latter is hidden. No live occurrence established. | Apply the all-causes rule to web startup too. | Test cancellation alone, wrapped cancellation and a joined independent failure at the web exit boundary. |
 | F9 | Medium | Open | [§4][cli] · [`internal/operator/artifacts.go:126`](../../internal/operator/artifacts.go#L126)–148 vs [`internal/web/webserver.go:43`](../../internal/web/webserver.go#L43) | Closing the standalone listener releases Serve before draining finishes. Shutdown error is discarded and a timeout has no force close. | Wait for shutdown, force close on timeout and return errors. | Cancel during a held request. Verify a short request completes and a blocked one times out. |
 | F10 | Medium | Open | [§§1,4][cli] · [`internal/platform/transport/transport.go:36`](../../internal/platform/transport/transport.go#L36), [`internal/platform/transport/transport.go:61`](../../internal/platform/transport/transport.go#L61) and [`internal/platform/transport/transport.go:82`](../../internal/platform/transport/transport.go#L82) | Cancellation closes the listener but leaves accepted reads waiting up to 15 seconds. A client blocked after dialing waits for its deadline, normally five seconds. | Close active sockets on cancellation and return the context error. Stop callbacks on return. | Use idle loopback peers on each side and require prompt shutdown before the socket deadline. |
-| F15 | Medium | Partial | [§§3–5][cli] · [`cmd/chop/workers.go:37`](../../cmd/chop/workers.go#L37) → [`internal/ingest/backfill.go:120`](../../internal/ingest/backfill.go#L120) → [`internal/edgar/events/consumer.go:53`](../../internal/edgar/events/consumer.go#L53) | Resume joins close failures. Explicit zero still reached gateway validation in a probe and nonpositive limits eventually become five, unlike workers. | Reject nonpositive attempts before client creation. | Omitted gives five. Zero and negative fail locally even with a bad gateway. Keep [resume](../../cmd/chop/ownership_resume_test.go#L29) passing. |
+| F15 | Medium | Partial | [§§3–5][cli] · [`cmd/chop/workers.go:37`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/workers.go#L37) → [`internal/ingest/backfill.go:120`](../../internal/ingest/backfill.go#L120) → [`internal/edgar/events/consumer.go:53`](../../internal/edgar/events/consumer.go#L53) | Resume joins close failures. Explicit zero still reached gateway validation in a probe and nonpositive limits eventually become five, unlike workers. | Reject nonpositive attempts before client creation. | Omitted gives five. Zero and negative fail locally even with a bad gateway. Keep [resume](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/ownership_resume_test.go#L29) passing. |
 | F24 | Medium | Open | [§4][cli] · [`cmd/chop/prices.go:140`](../../cmd/chop/prices.go#L140), [`internal/operator/maintenance/setup.go:110`](../../internal/operator/maintenance/setup.go#L110) and [`internal/ingest/prices/run.go:257`](../../internal/ingest/prices/run.go#L257) | Formatting a preflight error loses the cause. Sync deadline returns only the incomplete sentinel. Callers cannot distinguish timeout from other failures. | Preserve underlying errors in reports and wrap both sync causes. | Assert `errors.Is` on a failed preflight and both timeout identities. |
 | F27 / M11 | Medium | Open | [§4][cli] · [`internal/edgar/events/consumer.go:66`](../../internal/edgar/events/consumer.go#L66), [`internal/edgar/events/consumer.go:101`](../../internal/edgar/events/consumer.go#L101) and [`internal/edgar/events/consumer.go:121`](../../internal/edgar/events/consumer.go#L121) | A continuously ready queue avoids the idle cancellation check. Invalid dates, malformed messages and old filings are terminated or acknowledged before the next fetch. | Check cancellation before fetching and handling, retaining idle drain semantics. | Cancel with a nonempty mixed backlog. Require prompt return and unstarted deliveries available to the next consumer. |
 | F36 | Medium | New, open | [§4][cli] · [`internal/operator/maintenance/backfill.go:67`](../../internal/operator/maintenance/backfill.go#L67) and [`internal/operator/maintenance/backfill.go:73`](../../internal/operator/maintenance/backfill.go#L73) vs [`internal/edgar/events/nats.go:204`](../../internal/edgar/events/nats.go#L204) | Finite backfill discards both bus drain and acquisition close errors. A successful stage sequence can underreport cleanup failures. Static risk, independent of F2 exit mapping. | Join the close results on the returning workflow as resume does. | Simulate a failed close with successful work, then failed work. Both causes must survive classification. |
@@ -1056,18 +1089,18 @@ Probes used freshly built binaries in an empty working directory, scratch
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | F6 | Medium | Partial | [§4][cli] · [`internal/edgar/sec/edgar.go:120`](../../internal/edgar/sec/edgar.go#L120), [`internal/operator/workflows.go:43`](../../internal/operator/workflows.go#L43) and [`internal/edgar/filing/workflow/summary.go:105`](../../internal/edgar/filing/workflow/summary.go#L105) | With `--log=off`, index refresh, filings and parse previews exited 0 silently. [Ownership](../../internal/operator/ownership.go#L27) printed counts. | Send requested plans and summaries to the output writer. | Assert nonempty stdout even at off for all four previews, with progress separate. |
-| F7 | Medium | Open | [§4][cli] · [`cmd/chop/cli.go:82`](../../cmd/chop/cli.go#L82) → [`cmd/chop/daemon.go:94`](../../cmd/chop/daemon.go#L94) and [`internal/ingest/edgar/index.go:134`](../../internal/ingest/edgar/index.go#L134) → [`internal/ingest/commands.go:244`](../../internal/ingest/commands.go#L244) | Import reports acceptance. A quick dry run clears active progress without updating the last committed import. Its counts or error disappear from status. | Retain the last dry-run outcome separately from the last commit in daemon status. | Let the first status request arrive after completion. Check counts and failed-run diagnostics. |
-| F8 | Medium | Open | [§4][cli] · [`cmd/chop/ingest.go:79`](../../cmd/chop/ingest.go#L79), [`internal/ingest/prices/selection.go:113`](../../internal/ingest/prices/selection.go#L113), [`internal/ingest/prices/reprocess.go:40`](../../internal/ingest/prices/reprocess.go#L40), [`internal/register/websites.go:109`](../../internal/register/websites.go#L109) and [`internal/register/calendar_sync.go:183`](../../internal/register/calendar_sync.go#L183) | Warnings, per-symbol progress and errors share stdout with results. The [price test](../../internal/ingest/prices/selection_test.go#L83) currently expects this. | Separate diagnostics from result rows and totals. | Capture both streams for partial replay, conflict and missing coverage. Update the existing assertion. |
-| F18 / M09 | Medium | Open | [§5][cli] · [`cmd/chop/cli.go:198`](../../cmd/chop/cli.go#L198) vs [`internal/platform/outbound/client.go:18`](../../internal/platform/outbound/client.go#L18) | Both defaults bind 127.0.0.1 on port 8090. An active gateway prevents default standalone viewing. | Choose a distinct viewer default. Preserve `--address`. | Compare parsed defaults and verify a loopback override. Update the reference. |
-| F19 | Medium | Open | [§§3,5][cli] · [`cmd/chop/daemon.go:18`](../../cmd/chop/daemon.go#L18) → [`internal/ingest/commands.go:281`](../../internal/ingest/commands.go#L281) | `failures list --limit=501` reached the invalid address. The daemon substitutes 50 above 500, silently truncating an explicit request. | Share the range and reject invalid explicit limits. | Check omitted, 0, 1, 500 and 501 before dialing. |
-| F20 | Medium | Open | [§3][cli] · [`cmd/chop/daemon.go:79`](../../cmd/chop/daemon.go#L79) vs [`internal/ingest/edgar/index.go:52`](../../internal/ingest/edgar/index.go#L52) | Empty selection and `index import --file=f --latest` both reported a connection error with the invalid address. Server validation is later. | Validate exclusivity and ranges before dispatch as well as on receipt. | Use a valid selector in [transport test](../../cmd/chop/daemon_test.go#L55). Reject missing, conflicting and reversed selections before dialing. |
+| F7 | Medium | Open | [§4][cli] · [`cmd/chop/cli.go:82`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L82) → [`cmd/chop/daemon.go:94`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/daemon.go#L94) and [`internal/ingest/edgar/index.go:134`](../../internal/ingest/edgar/index.go#L134) → [`internal/ingest/commands.go:244`](../../internal/ingest/commands.go#L244) | Import reports acceptance. A quick dry run clears active progress without updating the last committed import. Its counts or error disappear from status. | Retain the last dry-run outcome separately from the last commit in daemon status. | Let the first status request arrive after completion. Check counts and failed-run diagnostics. |
+| F8 | Medium | Open | [§4][cli] · [`cmd/chop/ingest.go:79`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/ingest.go#L79), [`internal/ingest/prices/selection.go:113`](../../internal/ingest/prices/selection.go#L113), [`internal/ingest/prices/reprocess.go:40`](../../internal/ingest/prices/reprocess.go#L40), [`internal/register/websites.go:109`](../../internal/register/websites.go#L109) and [`internal/register/calendar_sync.go:183`](../../internal/register/calendar_sync.go#L183) | Warnings, per-symbol progress and errors share stdout with results. The [price test](../../internal/ingest/prices/selection_test.go#L83) currently expects this. | Separate diagnostics from result rows and totals. | Capture both streams for partial replay, conflict and missing coverage. Update the existing assertion. |
+| F18 / M09 | Medium | Open | [§5][cli] · [`cmd/chop/cli.go:198`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L198) vs [`internal/platform/outbound/client.go:18`](../../internal/platform/outbound/client.go#L18) | Both defaults bind 127.0.0.1 on port 8090. An active gateway prevents default standalone viewing. | Choose a distinct viewer default. Preserve `--address`. | Compare parsed defaults and verify a loopback override. Update the reference. |
+| F19 | Medium | Open | [§§3,5][cli] · [`cmd/chop/daemon.go:18`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/daemon.go#L18) → [`internal/ingest/commands.go:281`](../../internal/ingest/commands.go#L281) | `failures list --limit=501` reached the invalid address. The daemon substitutes 50 above 500, silently truncating an explicit request. | Share the range and reject invalid explicit limits. | Check omitted, 0, 1, 500 and 501 before dialing. |
+| F20 | Medium | Open | [§3][cli] · [`cmd/chop/daemon.go:79`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/daemon.go#L79) vs [`internal/ingest/edgar/index.go:52`](../../internal/ingest/edgar/index.go#L52) | Empty selection and `index import --file=f --latest` both reported a connection error with the invalid address. Server validation is later. | Validate exclusivity and ranges before dispatch as well as on receipt. | Use a valid selector in [transport test](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/daemon_test.go#L55). Reject missing, conflicting and reversed selections before dialing. |
 | F21 / M10 | Medium | Open | [§§3,5][cli] · [`cmd/chop/prices.go:42`](../../cmd/chop/prices.go#L42) and [`internal/ingest/prices/sync.go:106`](../../internal/ingest/prices/sync.go#L106), [`internal/ingest/prices/sync.go:141`](../../internal/ingest/prices/sync.go#L141) | Counter and timer restart per batch. Help suggests command-wide limits. [Market guide](../../docs/market-inspection.md#synchronization-and-coverage) already says per batch. | Clarify the two batch flags and whole-sync timeout. Keep behavior. | With two eligible symbols and cap one, fetch attempts one and sync can attempt both. |
-| F22 | Medium | Open | [§§3,5][cli] · [`cmd/chop/forex.go:103`](../../cmd/chop/forex.go#L103) and [`internal/ingest/forex/config.go:26`](../../internal/ingest/forex/config.go#L26) | `forex export --currency=USA123` reached bad gateway validation. Nonempty is the only export code check. Output choices are checked after normalization. | Use `IsCurrencyCode` for both resolved codes. Keep normalized output choices compatible. | Assert invalid currency and denominator win over gateway errors. Keep case and explicit override cases. |
-| F23 / M08 | Medium | Partial | [§§1,5][cli] · [`cmd/chop/run.go:141`](../../cmd/chop/run.go#L141) and [`cmd/chop/run.go:181`](../../cmd/chop/run.go#L181) vs [`cmd/chop/run.go:296`](../../cmd/chop/run.go#L296) | Bad gateway blocked `index refresh --noop` and `filings --cik 123 --noop`. Ownership preview succeeded with a local master. | Avoid resolving a client for both remaining offline previews. | Extend [ownership preview pattern](../../cmd/chop/config_test.go#L169) to both commands. Real downloads must still reject invalid settings. |
+| F22 | Medium | Open | [§§3,5][cli] · [`cmd/chop/forex.go:103`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/forex.go#L103) and [`internal/ingest/forex/config.go:26`](../../internal/ingest/forex/config.go#L26) | `forex export --currency=USA123` reached bad gateway validation. Nonempty is the only export code check. Output choices are checked after normalization. | Use `IsCurrencyCode` for both resolved codes. Keep normalized output choices compatible. | Assert invalid currency and denominator win over gateway errors. Keep case and explicit override cases. |
+| F23 / M08 | Medium | Partial | [§§1,5][cli] · [`cmd/chop/run.go:141`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/run.go#L141) and [`cmd/chop/run.go:181`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/run.go#L181) vs [`cmd/chop/run.go:296`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/run.go#L296) | Bad gateway blocked `index refresh --noop` and `filings --cik 123 --noop`. Ownership preview succeeded with a local master. | Avoid resolving a client for both remaining offline previews. | Extend [ownership preview pattern](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/config_test.go#L169) to both commands. Real downloads must still reject invalid settings. |
 | F28 | Low | Open | [§3][cli] · [`cmd/chop/main.go:139`](../../cmd/chop/main.go#L139) and [`cmd/internal/startup/startup.go:23`](../../cmd/internal/startup/startup.go#L23) | `ingest run -help` exited 0. Prefixing `--verbose` exited 1 on `-e`. | Recognize worker aliases after global options. | Test both orders, values and the `--` terminator for each worker. |
-| F29 | Low | Open | [§3][cli] · [`cmd/chop/daemon.go:88`](../../cmd/chop/daemon.go#L88), [`cmd/chop/register.go:45`](../../cmd/chop/register.go#L45) and [`cmd/chop/constituents.go:39`](../../cmd/chop/constituents.go#L39) | Invalid source and index `xyz` reached the bad gateway. Failure list and retry maintain separate stage rules. | Declare operation-specific choices at parse time. Retain domain validation. | Bad selections should fail before network setup. Keep repeated valid indexes and optional list stage. |
+| F29 | Low | Open | [§3][cli] · [`cmd/chop/daemon.go:88`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/daemon.go#L88), [`cmd/chop/register.go:45`](../../cmd/chop/register.go#L45) and [`cmd/chop/constituents.go:39`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/constituents.go#L39) | Invalid source and index `xyz` reached the bad gateway. Failure list and retry maintain separate stage rules. | Declare operation-specific choices at parse time. Retain domain validation. | Bad selections should fail before network setup. Keep repeated valid indexes and optional list stage. |
 | F32 | Low | Open | [§5][cli] · [`cmd/internal/startup/startup.go:19`](../../cmd/internal/startup/startup.go#L19) → [`internal/platform/ctxlog/ctxlog.go:103`](../../internal/platform/ctxlog/ctxlog.go#L103) | `CHOP_LOG_LEVEL=oops` allowed `constituents list` to exit 0. `--log=oops` exited 1. | Validate the winning level. | Test malformed environment, valid explicit override and worker verbose precedence. |
-| F33 | Low | Partial | [§3][cli] · [`cmd/chop/cli.go:76`](../../cmd/chop/cli.go#L76) and [`cmd/chop-web/main.go:21`](../../cmd/chop-web/main.go#L21) | Counted 226 of 238 production help tags ending in periods. Lowercase command-address text persists. The old 229 count is stale. | Normalize remaining tag text. | Rescan production tags and sample both help outputs. |
+| F33 | Low | Partial | [§3][cli] · [`cmd/chop/cli.go:76`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L76) and [`cmd/chop-web/main.go:21`](../../cmd/chop-web/main.go#L21) | Counted 226 of 238 production help tags ending in periods. Lowercase command-address text persists. The old 229 count is stale. | Normalize remaining tag text. | Rescan production tags and sample both help outputs. |
 
 ### Responsibility and simplicity
 
@@ -1081,12 +1114,12 @@ The [Go draft](../go-rules.md) does not impose additional rules.
 | --- | --- | --- | --- | --- | --- | --- |
 | F11 | Medium | Open | [§§1,4][cli] · [`internal/operator/maintenance/doctor.go:40`](../../internal/operator/maintenance/doctor.go#L40), [`internal/operator/maintenance/doctor.go:167`](../../internal/operator/maintenance/doctor.go#L167) and [`internal/operator/maintenance/repair.go:87`](../../internal/operator/maintenance/repair.go#L87) | Doctor owns scan, failure counting and repair policy. A cancelled verbose walk can traverse the rest of the tree. | Have maintenance own the cancellable scan and repair decision. | Cancel a directory walk and require prompt return. Keep dry-run output and no changes. |
 | F13 | Medium | Open | [§1][cli] · [`internal/ingest/membership/sources.go:40`](../../internal/ingest/membership/sources.go#L40) and [`internal/operator/constituents.go:28`](../../internal/operator/constituents.go#L28), [`cmd/chop/register_calendar.go:33`](../../cmd/chop/register_calendar.go#L33) | Source capabilities, S&P enrichment and calendar membership are CLI policy. Calendar leaves already share one helper. | Place acquisition and scope decisions with the existing membership and Register operations. | Keep source-list, snapshot and set-plus-extra-CIK behavior across all three calendar commands. |
-| F14 | Medium | Partial | [§1][cli] · [`cmd/chop/daemon.go:27`](../../cmd/chop/daemon.go#L27), [`internal/operator/index_status.go:63`](../../internal/operator/index_status.go#L63) and [`cmd/internal/viewer/viewer.go:46`](../../cmd/internal/viewer/viewer.go#L46) | [Status](../../internal/operator/status.go#L15) now delegates. Failure, index and download adapters still build protocol requests. Index rendering computes periods. | Put typed exchange beside daemon.Send and render reports in operator. | Exercise real loopback payloads and verify visible contiguous and gapped ranges. |
-| F16 | Medium | Open | [§§1,4][cli] · [`cmd/chop/ingest.go:45`](../../cmd/chop/ingest.go#L45), [`cmd/chop/forex.go:63`](../../cmd/chop/forex.go#L63) and [`internal/operator/register.go:11`](../../internal/operator/register.go#L11) | Report assembly and unchecked writes in handlers allow a truncated report to look successful. | Pass report writers into existing operations and return write or flush errors. | Use a failing writer at each report boundary and compare normal totals. |
+| F14 | Medium | Partial | [§1][cli] · [`cmd/chop/daemon.go:27`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/daemon.go#L27), [`internal/operator/index_status.go:63`](../../internal/operator/index_status.go#L63) and [`cmd/internal/viewer/viewer.go:46`](../../cmd/internal/viewer/viewer.go#L46) | [Status](../../internal/operator/status.go#L15) now delegates. Failure, index and download adapters still build protocol requests. Index rendering computes periods. | Put typed exchange beside daemon.Send and render reports in operator. | Exercise real loopback payloads and verify visible contiguous and gapped ranges. |
+| F16 | Medium | Open | [§§1,4][cli] · [`cmd/chop/ingest.go:45`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/ingest.go#L45), [`cmd/chop/forex.go:63`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/forex.go#L63) and [`internal/operator/register.go:11`](../../internal/operator/register.go#L11) | Report assembly and unchecked writes in handlers allow a truncated report to look successful. | Pass report writers into existing operations and return write or flush errors. | Use a failing writer at each report boundary and compare normal totals. |
 | F35 | Medium | Open | [§2][cli] · [`cmd/chop/main.go:70`](../../cmd/chop/main.go#L70), [`cmd/chop-web/main.go:69`](../../cmd/chop-web/main.go#L69), [`internal/operator/commands.go:177`](../../internal/operator/commands.go#L177) and [`internal/platform/ctxlog/ctxlog.go:51`](../../internal/platform/ctxlog/ctxlog.go#L51) | Logging depends on a context value. Without it a direct caller can send diagnostics to the process default. | Pass the logger explicitly along affected operation boundaries. | Run with a plain context and selected writer. Verify diagnostic destination. |
 | F12 | Low | Partial | [§§1,2][cli] · [`cmd/chop/holders.go:20`](../../cmd/chop/holders.go#L20) → [`internal/register/ownership.go:238`](../../internal/register/ownership.go#L238) and [`internal/operator/holders.go:87`](../../internal/operator/holders.go#L87) | Shared preparation, analysis warnings and terminal rendering are in place. Verbose links still use the web viewer helper. The historical request for URL independence remains a design question. | Decide whether the shared URL helper is an approved dependency. Avoid duplicating URL rules. | [Parity](../../internal/web/site/ownership_integration_test.go#L317) passed. Keep normalized verbose links under either decision. |
-| F30 | Low | Partial | [§3][cli] · [`cmd/chop/cli.go:38`](../../cmd/chop/cli.go#L38), [`cmd/chop/cli.go:57`](../../cmd/chop/cli.go#L57), [`cmd/chop/cli.go:76`](../../cmd/chop/cli.go#L76) and [`cmd/chop/cli.go:119`](../../cmd/chop/cli.go#L119) | Ownership date is shared. Historical scope, connection and selection fields still repeat. The set shorthand differs across commands. | Share only fields with matching semantics. Keep coverage without `--year` and confirmation local. | Compare command help, aliases and leaf defaults before and after. |
-| F31 | Low | Open | [§5][cli] · [`cmd/chop/run.go:85`](../../cmd/chop/run.go#L85) vs [`internal/config/config.go:54`](../../internal/config/config.go#L54) and [`cmd/chop/prices.go:42`](../../cmd/chop/prices.go#L42) vs [`internal/ingest/prices/run.go:27`](../../internal/ingest/prices/run.go#L27) | Parallel path and price defaults can drift. Kong supplies 25 and 2h. Direct zero values leave the bounds disabled. | Source omitted defaults from the existing typed values and document deliberate zero. | Compare omitted and explicit zero limits and custom data roots. |
+| F30 | Low | Partial | [§3][cli] · [`cmd/chop/cli.go:38`](../../cmd/chop/cli.go#L38), [`cmd/chop/cli.go:57`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L57), [`cmd/chop/cli.go:76`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L76) and [`cmd/chop/cli.go:119`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L119) | Ownership date is shared. Historical scope, connection and selection fields still repeat. The set shorthand differs across commands. | Share only fields with matching semantics. Keep coverage without `--year` and confirmation local. | Compare command help, aliases and leaf defaults before and after. |
+| F31 | Low | Open | [§5][cli] · [`cmd/chop/run.go:85`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/run.go#L85) vs [`internal/config/config.go:54`](../../internal/config/config.go#L54) and [`cmd/chop/prices.go:42`](../../cmd/chop/prices.go#L42) vs [`internal/ingest/prices/run.go:27`](../../internal/ingest/prices/run.go#L27) | Parallel path and price defaults can drift. Kong supplies 25 and 2h. Direct zero values leave the bounds disabled. | Source omitted defaults from the existing typed values and document deliberate zero. | Compare omitted and explicit zero limits and custom data roots. |
 
 Of the original 30, **22 remain open and eight are partial**. The remaining
 F12 question is lower priority than the resolved report parity problem.
@@ -1105,7 +1138,7 @@ override only when two commands need to share a custom location.
 | [`internal/web/site/routes.go:29`](../../internal/web/site/routes.go#L29) | Root forex file | `--forex-db` / `CHOP_FOREX_DB` | `forex.db`. Show pairs from the selected store. |
 | [`internal/web/site/routes.go:26`](../../internal/web/site/routes.go#L26) and [`internal/operator/workflows.go:38`](../../internal/operator/workflows.go#L38) | Fixed raw cache | Reuse `--filings-dir` / `CHOP_FILINGS_DIR` | `cache/filings`. Inspect and parse one custom-cache file. |
 | [`internal/operator/workflows.go:36`](../../internal/operator/workflows.go#L36) and [`internal/operator/workflows.go:136`](../../internal/operator/workflows.go#L136) | Fixed parsed root | Reuse `--parsed-dir` / `CHOP_PARSED_DIR` | `parsed`. Share local output with the viewer. |
-| [`cmd/chop/maintenance.go:48`](../../cmd/chop/maintenance.go#L48) and [`internal/config/config.go:54`](../../internal/config/config.go#L54) | Historical database defaults | Reuse `--polling-db`, `--analysis-db`, `--ownership-db` and matching `CHOP_*_DB` names for backfill | Root files of the same names. Verify a custom setup without touching default files. |
+| [`cmd/chop/maintenance.go:48`](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/maintenance.go#L48) and [`internal/config/config.go:54`](../../internal/config/config.go#L54) | Historical database defaults | Reuse `--polling-db`, `--analysis-db`, `--ownership-db` and matching `CHOP_*_DB` names for backfill | Root files of the same names. Verify a custom setup without touching default files. |
 
 ## Market identity and acquisition
 
@@ -1124,7 +1157,7 @@ legal issuer or transition date follows from the software probes.
 No further findings in the sampled forex and membership paths.
 [Retained XML](../../internal/ingest/forex/forex_test.go#L109), [index
 replay](../../internal/register/indexes_test.go#L48) and
-[Russell history](../../cmd/chop/russell_test.go#L216) passed. These
+[Russell history][src-russell-test-216] passed. These
 fixtures cannot verify provider completeness or official effective dates.
 
 ## HTTP routes and ownership
@@ -1163,11 +1196,11 @@ download from request cancellation. The TCP wait is covered by CLI F10.
 The [seven ownership items](ownership/ownership-review.md) retain their
 recorded resolutions within their original scope. Items 1–3 have passing
 [index evidence](../../internal/edgar/ownership/importer/coverage_test.go#L17),
-[offline preview](../../cmd/chop/config_test.go#L169) and
+[offline preview][src-config-test-169] and
 [dated class tests](../../internal/edgar/ownership/store/holders_test.go#L147).
 Items 4–5 map to O4–O5. For 6–7, [resume][resume] still exercises
 failed resolution before acknowledgement. [Cancellation and close
-failures](../../cmd/chop/main_test.go#L561) passed. These checks do not
+failures][src-main-test-561] passed. These checks do not
 establish December coverage or the outcome of the SEC inquiry.
 
 ## Database scorecard
@@ -1300,7 +1333,7 @@ as implementation violations.
 - **A1–A2.** Keep [service ownership][arch]. Acquisition owns the raw file,
   processing owns projection, Register owns cross-store holder preparation
   and web owns presentation. Keep process and viewing independent of the
-  gateway. The [startup guard](../../cmd/chop/boundary_test.go#L15),
+  gateway. The [startup guard][src-boundary-test-15],
   worker isolation and viewer-without-services tests passed. The remaining
   boundary issues are in the CLI table. Clarify which archive failures
   can yield partial answers before publishing the design goals.
@@ -1475,7 +1508,7 @@ to the corresponding fix and recheck the open finding before closing it.
 [reports]: ../../internal/edgar/filing/report/report_test.go#L19
 [validation]: ../../docs/edgar/validation.md#expected-set-coverage
 [repeat]: database-follow-ups.md#original-findings
-[resume]: ../../cmd/chop/ownership_resume_test.go#L29
+[resume]: https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/ownership_resume_test.go#L29
 [market]: ../../TODO.md#database-and-market
 [prices]: #backlog-reconciliation
 [testing]: ../../TODO.md#testing-and-taxonomy
@@ -1483,3 +1516,10 @@ to the corresponding fix and recheck the open finding before closing it.
 [road]: ../../roadmap/README.md
 [published]: ../../internal/ingest/edgar/polling/store/schema_test.go#L11
 [finite]: ../../internal/ingest/forex/internal/store/schema_test.go#L35
+
+[src-run-236]: https://github.com/wingmans/go-chopstick/blob/aa62cc0314c46587358b4bd7f08ddba5033dcf6d/cmd/chop/run.go#L236
+[src-testhelper-test-15]: https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/testhelper_test.go#L15
+[src-russell-test-216]: https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/russell_test.go#L216
+[src-config-test-169]: https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/config_test.go#L169
+[src-main-test-561]: https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/main_test.go#L561
+[src-boundary-test-15]: https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/boundary_test.go#L15
