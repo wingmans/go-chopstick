@@ -287,6 +287,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 49 · F42 · interpret capped retry previews in the daemon client.
 - [x] 50 · F43 · share cancellable queue reads with resume.
 - [x] 51 · F31 · share service defaults and test amendment coverage.
+- [x] 52 · GO-03a · remove three unused Kong variables.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership
