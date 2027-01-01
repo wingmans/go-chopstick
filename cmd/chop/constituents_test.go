@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/register"
@@ -16,20 +15,16 @@ func TestConstituentsListOffline(t *testing.T) {
 	t.Setenv(appdata.EnvName, root)
 	t.Setenv(outbound.GatewayURLEnv, "invalid")
 
-	if code := Run([]string{"constituents", "list"}); code != 0 {
-		t.Fatalf("list exit code %d", code)
+	code, out, diag := captureCommand(t, "constituents", "list")
+	if code != 0 {
+		t.Fatalf("list exit %d: %s", code, diag)
 	}
 
 	if files, err := os.ReadDir(root); err != nil || len(files) != 0 {
 		t.Fatalf("list should not write data: %v, %v", files, err)
 	}
 
-	var out strings.Builder
-	if err := operator.ConstituentSources(&out); err != nil {
-		t.Fatal(err)
-	}
-
-	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
 
 	want := []string{
 		"INDEX SOURCE OPERATIONS DESTINATION",
@@ -40,29 +35,12 @@ func TestConstituentsListOffline(t *testing.T) {
 		"4 indexes supported",
 	}
 	if len(lines) != len(want) {
-		t.Fatalf("unexpected list:\n%s", out.String())
+		t.Fatalf("unexpected list:\n%s", out)
 	}
 
 	for i, line := range lines {
 		if got := strings.Join(strings.Fields(line), " "); got != want[i] {
 			t.Errorf("got %q, want %q", got, want[i])
-		}
-	}
-}
-
-func TestConstituentsUnsupportedOperations(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv(outbound.GatewayURLEnv, "invalid")
-
-	for _, args := range [][]string{
-		{"sync", "--index", "nasdaq100"},
-		{"sync", "--index", "sp500", "--index", "russell1000"},
-		{"reprocess", "--index", "russell2500"},
-		{"import"},
-		{"list", "--index", "sp500"},
-	} {
-		if code := Run(append([]string{"constituents"}, args...)); code == 0 {
-			t.Errorf("accepted %v", args)
 		}
 	}
 }

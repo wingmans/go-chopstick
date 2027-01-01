@@ -12,7 +12,9 @@ import (
 	"wingmans/chopstick/internal/platform/outbound"
 )
 
-func TestInvalidSyncChoicesBeforeGateway(t *testing.T) {
+func TestInvalidInputBeforeGateway(t *testing.T) {
+	t.Setenv(appdata.EnvName, t.TempDir())
+	t.Setenv("CHOP_FOREX_CURRENCY_DENOM", "EU1")
 	t.Setenv(outbound.GatewayURLEnv, "invalid")
 
 	for _, test := range []struct {
@@ -22,6 +24,16 @@ func TestInvalidSyncChoicesBeforeGateway(t *testing.T) {
 		{[]string{"register", "sync", "--source=unknown"}, "--source"},
 		{[]string{"constituents", "sync", "--index=unknown"}, "index"},
 		{[]string{"constituents", "sync", "--index=nasdaq100"}, "import"},
+		{[]string{"constituents", "sync", "--index=sp500", "--index=russell1000"}, "separately"},
+		{[]string{"constituents", "sync", "--index=russell1000", "--index=russell1000"}, "repeated index"},
+		{[]string{"constituents", "sync", "--index=russell1000", "--index=unknown"}, "unknown Russell index"},
+		{[]string{"constituents", "sync", "--index=russell1000", "-o", "file"}, "only to S&P 500"},
+		{[]string{"constituents", "sync", "--index=russell1000", "--wikipedia-url=https://example.org"}, "only to S&P 500"},
+		{[]string{"constituents", "reprocess", "--index=russell2500"}, "unknown index"},
+		{[]string{"forex", "export", "--currency=USA123"}, "currency must be"},
+		{[]string{"forex", "export", "--currency=usd"}, "denomination must be"},
+		{[]string{"ownership", "resume", "--max-attempts=0"}, "attempts must be positive"},
+		{[]string{"ownership", "resume", "--max-attempts=-1"}, "attempts must be positive"},
 	} {
 		if got := failedCommand(t, test.args...); !strings.Contains(got, test.want) || strings.Contains(got, outbound.GatewayURLEnv) {
 			t.Errorf("%v: %s", test.args, got)

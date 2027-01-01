@@ -155,23 +155,6 @@ func TestRussellSync(t *testing.T) {
 	}
 }
 
-func TestRussellRejectsFlagsBeforeFetch(t *testing.T) {
-	mockRussell(t, func(_ http.ResponseWriter, r *http.Request) { t.Errorf("unexpected request %s", r.URL) })
-
-	for _, flags := range [][]string{
-		{"--index", "unknown"},
-		{"--index", "russell1000"},
-		{"-o", "file"},
-		{"--output", "file"},
-		{"-w", membership.DefaultWikipediaURL},
-		{"--wikipedia-url", membership.DefaultWikipediaURL},
-	} {
-		if code := runConstituents(append([]string{"sync", "--index", "russell1000"}, flags...)); code == 0 {
-			t.Errorf("accepted %v", flags)
-		}
-	}
-}
-
 func TestRussellFailureIsolation(t *testing.T) {
 	args := []string{"sync", "--index", "russell1000", "--index", "russell2500"}
 

@@ -39,6 +39,12 @@ the test. It makes no claim about a second attempt. Consolidated
 invalid-address checks and moved range conflicts to the selection validator.
 Both suites passed locally.
 
+## CLI follow-up verification  **67 · TEST-09 · 2026-12-31.** Consolidated
+invalid currency, index, replay and retry choices. Each must give the specific
+input error with a broken gateway. Listing now checks the four indexes on
+actual stdout and an unchanged temporary root. Resume passed against the local
+broker.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

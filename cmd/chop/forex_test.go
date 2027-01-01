@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
@@ -31,20 +30,5 @@ func TestForexExportFlagsOverrideEnvironment(t *testing.T) {
 	if parsed.Command() != "forex export" || config.Currency != "GBP" || config.CurrencyDenom != "JPY" ||
 		config.StartPeriod != "" || config.EndPeriod != "2026-03-12" || config.Output != "json" {
 		t.Fatalf("command = %q, config = %+v", parsed.Command(), config)
-	}
-}
-
-func TestForexExportValidatesCodesBeforeGateway(t *testing.T) {
-	t.Setenv("CHOP_OUTBOUND_GATEWAY_URL", "invalid")
-	t.Setenv("CHOP_FOREX_CURRENCY_DENOM", "EU1")
-
-	for _, test := range []struct{ currency, want string }{
-		{"USA123", "currency must be"},
-		{"usd", "denomination must be"},
-	} {
-		got := failedCommand(t, "forex", "export", "--currency="+test.currency)
-		if !strings.Contains(got, test.want) {
-			t.Errorf("currency %s: %s", test.currency, got)
-		}
 	}
 }

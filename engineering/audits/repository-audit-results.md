@@ -302,6 +302,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 64 · TEST-09e · verify help and worker errors through the CLI.
 - [x] 65 · TEST-09f · read quality CSV after offline ownership replay.
 - [x] 66 · TEST-09g · check failed output after an accepted retry.
+- [x] 67 · TEST-09 · consolidate validation before gateway access.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership
