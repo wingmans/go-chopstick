@@ -6,6 +6,13 @@ against 6ed7cc2 apart from generation time. Lint and coverage each selected
 both local fixtures for 2025 and neither for either excluding bound. All eight
 selections, counts and metadata matched.
 
+## CLI follow-up verification  **58 · GO-04c · 2026-12-31.** Reproduced zero
+selection bounds with a 2024 filter and filings in two years. The existing
+report test now checks one filing, both year fields and the four missing
+quarters together. Report, workflow and operator tests passed. CLI preview,
+totals and JSON excluding generation time matched 6ed7cc2 with disposable
+analysis storage.
+
 ## Filing packages
 
 **41 · GO-04 · 2026-12-31 · Review complete.** At `e61494c`, five
@@ -30,7 +37,7 @@ selection through their callers and tests. Excluded four generated files.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-04c | Low | Open | [Coverage][coverage41] · [Filter](../../internal/edgar/sec/index_reader.go#L198) · [copied bounds](../../internal/edgar/filing/report/report.go#L125) · [quarters](../../internal/edgar/filing/report/inventory.go#L105) | With one filing each in 2024 and 2025, setting 2025 only in Filter selected one filing but omitted both year bounds from selection and all four missing quarters. Copying the range into Config restored them. The [CLI](../../cmd/chop/run.go#L283) supplies both copies today. | Use Filter for validation, selection and index requests. Remove the extra bounds in [CoverageConfig](../../internal/operator/workflows.go#L89) and Config and the [second filter](../../internal/edgar/filing/report/report.go#L160). Preserve JSON field names. | Update the [existing case](../../internal/edgar/filing/report/report_test.go#L40) to check the selected year and missing quarters together. Compare CLI counts and JSON. |
+| GO-04c | Low | Resolved | [Coverage][coverage41] · [Filter](../../internal/edgar/sec/index_reader.go#L198) · [copied bounds](../../internal/edgar/filing/report/report.go#L125) · [quarters](../../internal/edgar/filing/report/inventory.go#L105) | With one filing each in 2024 and 2025, setting 2025 only in Filter selected one filing but omitted both year bounds from selection and all four missing quarters. Copying the range into Config restored them. The [CLI](../../cmd/chop/run.go#L283) supplies both copies today. | Use Filter for validation, selection and index requests. Remove the extra bounds in [CoverageConfig](../../internal/operator/workflows.go#L89) and Config and the [second filter](../../internal/edgar/filing/report/report.go#L160). Preserve JSON field names. | Update the [existing case](../../internal/edgar/filing/report/report_test.go#L40) to check the selected year and missing quarters together. Compare CLI counts and JSON. |
 | GO-04d | Low | Open | [Coverage][coverage41] · [grouping](../../internal/edgar/filing/report/inventory.go#L141) · [sort](../../internal/edgar/filing/report/report.go#L225) | Three missing filings for CIK 123 produced three request orders in 24 identical CLI runs. Map iteration varies. The sort compares Year, which is zero for all filing requests. Counts and contents were stable. | Break ties for the same CIK using the requested form and year. Keep index requests ordered by year. | Repeat coverage for a 2024 10-K and 10-Q plus a 2025 10-Q. Compare the acquisition arrays. Exact ordering is a reproducibility improvement. |
 
 ### Statement rows

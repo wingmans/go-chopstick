@@ -102,11 +102,11 @@ func inspectFiling(
 
 // addMissingIndexRequests adds acquisition requests for any missing quarterly index files within the specified range of years.
 func addMissingIndexRequests(report *Report, config Config) {
-	if config.IndexesDir == "" || config.FromYear == 0 || config.ToYear == 0 {
+	if config.IndexesDir == "" || config.Filter.FromYear == 0 || config.Filter.ToYear == 0 {
 		return
 	}
 
-	for year := config.FromYear; year <= config.ToYear; year++ {
+	for year := config.Filter.FromYear; year <= config.Filter.ToYear; year++ {
 		missing := make([]int, 0, 4)
 
 		for quarter := 1; quarter <= 4; quarter++ {

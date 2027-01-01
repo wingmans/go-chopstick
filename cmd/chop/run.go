@@ -283,7 +283,6 @@ func (c *coverageCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		FilingsDir: c.FilingsDir, ParsedDir: c.ParsedDir,
 		AnalysisDB: c.AnalysisDB, OutputPath: c.Output,
 		Filter: filter, SetName: c.Set,
-		FromYear: c.FromYear, ToYear: c.ToYear,
 	})
 }
 

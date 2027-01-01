@@ -38,8 +38,8 @@ argument forwarding.
 
 - [ ] Preserve output, index and analysis store close errors in filing
       coverage reports ([GO-04a–b][go41]).
-- [ ] Review duplicate year bounds and the order of acquisition requests
-      ([GO-04c–d][go41]).
+- [x] Derive coverage years from the SEC filter ([GO-04c][go41]).
+- [ ] Review the order of acquisition requests ([GO-04d][go41]).
 - [ ] Remove the redundant statement row assignment ([GO-04e][go41]).
 
 ## Register and ownership

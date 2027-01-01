@@ -86,8 +86,6 @@ type CoverageConfig struct {
 	OutputPath string
 	Filter     sec.IndexFilter
 	SetName    string
-	FromYear   int
-	ToYear     int
 }
 
 // Coverage builds and writes a filing coverage report.
@@ -105,8 +103,6 @@ func Coverage(ctx context.Context, output io.Writer, logger *slog.Logger, cfg Co
 		AnalysisDB:  cfg.AnalysisDB,
 		Filter:      cfg.Filter,
 		SetName:     cfg.SetName,
-		FromYear:    cfg.FromYear,
-		ToYear:      cfg.ToYear,
 		Taxonomy:    taxonomy,
 		GeneratedAt: time.Now().UTC(),
 	})

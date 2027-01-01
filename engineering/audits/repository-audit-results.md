@@ -293,6 +293,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 55 · GO-03d · dispatch forex status directly to operator.
 - [x] 56 · GO-03e · keep output capture helpers standalone.
 - [x] 57 · GO-02c · use the SEC filter for both taxonomy scans.
+- [x] 58 · GO-04c · keep coverage years and missing quarters consistent.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

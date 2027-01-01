@@ -25,8 +25,6 @@ type Config struct {
 	AnalysisDB  string
 	Filter      sec.IndexFilter
 	SetName     string
-	FromYear    int
-	ToYear      int
 	Taxonomy    filingview.Taxonomy
 	GeneratedAt time.Time
 }
@@ -102,7 +100,7 @@ func Build(ctx context.Context, config Config) (Report, error) {
 		return Report{}, errors.New("taxonomy is required")
 	}
 
-	if config.FromYear != 0 && config.ToYear != 0 && config.FromYear > config.ToYear {
+	if config.Filter.FromYear != 0 && config.Filter.ToYear != 0 && config.Filter.FromYear > config.Filter.ToYear {
 		return Report{}, errors.New("from year must not be after to year")
 	}
 
@@ -122,7 +120,7 @@ func Build(ctx context.Context, config Config) (Report, error) {
 		SetName: config.SetName, CIK: config.Filter.CIK,
 		CIKs:      append([]string(nil), config.Filter.CIKs...),
 		FormTypes: append([]string(nil), config.Filter.FormTypes...),
-		FromYear:  config.FromYear, ToYear: config.ToYear,
+		FromYear:  config.Filter.FromYear, ToYear: config.Filter.ToYear,
 	}
 
 	report := Report{
@@ -155,10 +153,6 @@ func Build(ctx context.Context, config Config) (Report, error) {
 
 		if readErr != nil {
 			return Report{}, fmt.Errorf("read master index: %w", readErr)
-		}
-
-		if !inYearRange(record.DateFiled.Year(), config.FromYear, config.ToYear) {
-			continue
 		}
 
 		key := record.CIK + "\x00" + record.FilingPath
@@ -234,8 +228,4 @@ func sortReport(report *Report) {
 
 		return left.CIK < right.CIK
 	})
-}
-
-func inYearRange(year, from, to int) bool {
-	return (from == 0 || year >= from) && (to == 0 || year <= to)
 }

@@ -22,7 +22,10 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 	master := filepath.Join(root, "master.tsv")
 	contents := "789019|Microsoft Corporation|10-K|2024-07-30|" +
 		"edgar/data/789019/0001193125-24-123456.txt|" +
-		"edgar/data/789019/0001193125-24-123456-index.html\n"
+		"edgar/data/789019/0001193125-24-123456-index.html\n" +
+		"789019|Microsoft Corporation|10-K|2025-07-30|" +
+		"edgar/data/789019/0001193125-25-123456.txt|" +
+		"edgar/data/789019/0001193125-25-123456-index.html\n"
 
 	if err := os.WriteFile(master, []byte(contents), 0o600); err != nil {
 		t.Fatalf("write master: %v", err)
@@ -43,9 +46,9 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 		AnalysisDB: filepath.Join(root, "analysis.db"),
 		Filter: sec.IndexFilter{
 			CIK: "789019", CIKs: nil,
-			FormTypes: []string{"10-K"}, Year: 0, FromYear: 0, ToYear: 0,
+			FormTypes: []string{"10-K"}, FromYear: 2024, ToYear: 2024,
 		},
-		SetName: "test", FromYear: 2024, ToYear: 2024,
+		SetName: "test",
 		Taxonomy: filingview.Taxonomy{
 			SchemaVersion: 1, TaxonomyVersion: "test",
 			Metrics: []filingview.MetricDefinition{{
@@ -72,12 +75,21 @@ func TestBuildReportsMissingDataAndAcquisitionRequests(t *testing.T) {
 		t.Fatalf("unexpected filing report: %+v", report.Filings)
 	}
 
+	if report.Selection.FromYear != 2024 || report.Selection.ToYear != 2024 {
+		t.Fatalf("year bounds missing from selection: %+v", report.Selection)
+	}
+
 	if len(report.Acquisition) != 2 {
 		t.Fatalf("got %d acquisition requests, want index and filing", len(report.Acquisition))
 	}
 
 	if report.Acquisition[0].Kind != "filings" || report.Acquisition[1].Kind != "index" {
 		t.Fatalf("unexpected acquisition order: %+v", report.Acquisition)
+	}
+
+	index := report.Acquisition[1]
+	if index.Year != 2024 || !reflect.DeepEqual(index.Quarters, []int{1, 2, 3, 4}) {
+		t.Fatalf("missing quarters: %+v", index)
 	}
 
 	writeSourceFiling(t, root, "edgar/data/789019/0001193125-24-123456.txt")
@@ -176,9 +188,9 @@ func TestGoldenExpectedCoverageFixture(t *testing.T) {
 		AnalysisDB: filepath.Join(root, "analysis.db"),
 		Filter: sec.IndexFilter{
 			CIK: "", CIKs: nil, FormTypes: []string{"10-K"},
-			Year: 0, FromYear: 0, ToYear: 0,
+			FromYear: 2018, ToYear: 2026,
 		},
-		SetName: "golden-expected-coverage", FromYear: 2018, ToYear: 2026,
+		SetName:     "golden-expected-coverage",
 		Taxonomy:    expectedCoverageTaxonomy(),
 		GeneratedAt: time.Date(2026, time.September, 17, 12, 0, 0, 0, time.UTC),
 	})
@@ -265,7 +277,7 @@ func TestBuildUsesAnalysisDatabaseWithoutParserArtifacts(t *testing.T) {
 		Filter: sec.IndexFilter{
 			FormTypes: []string{"10-K"}, FromYear: 2024, ToYear: 2024,
 		},
-		SetName: "database-only", FromYear: 2024, ToYear: 2024,
+		SetName:  "database-only",
 		Taxonomy: expectedCoverageTaxonomy(),
 	})
 	if err != nil {
@@ -296,7 +308,7 @@ func TestBuildUsesAnalysisDatabaseWithoutParserArtifacts(t *testing.T) {
 		Filter: sec.IndexFilter{
 			FormTypes: []string{"10-K"}, FromYear: 2024, ToYear: 2024,
 		},
-		SetName: "database-only", FromYear: 2024, ToYear: 2024,
+		SetName:  "database-only",
 		Taxonomy: expectedCoverageTaxonomy(),
 	})
 	if err != nil {
