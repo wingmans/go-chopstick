@@ -99,6 +99,12 @@ against disposable stores, cached inputs, a loopback upstream and a temporary
 broker. Both retain the Atom-only discovery. Cancellation preserves the cached
 file, existing analysis contents and stream. No operator data was accessed.
 
+**78 · TEST-09 · 2026-12-31.** Both process checks now exercise DrainExtraction
+through the public package. They retain the wrong accession failure, unrelated
+progress, review after reopening the HTTP handler, retry and recovery. The
+service drain case remains in cmd/chop. Used only temporary stores, broker and
+local requests.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved
