@@ -72,6 +72,11 @@ the missing file cause. Operator reports the requested set, setup hint and
 blocked repair with a settings error and no polling file. CLI precedence
 remains covered by backfill previews. No repairs ran.
 
+## CLI follow-up verification  **73 · TEST-09 · 2026-12-31.** Register now
+checks that a named set and two extra issuers survive normalization together. A
+malformed extra CIK fails even alongside a valid one. Used a local set file. No
+calendar sync or replay ran.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

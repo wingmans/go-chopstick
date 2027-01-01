@@ -8,9 +8,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 	"wingmans/chopstick/internal/edgar/calendar"
+	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/register/dbgen"
 )
@@ -334,4 +337,25 @@ FILED AS OF DATE: 20260801
 </DOCUMENT>
 </SEC-DOCUMENT>
 `, accession, accession, form, form, content)
+}
+
+func TestCalendarScopeKeepsSetMembersAndExplicitIssuers(t *testing.T) {
+	dir := appdata.Dir(t.TempDir())
+	if err := os.Mkdir(dir.Path("sets"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	writeCalendarTestFile(t, dir.Path("sets", "example.json"), `{
+ "name":"example","as_of":"2026-10-01","source":"fixture",
+ "members":[{"cik":"0000000001","ticker":"AAA","name":"Example"}]
+ }`)
+
+	scope, err := NewCalendarScope(dir, "2026-01-01", "example", []string{"2", "3"})
+	if err != nil || !slices.Equal(scope.CIKs, []string{"0000000001", "0000000002", "0000000003"}) {
+		t.Fatalf("scope: %+v, %v", scope, err)
+	}
+
+	if _, err := NewCalendarScope(dir, "2026-01-01", "example", []string{"2", "bad"}); err == nil || !strings.Contains(err.Error(), "CIK") {
+		t.Fatalf("invalid extra issuer: %v", err)
+	}
 }

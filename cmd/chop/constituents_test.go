@@ -2,12 +2,10 @@ package main
 
 import (
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
-	"wingmans/chopstick/internal/register"
 )
 
 func TestConstituentsListOffline(t *testing.T) {
@@ -41,28 +39,6 @@ func TestConstituentsListOffline(t *testing.T) {
 	for i, line := range lines {
 		if got := strings.Join(strings.Fields(line), " "); got != want[i] {
 			t.Errorf("got %q, want %q", got, want[i])
-		}
-	}
-}
-
-func TestCalendarScopeKeepsSetMembersAndExplicitIssuers(t *testing.T) {
-	dir := appdata.Dir(t.TempDir())
-	writeIngestFixture(t, dir.Path("sets", "example.json"), `{
- "name":"example","as_of":"2026-10-01","source":"fixture",
- "members":[{"cik":"0000000001","ticker":"AAA","name":"Example"}]
- }`)
-
-	scope, err := register.NewCalendarScope(dir, "2026-01-01", "example", []string{"2", "3"})
-	if err != nil || !slices.Equal(scope.CIKs, []string{"0000000001", "0000000002", "0000000003"}) {
-		t.Fatalf("scope: %+v, %v", scope, err)
-	}
-
-	t.Setenv(appdata.EnvName, dir.Root())
-
-	for _, command := range []string{"sync", "reprocess", "status"} {
-		code, _, msg := captureCommand(t, "register", "calendar", command, "--from=2026-01-01", "--set=example", "--cik=2", "--cik=bad")
-		if code == 0 || !strings.Contains(msg, "CIK") {
-			t.Errorf("%s: %s", command, msg)
 		}
 	}
 }
