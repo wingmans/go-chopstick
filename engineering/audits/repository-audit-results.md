@@ -288,6 +288,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 50 · F43 · share cancellable queue reads with resume.
 - [x] 51 · F31 · share service defaults and test amendment coverage.
 - [x] 52 · GO-03a · remove three unused Kong variables.
+- [x] 53 · GO-03b · use the required retry stage from Kong.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

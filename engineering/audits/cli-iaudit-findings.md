@@ -70,6 +70,11 @@ the original 1m help spelling.
 market_manifest and index_zips. Removed these entries. Help and version matched
 for all 52 invocations. Defaults, flags, preview tests and wsl_v5 passed.
 
+**53 · GO-03b · 2026-12-31.** Kong rejected malformed retries before the
+duplicate validator. Retained the optional list check and ingest validation.
+Six invalid cases matched the baseline, as did valid loopback requests and
+counts. Retry and list tests and wsl_v5 passed.
+
 ## Production responsibilities in cmd/chop
 
 **2026-12-31 · Review at `6ed7cc2`.** Applied the approved
@@ -210,7 +215,7 @@ The [proposals][todo40] await review.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | GO-03a | Low | Resolved | [Defaults][defaults40] · [variables](../../cmd/chop/run.go#L76) · [binding](../../cmd/chop/main.go#L162) | Of 25 entries, http_address, market_manifest and index_zips have no consumers. The HTTP address, price manifest and ZIP directory are set elsewhere. | Remove only the three unused map entries. Preserve the actual settings and the version lookup. | Repeat the help and defaults comparison below. |
-| GO-03b | Low | Open | [Kong validation][kong40] · [stage tags](../../cmd/chop/cli.go#L284) · [second check](../../cmd/chop/daemon.go#L36) | Retry requires a stage and enumerates the choices. The parser rejects invalid inputs before the handler can repeat those rules. List has an optional stage and still needs its check. | Remove the retry check and simplify the [list validator](../../cmd/chop/daemon.go#L110) to accept empty or valid stages. Keep [daemon validation](../../internal/ingest/commands.go#L339). | Repeat the invalid cases below. Preserve valid requests, list limits and the retry preview. |
+| GO-03b | Low | Resolved | [Kong validation][kong40] · [stage tags](../../cmd/chop/cli.go#L284) · [second check](../../cmd/chop/daemon.go#L36) | Retry requires a stage and enumerates the choices. The parser rejects invalid inputs before the handler can repeat those rules. List has an optional stage and still needs its check. | Remove the retry check and simplify the [list validator](../../cmd/chop/daemon.go#L110) to accept empty or valid stages. Keep [daemon validation](../../internal/ingest/commands.go#L339). | Repeat the invalid cases below. Preserve valid requests, list limits and the retry preview. |
 | GO-03c | Low | Open | [Single use][simple40] · [process configuration](../../cmd/chop/workers.go#L144) | After TEST-06a only Run calls processRunCLI.config. The method copies fields into a literal and sends the reader to a separate function for the sole call. | Build the existing process.Config in Run. Keep [startup](../../cmd/chop/worker_startup.go#L73) responsible for stores and cleanup. | Run [missing storage](../../cmd/chop/workers_test.go#L14) and [worker flags](../../cmd/chop/workers_test.go#L90). |
 
 ### Report and test ownership

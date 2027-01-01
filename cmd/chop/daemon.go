@@ -20,8 +20,10 @@ func (c *failuresListCLI) Run(ctx context.Context) error {
 		return fmt.Errorf("--limit must be between 1 and %d", daemon.MaxFailureLimit)
 	}
 
-	if err := validateFailureStage(c.Stage, false); err != nil {
-		return err
+	switch c.Stage {
+	case "", "download", "process", "ownership":
+	default:
+		return errors.New("--stage must be download, process, or ownership")
 	}
 
 	rows, err := daemon.ListFailures(ctx, c.CommandAddress, c.Stage, c.Limit)
@@ -33,10 +35,6 @@ func (c *failuresListCLI) Run(ctx context.Context) error {
 }
 
 func (c *failuresRetryCLI) Run(ctx context.Context) error {
-	if err := validateFailureStage(c.Stage, true); err != nil {
-		return err
-	}
-
 	if c.Noop {
 		count, limited, err := daemon.PreviewRetry(ctx, c.CommandAddress, c.Stage)
 		if err != nil {
@@ -106,17 +104,4 @@ func (c *indexStatusCLI) Run(ctx context.Context) error {
 	}
 
 	return operator.WriteIndexStatus(os.Stdout, *status)
-}
-
-func validateFailureStage(stage string, required bool) error {
-	if required && stage == "" {
-		return errors.New("--stage is required")
-	}
-
-	if stage != "" && stage != "download" && stage != "process" &&
-		stage != "ownership" {
-		return errors.New("--stage must be download, process, or ownership")
-	}
-
-	return nil
 }
