@@ -312,6 +312,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 74 · TEST-09 · verify S&P snapshot publication in operator.
 - [x] 75 · TEST-09 · move Russell sync and history checks to membership.
 - [x] 76 · TEST-09 · test redelivery and cancellation with their consumers.
+- [x] 77 · TEST-09 · test retained filings and cancellation in maintenance.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

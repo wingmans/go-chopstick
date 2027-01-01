@@ -94,6 +94,11 @@ next consumer receives four messages after cancellation. Tests share one
 internal loopback broker fixture with a fresh storage directory per run. No
 deployed service or storage was used.
 
+**77 · TEST-09 · 2026-12-31.** The maintenance tests run backfill and rebuild
+against disposable stores, cached inputs, a loopback upstream and a temporary
+broker. Both retain the Atom-only discovery. Cancellation preserves the cached
+file, existing analysis contents and stream. No operator data was accessed.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

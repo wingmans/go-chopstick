@@ -1,4 +1,4 @@
-package main
+package maintenance
 
 import (
 	"context"
@@ -13,7 +13,6 @@ import (
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
-	"wingmans/chopstick/internal/operator/maintenance"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/testhelper"
@@ -27,7 +26,7 @@ func TestBackfillAndRebuildReuseRetainedSubmission(t *testing.T) {
 	dir := appdata.Dir(t.TempDir())
 
 	config := appconfig.Defaults(dir)
-	config.NATSURL = testhelper.StartJetStream(t, "../..")
+	config.NATSURL = testhelper.StartJetStream(t, "../../..")
 
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected upstream request for %s", r.URL.Path)
@@ -42,7 +41,7 @@ func TestBackfillAndRebuildReuseRetainedSubmission(t *testing.T) {
 	config.FormTypes = []string{"8-K"}
 
 	config.BaseURL = upstream.URL
-	if err := maintenance.Setup(t.Context(), config); err != nil {
+	if err := Setup(t.Context(), config); err != nil {
 		t.Fatal(err)
 	}
 
@@ -69,7 +68,7 @@ func TestBackfillAndRebuildReuseRetainedSubmission(t *testing.T) {
 		}
 	}
 
-	sample, err := os.ReadFile("../../golden/formtypes/sample_8-K.txt")
+	sample, err := os.ReadFile("../../../golden/formtypes/sample_8-K.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,19 +99,19 @@ func TestBackfillAndRebuildReuseRetainedSubmission(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 
-	for _, run := range []struct {
+	for _, step := range []struct {
 		name string
-		run  func() error
+		run  func(context.Context, appconfig.Config, *http.Client, *slog.Logger) error
 	}{
-		{"backfill", func() error { return maintenance.Backfill(t.Context(), config, client, logger) }},
-		{"rebuild", func() error { return maintenance.Rebuild(t.Context(), config, client, logger) }},
+		{"backfill", Backfill},
+		{"rebuild", Rebuild},
 	} {
-		if err := run.run(); err != nil {
-			t.Fatalf("%s: %v", run.name, err)
+		if err := step.run(t.Context(), config, client, logger); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
 		}
 
 		if _, err := catalog.GetFiling(t.Context(), atomOnly); err != nil {
-			t.Fatalf("%s lost the Atom-only filing: %v", run.name, err)
+			t.Fatalf("%s lost the Atom-only filing: %v", step.name, err)
 		}
 
 		analysis, err := filingstore.OpenReadOnly(t.Context(), config.AnalysisDB)
@@ -124,7 +123,7 @@ func TestBackfillAndRebuildReuseRetainedSubmission(t *testing.T) {
 		_ = analysis.Close()
 
 		if err != nil {
-			t.Fatalf("%s did not import the retained submission: %v", run.name, err)
+			t.Fatalf("%s did not import the retained submission: %v", step.name, err)
 		}
 	}
 }
@@ -132,10 +131,10 @@ func TestBackfillAndRebuildReuseRetainedSubmission(t *testing.T) {
 func TestCanceledRebuildPreservesFilesAndStream(t *testing.T) {
 	ctx := t.Context()
 	cfg := appconfig.Defaults(appdata.Dir(t.TempDir()))
-	cfg.NATSURL = testhelper.StartJetStream(t, "../..")
+	cfg.NATSURL = testhelper.StartJetStream(t, "../../..")
 	cfg.SetName, cfg.CIKs = "fixture", []string{"0000000123"}
 
-	if err := maintenance.Setup(ctx, cfg); err != nil {
+	if err := Setup(ctx, cfg); err != nil {
 		t.Fatal(err)
 	}
 
@@ -157,7 +156,7 @@ func TestCanceledRebuildPreservesFilesAndStream(t *testing.T) {
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
 
-	if err := maintenance.Rebuild(canceled, cfg, nil, slog.New(slog.DiscardHandler)); !errors.Is(err, context.Canceled) {
+	if err := Rebuild(canceled, cfg, nil, slog.New(slog.DiscardHandler)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled rebuild: %v", err)
 	}
 
