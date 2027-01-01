@@ -33,6 +33,11 @@ previous and new binaries returned identical output, diagnostics and status for
 a missing market store, absent index and malformed EDGAR year. Ingest and forex
 status tests and wsl_v5 passed.
 
+**46 · F39 · 2026-12-31.** Moved the extra source names from the CLI into the
+full replay branch. Full, single-source and invalid previews matched the
+baseline with no writes. Register replay and index import tests and wsl_v5
+passed.
+
 ## Production responsibilities in cmd/chop
 
 **2026-12-31 · Review at `6ed7cc2`.** Applied the approved
@@ -69,7 +74,7 @@ current behavior and needs approval. Omitted flags would keep their defaults.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | F16 | Low | Resolved | [Reports][cli-prod] · [ingest status](../../cmd/chop/ingest.go#L45) · [formatters](../../internal/operator/ingest.go#L13) | The CLI queries both sources, decides whether to load individual filings and coordinates two reports. The [write error fix](#operator-results-and-diagnostics) still works. | Move the queries and report sequence into operator. Resolve settings in the CLI and preserve the timing of EDGAR errors. | [Existing fixture](../../cmd/chop/ingest_test.go#L165). Missing market storage leaves stdout empty. Missing EDGAR input leaves the price summary visible. Both exit 1. Keep broken writer and filing filters. |
-| F39 | Low | Open | [Selection][cli-prod] · [replay labels](../../cmd/chop/register.go#L79) · [replay](../../internal/register/sic.go#L89) | The CLI appends profiles, calendar and indexes independently of the full replay branch in Register. A new source could run uncounted. | Let Register supply the replay scope for preview and execution. Keep the final line in the CLI. | `register reprocess --noop` showed five sources. Each explicit SEC source showed one. Preserve the offline path. |
+| F39 | Low | Resolved | [Selection][cli-prod] · [replay labels](../../cmd/chop/register.go#L79) · [replay](../../internal/register/sic.go#L89) | The CLI appends profiles, calendar and indexes independently of the full replay branch in Register. A new source could run uncounted. | Let Register supply the replay scope for preview and execution. Keep the final line in the CLI. | `register reprocess --noop` showed five sources. Each explicit SEC source showed one. Preserve the offline path. |
 | F40 | Low | Open | [Selection][cli-prod] · [sync](../../cmd/chop/constituents.go#L45) · [membership](../../internal/ingest/membership/sources.go#L15) · [execution](../../internal/operator/constituents.go#L41) | With no index, the CLI reports sp500 but passes an empty list to the workflow, which separately chooses S&P 500. | Resolve the indexes once in membership. Pass that selection to both the summary and sync. | Preview showed one default or two explicit Russell funds. Reject invalid selections before gateway setup (F29). |
 | F41 | Low | Open | [Imports][cli-prod] · [snapshot](../../cmd/chop/constituents.go#L77) · [Register](../../internal/register/index_replay.go#L16) | The CLI loads the file, chooses validation or import and counts input members. Only the write path goes through ImportIndex. | Put reviewed file handling and preview beside ImportIndex. Keep the existing in-memory import for sync. | The Nasdaq fixture preview counted 101 members. Invalid input failed. Check no writes on preview and [publication on import](../../cmd/chop/constituents_test.go#L55). |
 | F42 | Low | Open | [Counts][cli-prod] · [retry](../../cmd/chop/daemon.go#L40) · [list](../../internal/ingest/daemon/commands.go#L171) · [limit](../../internal/ingest/commands.go#L320) | The CLI infers a lower bound from a capped listing. A second client would have to know why 500 rows cannot prove an exact total. | Keep the read-only count and limit interpretation with the daemon client. Leave the one-line result in the CLI. | A local receiver should see only a list request for preview. Compare 499 with “at least 500”. Preserve the retry request and wire names. |

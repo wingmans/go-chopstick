@@ -156,7 +156,7 @@ func TestIndexImportAndReplay(t *testing.T) {
 		}
 	}
 
-	if err := rebuilt.Reprocess(ctx, filepath.Join(root, "sec"), filepath.Join(root, "filings"), "", io.Discard); err != nil {
+	if _, err := rebuilt.Reprocess(ctx, filepath.Join(root, "sec"), filepath.Join(root, "filings"), "", false, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 

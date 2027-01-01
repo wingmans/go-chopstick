@@ -77,24 +77,15 @@ func (c *registerSyncCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 }
 
 func (c *registerReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	sources, err := register.SECSources(c.Source)
+	sources, err := runtime.localRegister().Reprocess(ctx, runtime.DataDir.Path("cache", "register", "sec"),
+		runtime.DataDir.Path("cache", "filings"), c.Source, c.Noop, os.Stdout)
 	if err != nil {
 		return err
 	}
 
-	if c.Source == "" {
-		sources = append(sources, "filing profiles", "calendar", "indexes")
-	}
-
-	action := "Would check"
-
-	if !c.Noop {
-		if err := runtime.localRegister().Reprocess(ctx, runtime.DataDir.Path("cache", "register", "sec"),
-			runtime.DataDir.Path("cache", "filings"), c.Source, os.Stdout); err != nil {
-			return err
-		}
-
-		action = "Checked"
+	action := "Checked"
+	if c.Noop {
+		action = "Would check"
 	}
 
 	_, err = fmt.Printf("%s %d replay sources (%s)\n", action, len(sources), strings.Join(sources, ", "))

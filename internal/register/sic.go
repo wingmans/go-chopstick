@@ -82,32 +82,44 @@ func (r Register) SourceStatus(ctx context.Context, source string) ([]ImportStat
 
 // Sync imports retained snapshots before downloading today's missing files.
 func (r Register) Sync(ctx context.Context, client *http.Client, cache, userAgent, source string, output io.Writer) error {
-	return r.processSources(ctx, client, cache, userAgent, source, output)
-}
-
-// Reprocess imports retained snapshots and, for a full replay, profiles, events, and indexes.
-func (r Register) Reprocess(ctx context.Context, cache, filings, source string, output io.Writer) error {
-	if err := r.processSources(ctx, nil, cache, "", source, output); err != nil {
-		return err
-	}
-
-	if source != "" {
-		return nil
-	}
-
-	if err := r.reprocessFilings(ctx, filings, output); err != nil {
-		return err
-	}
-
-	return r.ReprocessIndexes(ctx, "", false, output)
-}
-
-func (r Register) processSources(ctx context.Context, client *http.Client, cache, userAgent, source string, output io.Writer) error {
 	sources, err := SECSources(source)
 	if err != nil {
 		return err
 	}
 
+	return r.processSources(ctx, client, cache, userAgent, sources, output)
+}
+
+// Reprocess reports the selected sources and optionally replays retained inputs.
+func (r Register) Reprocess(ctx context.Context, cache, filings, source string, noop bool, output io.Writer) ([]string, error) {
+	sources, err := SECSources(source)
+	if err != nil {
+		return nil, err
+	}
+
+	if !noop {
+		if err := r.processSources(ctx, nil, cache, "", sources, output); err != nil {
+			return nil, err
+		}
+	}
+
+	if source != "" {
+		return sources, nil
+	}
+
+	sources = append(sources, "filing profiles", "calendar", "indexes")
+	if noop {
+		return sources, nil
+	}
+
+	if err := r.reprocessFilings(ctx, filings, output); err != nil {
+		return nil, err
+	}
+
+	return sources, r.ReprocessIndexes(ctx, "", false, output)
+}
+
+func (r Register) processSources(ctx context.Context, client *http.Client, cache, userAgent string, sources []string, output io.Writer) error {
 	db, err := sqlite.OpenExisting(ctx, r.Database)
 	if err != nil {
 		return setupError(err)

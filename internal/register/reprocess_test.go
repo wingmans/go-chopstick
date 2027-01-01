@@ -52,7 +52,7 @@ FILER:
 
 	filter := SearchFilter{AsOf: "2025-06-01"}
 
-	if err := store.Reprocess(ctx, cache, filings, submissionsSource, io.Discard); err != nil {
+	if _, err := store.Reprocess(ctx, cache, filings, submissionsSource, false, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,7 +66,7 @@ FILER:
 		t.Fatalf("source-only calendar replay: report=%+v, err=%v", report, err)
 	}
 
-	if err := store.Reprocess(ctx, cache, filings, "", io.Discard); err != nil {
+	if _, err := store.Reprocess(ctx, cache, filings, "", false, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 

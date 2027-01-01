@@ -281,6 +281,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 43 · F37 · reject blank setup paths before preview or execution.
 - [x] 44 · F38 · derive setup counts from the provisioned stores.
 - [x] 45 · F16 · move local ingest reporting to operator.
+- [x] 46 · F39 · let Register select replay sources.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership
