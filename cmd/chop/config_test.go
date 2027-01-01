@@ -227,6 +227,16 @@ CENTRAL INDEX KEY: 123
 `
 	writeIngestFixture(t, source, header)
 
+	numbers := filepath.Join(t.TempDir(), "accessions.txt")
+	writeIngestFixture(t, numbers, "0000000123-24-000001\nbad")
+
+	got := failedCommand(t, "filings", "--accessions-file", numbers, "--noop")
+	if !strings.Contains(got, numbers+":2: invalid SEC accession") {
+		t.Fatalf("malformed accession: %s", got)
+	}
+
+	writeIngestFixture(t, numbers, " 0000000123-24-000001\r\n\n0000000123-24-000001")
+
 	if got := failedCommand(t, "parse", "--file", source, "--cik=123"); !strings.Contains(got, "--file cannot be combined") {
 		t.Errorf("file with filters: %s", got)
 	}
@@ -237,6 +247,8 @@ CENTRAL INDEX KEY: 123
 	}{
 		{[]string{"index", "refresh", "--from-year=2025"}, "2025-QTR1"},
 		{[]string{"filings", "--cik=123"}, "selected=1 planned=1"},
+		{[]string{"filings", "--accessions-file", numbers}, "selected=1 planned=1"},
+		{[]string{"filings", "--accessions-file", numbers, "--cik=123"}, "selected=1 planned=1"},
 		{[]string{"filings", "--cik=999"}, "selected=0 planned=0"},
 		{[]string{"parse", "--file", source}, "planned=1"},
 	} {

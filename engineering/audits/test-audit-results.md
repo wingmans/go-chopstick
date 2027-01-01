@@ -45,6 +45,12 @@ input error with a broken gateway. Listing now checks the four indexes on
 actual stdout and an unchanged temporary root. Resume passed against the local
 broker.
 
+## CLI follow-up verification  **68 · TEST-09 · 2026-12-31.** Conflicting setup
+targets leave the temporary directory empty. A repeated accession selects one
+of two issuers and matches its CIK. A malformed second line names the file and
+line. The price workflow checks source conflicts before fetching. Removed
+generic parser and private map checks.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

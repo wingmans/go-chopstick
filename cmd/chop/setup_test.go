@@ -1,13 +1,26 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/sqlite"
 )
 
 func TestSetupInitializesOnlyTheSelectedEDGARDatabase(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(appdata.EnvName, dir)
+
+	if got := failedCommand(t, "setup", "--polling", "--analysis"); !strings.Contains(got, "--polling and --analysis") {
+		t.Fatalf("ambiguous setup: %s", got)
+	}
+
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Fatalf("ambiguous setup changed storage: %v, %v", entries, err)
+	}
+
 	for _, target := range []struct {
 		name, table string
 	}{
@@ -19,25 +32,12 @@ func TestSetupInitializesOnlyTheSelectedEDGARDatabase(t *testing.T) {
 			root := t.TempDir()
 			t.Setenv(appdata.EnvName, root)
 
-			var model cli
-
-			parser, err := newParser(&model, testDefaults())
-			if err != nil {
-				t.Fatal(err)
-			}
-
 			path := filepath.Join(root, "custom "+target.name+".db")
 
-			parsed, err := parser.Parse([]string{
-				"setup", "--" + target.name, "--" + target.name + "-db", path,
-				"--nats-url", "nats://127.0.0.1:0",
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			if err := runCommand(parsed, t.Context(), &commandRuntime{}); err != nil {
-				t.Fatal(err)
+			code, _, diag := captureCommand(t, "setup", "--"+target.name, "--"+target.name+"-db", path,
+				"--nats-url", "nats://127.0.0.1:0")
+			if code != 0 {
+				t.Fatalf("setup exit %d: %s", code, diag)
 			}
 
 			db, err := sqlite.OpenReadOnly(t.Context(), path)
