@@ -174,6 +174,16 @@ func ListFailures(ctx context.Context, address, stage string, limit int) ([]Fail
 	return response.Failures, err
 }
 
+// PreviewRetry returns a lower bound when the listing reaches the daemon limit.
+func PreviewRetry(ctx context.Context, address, stage string) (count int, limited bool, err error) {
+	rows, err := ListFailures(ctx, address, stage, MaxFailureLimit)
+	if err != nil {
+		return 0, false, err
+	}
+
+	return len(rows), len(rows) == MaxFailureLimit, nil
+}
+
 func RetryFailures(ctx context.Context, address, stage string) (int, error) {
 	response, err := Send(ctx, address, Request{Command: CommandRetryFailures, Stage: stage})
 

@@ -38,17 +38,18 @@ func (c *failuresRetryCLI) Run(ctx context.Context) error {
 	}
 
 	if c.Noop {
-		rows, err := daemon.ListFailures(ctx, c.CommandAddress, c.Stage, daemon.MaxFailureLimit)
+		count, limited, err := daemon.PreviewRetry(ctx, c.CommandAddress, c.Stage)
 		if err != nil {
 			return err
 		}
 
-		count := fmt.Sprint(len(rows))
-		if len(rows) == daemon.MaxFailureLimit {
-			count = "at least " + count
+		qualifier := ""
+
+		if limited {
+			qualifier = "at least "
 		}
 
-		_, err = fmt.Fprintf(os.Stdout, "Would requeue %s %s failure(s)\n", count, c.Stage)
+		_, err = fmt.Fprintf(os.Stdout, "Would requeue %s%d %s failure(s)\n", qualifier, count, c.Stage)
 
 		return err
 	}

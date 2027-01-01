@@ -284,6 +284,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 46 · F39 · let Register select replay sources.
 - [x] 47 · F40 · resolve constituent indexes in membership.
 - [x] 48 · F41 · handle reviewed snapshots in Register.
+- [x] 49 · F42 · interpret capped retry previews in the daemon client.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

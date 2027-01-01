@@ -48,6 +48,11 @@ Register.ImportIndexFile. The existing replay case now checks the 101 restored
 members and catches a preview that imports. Missing and valid file previews
 matched the baseline. Register and constituent tests and wsl_v5 passed.
 
+**49 · F42 · 2026-12-31.** The CLI inspected the capped rows. A loopback
+receiver saw only failures.list on preview. Both binaries reported 0, 499 and
+at least 500 and sent failures.retry only on execution. Wire names and output
+matched. Retry and limit tests and wsl_v5 passed.
+
 ## Production responsibilities in cmd/chop
 
 **2026-12-31 · Review at `6ed7cc2`.** Applied the approved
@@ -87,7 +92,7 @@ current behavior and needs approval. Omitted flags would keep their defaults.
 | F39 | Low | Resolved | [Selection][cli-prod] · [replay labels](../../cmd/chop/register.go#L79) · [replay](../../internal/register/sic.go#L89) | The CLI appends profiles, calendar and indexes independently of the full replay branch in Register. A new source could run uncounted. | Let Register supply the replay scope for preview and execution. Keep the final line in the CLI. | `register reprocess --noop` showed five sources. Each explicit SEC source showed one. Preserve the offline path. |
 | F40 | Low | Resolved | [Selection][cli-prod] · [sync](../../cmd/chop/constituents.go#L45) · [membership](../../internal/ingest/membership/sources.go#L15) · [execution](../../internal/operator/constituents.go#L41) | With no index, the CLI reports sp500 but passes an empty list to the workflow, which separately chooses S&P 500. | Resolve the indexes once in membership. Pass that selection to both the summary and sync. | Preview showed one default or two explicit Russell funds. Reject invalid selections before gateway setup (F29). |
 | F41 | Low | Resolved | [Imports][cli-prod] · [snapshot](../../cmd/chop/constituents.go#L77) · [Register](../../internal/register/index_replay.go#L16) | The CLI loads the file, chooses validation or import and counts input members. Only the write path goes through ImportIndex. | Put reviewed file handling and preview beside ImportIndex. Keep the existing in-memory import for sync. | The Nasdaq fixture preview counted 101 members. Invalid input failed. Check no writes on preview and [publication on import](../../cmd/chop/constituents_test.go#L55). |
-| F42 | Low | Open | [Counts][cli-prod] · [retry](../../cmd/chop/daemon.go#L40) · [list](../../internal/ingest/daemon/commands.go#L171) · [limit](../../internal/ingest/commands.go#L320) | The CLI infers a lower bound from a capped listing. A second client would have to know why 500 rows cannot prove an exact total. | Keep the read-only count and limit interpretation with the daemon client. Leave the one-line result in the CLI. | A local receiver should see only a list request for preview. Compare 499 with “at least 500”. Preserve the retry request and wire names. |
+| F42 | Low | Resolved | [Counts][cli-prod] · [retry](../../cmd/chop/daemon.go#L40) · [list](../../internal/ingest/daemon/commands.go#L171) · [limit](../../internal/ingest/commands.go#L320) | The CLI infers a lower bound from a capped listing. A second client would have to know why 500 rows cannot prove an exact total. | Keep the read-only count and limit interpretation with the daemon client. Leave the one-line result in the CLI. | A local receiver should see only a list request for preview. Compare 499 with “at least 500”. Preserve the retry request and wire names. |
 | F43 | Low | Open | [Queries][cli-prod] · [resume](../../cmd/chop/workers.go#L49) · [queue checks](../../internal/edgar/events/resources.go#L105) · [status](../../internal/ingest/commands.go#L155) | After checking resources the CLI reads JetStream fields directly. That second query omits the command context. Cancellation during the query was not timed. | Let ingest read the history queue through events using the caller context. Return pending and in-flight counts. Keep connection cleanup in startup. | With a temporary broker, compare both counts, verify no consumption or gateway access and cancel a pending lookup. |
 
 ### Shared defaults
