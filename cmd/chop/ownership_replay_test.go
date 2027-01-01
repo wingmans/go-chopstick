@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/csv"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"wingmans/chopstick/internal/edgar/ownership/store"
 )
@@ -46,5 +49,15 @@ func TestOwnershipReplayOffline(t *testing.T) {
 	report, err := db.LoadInvestorReport(t.Context(), "1536411")
 	if err != nil || report.Current.Date != "2026-09-30" || !report.Current.ValueMismatch || len(report.Positions) != 65 {
 		t.Fatalf("replayed portfolio: %+v, %v", report.Current, err)
+	}
+
+	code, out, diag := captureCommand(t, "ownership", "quality", "--cik=1536411", "--quarter=2026-06-30", "--issue=value", "--csv")
+	if code != 0 {
+		t.Fatalf("quality exit %d: %s", code, diag)
+	}
+
+	records, err := csv.NewReader(strings.NewReader(out)).ReadAll()
+	if err != nil || len(records) != 2 || !slices.Contains(records[1], "0001536411-26-000006") {
+		t.Fatalf("June quality CSV: %v, %s", err, out)
 	}
 }

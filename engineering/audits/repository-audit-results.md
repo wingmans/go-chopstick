@@ -300,6 +300,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 62 · TEST-09c · prove price fetch respects the symbol limit.
 - [x] 63 · TEST-09d · check ownership preview counts and date selection.
 - [x] 64 · TEST-09e · verify help and worker errors through the CLI.
+- [x] 65 · TEST-09f · read quality CSV after offline ownership replay.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership
