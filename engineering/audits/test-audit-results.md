@@ -1,5 +1,10 @@
 # Test effectiveness audit
 
+## CLI follow-up verification  **60 · TEST-09a · 2026-12-31.** The old combined
+rejection test accepted a missing set. The new check fails when an overlay
+bypasses confirmation. The set is absent and the year invalid, so neither path
+ran a rebuild. Checked the specific filter and form errors with their previews.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved
@@ -70,7 +75,7 @@ comparison. No Topaz code was run.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST-09a | Medium | Open | [Confirmation][args09] · [guard](../../cmd/chop/maintenance.go#L43) · [test](../../cmd/chop/main_test.go#L552) | All 46 offline tests passed after bypassing confirmation. The rebuild case accepted missing `sets/golden.json` instead. The probe would stop before client creation. | Require the confirmation error for a parsed, unconfirmed rebuild. Never run a rebuild to prove this. | The narrower assertion passed on current code and failed on the bypass. Keep the fixture offline with a missing set. |
+| TEST-09a | Medium | Resolved | [Confirmation][args09] · [guard](../../cmd/chop/maintenance.go#L43) · [test](../../cmd/chop/main_test.go#L552) | All 46 offline tests passed after bypassing confirmation. The rebuild case accepted missing `sets/golden.json` instead. The probe would stop before client creation. | Require the confirmation error for a parsed, unconfirmed rebuild. Never run a rebuild to prove this. | The narrower assertion passed on current code and failed on the bypass. Keep the fixture offline with a missing set. |
 | TEST-09b | Medium | Open | [Precedence][env09] · [dispatch](../../cmd/chop/maintenance.go#L15) · [test](../../cmd/chop/config_test.go#L161) | All 46 passed when backfill ignored the explicit year at dispatch. With an invalid environment year, the binary preview changed from exit 0 to 1. | Exercise `backfill --noop` on the existing one-member set. | Checking success, set, 2024 and one selected issuer caught the fault. |
 | TEST-09c | Medium | Open | [Explicit limits][env09] · [fetch](../../cmd/chop/prices.go#L168) · [fixture](../../cmd/chop/russell_prices_test.go#L119) | Dropping the fetch symbol cap passed all 46 and the Russell price workflow. One eligible ticker cannot exceed a cap of one. | Use IWB and SMMD with `--max-symbols=1` in the existing fetch. | The local gateway saw one request on current code and a second chart request in the faulty version. |
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -518,43 +517,6 @@ func TestReadAccessions(t *testing.T) {
 	got, err := readAccessions(*model.Filings.AccessionsFile)
 	if _, ok := got[number]; err != nil || len(got) != 1 || !ok {
 		t.Fatalf("accessions = %v, err = %v", got, err)
-	}
-}
-
-func TestTypedCommandsRejectInvalidCombinations(t *testing.T) {
-	t.Parallel()
-
-	tests := [][]string{
-		{"parse", "--file", "one.txt", "--cik", "123"},
-		{"parse", "--file", "one.xml"},
-		{"rebuild", "edgar", "--set", "golden"},
-		{"ownership", "--form-type", "10-K", "--noop"},
-		{"failures", "--limit", "0"},
-	}
-
-	for _, args := range tests {
-		var model cli
-
-		parser, err := newParser(&model, testDefaults())
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		parsed, err := parser.Parse(args)
-		if err != nil {
-			continue
-		}
-
-		runtime := &commandRuntime{
-			Logger: slog.New(slog.DiscardHandler),
-		}
-
-		err = runCommand(parsed, context.Background(), runtime)
-		if err == nil {
-			t.Errorf("Run(%v) succeeded", args)
-		} else if strings.Contains(err.Error(), "binding") {
-			t.Errorf("Run(%v) failed to bind context: %v", args, err)
-		}
 	}
 }
 

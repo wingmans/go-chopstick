@@ -295,6 +295,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 57 · GO-02c · use the SEC filter for both taxonomy scans.
 - [x] 58 · GO-04c · keep coverage years and missing quarters consistent.
 - [x] 59 · CLI · place command flags alongside their handlers.
+- [x] 60 · TEST-09a · require the rebuild confirmation diagnostic.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

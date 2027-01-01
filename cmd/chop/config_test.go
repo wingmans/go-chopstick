@@ -146,6 +146,11 @@ func TestHistoricalFlagsOverrideInvalidEnvironment(t *testing.T) {
 	t.Setenv("CHOP_EDGAR_FROM_YEAR", "invalid")
 	t.Setenv("CHOP_EDGAR_SET", "missing")
 	t.Setenv("CHOP_EDGAR_FORM_TYPES", "10-K")
+
+	if got := failedCommand(t, "rebuild", "edgar", "--set", "missing"); !strings.Contains(got, "--confirm is required") {
+		t.Fatalf("unconfirmed rebuild: %s", got)
+	}
+
 	writeIngestFixture(t, filepath.Join(root, "sets", "valid.json"), `{
   "name":"valid","as_of":"2026-10-01","source":"fixture",
   "members":[{"cik":"0000000001","ticker":"AAA","name":"Example"}]
@@ -245,6 +250,10 @@ func TestOwnershipPreviewSkipsGateway(t *testing.T) {
 
 	master := filepath.Join(root, "master.tsv")
 
+	if got := failedCommand(t, "ownership", "--form-type=10-K", "--noop"); !strings.Contains(got, "unrecognized ownership form") {
+		t.Errorf("invalid form: %s", got)
+	}
+
 	const row = "100|Demo|13F-HR|2024-02-14|edgar/data/100/0000000100-24-000001.txt\n"
 	if err := os.WriteFile(master, []byte(row), 0o600); err != nil {
 		t.Fatal(err)
@@ -324,6 +333,10 @@ CENTRAL INDEX KEY: 123
 </SEC-HEADER>
 `
 	writeIngestFixture(t, source, header)
+
+	if got := failedCommand(t, "parse", "--file", source, "--cik=123"); !strings.Contains(got, "--file cannot be combined") {
+		t.Errorf("file with filters: %s", got)
+	}
 
 	for _, test := range []struct {
 		args []string
