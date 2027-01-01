@@ -12,6 +12,43 @@ import (
 	appconfig "wingmans/chopstick/internal/config"
 )
 
+type backfillCLI struct {
+	historicalOptions `embed:""`
+}
+
+type historicalOptions struct {
+	Noop             bool `short:"n" help:"Show the selected scope without changing queues or data"`
+	ownershipDateCLI `embed:""`
+
+	Set      string `default:"${set}"       help:"Constituent set to process"   placeholder:"name"`
+	FromYear string `default:"${from_year}" help:"First filing year to include" placeholder:"year"`
+	NATSURL  string `default:"${nats_url}"  help:"NATS server URL"              name:"nats-url"    placeholder:"url"`
+}
+
+type rebuildCLI struct {
+	Edgar rebuildEdgarCLI `cmd:"" help:"Replay EDGAR history into existing databases"`
+}
+
+type rebuildEdgarCLI struct {
+	historicalOptions `embed:""`
+
+	Confirm bool `help:"Confirm resetting EDGAR queues and failure records"`
+}
+
+type setupCLI struct {
+	Noop                  bool `short:"n" help:"Show setup targets without creating resources"`
+	infrastructureOptions `embed:""`
+
+	Polling   bool    `help:"Initialize only the polling database"                    xor:"setup-target"`
+	Analysis  bool    `help:"Initialize only the analysis database"                   xor:"setup-target"`
+	Ownership bool    `help:"Initialize only the ownership database"                  xor:"setup-target"`
+	Market    bool    `help:"Initialize only the market database and batch directory" xor:"setup-target"`
+	Forex     bool    `help:"Initialize only the forex database"                      xor:"setup-target"`
+	Register  bool    `help:"Initialize only the securities register"                 xor:"setup-target"`
+	Database  *string `help:"SQLite database path for --market or --forex"            placeholder:"path"`
+	BatchDir  string  `default:"${market_batch_dir}"                                  help:"Market CSV batch directory" placeholder:"path"`
+}
+
 func (c *backfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	config, err := runtime.historicalConfig(c.Set, c.FromYear, c.NATSURL, c.FromDate)
 	if err != nil {

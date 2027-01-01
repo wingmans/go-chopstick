@@ -5,11 +5,28 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"wingmans/chopstick/internal/ingest/daemon"
-	"wingmans/chopstick/internal/ingest/edgar"
 	"wingmans/chopstick/internal/operator"
 )
+
+type statusCLI struct {
+	CommandAddress string `default:"${command_address}" help:"Ingest command address" placeholder:"host:port"`
+}
+
+type failuresCLI struct {
+	List  failuresListCLI  `cmd:"" default:"withargs"               help:"List unresolved failures"`
+	Retry failuresRetryCLI `cmd:"" help:"Retry unresolved failures"`
+}
+type failuresListCLI struct {
+	CommandAddress string `default:"${command_address}"       help:"Ingest command address"   placeholder:"host:port"`
+	Stage          string `help:"Limit failures to one stage" placeholder:"stage"`
+	Limit          int    `default:"50"                       help:"Maximum failures to show" placeholder:"count"`
+}
+type failuresRetryCLI struct {
+	Noop           bool   `short:"n" help:"Count unresolved failures without requeuing them"`
+	CommandAddress string `default:"${command_address}"      help:"Ingest command address" placeholder:"host:port"`
+	Stage          string `enum:"download,process,ownership" help:"Failure stage to retry" placeholder:"stage"     required:""`
+}
 
 func (c *statusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	return operator.Status(ctx, os.Stdout, c.CommandAddress, runtime.Verbose)
@@ -60,48 +77,4 @@ func (c *failuresRetryCLI) Run(ctx context.Context) error {
 	_, err = fmt.Fprintf(os.Stdout, "Requeued %d %s failure(s)\n", retried, c.Stage)
 
 	return err
-}
-
-func (c *indexImportCLI) Run(ctx context.Context) error {
-	selection := edgar.Config{
-		File: c.File, Latest: c.Latest, Year: c.Year, FromYear: c.FromYear, ToYear: c.ToYear,
-	}
-	if err := selection.ValidateSelection(); err != nil {
-		return err
-	}
-
-	file := c.File
-	if file != "" {
-		absolute, err := filepath.Abs(file)
-		if err != nil {
-			return fmt.Errorf("resolve index file: %w", err)
-		}
-
-		file = absolute
-	}
-
-	err := daemon.ImportIndex(ctx, c.CommandAddress, daemon.IndexImportRequest{
-		File: file, Latest: c.Latest, Year: c.Year, FromYear: c.FromYear, ToYear: c.ToYear, DryRun: c.DryRun,
-	})
-	if err != nil {
-		return err
-	}
-
-	action := "import"
-	if c.DryRun {
-		action = "preview"
-	}
-
-	_, err = fmt.Fprintf(os.Stdout, "Use 'chop index status' to check progress. 1 index %s request accepted by ingest.\n", action)
-
-	return err
-}
-
-func (c *indexStatusCLI) Run(ctx context.Context) error {
-	status, err := daemon.IndexStatus(ctx, c.CommandAddress)
-	if err != nil {
-		return err
-	}
-
-	return operator.WriteIndexStatus(os.Stdout, *status)
 }

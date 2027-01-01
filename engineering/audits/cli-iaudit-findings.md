@@ -89,6 +89,12 @@ No ECB request.
 test helper. Capture still restores both process streams on return. Worker
 startup, help, quiet previews and filtered diagnostic checks passed together.
 
+**59 · CLI · 2026-12-31.** Grouped index, filings, ownership, artifacts and
+taxonomy with their flags. Placed maintenance, doctor and daemon options with
+their handlers. The command tree and shared settings stay together. All 50 help
+pages, root help, version, focused CLI tests and offline comparison cases
+passed.
+
 ## Production responsibilities in cmd/chop
 
 **2026-12-31 · Review at `6ed7cc2`.** Applied the approved

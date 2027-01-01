@@ -7,6 +7,24 @@ import (
 	"wingmans/chopstick/internal/operator/maintenance"
 )
 
+type doctorCLI struct {
+	infrastructureOptions `embed:""`
+
+	Set *string `help:"Override the constituent set for this invocation" placeholder:"name"`
+
+	Check  doctorCheckCLI  `cmd:"" default:"withargs"                         help:"Check local dependencies"`
+	Repair doctorRepairCLI `cmd:"" help:"Create missing directories and JetStream resources"`
+}
+
+type doctorCheckCLI struct {
+	Master   string   `default:"${master}"                                     help:"Stitched master index" placeholder:"path"`
+	Upstream []string `help:"Probe this HTTPS URL via the gateway. Repeatable" name:"upstream"              placeholder:"url"`
+}
+
+type doctorRepairCLI struct {
+	DryRun bool `name:"noop" aliases:"dry-run" short:"n" help:"Show the repair plan without applying it"`
+}
+
 func (c *doctorCheckCLI) Run(ctx context.Context, runtime *commandRuntime, doctor *doctorCLI) error {
 	config, err := runtime.configForSet(doctor.Set)
 	if err != nil {
