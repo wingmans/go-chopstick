@@ -152,9 +152,7 @@ func (h *adminHandler) status(ctx context.Context) (daemon.Status, error) {
 		events.OwnershipHistoryDurable,
 		events.ExtractionDurable, events.OwnershipProcessDurable,
 	} {
-		consumer, consumerErr := bus.JetStream().ConsumerInfo(
-			events.StreamName, durable,
-		)
+		consumer, consumerErr := ConsumerStatus(ctx, bus, durable)
 		if errors.Is(consumerErr, nats.ErrConsumerNotFound) {
 			continue
 		}
@@ -163,14 +161,23 @@ func (h *adminHandler) status(ctx context.Context) (daemon.Status, error) {
 			return daemon.Status{}, consumerErr
 		}
 
-		result.Consumers = append(result.Consumers, daemon.ConsumerStatus{
-			Name: durable, Pending: consumer.NumPending,
-			InFlight:    consumer.NumAckPending,
-			Redelivered: consumer.NumRedelivered,
-		})
+		result.Consumers = append(result.Consumers, consumer)
 	}
 
 	return result, nil
+}
+
+// ConsumerStatus reads the queue without consuming or acknowledging messages.
+func ConsumerStatus(ctx context.Context, bus *events.NATS, durable string) (daemon.ConsumerStatus, error) {
+	info, err := bus.JetStream().ConsumerInfo(events.StreamName, durable, nats.Context(ctx))
+	if err != nil {
+		return daemon.ConsumerStatus{}, err
+	}
+
+	return daemon.ConsumerStatus{
+		Name: durable, Pending: info.NumPending,
+		InFlight: info.NumAckPending, Redelivered: info.NumRedelivered,
+	}, nil
 }
 
 func (h *adminHandler) startIndexImport(ctx context.Context,

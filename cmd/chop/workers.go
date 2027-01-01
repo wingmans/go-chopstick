@@ -51,12 +51,12 @@ func (c *ownershipResumeCLI) Run(ctx context.Context, runtime *commandRuntime) (
 	}
 
 	if c.Noop {
-		info, err := bus.JetStream().ConsumerInfo(events.StreamName, events.OwnershipHistoryDurable)
+		info, err := ingest.ConsumerStatus(ctx, bus, events.OwnershipHistoryDurable)
 		if err != nil {
 			return err
 		}
 
-		_, err = fmt.Printf("Ownership history preview: %d pending, %d in flight\n", info.NumPending, info.NumAckPending)
+		_, err = fmt.Printf("Ownership history preview: %d pending, %d in flight\n", info.Pending, info.InFlight)
 
 		return err
 	}
