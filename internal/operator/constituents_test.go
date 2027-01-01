@@ -1,9 +1,10 @@
-package main
+package operator
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -12,15 +13,18 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/edgar/sec"
+	"wingmans/chopstick/internal/ingest/membership"
+	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/register"
 )
 
 func TestConstituentsSyncPublishesRegisterSnapshot(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("CHOP_DATA_DIR", root)
+	dir := appdata.Dir(root)
 
 	store := register.At(root)
 	if err := store.Setup(t.Context()); err != nil {
@@ -62,33 +66,34 @@ func TestConstituentsSyncPublishesRegisterSnapshot(t *testing.T) {
 		}
 	}))
 	t.Cleanup(gateway.Close)
-	t.Setenv(outbound.GatewayURLEnv, gateway.URL)
-	t.Setenv(outbound.GatewayUserEnv, "test")
-	t.Setenv(outbound.GatewayPassEnv, "test")
 
-	syncDirectory := func(path string) int {
-		return runConstituents([]string{
-			"sync", "--ticker-url", "https://sec.example" + path, "--wikipedia-url", "https://wiki.example/index",
-		})
+	client := outbound.NewClient(outbound.Config{GatewayURL: gateway.URL}, 5*time.Second)
+	defer client.CloseIdleConnections()
+
+	opts := membership.SyncOptions{
+		TickerURL:    "https://sec.example/missing",
+		WikipediaURL: new("https://wiki.example/index"),
 	}
-	if code := syncDirectory("/missing"); code == 0 {
+
+	if err := SyncConstituents(t.Context(), client, dir, opts, "test", io.Discard); err == nil {
 		t.Fatal("accepted missing identity without a previous snapshot")
 	}
 
-	if code := syncDirectory("/tickers"); code != 0 {
-		t.Fatalf("sync exit code %d", code)
-	}
+	opts.TickerURL = "https://sec.example/tickers"
 
-	if code := syncDirectory("/tickers"); code != 0 {
-		t.Fatalf("repeat sync: exit code %d", code)
+	for range 2 {
+		if err := SyncConstituents(t.Context(), client, dir, opts, "test", io.Discard); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	export := filepath.Join(root, "export.json")
-	if code := runConstituents([]string{
-		"sync", "--index", "sp500", "-o", export,
-		"-t", "https://sec.example/missing", "-w", "https://wiki.example/index",
-	}); code != 0 {
-		t.Fatalf("explicit S&P 500 selection: exit code %d", code)
+	opts.Indexes = []string{"sp500"}
+	opts.Output = &export
+	opts.TickerURL = "https://sec.example/missing"
+
+	if err := SyncConstituents(t.Context(), client, dir, opts, "test", io.Discard); err != nil {
+		t.Fatal(err)
 	}
 
 	published := filepath.Join(root, "sets", "sp500.json")
@@ -98,7 +103,10 @@ func TestConstituentsSyncPublishesRegisterSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if code := syncDirectory("/conflict"); code == 0 {
+	opts.TickerURL = "https://sec.example/conflict"
+	opts.Output = nil
+
+	if err := SyncConstituents(t.Context(), client, dir, opts, "test", io.Discard); err == nil {
 		t.Fatal("accepted a conflicting SEC identity")
 	}
 
@@ -122,8 +130,4 @@ func TestConstituentsSyncPublishesRegisterSnapshot(t *testing.T) {
 			t.Fatalf("invalid published snapshot %s: %v", path, err)
 		}
 	}
-}
-
-func runConstituents(args []string) int {
-	return Run(append([]string{"constituents"}, args...))
 }

@@ -77,6 +77,11 @@ checks that a named set and two extra issuers survive normalization together. A
 malformed extra CIK fails even alongside a valid one. Used a local set file. No
 calendar sync or replay ran.
 
+## CLI follow-up verification  **74 · TEST-09 · 2026-12-31.** The operator test
+calls SyncConstituents using a loopback gateway. It checks 500 members, repeat
+imports, an incomplete directory, export and the unchanged snapshot after an
+identity conflict. The Russell price workflow still passed.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

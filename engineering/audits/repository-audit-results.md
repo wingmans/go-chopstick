@@ -309,6 +309,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 71 · TEST-09 · move process boundary checks to startup.
 - [x] 72 · TEST-09 · keep missing set and repair checks with their owners.
 - [x] 73 · TEST-09 · verify calendar scope in Register.
+- [x] 74 · TEST-09 · verify S&P snapshot publication in operator.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

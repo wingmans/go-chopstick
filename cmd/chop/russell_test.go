@@ -300,3 +300,7 @@ func TestRussellVersionHistory(t *testing.T) {
 		t.Fatalf("original version changed: %v", err)
 	}
 }
+
+func runConstituents(args []string) int {
+	return Run(append([]string{"constituents"}, args...))
+}
