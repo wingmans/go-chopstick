@@ -80,6 +80,11 @@ Inlined the literal. A missing analysis database still rejected startup and
 reported its path and setup command without creating a file. Worker flags, help
 and wsl_v5 passed.
 
+**55 · GO-03d · 2026-12-31.** Removed the status forwarding method. The
+operator tests still check the two currency pairs, gap counts, filtered dates,
+broken output and offline replay. Forex CLI filter and gateway checks passed.
+No ECB request.
+
 ## Production responsibilities in cmd/chop
 
 **2026-12-31 · Review at `6ed7cc2`.** Applied the approved
@@ -227,7 +232,7 @@ The [proposals][todo40] await review.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-03d | Low | Open | [Thin handlers][thin40] · [forex status](../../cmd/chop/forex.go#L61) · [test](../../cmd/chop/forex_test.go#L45) | Run calls printStatus only to pass a writer and time to [ForexStatus](../../internal/operator/forex.go#L14). Only the test supplies alternatives. It checks stored rates, formatting and broken output. | Call ForexStatus from Run and exercise the report directly in the operator package. Keep the filter conversion at dispatch. | Preserve the two-pair summary, USD date gaps, invalid writer and explicit date selection. |
+| GO-03d | Low | Resolved | [Thin handlers][thin40] · [forex status](../../cmd/chop/forex.go#L61) · [test](../../cmd/chop/forex_test.go#L45) | Run calls printStatus only to pass a writer and time to [ForexStatus](../../internal/operator/forex.go#L14). Only the test supplies alternatives. It checks stored rates, formatting and broken output. | Call ForexStatus from Run and exercise the report directly in the operator package. Keep the filter conversion at dispatch. | Preserve the two-pair summary, USD date gaps, invalid writer and explicit date selection. |
 | GO-03e | Low | Open | [Standalone helpers](../go-rules.md#tests) · [captureCommand](../../cmd/chop/main_test.go#L670) | The local capture helper creates two temporary files and registers cleanup. It captures only the test handle. That setup obscures when process streams are replaced and restored. | Move the file creation and cleanup to a standalone test helper. Keep stream restoration in captureCommand. | Recheck worker startup, quiet previews and filtered error output in the same run. |
 
 ### Command checks and limits

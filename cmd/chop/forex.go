@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 	"time"
@@ -59,11 +58,7 @@ type forexCacheOptions struct {
 }
 
 func (c *forexStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	return c.printStatus(ctx, os.Stdout, time.Now(), runtime.Verbose)
-}
-
-func (c *forexStatusCLI) printStatus(ctx context.Context, out io.Writer, now time.Time, verbose bool) error {
-	return operator.ForexStatus(ctx, out, c.Database, c.filter(), now, verbose)
+	return operator.ForexStatus(ctx, os.Stdout, c.Database, c.filter(), time.Now(), runtime.Verbose)
 }
 
 func (c *forexSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
