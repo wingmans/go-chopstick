@@ -305,6 +305,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 67 · TEST-09 · consolidate validation before gateway access.
 - [x] 68 · TEST-09 · check setup conflicts and accession selection offline.
 - [x] 69 · TEST-09 · retain defaults aliases and repeated CLI inputs.
+- [x] 70 · TEST-09 · check the selected set through ingest status.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

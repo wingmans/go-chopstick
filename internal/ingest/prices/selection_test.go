@@ -171,3 +171,14 @@ func checkConflictingIssuerStatus(t *testing.T, status Config) {
 		}
 	}
 }
+
+func TestSetManifestRejectsPathsAndMissingSets(t *testing.T) {
+	dir := appdata.Dir(t.TempDir())
+	if _, err := SetManifestPath(dir, "../demo"); err == nil || !strings.Contains(err.Error(), "set name") {
+		t.Fatalf("unsafe set: %v", err)
+	}
+
+	if _, err := SetManifestPath(dir, "missing"); err == nil || !strings.Contains(err.Error(), "missing.json") {
+		t.Fatalf("missing set: %v", err)
+	}
+}

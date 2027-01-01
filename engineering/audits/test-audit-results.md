@@ -57,6 +57,11 @@ passed for the four implicit subcommands, repeated selections, previews,
 confirmation, worker help and daemon validation. The command inventory is
 covered by the binary help comparison.
 
+## CLI follow-up verification  **70 · TEST-09 · 2026-12-31.** Replaced a
+private path comparison with ingest status using a temporary market store. Both
+Yahoo and EDGAR report the chosen set over a missing default. Source conflicts
+fail at the CLI. Invalid names and missing manifests are checked in prices.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

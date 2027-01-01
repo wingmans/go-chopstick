@@ -154,48 +154,6 @@ func TestArtifactsCleanRequiresConfirmationAndMatchingManifest(t *testing.T) {
 	}
 }
 
-func TestIngestSetManifest(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("CHOP_DATA_DIR", root)
-	manifest := filepath.Join(root, "sets", "sp500.json")
-
-	if err := os.Mkdir(filepath.Dir(manifest), 0o750); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.WriteFile(manifest, []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	for _, test := range []struct {
-		flags []string
-		want  string
-	}{
-		{nil, "golden/us-gaap.json"},
-		{[]string{"--manifest", "custom.json"}, "custom.json"},
-		{[]string{"--set", "sp500"}, manifest},
-		{[]string{"--set", "sp500", "--manifest", "custom.json"}, ""},
-		{[]string{"--set", "../sp500"}, ""},
-		{[]string{"--set", "missing"}, ""},
-	} {
-		var model cli
-
-		parser, err := newParser(&model, testDefaults())
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		var got string
-		if _, err = parser.Parse(append([]string{"ingest", "status"}, test.flags...)); err == nil {
-			got, err = model.Ingest.Status.manifestPath(environmentDefaults().DataDir)
-		}
-
-		if got != test.want || (err != nil) != (test.want == "") {
-			t.Errorf("flags %v resolved to %q with error %v, want %q", test.flags, got, err, test.want)
-		}
-	}
-}
-
 func TestCancellationWithCleanupFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
