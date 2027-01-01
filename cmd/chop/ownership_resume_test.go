@@ -20,6 +20,7 @@ import (
 	"wingmans/chopstick/internal/operator/maintenance"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/testhelper"
 
 	appconfig "wingmans/chopstick/internal/config"
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
@@ -32,7 +33,7 @@ func TestOwnershipResume(t *testing.T) {
 
 	dir := appdata.Dir(t.TempDir())
 	cfg := appconfig.Defaults(dir)
-	cfg.NATSURL = startTestJetStream(t)
+	cfg.NATSURL = testhelper.StartJetStream(t, "../..")
 	cfg.CommandAddress = availableAddress(t)
 
 	if err := maintenance.Setup(ctx, cfg); err != nil {

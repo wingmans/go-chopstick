@@ -1,10 +1,17 @@
 package events
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"wingmans/chopstick/internal/testhelper"
+
 	"log/slog"
 	"math"
 	"testing"
 	"time"
+
+	"github.com/nats-io/nats.go"
 )
 
 func TestConsumerReportUsesIntervalActivity(t *testing.T) {
@@ -54,5 +61,68 @@ func TestIdleConsumerStartsAtDebug(t *testing.T) {
 	if report.level != slog.LevelDebug ||
 		report.message != "consumer heartbeat" || report.rate != 0 {
 		t.Fatalf("initial idle report = %+v", report)
+	}
+}
+
+func TestCanceledConsumerLeavesMixedBacklogForNextRun(t *testing.T) {
+	ctx := t.Context()
+
+	url := testhelper.StartJetStream(t, "../../..")
+	if err := Provision(ctx, url); err != nil {
+		t.Fatal(err)
+	}
+
+	bus, err := Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bus.CloseImmediately()
+
+	sub, err := Subscribe(bus, DiscoverySubject+".>", SelectionDurable)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	valid, err := json.Marshal(Event{FilingDate: "2025-01-31"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	old, err := json.Marshal(Event{FilingDate: "2010-01-31"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, data := range [][]byte{valid, []byte("{"), []byte("{}"), old, valid} {
+		if err := bus.Publish(ctx, SubjectFor(DiscoverySubject, "10-K"), "", data); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	run, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	handled := 0
+	cfg := ConsumeConfig{Stage: "selection", Drain: true, MinFilingYear: 2016}
+
+	err = Consume(run, sub, slog.New(slog.DiscardHandler), cfg, func(*nats.Msg, Event) (string, error) {
+		handled++
+
+		cancel()
+
+		return "done", nil
+	})
+	if !errors.Is(err, context.Canceled) || handled != 1 {
+		t.Errorf("handled %d events: %v", handled, err)
+	}
+
+	next, err := Subscribe(bus, DiscoverySubject+".>", SelectionDurable)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	remaining, err := next.Fetch(4, nats.MaxWait(time.Second))
+	if err != nil || len(remaining) != 4 {
+		t.Fatalf("next consumer got %d of 4 unstarted messages: %v", len(remaining), err)
 	}
 }

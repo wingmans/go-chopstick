@@ -88,6 +88,12 @@ ambiguous identities, partial failures, revisions, unchanged files and
 tampering. Only the synthetic holdings and paths are shared with the CLI price
 workflow. No application helper was exported.
 
+**76 · TEST-09 · 2026-12-31.** Moved the two broker cases to selection and
+events. Rejected publication leaves annual and ownership events eligible. The
+next consumer receives four messages after cancellation. Tests share one
+internal loopback broker fixture with a fresh storage directory per run. No
+deployed service or storage was used.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

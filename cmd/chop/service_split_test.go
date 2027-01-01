@@ -23,6 +23,7 @@ import (
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 	"wingmans/chopstick/internal/process"
+	"wingmans/chopstick/internal/testhelper"
 	"wingmans/chopstick/internal/web"
 	"wingmans/chopstick/internal/web/site"
 
@@ -37,7 +38,7 @@ func TestNewsCandidateSeedAndOnDemandDownload(t *testing.T) {
 	dir := appdata.Dir(t.TempDir())
 
 	cfg := appconfig.Defaults(dir)
-	cfg.NATSURL = startTestJetStream(t)
+	cfg.NATSURL = testhelper.StartJetStream(t, "../..")
 
 	cfg.CommandAddress, cfg.HTTPAddress = availableAddress(t), availableAddress(t)
 	cfg.Interval = time.Hour
@@ -226,7 +227,7 @@ func TestServicesDrainRetainedFilingsAfterIngestStops(t *testing.T) {
 	dir := appdata.Dir(t.TempDir())
 
 	cfg := appconfig.Defaults(dir)
-	cfg.NATSURL = startTestJetStream(t)
+	cfg.NATSURL = testhelper.StartJetStream(t, "../..")
 
 	cfg.SetName, cfg.CIKs = "fixture", []string{"0000789019"}
 	cfg.CommandAddress, cfg.HTTPAddress = availableAddress(t), availableAddress(t)
@@ -521,7 +522,7 @@ func extractionQueue(t *testing.T) (appconfig.Config, *events.NATS, *pollingstor
 
 	ctx := t.Context()
 	cfg := appconfig.Defaults(appdata.Dir(t.TempDir()))
-	cfg.NATSURL = startTestJetStream(t)
+	cfg.NATSURL = testhelper.StartJetStream(t, "../..")
 
 	if err := maintenance.Setup(ctx, cfg); err != nil {
 		t.Fatal(err)

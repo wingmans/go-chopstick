@@ -16,6 +16,7 @@ import (
 	"wingmans/chopstick/internal/operator/maintenance"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/testhelper"
 
 	appconfig "wingmans/chopstick/internal/config"
 	filingstore "wingmans/chopstick/internal/edgar/filing/store"
@@ -26,7 +27,7 @@ func TestBackfillAndRebuildReuseRetainedSubmission(t *testing.T) {
 	dir := appdata.Dir(t.TempDir())
 
 	config := appconfig.Defaults(dir)
-	config.NATSURL = startTestJetStream(t)
+	config.NATSURL = testhelper.StartJetStream(t, "../..")
 
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected upstream request for %s", r.URL.Path)
@@ -131,7 +132,7 @@ func TestBackfillAndRebuildReuseRetainedSubmission(t *testing.T) {
 func TestCanceledRebuildPreservesFilesAndStream(t *testing.T) {
 	ctx := t.Context()
 	cfg := appconfig.Defaults(appdata.Dir(t.TempDir()))
-	cfg.NATSURL = startTestJetStream(t)
+	cfg.NATSURL = testhelper.StartJetStream(t, "../..")
 	cfg.SetName, cfg.CIKs = "fixture", []string{"0000000123"}
 
 	if err := maintenance.Setup(ctx, cfg); err != nil {
