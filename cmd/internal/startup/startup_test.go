@@ -1,6 +1,12 @@
 package startup
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+	"wingmans/chopstick/internal/operator"
+)
 
 func TestLogLevel(t *testing.T) {
 	unset(t, "CHOP_LOG_LEVEL")
@@ -28,5 +34,26 @@ func TestLogLevel(t *testing.T) {
 
 	if got, err := (Environment{}).LogLevel(&level, true); err != nil || got != "debug" {
 		t.Errorf("verbose worker level = %q", got)
+	}
+}
+
+func TestCancellationWithCleanupFailure(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	interrupted := fmt.Errorf("resume history: %w", ctx.Err())
+	if !CancellationOnly(operator.ClassifyError(ctx, errors.Join(interrupted, nil))) {
+		t.Fatal("ordinary cancellation should exit successfully")
+	}
+
+	closeErr := errors.New("close ownership database")
+	classified := operator.ClassifyError(ctx, errors.Join(errors.Join(interrupted, closeErr), nil))
+
+	if CancellationOnly(classified) || !errors.Is(classified, closeErr) || !errors.Is(classified, context.Canceled) {
+		t.Fatalf("cleanup failure lost during cancellation: %v", classified)
+	}
+
+	if CancellationOnly(operator.ClassifyError(ctx, closeErr)) {
+		t.Fatal("cancelling the context hid a close failure")
 	}
 }

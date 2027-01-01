@@ -62,6 +62,11 @@ private path comparison with ingest status using a temporary market store. Both
 Yahoo and EDGAR report the chosen set over a missing default. Source conflicts
 fail at the CLI. Invalid names and missing manifests are checked in prices.
 
+## CLI follow-up verification  **71 · TEST-09 · 2026-12-31.** Moved the
+application source scan, its alias control and the joined cancellation test to
+startup. The scan now walks ../../../internal. The alias control and the
+classification checks preserve coverage of process access and cleanup failures.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

@@ -1,4 +1,4 @@
-package main
+package startup
 
 import (
 	"go/ast"
@@ -17,7 +17,7 @@ func TestInternalStartupBoundaries(t *testing.T) {
 
 	files := token.NewFileSet()
 
-	err := filepath.WalkDir("../../internal", func(path string, entry fs.DirEntry, err error) error {
+	err := filepath.WalkDir("../../../internal", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

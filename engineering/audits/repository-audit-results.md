@@ -306,6 +306,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 68 · TEST-09 · check setup conflicts and accession selection offline.
 - [x] 69 · TEST-09 · retain defaults aliases and repeated CLI inputs.
 - [x] 70 · TEST-09 · check the selected set through ingest status.
+- [x] 71 · TEST-09 · move process boundary checks to startup.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership
