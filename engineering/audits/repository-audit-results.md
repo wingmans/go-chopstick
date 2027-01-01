@@ -296,6 +296,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 58 · GO-04c · keep coverage years and missing quarters consistent.
 - [x] 59 · CLI · place command flags alongside their handlers.
 - [x] 60 · TEST-09a · require the rebuild confirmation diagnostic.
+- [x] 61 · TEST-09b · exercise year precedence through a backfill preview.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

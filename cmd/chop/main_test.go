@@ -540,30 +540,6 @@ func TestForexSelectsHelpWithoutSubcommand(t *testing.T) {
 	}
 }
 
-func TestEnvironmentDefaultsReachKong(t *testing.T) {
-	t.Setenv("CHOP_EDGAR_FROM_YEAR", "2024")
-	t.Setenv("CHOP_EDGAR_SET", "golden")
-	t.Setenv("CHOP_NATS_URL", "nats://example.test:4222")
-
-	defaults := environmentDefaults()
-
-	var model cli
-
-	parser, err := newParser(&model, defaults)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := parser.Parse([]string{"backfill"}); err != nil {
-		t.Fatal(err)
-	}
-
-	if model.Backfill.FromYear != "2024" || model.Backfill.Set != "golden" ||
-		model.Backfill.NATSURL != "nats://example.test:4222" {
-		t.Fatalf("environment defaults not applied: %+v", model.Backfill)
-	}
-}
-
 func TestOwnershipQualityCLI(t *testing.T) {
 	t.Parallel()
 

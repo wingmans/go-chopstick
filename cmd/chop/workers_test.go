@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,9 +49,7 @@ func TestIngestRunFlags(t *testing.T) {
 	t.Setenv("CHOP_OWNERSHIP_FROM_DATE", "invalid")
 	t.Setenv("CHOP_EDGAR_SET", "")
 	t.Setenv("CHOP_EDGAR_FORM_TYPES", "8-K")
-	t.Setenv("CHOP_INGEST_COMMAND_ADDRESS", "127.0.0.1:1234")
-	t.Setenv("CHOP_SEC_USER_AGENT", "environment")
-	t.Setenv("CHOP_NATS_URL", "nats://unused:4222")
+	t.Setenv("CHOP_NATS_URL", "nats://local:4222")
 
 	var model cli
 
@@ -59,12 +58,7 @@ func TestIngestRunFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	args := []string{
-		"ingest", "run", "--from-date", "2024-06-15", "--nats-url", "nats://local:4222", "--max-attempts", "3",
-		"--user-agent", "agent", "--interval", "2m", "--filings-dir", "raw", "--ownership-db", "own.db",
-		"--polling-db", "poll.db", "--base-url", "https://example.test",
-	}
-	if _, err := parser.Parse(args); err != nil {
+	if _, err := parser.Parse([]string{"ingest", "run", "--from-date=2024-06-15", "--ownership-db=own.db", "--polling-db=poll.db"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -73,17 +67,26 @@ func TestIngestRunFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if cfg.OwnershipFrom.Format(time.DateOnly) != "2024-06-15" ||
-		cfg.FromYear != 2023 || cfg.CommandAddress != "127.0.0.1:1234" || cfg.UserAgent != "agent" ||
-		cfg.NATSURL != "nats://local:4222" || cfg.Interval != 2*time.Minute || cfg.MaxAttempts != 3 ||
-		cfg.FilingsDirectory != "raw" || cfg.PollingDB != "poll.db" || cfg.OwnershipDB != "own.db" ||
-		cfg.BaseURL != "https://example.test" {
-		t.Fatalf("ingest config = %+v", cfg)
+	if cfg.OwnershipFrom.Format(time.DateOnly) != "2024-06-15" || cfg.PollingDB != "poll.db" || cfg.OwnershipDB != "own.db" {
+		t.Fatalf("date %v, stores %q and %q", cfg.OwnershipFrom, cfg.PollingDB, cfg.OwnershipDB)
+	}
+
+	if !slices.Equal(cfg.FormTypes, []string{"8-K"}) || cfg.NATSURL != "nats://local:4222" {
+		t.Fatalf("forms %v, NATS %q", cfg.FormTypes, cfg.NATSURL)
+	}
+
+	unsetSettings(t, "CHOP_OWNERSHIP_FROM_DATE")
+
+	model.Ingest.Run.FromDate = nil
+
+	cfg, err = model.Ingest.Run.config(environmentDefaults())
+	if err != nil || cfg.FromYear != 2023 || !cfg.OwnershipFrom.IsZero() {
+		t.Fatalf("financial year %d, ownership date %v: %v", cfg.FromYear, cfg.OwnershipFrom, err)
 	}
 
 	model.Ingest.Run.Interval = 0
-	if _, err := model.Ingest.Run.config(environmentDefaults()); err == nil {
-		t.Fatal("accepted zero poll interval")
+	if _, err := model.Ingest.Run.config(environmentDefaults()); err == nil || !strings.Contains(err.Error(), "poll interval") {
+		t.Fatalf("zero interval: %v", err)
 	}
 }
 

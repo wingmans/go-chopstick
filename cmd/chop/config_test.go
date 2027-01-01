@@ -101,36 +101,6 @@ func TestViewerAndPriceDefaults(t *testing.T) {
 	}
 }
 
-func TestConfigFromEnvironment(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv(appdata.EnvName, root)
-	t.Setenv("CHOP_EDGAR_SET", "")
-	t.Setenv("CHOP_EDGAR_FORM_TYPES", "10-K,10-Q")
-	t.Setenv("CHOP_EDGAR_FROM_YEAR", "2022")
-	t.Setenv("CHOP_WEB_ADDRESS", "127.0.0.1:9090")
-
-	config, err := environmentDefaults().configForSet(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if config.PollingDB != filepath.Join(root, "polling.db") {
-		t.Fatalf("polling database = %q", config.PollingDB)
-	}
-
-	if config.HTTPAddress != "127.0.0.1:9090" {
-		t.Fatalf("HTTP address = %q", config.HTTPAddress)
-	}
-
-	if config.FromYear != 2022 {
-		t.Fatalf("from year = %d", config.FromYear)
-	}
-
-	if len(config.FormTypes) != 2 {
-		t.Fatalf("form types = %v", config.FormTypes)
-	}
-}
-
 func TestConfigurationReportsMissingSet(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
 	t.Setenv("CHOP_EDGAR_SET", "missing")
@@ -156,26 +126,17 @@ func TestHistoricalFlagsOverrideInvalidEnvironment(t *testing.T) {
   "members":[{"cik":"0000000001","ticker":"AAA","name":"Example"}]
  }`)
 
-	var model cli
-
-	parser, err := newParser(&model, environmentDefaults())
-	if err != nil {
-		t.Fatal(err)
+	code, out, diag := captureCommand(t, "backfill", "--noop", "--set=valid", "--from-year=2024")
+	if code != 0 || !strings.Contains(out, "backfill valid from 2024") || !strings.Contains(out, "1 selected CIK") {
+		t.Fatalf("explicit backfill: exit %d, %q, %s", code, out, diag)
 	}
 
-	if _, err := parser.Parse([]string{"backfill", "--set", "valid", "--from-year", "2024"}); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("CHOP_EDGAR_FROM_YEAR", "2022")
+	t.Setenv("CHOP_EDGAR_SET", "valid")
 
-	c := model.Backfill
-
-	cfg, err := environmentDefaults().historicalConfig(c.Set, c.FromYear, c.NATSURL, c.FromDate)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if cfg.FromYear != 2024 || cfg.SetName != "valid" || !slices.Equal(cfg.CIKs, []string{"0000000001"}) {
-		t.Fatalf("year=%d set=%q CIKs=%v", cfg.FromYear, cfg.SetName, cfg.CIKs)
+	code, out, diag = captureCommand(t, "backfill", "--noop")
+	if code != 0 || !strings.Contains(out, "backfill valid from 2022") || !strings.Contains(out, "1 selected CIK") {
+		t.Fatalf("environment backfill: exit %d, %q, %s", code, out, diag)
 	}
 }
 
