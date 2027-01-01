@@ -3,6 +3,8 @@ package operator
 import (
 	"context"
 	"fmt"
+	"io"
+	"strings"
 	"wingmans/chopstick/internal/config"
 	"wingmans/chopstick/internal/ingest/forex"
 	"wingmans/chopstick/internal/ingest/prices"
@@ -11,18 +13,31 @@ import (
 )
 
 // Setup provisions the application databases and JetStream resources.
-func Setup(ctx context.Context, cfg config.Config, batchDir string) error {
+func Setup(ctx context.Context, cfg config.Config, batchDir string, preview bool, out io.Writer) error {
+	local := []string{"register", "market", "forex"}
+	names := append(maintenance.DatabaseNames(cfg), local...)
+
+	if preview {
+		_, err := fmt.Fprintf(out, "Would set up directories, JetStream and %d databases (%s)\n",
+			len(names), strings.Join(names, ", "))
+
+		return err
+	}
+
 	if err := maintenance.Setup(ctx, cfg); err != nil {
 		return err
 	}
 
-	for _, target := range []string{"register", "market", "forex"} {
+	for _, target := range local {
 		if err := SetupLocal(ctx, target, cfg.DataDir.Path(target+".db"), batchDir); err != nil {
 			return fmt.Errorf("set up %s: %w", target, err)
 		}
 	}
 
-	return nil
+	_, err := fmt.Fprintf(out, "Chopstick infrastructure is ready. "+
+		"Start chop ingest run, chop process run, and chop-web.\n%d databases ready.\n", len(names))
+
+	return err
 }
 
 // SetupLocal provisions one database that is independent of JetStream.

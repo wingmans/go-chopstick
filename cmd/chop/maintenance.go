@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/operator/maintenance"
@@ -144,19 +145,7 @@ func (c *setupCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		return err
 	}
 
-	if c.Noop {
-		_, err = fmt.Println("Would set up directories, JetStream and 6 databases (polling, analysis, ownership, register, market, forex)")
-
-		return err
-	}
-
-	if err := operator.Setup(ctx, config, c.BatchDir); err != nil {
-		return err
-	}
-
-	_, err = fmt.Println("Chopstick infrastructure is ready. Start chop ingest run, chop process run, and chop-web.\n6 databases ready.")
-
-	return err
+	return operator.Setup(ctx, config, c.BatchDir, c.Noop, os.Stdout)
 }
 
 func (options infrastructureOptions) config(defaults commandDefaults) (appconfig.Config, error) {

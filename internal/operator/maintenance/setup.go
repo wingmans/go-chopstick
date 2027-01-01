@@ -262,6 +262,17 @@ func (db database) setupCommand() string {
 	return "./bin/chop setup --" + db.label + " --" + db.label + "-db " + xerr.ShellArg(db.path)
 }
 
+// DatabaseNames lists the EDGAR stores provisioned by Setup.
+func DatabaseNames(config appconfig.Config) []string {
+	var names []string
+
+	for _, db := range databases(config) {
+		names = append(names, db.label)
+	}
+
+	return names
+}
+
 func databases(config appconfig.Config) []database {
 	return []database{
 		{"polling", config.PollingDB, opener(ingest.OpenFailureStore), opener(pollingstore.OpenReadOnly)},
