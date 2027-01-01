@@ -28,9 +28,9 @@ argument forwarding.
 
 ### GO-03. Command handlers
 
-- [ ] Review the unused Kong variables, repeated stage checks and process
+- [x] Review the unused Kong variables, repeated stage checks and process
       configuration ([GO-03a–c][go40]).
-- [ ] Review forex reporting and the CLI test capture helper
+- [x] Review forex reporting and the CLI test capture helper
       ([GO-03d–e][go40]).
 
 ### GO-04. Filing packages

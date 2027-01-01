@@ -291,6 +291,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 53 · GO-03b · use the required retry stage from Kong.
 - [x] 54 · GO-03c · build process configuration at dispatch.
 - [x] 55 · GO-03d · dispatch forex status directly to operator.
+- [x] 56 · GO-03e · keep output capture helpers standalone.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership
