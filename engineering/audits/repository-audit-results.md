@@ -304,6 +304,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 66 · TEST-09g · check failed output after an accepted retry.
 - [x] 67 · TEST-09 · consolidate validation before gateway access.
 - [x] 68 · TEST-09 · check setup conflicts and accession selection offline.
+- [x] 69 · TEST-09 · retain defaults aliases and repeated CLI inputs.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

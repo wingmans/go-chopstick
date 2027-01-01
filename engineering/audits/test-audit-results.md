@@ -51,6 +51,12 @@ of two issuers and matches its CIK. A malformed second line names the file and
 line. The price workflow checks source conflicts before fetching. Removed
 generic parser and private map checks.
 
+## CLI follow-up verification  **69 · TEST-09 · 2026-12-31.** Reduced the
+24-case parser table to defaults, aliases and repeated inputs. Focused checks
+passed for the four implicit subcommands, repeated selections, previews,
+confirmation, worker help and daemon validation. The command inventory is
+covered by the binary help comparison.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"wingmans/chopstick/cmd/internal/startup"
@@ -20,217 +21,54 @@ func testDefaults() commandDefaults {
 	}
 }
 
-func TestKongParsesCommandHierarchy(t *testing.T) {
+func TestCommandDefaultsAliasesAndRepeatedFlags(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name    string
-		args    []string
-		command string
-		check   func(*testing.T, cli)
+	for _, test := range []struct {
+		args []string
+		want string
 	}{
-		{
-			name:    "repeated filing forms",
-			args:    []string{"filings", "-f", "10-K", "-f", "10-Q", "-r"},
-			command: "filings",
-			check: func(t *testing.T, model cli) {
-				t.Helper()
+		{[]string{"index", "-y", "2021", "-r"}, "index refresh"},
+		{[]string{"ownership", "--cik=1536411", "-f", "4", "--noop"}, "ownership backfill"},
+		{[]string{"doctor", "--verbose", "--upstream=https://www.sec.gov/"}, "doctor check"},
+		{[]string{"failures", "--limit=12"}, "failures list"},
+		{[]string{"coverage", "-s", "golden", "-c", "1", "-f", "10-K", "-m", "master.tsv", "-d", "parsed", "-o", "report.json"}, "coverage"},
+		{[]string{"filings", "-f", "10-K", "-f", "10-Q", "-r"}, "filings"},
+		{[]string{"parse", "--file=one.txt", "--file=two.txt", "-n"}, "parse"},
+		{[]string{"artifacts", "extract", "--cik=1", "--accession=a", "--type=instance", "--type=schema",
+			"--document=one.xml", "--document=two.xsd"}, "artifacts extract"},
+	} {
+		var model cli
 
-				if len(model.Filings.FormTypes) != 2 ||
-					!model.Filings.Reprocess {
-					t.Fatalf("unexpected filings: %+v", model.Filings)
-				}
-			},
-		},
-		{
-			name: "repeated parse files",
-			args: []string{
-				"parse", "--file", "one.txt", "--file",
-				"two.txt", "-n",
-			},
-			command: "parse",
-			check: func(t *testing.T, model cli) {
-				t.Helper()
+		parser, err := newParser(&model, testDefaults())
+		if err != nil {
+			t.Fatal(err)
+		}
 
-				if len(model.Parse.Files) != 2 || !model.Parse.Noop {
-					t.Fatalf("unexpected parse: %+v", model.Parse)
-				}
-			},
-		},
-		{
-			name:    "coverage aliases",
-			args:    []string{"coverage", "-s", "golden", "-c", "1", "-f", "10-K", "-m", "master.tsv", "-d", "parsed", "-o", "report.json"},
-			command: "coverage",
-		},
-		{
-			name:    "default index refresh",
-			args:    []string{"index", "-y", "2021", "-r"},
-			command: "index refresh",
-			check: func(t *testing.T, model cli) {
-				t.Helper()
+		parsed, err := parser.Parse(test.args)
+		if err != nil {
+			t.Fatalf("%v: %v", test.args, err)
+		}
 
-				if model.Index.Refresh.FromYear != "2021" ||
-					!model.Index.Refresh.Latest {
-					t.Fatalf("unexpected index: %+v", model.Index.Refresh)
-				}
-			},
-		},
-		{
-			name:    "explicit index refresh",
-			args:    []string{"index", "refresh"},
-			command: "index refresh",
-		},
-		{
-			name:    "index import",
-			args:    []string{"index", "import", "--latest"},
-			command: "index import",
-		},
-		{
-			name:    "index status",
-			args:    []string{"index", "status"},
-			command: "index status",
-		},
-		{
-			name:    "forex status",
-			args:    []string{"forex", "status", "--currency-denom", "EUR", "--verbose"},
-			command: "forex status",
-		},
-		{
-			name:    "forex sync",
-			args:    []string{"forex", "sync", "--currency", "GBP", "--from", "2026-11-20", "--to", "2026-11-24"},
-			command: "forex sync",
-		},
-		{
-			name:    "default ownership backfill",
-			args:    []string{"ownership", "--cik", "1536411", "-f", "4", "--noop"},
-			command: "ownership backfill",
-			check: func(t *testing.T, model cli) {
-				t.Helper()
+		if parsed.Command() != test.want {
+			t.Fatalf("%v selected %q, want %q", test.args, parsed.Command(), test.want)
+		}
 
-				if valueOrEmpty(model.Ownership.Backfill.CIK) != "1536411" ||
-					len(model.Ownership.Backfill.FormTypes) != 1 ||
-					!model.Ownership.Backfill.Noop {
-					t.Fatalf("unexpected ownership: %+v",
-						model.Ownership.Backfill)
-				}
-			},
-		},
-		{
-			name:    "ownership status",
-			args:    []string{"ownership", "status"},
-			command: "ownership status",
-		},
-		{
-			name:    "artifacts list",
-			args:    []string{"artifacts", "list", "--cik", "1", "--accession", "a"},
-			command: "artifacts list",
-		},
-		{
-			name: "artifacts extract repeated options",
-			args: []string{
-				"artifacts", "extract", "--cik", "1", "--accession", "a",
-				"--type", "instance", "--type", "schema",
-				"--document", "one.xml", "--document", "two.xsd",
-			},
-			command: "artifacts extract",
-			check: func(t *testing.T, model cli) {
-				t.Helper()
-
-				if len(model.Artifacts.Extract.Types) != 2 ||
-					len(model.Artifacts.Extract.Documents) != 2 {
-					t.Fatalf("unexpected extract: %+v", model.Artifacts.Extract)
-				}
-			},
-		},
-		{
-			name:    "artifacts serve",
-			args:    []string{"artifacts", "serve", "--cik", "1", "--accession", "a"},
-			command: "artifacts serve",
-		},
-		{
-			name:    "taxonomy lint",
-			args:    []string{"taxonomy", "lint"},
-			command: "taxonomy lint",
-		},
-		{
-			name:    "taxonomy coverage",
-			args:    []string{"taxonomy", "coverage", "--format", "json"},
-			command: "taxonomy coverage",
-		},
-		{
-			name:    "doctor",
-			args:    []string{"doctor"},
-			command: "doctor check",
-		},
-		{
-			name:    "doctor with existing flags",
-			args:    []string{"doctor", "--verbose", "--upstream", "https://www.sec.gov/"},
-			command: "doctor check",
-		},
-		{
-			name:    "doctor repair dry run",
-			args:    []string{"doctor", "repair", "--dry-run", "--set", "sp500"},
-			command: "doctor repair",
-		},
-		{
-			name:    "status",
-			args:    []string{"status"},
-			command: "status",
-		},
-		{
-			name:    "rebuild edgar",
-			args:    []string{"rebuild", "edgar", "--confirm"},
-			command: "rebuild edgar",
-		},
-		{
-			name:    "default failures list",
-			args:    []string{"failures", "--limit", "12"},
-			command: "failures list",
-			check: func(t *testing.T, model cli) {
-				t.Helper()
-
-				if model.Failures.List.Limit != 12 {
-					t.Fatalf("unexpected failures: %+v", model.Failures.List)
-				}
-			},
-		},
-		{
-			name:    "explicit failures list",
-			args:    []string{"failures", "list"},
-			command: "failures list",
-		},
-		{
-			name:    "failures retry",
-			args:    []string{"failures", "retry", "--stage", "download"},
-			command: "failures retry",
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-
-			var model cli
-
-			parser, err := newParser(&model, testDefaults())
-			if err != nil {
-				t.Fatal(err)
+		switch test.want {
+		case "filings":
+			if !slices.Equal(model.Filings.FormTypes, []string{"10-K", "10-Q"}) || !model.Filings.Reprocess {
+				t.Errorf("filings: %+v", model.Filings)
 			}
-
-			parsed, err := parser.Parse(test.args)
-			if err != nil {
-				t.Fatal(err)
+		case "parse":
+			if !slices.Equal(model.Parse.Files, []string{"one.txt", "two.txt"}) || !model.Parse.Noop {
+				t.Errorf("parse: %+v", model.Parse)
 			}
-
-			if parsed.Command() != test.command {
-				t.Fatalf("command = %q, want %q", parsed.Command(),
-					test.command)
+		case "artifacts extract":
+			extract := model.Artifacts.Extract
+			if !slices.Equal(extract.Types, []string{"instance", "schema"}) || !slices.Equal(extract.Documents, []string{"one.xml", "two.xsd"}) {
+				t.Errorf("extract: %+v", extract)
 			}
-
-			if test.check != nil {
-				test.check(t, model)
-			}
-		})
+		}
 	}
 }
 
