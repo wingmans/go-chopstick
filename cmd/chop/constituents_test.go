@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -48,34 +47,6 @@ func TestConstituentsListOffline(t *testing.T) {
 		if got := strings.Join(strings.Fields(line), " "); got != want[i] {
 			t.Errorf("got %q, want %q", got, want[i])
 		}
-	}
-}
-
-func TestConstituentsRegisterCommands(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv(appdata.EnvName, root)
-	t.Setenv(outbound.GatewayURLEnv, "invalid")
-
-	if err := environmentDefaults().localRegister().Setup(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-
-	const baseline = "../../golden/nasdaq100-2026-11-02.json"
-	if code := Run([]string{"constituents", "import", baseline}); code != 0 {
-		t.Fatalf("import exit code %d", code)
-	}
-
-	path := filepath.Join(root, "sets", "nasdaq100.json")
-	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
-	}
-
-	if code := Run([]string{"constituents", "reprocess", "--index", "nasdaq100"}); code != 0 {
-		t.Fatalf("reprocess exit code %d", code)
-	}
-
-	if _, err := os.Stat(path); err != nil {
-		t.Fatal(err)
 	}
 }
 

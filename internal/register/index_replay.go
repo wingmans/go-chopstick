@@ -12,6 +12,31 @@ import (
 	"wingmans/chopstick/internal/register/dbgen"
 )
 
+// ImportIndexFile validates a reviewed file without retaining it in preview mode.
+func (r Register) ImportIndexFile(ctx context.Context, path string, noop bool, out io.Writer) error {
+	set, err := constituents.LoadJSON(path)
+	if err != nil {
+		return err
+	}
+
+	action := "Would import"
+
+	if noop {
+		err = ValidateIndexSet(set)
+	} else {
+		action = "Imported"
+		err = r.ImportIndex(ctx, *set, "", out)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintf(out, "%s %d members of %s as of %s\n", action, len(set.Members), set.Name, set.AsOf)
+
+	return err
+}
+
 // ImportIndex retains a reviewed snapshot, updates Register and publishes the latest set.
 func (r Register) ImportIndex(ctx context.Context, set constituents.Set, exportPath string, output io.Writer) error {
 	if err := ValidateIndexSet(&set); err != nil {

@@ -5,10 +5,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"wingmans/chopstick/internal/constituents"
 	"wingmans/chopstick/internal/ingest/membership"
 	"wingmans/chopstick/internal/operator"
-	"wingmans/chopstick/internal/register"
 )
 
 type constituentsCLI struct {
@@ -70,28 +68,7 @@ func (c *constituentsSyncCLI) Run(ctx context.Context, runtime *commandRuntime) 
 }
 
 func (c *constituentsImportCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	set, err := constituents.LoadJSON(c.Snapshot)
-	if err != nil {
-		return err
-	}
-
-	if c.Noop {
-		if err := register.ValidateIndexSet(set); err != nil {
-			return err
-		}
-
-		_, err = fmt.Printf("Would import %d members of %s as of %s\n", len(set.Members), set.Name, set.AsOf)
-
-		return err
-	}
-
-	if err := runtime.localRegister().ImportIndex(ctx, *set, "", os.Stdout); err != nil {
-		return err
-	}
-
-	_, err = fmt.Printf("Imported %d members of %s as of %s\n", len(set.Members), set.Name, set.AsOf)
-
-	return err
+	return runtime.localRegister().ImportIndexFile(ctx, c.Snapshot, c.Noop, os.Stdout)
 }
 
 func (c *constituentsReprocessCLI) Run(ctx context.Context, runtime *commandRuntime) error {

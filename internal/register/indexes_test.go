@@ -127,12 +127,28 @@ func TestIndexImportAndReplay(t *testing.T) {
 		t.Fatalf("incomplete snapshot was retained: %v", err)
 	}
 
-	ndx, err := constituents.LoadJSON("../../golden/nasdaq100-2026-11-02.json")
+	const snapshot = "../../golden/nasdaq100-2026-11-02.json"
+
+	output.Reset()
+
+	if err := store.ImportIndexFile(ctx, snapshot, true, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(output.String(), "Would import 101 members of nasdaq100") {
+		t.Fatal(output.String())
+	}
+
+	if _, err := os.Stat(indexArchive(root, "nasdaq100")); !os.IsNotExist(err) {
+		t.Fatalf("preview retained a snapshot: %v", err)
+	}
+
+	ndx, err := constituents.LoadJSON(snapshot)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := store.ImportIndex(ctx, *ndx, "", io.Discard); err != nil {
+	if err := store.ImportIndexFile(ctx, snapshot, false, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 
@@ -167,6 +183,10 @@ func TestIndexImportAndReplay(t *testing.T) {
 		current, err := constituents.LoadJSON(filepath.Join(root, "sets", want.id+".json"))
 		if err != nil || current.AsOf != want.date {
 			t.Fatalf("restore current %s: %v, %v", want.id, current, err)
+		}
+
+		if want.id == "nasdaq100" && !slices.Equal(current.Members, ndx.Members) {
+			t.Fatal("Nasdaq replay changed the reviewed members")
 		}
 
 		if current.Benchmark != want.benchmark {
