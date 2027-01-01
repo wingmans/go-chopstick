@@ -98,15 +98,6 @@ func TestArtifactViewerAvoidsGatewayPort(t *testing.T) {
 	}
 }
 
-func TestConfigurationReportsMissingSet(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv("CHOP_EDGAR_SET", "missing")
-
-	if _, err := environmentDefaults().configForSet(nil); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("resolve configuration: got %v, want missing set error", err)
-	}
-}
-
 func TestHistoricalFlagsOverrideInvalidEnvironment(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(appdata.EnvName, root)

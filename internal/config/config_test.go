@@ -1,10 +1,13 @@
 package config
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
 func TestConfigRejectsInvalidServiceValues(t *testing.T) {
@@ -38,5 +41,12 @@ func validConfig(t *testing.T) Config {
 		FormTypes:         []string{"10-K"},
 		FromYear:          sec.EarliestPipelineYear,
 		MaxAttempts:       5,
+	}
+}
+
+func TestConfigurationReportsMissingSet(t *testing.T) {
+	cfg := Defaults(appdata.Dir(t.TempDir()))
+	if err := cfg.LoadConstituentSet("missing"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("load missing set: %v", err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -66,5 +67,34 @@ func TestDoctorCountsInfrastructureAndUnavailableUpstreamFailures(t *testing.T) 
 	var out strings.Builder
 	if err := Doctor(&out, cfg, "info", true, report, err); err == nil || !strings.Contains(out.String(), "2 failure(s), 2 warning(s)") {
 		t.Fatalf("diagnostics: %v\n%s", err, out.String())
+	}
+}
+
+func TestDoctorRepairDryRunReportsSettingsSeparately(t *testing.T) {
+	config := appconfig.Defaults(appdata.Dir(t.TempDir()))
+	config.SetName = "missing"
+	config.NATSURL = "nats://127.0.0.1:0"
+
+	settingsErr := fmt.Errorf("constituent set %q: %w", config.SetName, os.ErrNotExist)
+
+	var output bytes.Buffer
+	if err := DoctorRepair(t.Context(), &output, config, true, true, settingsErr); err == nil {
+		t.Fatal("expected invalid settings to block repair")
+	}
+
+	report := output.String()
+	for _, line := range []string{
+		"Manual action required:", "chop setup --polling",
+		"Settings\n  Constituent set: missing (from --set)",
+		"Invalid: constituent set",
+		"Dry run. No repairs applied.",
+	} {
+		if !strings.Contains(report, line) {
+			t.Errorf("report missing %q:\n%s", line, report)
+		}
+	}
+
+	if _, err := os.Stat(config.PollingDB); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("dry run created a database: %v", err)
 	}
 }
