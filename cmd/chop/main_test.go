@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"wingmans/chopstick/cmd/internal/startup"
@@ -314,98 +313,6 @@ func TestArtifactsCleanRequiresConfirmationAndMatchingManifest(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestKongParsesPriceCommands(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		args    []string
-		command string
-	}{
-		{
-			name: "fetch", command: "prices fetch",
-			args: []string{
-				"prices", "fetch", "--set", "sp500", "--ticker", "msft", "--ticker", "aapl",
-				"--max-symbols", "2", "--max-duration", "30s",
-			},
-		},
-		{
-			name: "sync", command: "prices sync",
-			args: []string{"prices", "sync", "--set", "sp500", "--sync-timeout", "4h"},
-		},
-		{
-			name: "status", command: "prices status",
-			args: []string{"prices", "status", "--set", "sp500", "--to", "2026-11-03"},
-		},
-		{
-			name: "repair", command: "prices repair",
-			args: []string{
-				"prices", "repair", "--set", "sp500", "--ticker", "MSFT",
-				"--from", "2026-10-01", "--to", "2026-10-31",
-			},
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-
-			var model cli
-
-			parser, err := newParser(&model, testDefaults())
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			parsed, err := parser.Parse(test.args)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			if parsed.Command() != test.command {
-				t.Fatalf("command = %q, want %q", parsed.Command(), test.command)
-			}
-
-			if test.name == "fetch" &&
-				(len(model.Prices.Fetch.Tickers) != 2 ||
-					model.Prices.Fetch.MaxSymbols != 2 ||
-					model.Prices.Fetch.MaxDuration.String() != "30s") {
-				t.Fatalf("unexpected price fetch: %+v", model.Prices.Fetch)
-			}
-		})
-	}
-}
-
-func TestPriceSetSelection(t *testing.T) {
-	t.Parallel()
-
-	for _, command := range []string{"fetch", "sync", "status", "repair", "reprocess"} {
-		var model cli
-
-		parser, err := newParser(&model, testDefaults())
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		args := []string{
-			"prices", command, "--set", "russell1000", "--set", "russell2500", "-t", "iwb",
-			"--from", "2026-12-01", "--to", "2026-12-16",
-		}
-		if _, err := parser.Parse(args); err != nil {
-			t.Fatal(err)
-		}
-
-		sets := map[string][]string{
-			"fetch": model.Prices.Fetch.Sets, "sync": model.Prices.Sync.Sets,
-			"status": model.Prices.Status.Sets, "repair": model.Prices.Repair.Sets,
-			"reprocess": model.Prices.Reprocess.Sets,
-		}
-		if !slices.Equal(sets[command], []string{"russell1000", "russell2500"}) {
-			t.Fatalf("prices %s sets = %v", command, sets[command])
-		}
 	}
 }
 

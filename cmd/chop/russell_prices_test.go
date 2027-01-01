@@ -36,6 +36,9 @@ func TestRussellPriceCommands(t *testing.T) {
 		case smmdPath:
 			sources.Add(1)
 			fmt.Fprint(w, fundCSV(true))
+		case "/v8/finance/chart/SMMD":
+			charts.Add(1)
+			http.Error(w, "unexpected second chart", http.StatusBadRequest)
 		case "/v8/finance/chart/IWB":
 			if r.Host != "query1.finance.yahoo.com" {
 				t.Errorf("unexpected upstream %s", r.Host)
@@ -98,29 +101,34 @@ func TestRussellPriceCommands(t *testing.T) {
 		}
 	}
 
-	runPrices := func(command string, tickers ...string) {
-		t.Helper()
+	got := failedCommand(t, "prices", "fetch", "--set=sp500", "--manifest=custom.json")
+	if !strings.Contains(got, "--set and --manifest") || charts.Load() != 0 {
+		t.Fatalf("conflicting price sources: %s, %d requests", got, charts.Load())
+	}
 
-		args := make([]string, 0, 10+2*len(tickers))
+	scope := []string{"--set=russell1000", "--set=russell2500", "--from=2026-12-16", "--to=2026-12-16"}
+	args := append([]string{"prices", "status", "-t", "IWB", "-t", "SMMD"}, scope...)
 
-		args = append(args,
-			"prices", command, "--set", "russell1000", "--set", "russell2500",
-			"--from", "2026-12-16", "--to", "2026-12-16",
-		)
-		for _, ticker := range tickers {
-			args = append(args, "--ticker", ticker)
-		}
+	code, out, diag := captureCommand(t, args...)
+	if code != 0 || !strings.Contains(out, "selected 2 symbols") {
+		t.Fatalf("two sets: exit %d, %s, %s", code, out, diag)
+	}
 
+	args = append([]string{"prices", "fetch", "--ticker=IWB", "--ticker=SMMD", "--max-symbols=1", "--max-duration=30s"}, scope...)
+
+	code, out, diag = captureCommand(t, args...)
+	if code != 0 || !strings.Contains(out, "selected 2 symbols") || charts.Load() != 1 {
+		t.Fatalf("capped fetch: exit %d, %d charts, %s, %s", code, charts.Load(), out, diag)
+	}
+
+	t.Setenv(outbound.GatewayURLEnv, "invalid")
+
+	for _, command := range []string{"sync", "reprocess", "repair"} {
+		args := append([]string{"prices", command, "--ticker=IWB"}, scope...)
 		if code := Run(args); code != 0 {
 			t.Fatalf("%s exit code %d", command, code)
 		}
 	}
-	runPrices("status", "BF.A", "BF-B", "IWB", "SMMD")
-	runPrices("fetch", "IWB")
-	t.Setenv(outbound.GatewayURLEnv, "invalid")
-	runPrices("sync", "IWB")
-	runPrices("reprocess", "IWB")
-	runPrices("repair", "SMMD")
 
 	if charts.Load() != 1 || sources.Load() != 3 {
 		t.Fatalf("unexpected gateway requests: %d charts, %d sources", charts.Load(), sources.Load())

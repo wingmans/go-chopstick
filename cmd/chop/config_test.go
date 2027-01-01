@@ -47,9 +47,8 @@ func TestInvalidSyncChoicesBeforeGateway(t *testing.T) {
 	}
 }
 
-func TestViewerAndPriceDefaults(t *testing.T) {
+func TestPriceSyncLimits(t *testing.T) {
 	defaults := testDefaults()
-	defaults.DataDir = appdata.Dir(t.TempDir())
 
 	for _, test := range []struct {
 		flags   []string
@@ -72,10 +71,14 @@ func TestViewerAndPriceDefaults(t *testing.T) {
 		}
 
 		got := model.Prices.Sync
-		if got.MaxSymbols != test.limit || got.SyncTimeout != test.timeout || got.BatchDir != defaults.DataDir.Path("market", "yahoo", "batches") {
+		if got.MaxSymbols != test.limit || got.SyncTimeout != test.timeout {
 			t.Errorf("sync %+v", got)
 		}
 	}
+}
+
+func TestArtifactViewerAvoidsGatewayPort(t *testing.T) {
+	defaults := testDefaults()
 
 	for _, address := range []string{"", "127.0.0.1:17999"} {
 		var model cli

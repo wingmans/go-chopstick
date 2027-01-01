@@ -297,6 +297,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 59 · CLI · place command flags alongside their handlers.
 - [x] 60 · TEST-09a · require the rebuild confirmation diagnostic.
 - [x] 61 · TEST-09b · exercise year precedence through a backfill preview.
+- [x] 62 · TEST-09c · prove price fetch respects the symbol limit.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership
