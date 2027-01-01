@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -37,14 +38,19 @@ func TestSelectFilesUsesYearRange(t *testing.T) {
 }
 
 func TestConfigRequiresOneSelection(t *testing.T) {
-	config := Config{
-		IndexesDirectory: t.TempDir(),
-		PollingDB:        "polling.db",
-		NATSURL:          "nats://127.0.0.1:4222",
-	}
-
-	if err := config.Validate(); err == nil {
-		t.Fatal("Validate accepted an empty selection")
+	for _, test := range []struct {
+		cfg  Config
+		want string
+	}{
+		{Config{}, "selection is required"},
+		{Config{File: "f", Latest: true}, "file cannot be combined"},
+		{Config{Year: 2024, ToYear: 2025}, "year cannot be combined"},
+		{Config{FromYear: 2025, ToYear: 2024}, "from year must not be after"},
+		{Config{Year: -1}, "cannot be negative"},
+	} {
+		if err := test.cfg.ValidateSelection(); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%+v: %v", test.cfg, err)
+		}
 	}
 }
 

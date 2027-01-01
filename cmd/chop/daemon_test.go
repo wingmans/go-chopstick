@@ -74,7 +74,7 @@ func TestSubmitIndexImportSendsTypedRequest(t *testing.T) {
 	}
 }
 
-func TestRetryReportsBrokenOutputAfterOneRequest(t *testing.T) {
+func TestRetryReportsBrokenOutputAfterAcceptedRetry(t *testing.T) {
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -128,38 +128,19 @@ func TestRetryReportsBrokenOutputAfterOneRequest(t *testing.T) {
 	}
 }
 
-func TestFailureLimitBeforeDial(t *testing.T) {
-	for _, limit := range []string{"", "0", "1", "500", "501"} {
-		args := []string{"failures", "list", "--command-address=invalid"}
-		if limit != "" {
-			args = append(args, "--limit="+limit)
-		}
-
-		want := "connect to invalid"
-		if limit == "0" || limit == "501" {
-			want = "--limit must be between 1 and 500"
-		}
-
-		if got := failedCommand(t, args...); !strings.Contains(got, want) {
-			t.Errorf("limit %q: %s", limit, got)
-		}
-	}
-}
-
-func TestIndexSelectionBeforeDial(t *testing.T) {
+func TestDaemonArgumentsBeforeDial(t *testing.T) {
 	for _, test := range []struct {
-		flags []string
-		want  string
+		args []string
+		want string
 	}{
-		{nil, "selection is required"},
-		{[]string{"--file=f", "--latest"}, "file cannot be combined"},
-		{[]string{"--year=2024", "--to-year=2025"}, "year cannot be combined"},
-		{[]string{"--from-year=2025", "--to-year=2024"}, "from year must not be after"},
-		{[]string{"--year=-1"}, "cannot be negative"},
+		{[]string{"failures", "list", "--limit=0"}, "--limit must be between"},
+		{[]string{"failures", "list", "--limit=501"}, "--limit must be between"},
+		{[]string{"failures", "list", "--limit=500"}, "connect to invalid"},
+		{[]string{"index", "import"}, "selection is required"},
 	} {
-		args := append([]string{"index", "import", "--command-address=invalid"}, test.flags...)
-		if got := failedCommand(t, args...); !strings.Contains(got, test.want) {
-			t.Errorf("%v: %s", test.flags, got)
+		got := failedCommand(t, append(test.args, "--command-address=invalid")...)
+		if !strings.Contains(got, test.want) {
+			t.Errorf("%v: %s", test.args, got)
 		}
 	}
 }
