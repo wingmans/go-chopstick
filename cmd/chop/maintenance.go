@@ -104,11 +104,11 @@ func (c *setupCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	case c.Ownership:
 		target, database = "ownership", c.OwnershipDB
 	case c.Register:
-		target = "register"
+		target, database = "register", runtime.localRegister().Database
 	case c.Forex:
-		target = "forex"
+		target, database = "forex", runtime.DataDir.Path("forex.db")
 	case c.Market:
-		target = "market"
+		target, database = "market", runtime.DataDir.Path("market.db")
 	}
 
 	if c.Database != nil {
@@ -120,17 +120,17 @@ func (c *setupCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	}
 
 	if target != "" {
-		if c.Noop {
-			if database == "" {
-				database = runtime.DataDir.Path(target + ".db")
-			}
+		if strings.TrimSpace(database) == "" {
+			return errors.New("database path is required")
+		}
 
+		if c.Noop {
 			_, err := fmt.Printf("Would set up 1 %s database at %s\n", target, database)
 
 			return err
 		}
 
-		if err := operator.SetupLocal(ctx, runtime.DataDir, target, database, c.BatchDir); err != nil {
+		if err := operator.SetupLocal(ctx, target, database, c.BatchDir); err != nil {
 			return err
 		}
 

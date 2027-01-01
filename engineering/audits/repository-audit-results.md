@@ -278,6 +278,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 #### CLI follow-up
 
 - [x] 42 · [CLI rules][cli42] and [TEST-09 review][tests42]
+- [x] 43 · F37 · reject blank setup paths before preview or execution.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

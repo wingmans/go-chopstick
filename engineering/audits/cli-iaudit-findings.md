@@ -16,6 +16,12 @@ marker opens. A local listener and SQLite worked. The sandbox rejected
 a nonlocal socket. Live data, credentials and external services are out
 of scope. The register tracks each subsequent change.
 
+**43 · F37 · 2026-12-31.** All five targeted previews accepted blanks. Empty
+market and forex paths created the default files. With the fix, empty and
+whitespace-only paths exited 1 in both modes without creating files. Each
+omitted and custom path matched the preview and created its selected database.
+The existing setup test and wsl_v5 passed.
+
 ## Production responsibilities in cmd/chop
 
 **2026-12-31 · Review at `6ed7cc2`.** Applied the approved
@@ -33,7 +39,7 @@ assembly (F16) and defaults (F31). Their previous fixes still hold.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| F37 | Medium | Open | [Settings][settings-prod] · [flags](../../cmd/chop/cli.go#L262) · [preview](../../cmd/chop/maintenance.go#L114) · [setup](../../internal/operator/setup.go#L30) · [path check](../../internal/platform/sqlite/existing.go#L87) | An empty path can produce a successful preview of an operation that fails or create a database at the default path. See the reproduction below. | Reject a supplied blank path before preview or execution. Default only omitted paths. Resolve the target once for both paths. | Repeat the five cases with temporary storage. Require exit 1, a path diagnostic and no new files. Check omitted and valid custom paths against [targeted setup](../../cmd/chop/setup_test.go#L10). |
+| F37 | Medium | Resolved | [Settings][settings-prod] · [flags](../../cmd/chop/cli.go#L262) · [preview](../../cmd/chop/maintenance.go#L114) · [setup](../../internal/operator/setup.go#L30) · [path check](../../internal/platform/sqlite/existing.go#L87) | An empty path can produce a successful preview of an operation that fails or create a database at the default path. See the reproduction below. | Reject a supplied blank path before preview or execution. Default only omitted paths. Resolve the target once for both paths. | Repeat the five cases with temporary storage. Require exit 1, a path diagnostic and no new files. Check omitted and valid custom paths against [targeted setup](../../cmd/chop/setup_test.go#L10). |
 | F38 | Low | Open | [Reports][cli-prod] · [handler](../../cmd/chop/maintenance.go#L147) · [EDGAR stores](../../internal/operator/maintenance/setup.go#L265) · [other stores](../../internal/operator/setup.go#L20) | Full setup hardcodes six twice and lists the stores separately from the two loops that provision them. A future store can disappear from the preview. | Derive the list and count from the existing setup targets. Keep the multi-line result in operator. | Compare all six names and the final count. A preview must open no stores or broker. |
 
 With a fresh `CHOP_DATA_DIR`, `chop setup --analysis --analysis-db= --noop`

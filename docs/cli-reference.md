@@ -122,7 +122,7 @@ include the summary there. With `--noop`, the report goes to stdout.
 | `ownership replay` | Reads cached submissions across all dates offline. Rerun to resume. See [offline replay](ownership-scope.md#replay-cached-filings). |
 | `prices` | Choose repeated `--set` or one `--manifest`. Fetch, status and sync start at `1900-01-01` by default. Fetch and sync default to 25 symbols per batch. Sync has a `2h` timeout. |
 | `register` | Sources are `sic-codes` and `submissions`. Calendar commands default to the `us-gaap` set. Ownership mapping previews changes unless given `--apply`. |
-| `setup` | Choose at most one target among `--analysis`, `--forex`, `--market`, `--ownership`, `--polling` and `--register`. Only `--forex` and `--market` accept `--database`. |
+| `setup` | Choose at most one target among `--analysis`, `--forex`, `--market`, `--ownership`, `--polling` and `--register`. Only `--forex` and `--market` accept `--database`. Omit the path to use the default. A blank path fails even in preview. |
 | `taxonomy` | Choose `text` (default) or `json` for `--format`. |
 | `chop-web` | The listener defaults to `127.0.0.1:8083`. The ingest command endpoint defaults to `127.0.0.1:8084`. |
 
