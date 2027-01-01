@@ -7,30 +7,53 @@ call. When a CLI convention changes, update it here.
 
 ## 1. Thin CLI Boundary (`cmd/<name>`)
 
-- Each executable owns argument parsing, environment resolution, startup
-  validation, logging, signal registration and exit status. Keep related
-  commands in adjacent files and share startup helpers in `cmd/internal/`.
-- Construct only the dependencies the selected operation needs. Startup
-  may open stores, acquire existing locks, check JetStream resources and
-  construct clients, listeners and servers. The returning startup function
-  owns cleanup of process-lifetime resources.
+Start with [main.go](../cmd/chop/main.go) for process startup and
+[cli.go](../cmd/chop/cli.go) for the command tree. A reviewer should be
+able to follow a command from its flags to the application call and see
+where the result goes.
+
+### Executable
+
+- Define the commands, arguments, flags and help. Check syntax and flag
+  combinations. Resolve settings in [precedence order](#5-settings-and-defaults)
+  and pass typed values to the selected operation.
+- Create the root context, register SIGINT and SIGTERM, configure logging
+  and select output destinations. Dispatch the command and map its result
+  to an exit code.
+- Check startup requirements and construct only the dependencies the
+  selected operation needs. Startup may open stores, acquire existing
+  locks, check JetStream resources and construct clients, listeners and
+  servers. Release these resources on every return, including startup
+  failures.
 - Keep `chop ingest run` and `chop process run` independent. Processing and
   local viewing must work without the gateway. Help, version and offline
   commands must work without network access or gateway credentials.
-- Keep command handlers thin. Delegate business decisions, storage queries,
-  data changes, retries and protocol payloads to application packages.
-  Workers own reconnections and supervision. Transactions and
-  request-scoped resources stay with their owners.
-- A command may print a one-line confirmation using a result it receives,
-  such as the number of failures requeued. For tables and multi-line
-  reports, pass the selected output writer to `internal/operator` for
-  formatting. Propagate write and flush errors in both cases.
+- A command may print a one-line confirmation using a returned result,
+  such as the number of failures requeued. Pass the selected writer to
+  `internal/operator` for tables and multi-line reports. Propagate write
+  and flush errors in both cases.
+
+### Application packages
+
+If the web UI or a worker would need to repeat a decision, put it in the
+[feature package](architecture-rules.md#feature-ownership).
+
+- The feature validates business rules, selects records, coordinates the
+  workflow and calculates results, including financial values and preview
+  counts. For example, the CLI parses `--from-year`. The feature decides
+  which filings qualify.
+- Application packages own queries, data changes, transactions, protocol
+  payloads, retries and recovery. Workers own reconnections and supervision.
+  Request handlers own request-scoped resources.
 - In verbose holder reports, `internal/operator` uses the web viewer's
   [artifactviewer.URL](../internal/web/components/artifactviewer/links.go)
   so the CLI and web share CIK normalization and filing paths.
 
 ## 2. Structure and wiring
 
+- Keep related commands in adjacent files and share startup helpers in
+  `cmd/internal/`. Call the feature directly when a wrapper would only
+  forward arguments.
 - Use explicit constructors and ordinary Go functions. Limit Kong bindings
   to command dispatch. Keep parser types, process environment access,
   `os.Args`, signal registration, `os.Exit` and fatal logging out of the
@@ -111,6 +134,10 @@ call. When a CLI convention changes, update it here.
   startup. Use Kong environment tags only for non-secret settings with
   tested precedence. Keep actions and one-off selections such as
   `--confirm`, `--noop` and `--ticker` explicit on the command line.
+- After parsing and resolving settings, validate only the selected
+  command's configuration. Reuse the same validation for preview and
+  execution before opening resources. Reject an explicitly blank database
+  path. Stores must still check paths when opening them.
 - Define defaults once in typed package defaults or Kong tags. Reuse typed
   defaults when constructing the parser. Document or test zero-value
   behavior for callers that bypass Kong. Provide sensible defaults where

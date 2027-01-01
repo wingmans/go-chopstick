@@ -1,5 +1,146 @@
 # CLI audit results
 
+## CLI follow-up
+
+**42 · 2026-12-31 · `6ed7cc2`.** The maintainer approved the
+[command responsibilities](../cli-rules.md#1-thin-cli-boundary-cmdname),
+the [production review](#production-responsibilities-in-cmdchop) and
+[TEST-09](test-audit-results.md#cli-test-ownership). The selected command
+validates its resolved settings before preview or execution. The approved
+F37 decision treats a blank database path as invalid. Omission keeps the
+existing default. Checked local links, widths and all 63 test references.
+
+Verification uses a disposable checkout, temporary data, offline modules
+and loopback fixtures. Parent and child processes were denied all 28
+marker opens. A local listener and SQLite worked. The sandbox rejected
+a nonlocal socket. Live data, credentials and external services are out
+of scope. The register tracks each subsequent change.
+
+## Production responsibilities in cmd/chop
+
+**2026-12-31 · Review at `6ed7cc2`.** Applied the approved
+[CLI rules][cli-prod] to all 18 production files and 50 commands using the
+[CLI procedure](cli-iaudit.md#scope-and-passes). The rules and the separate
+[TEST-09 review](test-audit-results.md#cli-test-ownership) were uncommitted.
+This review proposes changes. Production code and tests are unchanged.
+
+**Start with setup.** An empty path can select an unintended database.
+F37 is the only confirmed behavior defect. F38–F43 are new cleanup items.
+Reopened two [earlier findings](#1-actionable-findings) for report
+assembly (F16) and defaults (F31). Their previous fixes still hold.
+
+### Setup targets
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| F37 | Medium | Open | [Settings][settings-prod] · [flags](../../cmd/chop/cli.go#L262) · [preview](../../cmd/chop/maintenance.go#L114) · [setup](../../internal/operator/setup.go#L30) · [path check](../../internal/platform/sqlite/existing.go#L87) | An empty path can produce a successful preview of an operation that fails or create a database at the default path. See the reproduction below. | Reject a supplied blank path before preview or execution. Default only omitted paths. Resolve the target once for both paths. | Repeat the five cases with temporary storage. Require exit 1, a path diagnostic and no new files. Check omitted and valid custom paths against [targeted setup](../../cmd/chop/setup_test.go#L10). |
+| F38 | Low | Open | [Reports][cli-prod] · [handler](../../cmd/chop/maintenance.go#L147) · [EDGAR stores](../../internal/operator/maintenance/setup.go#L265) · [other stores](../../internal/operator/setup.go#L20) | Full setup hardcodes six twice and lists the stores separately from the two loops that provision them. A future store can disappear from the preview. | Derive the list and count from the existing setup targets. Keep the multi-line result in operator. | Compare all six names and the final count. A preview must open no stores or broker. |
+
+With a fresh `CHOP_DATA_DIR`, `chop setup --analysis --analysis-db= --noop`
+printed the default path and exited 0. Without `--noop` it exited 1 with
+`database path is required`. Polling and ownership behaved the same way.
+Full setup preview rejected all three empty settings.
+
+For `chop setup --market --database=` and its forex equivalent, both modes
+exited 0. Execution created `market.db` and `forex.db` under the temporary
+root. Whitespace-only values passed preview and failed execution for all
+five targets. Rejecting explicit empty values for market and forex changes
+current behavior and needs approval. Omitted flags would keep their defaults.
+
+### Reports, selection and previews
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| F16 | Low | Reopened | [Reports][cli-prod] · [ingest status](../../cmd/chop/ingest.go#L45) · [formatters](../../internal/operator/ingest.go#L13) | The CLI queries both sources, decides whether to load individual filings and coordinates two reports. The [write error fix](#operator-results-and-diagnostics) still works. | Move the queries and report sequence into operator. Resolve settings in the CLI and preserve the timing of EDGAR errors. | [Existing fixture](../../cmd/chop/ingest_test.go#L165). Missing market storage leaves stdout empty. Missing EDGAR input leaves the price summary visible. Both exit 1. Keep broken writer and filing filters. |
+| F39 | Low | Open | [Selection][cli-prod] · [replay labels](../../cmd/chop/register.go#L79) · [replay](../../internal/register/sic.go#L89) | The CLI appends profiles, calendar and indexes independently of the full replay branch in Register. A new source could run uncounted. | Let Register supply the replay scope for preview and execution. Keep the final line in the CLI. | `register reprocess --noop` showed five sources. Each explicit SEC source showed one. Preserve the offline path. |
+| F40 | Low | Open | [Selection][cli-prod] · [sync](../../cmd/chop/constituents.go#L45) · [membership](../../internal/ingest/membership/sources.go#L15) · [execution](../../internal/operator/constituents.go#L41) | With no index, the CLI reports sp500 but passes an empty list to the workflow, which separately chooses S&P 500. | Resolve the indexes once in membership. Pass that selection to both the summary and sync. | Preview showed one default or two explicit Russell funds. Reject invalid selections before gateway setup (F29). |
+| F41 | Low | Open | [Imports][cli-prod] · [snapshot](../../cmd/chop/constituents.go#L77) · [Register](../../internal/register/index_replay.go#L16) | The CLI loads the file, chooses validation or import and counts input members. Only the write path goes through ImportIndex. | Put reviewed file handling and preview beside ImportIndex. Keep the existing in-memory import for sync. | The Nasdaq fixture preview counted 101 members. Invalid input failed. Check no writes on preview and [publication on import](../../cmd/chop/constituents_test.go#L55). |
+| F42 | Low | Open | [Counts][cli-prod] · [retry](../../cmd/chop/daemon.go#L40) · [list](../../internal/ingest/daemon/commands.go#L171) · [limit](../../internal/ingest/commands.go#L320) | The CLI infers a lower bound from a capped listing. A second client would have to know why 500 rows cannot prove an exact total. | Keep the read-only count and limit interpretation with the daemon client. Leave the one-line result in the CLI. | A local receiver should see only a list request for preview. Compare 499 with “at least 500”. Preserve the retry request and wire names. |
+| F43 | Low | Open | [Queries][cli-prod] · [resume](../../cmd/chop/workers.go#L49) · [queue checks](../../internal/edgar/events/resources.go#L105) · [status](../../internal/ingest/commands.go#L155) | After checking resources the CLI reads JetStream fields directly. That second query omits the command context. Cancellation during the query was not timed. | Let ingest read the history queue through events using the caller context. Return pending and in-flight counts. Keep connection cleanup in startup. | With a temporary broker, compare both counts, verify no consumption or gateway access and cancel a pending lookup. |
+
+### Shared defaults
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| F31 | Low | Reopened | [Defaults][settings-prod] · [forms](../../cmd/chop/config.go#L41) · [user agent](../../cmd/chop/run.go#L27) · [worker flags](../../cmd/chop/workers.go#L20) · [typed defaults](../../internal/config/config.go#L49) | Service settings still repeat the form list, SEC identity, interval and attempt limit. A new supported form can be left out of ingest. The [price and path checks](#safety-and-settings) still pass. | Reuse the existing typed values for omitted settings. Preserve explicit values and the current help. | [Form check](../../cmd/chop/config_test.go#L136) passed. Setup preview accepted `10-Q/A,8-K` and rejected empty or invalid `CHOP_EDGAR_FORM_TYPES`. Recheck worker overrides and zero attempts. |
+
+### What stays in the executable
+
+Keep the command tree in [cli.go](../../cmd/chop/cli.go#L5) and shared
+options together. The 13 handlers in [run.go](../../cmd/chop/run.go#L140)
+are the main navigation problem. As each family changes, put its flags
+beside its handlers, as in [prices](../../cmd/chop/prices.go#L53).
+
+Keep short-lived stores in the CLI when the handler opens a store,
+calls the feature and closes the store. An operator function that only
+forwards that call would give the reviewer another file to open.
+
+| Production file | Commands | Keep or change |
+| --- | ---: | --- |
+| [main.go](../../cmd/chop/main.go#L29) | 0 | Keep process settings, parsing, signals, streams, dispatch and exit codes. |
+| [cli.go](../../cmd/chop/cli.go#L5) | 0 | Keep the root, global flags and shared options. Group leaf declarations by family. |
+| [config.go](../../cmd/chop/config.go#L16) | 0 | Keep precedence and diagnostics for the winning settings. Reuse defaults (F31). |
+| [run.go](../../cmd/chop/run.go#L140) | 13 | Keep flag conflicts, accession file input, confirmation and client selection. Group index, filing, ownership, artifact and taxonomy handlers by area. See GO-03a, GO-02c and GO-04c. |
+| [maintenance.go](../../cmd/chop/maintenance.go#L14) | 3 | Keep explicit rebuild confirmation, historical settings and setup flag combinations. Address F37–F38. |
+| [doctor.go](../../cmd/chop/doctor.go#L10) | 1 | Keep settings and gateway inputs. Maintenance diagnoses and operator prints. |
+| [doctor_repair.go](../../cmd/chop/doctor_repair.go#L9) | 1 | Keep overrides and preview flags. [Operator](../../internal/operator/doctor_repair.go#L17) handles the plan and settings errors. |
+| [worker_startup.go](../../cmd/chop/worker_startup.go#L24) | 0 | Keep locks, existing stores, setup hints, resource checks, gateway probe and cleanup. |
+| [workers.go](../../cmd/chop/workers.go#L38) | 3 | Keep client and bus lifetimes and worker options. Address F31, F43 and GO-03c. |
+| [ingest.go](../../cmd/chop/ingest.go#L29) | 1 | Keep set or manifest selection, clock and output destination. Move report assembly (F16). |
+| [daemon.go](../../cmd/chop/daemon.go#L14) | 5 | Keep absolute file paths, typed requests and acknowledgments. Address F42 and GO-03b. |
+| [holders.go](../../cmd/chop/holders.go#L20) | 1 | Keep required ownership and optional analysis handles. [Register](../../internal/register/ownership.go#L246) already handles splits and share counts. |
+| [quality.go](../../cmd/chop/quality.go#L21) | 1 | Keep the read-only store and CSV choice. Operator queries and renders. |
+| [register.go](../../cmd/chop/register.go#L45) | 5 | Keep client selection and one-line results. [Coverage](../../internal/register/load.go#L196) already calculates totals. Address F39. |
+| [register_calendar.go](../../cmd/chop/register_calendar.go#L34) | 3 | Keep downloader creation exclusive to live sync. Register owns scope, status and import. |
+| [constituents.go](../../cmd/chop/constituents.go#L41) | 4 | Keep flag mapping, validation before gateway access and client lifetime. Address F40–F41. |
+| [prices.go](../../cmd/chop/prices.go#L89) | 5 | Keep date parsing and lazy gateway setup. [Prices](../../internal/ingest/prices/selection.go#L33) owns security selection. |
+| [forex.go](../../cmd/chop/forex.go#L61) | 4 | Keep explicit empty overrides, output choice and client setup. Drop the status forwarding method (GO-03d). |
+
+### Checks and limits
+
+- Matched all Kong paths and four default subcommands to the
+  [reference][cmdref]. Built the reviewed revision in a temporary
+  directory. All 50 `--help` calls and `--version` succeeded.
+- Ten focused `go test -mod=readonly -count=1` cases in `./cmd/chop`
+  passed. They covered targeted setup, missing worker storage, worker
+  flags, service help, resume attempts, forms, price and viewer defaults,
+  sync validation, snapshot replay and local ingest status. The test build
+  used the checkout's generated web templates. All data was disposable.
+- Traced [daemon requests](../../internal/ingest/daemon/commands.go#L135)
+  through [TCP](../../internal/platform/transport/transport.go#L78) to
+  [dispatch](../../internal/ingest/commands.go#L34). Invalid stages and
+  conflicting index choices failed before dialing. Checked that
+  [ingest](../../internal/ingest/run.go#L59) waits for imports and workers,
+  [processing](../../internal/process/run.go#L47) waits for workers and
+  [startup](../../cmd/chop/worker_startup.go#L65) joins the gateway probe.
+- [GO-03a–d](#command-handlers) remain open. The three unused Kong entries,
+  retry stage check, process config copy and forex forwarding method are
+  still present. Track duplicate year bounds under their existing findings
+  [GO-02c](go-audit-results.md#selection-and-dispatch) and
+  [GO-04c](go-audit-results.md#coverage-selection-and-ordering).
+  GO-03e and test changes stay with [TEST-09][tests-prod].
+- Rechecked confirmation (F1), doctor and holder delegation (F11–F12),
+  source and calendar selection (F13), typed daemon calls (F14, F20),
+  resume validation (F15) and service flags and selection (F28–F30).
+  Those fixes stand. Other past findings remain unverified here.
+  Broker and daemon behavior was traced in source. No live data or
+  services were used. The full suite and web binary were outside this
+  review.
+
+### Subcommand cleanup proposals for cmd/chop
+
+Keep all 50 invocations. Preserve the [launcher](../../setup-dev.sh#L196)
+and [EDGAR script](../../scripts/edgar-e2e.sh#L45). Syntax and naming stay
+with [CLI7](../../TODO.md#cli7-review-cli-consistency-and-syntax).
+
+### Hardcoded values missing overrides in this review
+
+None. F31 uses existing settings.
+
+[cli-prod]: ../cli-rules.md#1-thin-cli-boundary-cmdname
+[settings-prod]: ../cli-rules.md#5-settings-and-defaults
+[tests-prod]: test-audit-results.md#cli-test-ownership
+
 ## Command handlers
 
 **40 · GO-03 · 2026-12-31 · `bfe8eea`.** Five new low-priority findings.

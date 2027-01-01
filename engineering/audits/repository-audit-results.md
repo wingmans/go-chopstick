@@ -275,6 +275,13 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 [work40]: go-audit-results.md#command-handlers
 [work41]: go-audit-results.md#filing-packages
 
+#### CLI follow-up
+
+- [x] 42 · [CLI rules][cli42] and [TEST-09 review][tests42]
+
+[cli42]: cli-iaudit-findings.md#cli-follow-up
+[tests42]: test-audit-results.md#cli-test-ownership
+
 #### Follow-up verification
 
 **06 · 2026-12-29.** Resumed after chunk 17. See
