@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 	"wingmans/chopstick/internal/platform/appdata"
+	"wingmans/chopstick/internal/platform/buildinfo"
 	"wingmans/chopstick/internal/platform/outbound"
 )
 
@@ -94,21 +95,38 @@ func TestWorkerHelpVersionAndInvalidFlags(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())
 	t.Setenv("CHOP_EDGAR_FROM_YEAR", "invalid")
 
-	for _, role := range []string{"ingest", "process"} {
-		for _, flag := range []string{"--help", "--version", "-v"} {
-			if code := Run([]string{role, "run", flag}); code != 0 {
-				t.Errorf("%s run %s returned %d", role, flag, code)
-			}
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "Usage: chop <command>"},
+		{[]string{"forex"}, "Usage: chop forex <command>"},
+		{[]string{"forex", "-?"}, "Usage: chop forex <command>"},
+		{[]string{"constituents"}, "Usage: chop constituents <command>"},
+		{[]string{"--log", "info", "ingest", "run", "-help"}, "Usage: chop ingest run"},
+		{[]string{"--log", "info", "process", "run", "-help"}, "Usage: chop process run"},
+		{[]string{"--log=error", "--verbose", "process", "run", "-help"}, "Usage: chop process run"},
+		{[]string{"--verbose", "ingest", "run", "-help"}, "Usage: chop ingest run"},
+		{[]string{"process", "run", "-v"}, buildinfo.Version},
+		{[]string{"ingest", "run", "--version"}, buildinfo.Version},
+	} {
+		code, out, diag := captureCommand(t, test.args...)
+		if code != 0 || !strings.Contains(out, test.want) {
+			t.Errorf("%v: exit %d, %q, %s", test.args, code, out, diag)
 		}
 	}
 
-	for _, args := range [][]string{
-		{"process", "run", "--user-agent", "test"},
-		{"ingest", "run", "--analysis-db", "test"},
-		{"process", "run", "--max-attempts", "0"},
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"process", "run", "--user-agent", "test"}, "--user-agent"},
+		{[]string{"ingest", "run", "--analysis-db", "test"}, "--analysis-db"},
+		{[]string{"process", "run", "--max-attempts", "0"}, "maximum attempts must be positive"},
 	} {
-		if code := Run(args); code != 1 {
-			t.Errorf("Run(%v) = %d", args, code)
+		code, out, diag := captureCommand(t, test.args...)
+		if code != 1 || !strings.Contains(out+diag, test.want) {
+			t.Errorf("%v: exit %d, %q, %s", test.args, code, out, diag)
 		}
 	}
 }

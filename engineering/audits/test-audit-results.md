@@ -23,6 +23,11 @@ the preview to the wrong stream failed the test. The checks cover the missing
 store, gateway error, conflicting selectors, status date and invalid dates
 without downloading filings.
 
+## CLI follow-up verification  **64 · TEST-09e · 2026-12-31.** Checked actual
+root, forex, constituents and worker usage, worker versions and the rejected
+flags under invalid settings. An overlay returning success without help failed
+the combined test. Removed three redundant tests of arguments and help.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved
@@ -102,7 +107,7 @@ comparison. No Topaz code was run.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | TEST-09d | Medium | Resolved | [Previews][io09] · [test](../../cmd/chop/config_test.go#L259) | Discarding the [preview output](../../cmd/chop/run.go#L318) left stdout empty. All 46 offline tests passed. | Check the result alongside the existing file check. | Requiring one planned filing passed normally and rejected the empty preview. |
-| TEST-09e | Low | Open | [Help][args09] · [tests](../../cmd/chop/main_test.go#L561) | All 46 passed when bare `chop` and `chop forex` returned zero without help. The tests only call the argument helper. | Check actual usage in one table covering both commands and `forex -?`. | The table passed normally and rejected both blank results. |
+| TEST-09e | Low | Resolved | [Help][args09] · [tests](../../cmd/chop/main_test.go#L561) | All 46 passed when bare `chop` and `chop forex` returned zero without help. The tests only call the argument helper. | Check actual usage in one table covering both commands and `forex -?`. | The table passed normally and rejected both blank results. |
 | TEST-09f | Low | Open | [CSV][io09] · [dispatch](../../cmd/chop/quality.go#L29) · [test](../../cmd/chop/main_test.go#L605) | Ignoring CSV after parsing passed all 46 offline tests. | Read CSV from the CLI using the existing replay fixture. Leave field calculations to the operator test. | The June 2026 value report included accession `0001536411-26-000006`. The faulty version failed CSV decoding. |
 | TEST-09g | Low | Open | [Write errors][io09] · [listener](../../cmd/chop/daemon_test.go#L95) · [assertion](../../cmd/chop/daemon_test.go#L122) | The test caught a discarded write error. It accepted a second retry attempt because the listener had closed. The second request never reached a receiver. | Name the test for reporting failed output after an accepted retry. | Retain the broken writer case. A claim about exactly one attempt would require an observer that can receive another request. |
 

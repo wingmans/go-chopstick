@@ -299,6 +299,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 61 · TEST-09b · exercise year precedence through a backfill preview.
 - [x] 62 · TEST-09c · prove price fetch respects the symbol limit.
 - [x] 63 · TEST-09d · check ownership preview counts and date selection.
+- [x] 64 · TEST-09e · verify help and worker errors through the CLI.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

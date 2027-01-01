@@ -427,26 +427,6 @@ func TestReadAccessions(t *testing.T) {
 	}
 }
 
-func TestNoArgumentsSelectHelp(t *testing.T) {
-	t.Parallel()
-
-	args := argsWithDefaultHelp(nil)
-	if len(args) != 1 || args[0] != "--help" {
-		t.Fatalf("argsWithDefaultHelp(nil) = %v", args)
-	}
-}
-
-func TestForexSelectsHelpWithoutSubcommand(t *testing.T) {
-	t.Parallel()
-
-	for _, input := range [][]string{{"forex"}, {"forex", "-?"}} {
-		args := argsWithDefaultHelp(input)
-		if len(args) != 2 || args[0] != "forex" || args[1] != "--help" {
-			t.Errorf("argsWithDefaultHelp(%v) = %v", input, args)
-		}
-	}
-}
-
 func TestOwnershipQualityCLI(t *testing.T) {
 	t.Parallel()
 

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,23 +11,6 @@ import (
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
 )
-
-func TestServiceFlagsAfterGlobalOptions(t *testing.T) {
-	for _, worker := range []string{"ingest", "process"} {
-		for _, prefix := range [][]string{{"--verbose"}, {"--log", "info"}, {"--log=error", "--verbose"}} {
-			args := slices.Concat(prefix, []string{worker, "run", "-help"})
-			if code, out, diag := captureCommand(t, args...); code != 0 || !strings.Contains(out, worker+" run") {
-				t.Errorf("%v: %d %s", args, code, diag)
-			}
-		}
-	}
-
-	for _, args := range [][]string{{"--log", "ingest", "run", "-help"}, {"--", "ingest", "run", "-help"}, {"constituents", "import", "-help"}} {
-		if !slices.Equal(args, argsWithDefaultHelp(args)) {
-			t.Errorf("rewrote %v", args)
-		}
-	}
-}
 
 func TestInvalidSyncChoicesBeforeGateway(t *testing.T) {
 	t.Setenv(outbound.GatewayURLEnv, "invalid")
