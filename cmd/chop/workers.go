@@ -17,7 +17,7 @@ type workerCLI struct {
 	PollingDB   string `default:"${polling_db}"   help:"Polling database and failure ledger"`
 	OwnershipDB string `default:"${ownership_db}" help:"Ownership database"`
 	FilingsDir  string `default:"${filings_dir}"  help:"Retained filing directory"`
-	MaxAttempts int    `default:"5"               help:"Attempts before recording a terminal work failure"`
+	MaxAttempts int    `default:"${max_attempts}" help:"Attempts before recording a terminal work failure"`
 }
 
 type ingestRunCLI struct {
@@ -27,7 +27,7 @@ type ingestRunCLI struct {
 	CommandAddress string        `default:"${command_address}" help:"Local command address"`
 	UserAgent      string        `default:"${user_agent}"      help:"SEC request user agent"`
 	BaseURL        string        `default:"${base_url}"        help:"SEC Archives base URL"  name:"base-url"`
-	Interval       time.Duration `default:"1m"                 help:"Atom polling interval"`
+	Interval       time.Duration `default:"${interval}" help:"Atom polling interval"`
 }
 
 type ownershipResumeCLI struct {

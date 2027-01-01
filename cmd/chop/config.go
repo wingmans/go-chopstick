@@ -38,21 +38,22 @@ func pipelineYear(raw string) (int, error) {
 func (defaults commandDefaults) edgarConfig() (appconfig.Config, error) {
 	fromYear, yearErr := pipelineYear(defaults.FromYear)
 
-	forms, formErr := filingforms.ValidateSupportedFormTypes(strings.Split(
-		defaults.Env.Value("CHOP_EDGAR_FORM_TYPES",
-			"10-K,10-K/A,10-Q,10-Q/A,8-K,8-K/A"), ",",
-	))
-	if formErr != nil {
-		formErr = fmt.Errorf("CHOP_EDGAR_FORM_TYPES: %w", formErr)
+	config := appconfig.Defaults(defaults.DataDir)
+
+	var formErr error
+
+	if raw, ok := defaults.Env.Lookup("CHOP_EDGAR_FORM_TYPES"); ok {
+		config.FormTypes, formErr = filingforms.ValidateSupportedFormTypes(strings.Split(raw, ","))
+		if formErr != nil {
+			formErr = fmt.Errorf("CHOP_EDGAR_FORM_TYPES: %w", formErr)
+		}
 	}
 
-	config := appconfig.Defaults(defaults.DataDir)
 	config.CommandAddress = defaults.CommandAddress
 	config.NATSURL = defaults.NATSURL
 	config.UserAgent = defaults.UserAgent
 	config.BaseURL = defaults.BaseURL
 	config.HTTPAddress = defaults.HTTPAddress
-	config.FormTypes = forms
 	config.FromYear = fromYear
 	config.SetName = defaults.Set
 

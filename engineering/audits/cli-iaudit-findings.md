@@ -60,6 +60,12 @@ with invalid gateway settings. An already canceled lookup returned
 cancellation. The workflow, status checks and wsl_v5 passed. Mid-request timing
 was not measured.
 
+**51 · F31 · 2026-12-31.** Removed the duplicate CLI defaults and comparison
+test. The ingest report now counts a 10-K/A with default settings. It failed on
+a temporary omission. All 52 help and version checks, four explicit and omitted
+form cases, worker, startup, form and report tests and wsl_v5 passed. Preserved
+the original 1m help spelling.
+
 ## Production responsibilities in cmd/chop
 
 **2026-12-31 · Review at `6ed7cc2`.** Applied the approved
@@ -106,7 +112,7 @@ current behavior and needs approval. Omitted flags would keep their defaults.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| F31 | Low | Reopened | [Defaults][settings-prod] · [forms](../../cmd/chop/config.go#L41) · [user agent](../../cmd/chop/run.go#L27) · [worker flags](../../cmd/chop/workers.go#L20) · [typed defaults](../../internal/config/config.go#L49) | Service settings still repeat the form list, SEC identity, interval and attempt limit. A new supported form can be left out of ingest. The [price and path checks](#safety-and-settings) still pass. | Reuse the existing typed values for omitted settings. Preserve explicit values and the current help. | [Form check](../../cmd/chop/config_test.go#L136) passed. Setup preview accepted `10-Q/A,8-K` and rejected empty or invalid `CHOP_EDGAR_FORM_TYPES`. Recheck worker overrides and zero attempts. |
+| F31 | Low | Resolved | [Defaults][settings-prod] · [forms](../../cmd/chop/config.go#L41) · [user agent](../../cmd/chop/run.go#L27) · [worker flags](../../cmd/chop/workers.go#L20) · [typed defaults](../../internal/config/config.go#L49) | Service settings still repeat the form list, SEC identity, interval and attempt limit. A new supported form can be left out of ingest. The [price and path checks](#safety-and-settings) still pass. | Reuse the existing typed values for omitted settings. Preserve explicit values and the current help. | [Form check](../../cmd/chop/config_test.go#L136) passed. Setup preview accepted `10-Q/A,8-K` and rejected empty or invalid `CHOP_EDGAR_FORM_TYPES`. Recheck worker overrides and zero attempts. |
 
 ### What stays in the executable
 

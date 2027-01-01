@@ -24,14 +24,19 @@ func Load(path string) (Environment, error) {
 	return Environment{file: file}, err
 }
 
-// Value preserves explicit empty settings in both the process and the project file.
-func (env Environment) Value(key, fallback string) string {
-	if value, ok := os.LookupEnv(key); ok {
-		return strings.TrimSpace(value)
+// Lookup distinguishes explicit empty settings from omitted ones.
+func (env Environment) Lookup(key string) (string, bool) {
+	value, ok := os.LookupEnv(key)
+	if !ok {
+		value, ok = env.file[key]
 	}
 
-	if value, ok := env.file[key]; ok {
-		return strings.TrimSpace(value)
+	return strings.TrimSpace(value), ok
+}
+
+func (env Environment) Value(key, fallback string) string {
+	if value, ok := env.Lookup(key); ok {
+		return value
 	}
 
 	return fallback

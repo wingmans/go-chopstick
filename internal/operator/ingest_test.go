@@ -27,8 +27,8 @@ func TestIngestStatusReadsLocalCoverage(t *testing.T) {
 
 	master := filepath.Join(root, "cache", "indexes", "master.tsv")
 	writeIngestFixture(t, master, `1|Acme|10-K|2026-09-30|edgar/data/1/old.txt
-1|Acme|10-K|2026-10-01|edgar/data/1/found.txt
-0000000001|Acme|10-K|2026-10-01|edgar/data/1/found.txt
+1|Acme|10-K/A|2026-10-01|edgar/data/1/found.txt
+0000000001|Acme|10-K/A|2026-10-01|edgar/data/1/found.txt
 1|Acme|SCHEDULE 13D|2026-10-02|edgar/data/1/missing.txt
 1|Acme|S-1|2026-10-04|edgar/data/1/manual.txt
 2|Other|10-K|2026-10-05|edgar/data/2/other.txt

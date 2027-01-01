@@ -11,8 +11,6 @@ import (
 	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
-
-	filingforms "wingmans/chopstick/internal/edgar/filing/forms"
 )
 
 func TestServiceFlagsAfterGlobalOptions(t *testing.T) {
@@ -130,22 +128,6 @@ func TestConfigFromEnvironment(t *testing.T) {
 
 	if len(config.FormTypes) != 2 {
 		t.Fatalf("form types = %v", config.FormTypes)
-	}
-}
-
-func TestConfigDefaultFinancialFormsIncludeAmendments(t *testing.T) {
-	t.Setenv(appdata.EnvName, t.TempDir())
-	t.Setenv("CHOP_EDGAR_SET", "")
-	unsetSettings(t, "CHOP_EDGAR_FORM_TYPES")
-
-	config, err := environmentDefaults().configForSet(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	want := filingforms.SupportedFormTypes()
-	if !slices.Equal(config.FormTypes, want) {
-		t.Fatalf("form types = %v, want %v", config.FormTypes, want)
 	}
 }
 

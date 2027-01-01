@@ -286,6 +286,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 48 · F41 · handle reviewed snapshots in Register.
 - [x] 49 · F42 · interpret capped retry previews in the daemon client.
 - [x] 50 · F43 · share cancellable queue reads with resume.
+- [x] 51 · F31 · share service defaults and test amendment coverage.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

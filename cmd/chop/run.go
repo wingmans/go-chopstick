@@ -12,10 +12,8 @@ import (
 	"strings"
 	"time"
 	"wingmans/chopstick/cmd/internal/startup"
-	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
-	"wingmans/chopstick/internal/ingest/daemon"
 	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
@@ -23,8 +21,6 @@ import (
 	appconfig "wingmans/chopstick/internal/config"
 	operator "wingmans/chopstick/internal/operator"
 )
-
-const defaultUserAgent = "wingman paul@wingmen.io"
 
 type commandRuntime struct {
 	commandDefaults
@@ -61,24 +57,33 @@ func (d commandDefaults) secClient() (*http.Client, error) {
 }
 
 func commandDefaultsFromEnvironment(env startup.Environment) commandDefaults {
+	cfg := appconfig.Defaults(env.DataDir())
+
 	return commandDefaults{
-		Env: env, DataDir: env.DataDir(),
-		FromYear:       env.Value("CHOP_EDGAR_FROM_YEAR", strconv.Itoa(sec.EarliestPipelineYear)),
-		Set:            env.Value("CHOP_EDGAR_SET", ""),
-		NATSURL:        env.Value("CHOP_NATS_URL", events.DefaultURL),
-		UserAgent:      env.Value("CHOP_SEC_USER_AGENT", defaultUserAgent),
-		BaseURL:        env.Value("CHOP_SEC_BASE_URL", ""),
-		CommandAddress: env.Value("CHOP_INGEST_COMMAND_ADDRESS", daemon.DefaultAddress),
-		HTTPAddress:    env.Value("CHOP_WEB_ADDRESS", "127.0.0.1:8083"),
+		Env: env, DataDir: cfg.DataDir,
+		FromYear:       env.Value("CHOP_EDGAR_FROM_YEAR", strconv.Itoa(cfg.FromYear)),
+		Set:            env.Value("CHOP_EDGAR_SET", cfg.SetName),
+		NATSURL:        env.Value("CHOP_NATS_URL", cfg.NATSURL),
+		UserAgent:      env.Value("CHOP_SEC_USER_AGENT", cfg.UserAgent),
+		BaseURL:        env.Value("CHOP_SEC_BASE_URL", cfg.BaseURL),
+		CommandAddress: env.Value("CHOP_INGEST_COMMAND_ADDRESS", cfg.CommandAddress),
+		HTTPAddress:    env.Value("CHOP_WEB_ADDRESS", cfg.HTTPAddress),
 	}
 }
 
 func (d commandDefaults) vars(version string) map[string]string {
 	cfg := appconfig.Defaults(d.DataDir)
+	interval := cfg.Interval.String()
+
+	if cfg.Interval%time.Minute == 0 {
+		interval = fmt.Sprintf("%dm", cfg.Interval/time.Minute)
+	}
 
 	return map[string]string{
 		"version":            version,
 		"from_year":          d.FromYear,
+		"max_attempts":       strconv.Itoa(cfg.MaxAttempts),
+		"interval":           interval,
 		"set":                d.Set,
 		"nats_url":           d.NATSURL,
 		"user_agent":         d.UserAgent,
