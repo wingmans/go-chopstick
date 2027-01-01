@@ -100,7 +100,7 @@ func (c *ingestRunCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 		return err
 	}
 
-	return runIngest(ctx, cfg, gateway, runtime.Logger)
+	return ingest.Run(ctx, cfg, gateway, runtime.Logger)
 }
 
 func (c *ingestRunCLI) config(defaults commandDefaults) (ingest.Config, error) {
@@ -148,5 +148,5 @@ func (c *processRunCLI) Run(ctx context.Context, runtime *commandRuntime) error 
 		ParsedDirectory: c.ParsedDir, MaxAttempts: c.MaxAttempts,
 	}
 
-	return runProcess(ctx, cfg, runtime.Logger)
+	return process.Run(ctx, cfg, runtime.Logger)
 }

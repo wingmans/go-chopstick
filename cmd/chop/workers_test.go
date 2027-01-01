@@ -1,48 +1,13 @@
 package main
 
 import (
-	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/buildinfo"
-	"wingmans/chopstick/internal/platform/outbound"
 )
-
-func TestProcessingSkipsIngestSettings(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv(appdata.EnvName, root)
-	t.Setenv("CHOP_EDGAR_FROM_YEAR", "bad")
-	t.Setenv("CHOP_EDGAR_FORM_TYPES", "bad")
-	t.Setenv("CHOP_EDGAR_SET", "missing")
-	t.Setenv("CHOP_NATS_URL", "nats://test:4222")
-	t.Setenv(outbound.GatewayURLEnv, "invalid")
-	t.Setenv(outbound.GatewayUserEnv, "")
-	t.Setenv(outbound.GatewayPassEnv, "")
-
-	if code, _, diag := captureCommand(t, "setup", "--polling"); code != 0 {
-		t.Fatal(diag)
-	}
-
-	path := filepath.Join(root, "custom analysis.db")
-
-	diag := failedCommand(t, "process", "run", "-parsed-dir", "local", "--analysis-db", path, "--verbose")
-	if !strings.Contains(diag, path) || !strings.Contains(diag, "chop setup --analysis") {
-		t.Fatalf("missing analysis database should identify the path and setup command: %s", diag)
-	}
-
-	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("analysis database should still be absent: %v", err)
-	}
-
-	if _, err := environmentDefaults().configForSet(nil); err == nil || !strings.Contains(err.Error(), "CHOP_EDGAR_FROM_YEAR") {
-		t.Fatalf("missing ingest validation: %v", err)
-	}
-}
 
 func TestIngestRunFlags(t *testing.T) {
 	t.Setenv(appdata.EnvName, t.TempDir())

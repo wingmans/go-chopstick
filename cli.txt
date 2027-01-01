@@ -1,0 +1,54 @@
+chop backfill
+chop filings
+chop parse
+chop coverage
+chop index
+chop index refresh
+chop index import
+chop index status
+chop ownership
+chop ownership quality
+chop ownership holders
+chop ownership backfill
+chop ownership replay
+chop ownership resume
+chop ownership status
+chop artifacts list
+chop artifacts extract
+chop artifacts serve
+chop artifacts clean
+chop taxonomy lint
+chop taxonomy coverage
+chop prices fetch
+chop prices sync
+chop prices reprocess
+chop prices status
+chop prices repair
+chop constituents list
+chop constituents sync
+chop constituents import
+chop constituents reprocess
+chop register map-ownership
+chop register status
+chop register sync
+chop register reprocess
+chop register report
+chop register calendar sync
+chop register calendar reprocess
+chop register calendar status
+chop forex status
+chop forex sync
+chop forex reprocess
+chop forex export
+chop doctor
+chop doctor check
+chop doctor repair
+chop ingest run
+chop ingest status
+chop process run
+chop setup
+chop status
+chop rebuild edgar
+chop failures
+chop failures list
+chop failures retry

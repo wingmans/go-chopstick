@@ -208,7 +208,7 @@ describe how to handle gaps that retries alone cannot resolve.
 [store]: ../internal/edgar/filing/store/store.go
 [detail]: ../internal/web/handlers/filings/handlers.go
 [detail-test]: ../internal/web/handlers/filings/handlers_test.go
-[queue-tests]: ../cmd/chop/service_split_test.go
+[queue-tests]: ../internal/process/handoff_test.go
 [workflow-tests]: ../internal/edgar/filing/workflow/submission_test.go
 [review]: #filing-review
 [requeue]: ../internal/ingest/edgar/polling/failures.go

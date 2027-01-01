@@ -177,14 +177,14 @@ Both causes remain available to the caller when they occur together.
 [event-tests]: ../../../internal/register/investor_actions_test.go
 [actions]: ../../../internal/edgar/ownership/store/actions.go
 [corporate]: ../../../docs/ownership-corporate-actions.md
-[startup]: ../../../cmd/chop/worker_startup.go#L41
+[startup]: ../../../internal/ingest/run.go#L46
 [resume]: ../../../cmd/chop/workers.go#L37
 [history]: ../../../internal/ingest/backfill.go#L112
 [quality]: ../../../cmd/chop/quality.go#L21
 [selection]: ../../../internal/ingest/edgar/selection.go#L81
 [submission]: ../../../internal/ingest/edgar/submission.go
-[resume-test]: ../../../cmd/chop/ownership_resume_test.go
-[trigger]: ../../../cmd/chop/ownership_resume_test.go#L211
+[resume-test]: ../../../internal/edgar/ownership/resume_test.go
+[trigger]: ../../../internal/edgar/ownership/resume_test.go#L158
 [shutdown]: ../../../cmd/chop/main.go#L110
 [shutdown-test]: ../../../cmd/internal/startup/startup_test.go#L40
 [processing]: ../../../internal/process/internal/edgar/ownership.go

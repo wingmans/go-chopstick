@@ -292,7 +292,7 @@ Other workflows remain unreviewed.
 [save30]: ../../internal/edgar/filing/workflow/submission.go#L110
 [reuse30]: ../../internal/edgar/filing/workflow/reuse.go#L12
 [art30]: https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/run.go#L348
-[worker30]: ../../cmd/chop/worker_startup.go#L73
+[worker30]: ../../internal/process/run.go#L51
 [store30]: ../../internal/ingest/edgar/polling/store/discoveries.go#L42
 [pub30]: ../../internal/ingest/edgar/polling/outbox.go#L34
 [fail30]: ../../internal/ingest/polling.go#L10

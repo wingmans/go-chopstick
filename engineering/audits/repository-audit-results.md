@@ -1338,8 +1338,8 @@ as implementation violations.
   boundary issues are in the CLI table. Clarify which archive failures
   can yield partial answers before publishing the design goals.
 - **A3.** The [Go draft](../go-rules.md) fits serial download and replay.
-  [Ingest](../../internal/ingest/run.go#L36) waits for workers and imports.
-  [Process](../../internal/process/run.go#L50) waits for both roles.
+  [Ingest](../../internal/ingest/run.go#L99) waits for workers and imports.
+  [Process](../../internal/process/run.go#L98) waits for both roles.
   [Price interfaces](../../internal/ingest/prices/sync.go#L31) represent
   real fetch and retained-batch behavior, exercised by [offline
   recovery](../../internal/ingest/prices/sync_test.go#L192). No additional

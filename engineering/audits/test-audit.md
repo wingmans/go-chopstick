@@ -47,8 +47,8 @@ past findings before reading the assertions.
 - **Keep** when the test catches a distinct failure at a useful boundary.
 - **Rewrite** when the failure matters but the assertion would miss it,
   or when equivalent behavior breaks the test. Specify the better check.
-- **Delete** only when there is no meaningful behavior to protect or a
-  named replacement already proves it. Preserve unique regression cases.
+- **Delete** when the risk is contrived or the test checks only routine
+  wiring. For duplicates, name the test that still catches the failure.
 
 For a formal audit, save the verdicts in `test-audit-results.md` beside
 this procedure. Use the [shared report format][report] for prioritized

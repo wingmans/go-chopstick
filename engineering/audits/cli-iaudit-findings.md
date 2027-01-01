@@ -2,6 +2,27 @@
 
 ## CLI follow-up
 
+**2027-01-01 · Worker startup.** The [CLI rules][worker-rule] now give
+[ingest][worker-ingest] and [processing][worker-process] responsibility
+for their locks, existing stores, JetStream checks and cleanup. This
+supersedes the earlier recommendation to keep `worker_startup.go` in
+`cmd/chop`. The [commands][worker-commands] pass resolved settings to
+the services. The [missing database test][worker-test] moved to processing.
+
+Before and after the move, all five missing database checks exited 1
+with the path and setup command. Neither service created the missing
+file. Both rejected an unprovisioned stream and a second instance.
+Both released their locks on SIGTERM. Ingest accepted local connections
+while the gateway check was waiting. All help output matched. The Go
+suite and focused `wsl_v5` passed with disposable data, local JetStream
+and a loopback gateway. No live data or services were used.
+
+[worker-rule]: ../cli-rules.md#application-packages
+[worker-ingest]: ../../internal/ingest/run.go#L29
+[worker-process]: ../../internal/process/run.go#L51
+[worker-commands]: ../../cmd/chop/workers.go#L92
+[worker-test]: ../../internal/process/run_test.go
+
 The [completion register](repository-audit-results.md#cli-follow-up)
 lists the commits, full test run and exclusions. The historical reviews
 below describe the code at review time. Links to moved or removed code
@@ -174,7 +195,7 @@ forwards that call would give the reviewer another file to open.
 | [maintenance.go](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/maintenance.go#L14) | 3 | Keep explicit rebuild confirmation, historical settings and setup flag combinations. Address F37–F38. |
 | [doctor.go](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/doctor.go#L10) | 1 | Keep settings and gateway inputs. Maintenance diagnoses and operator prints. |
 | [doctor_repair.go](../../cmd/chop/doctor_repair.go#L9) | 1 | Keep overrides and preview flags. [Operator](../../internal/operator/doctor_repair.go#L17) handles the plan and settings errors. |
-| [worker_startup.go](../../cmd/chop/worker_startup.go#L24) | 0 | Keep locks, existing stores, setup hints, resource checks, gateway probe and cleanup. |
+| [worker_startup.go][old-worker] | 0 | Superseded. [Ingest][worker-ingest] and [processing][worker-process] now own service startup and cleanup. |
 | [workers.go](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/workers.go#L38) | 3 | Keep client and bus lifetimes and worker options. Address F31, F43 and GO-03c. |
 | [ingest.go](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/ingest.go#L29) | 1 | Keep set or manifest selection, clock and output destination. Move report assembly (F16). |
 | [daemon.go](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/daemon.go#L14) | 5 | Keep absolute file paths, typed requests and acknowledgments. Address F42 and GO-03b. |
@@ -200,9 +221,9 @@ forwards that call would give the reviewer another file to open.
   through [TCP](../../internal/platform/transport/transport.go#L78) to
   [dispatch](../../internal/ingest/commands.go#L34). Invalid stages and
   conflicting index choices failed before dialing. Checked that
-  [ingest](../../internal/ingest/run.go#L59) waits for imports and workers,
-  [processing](../../internal/process/run.go#L47) waits for workers and
-  [startup](../../cmd/chop/worker_startup.go#L65) joins the gateway probe.
+  [ingest](../../internal/ingest/run.go#L99) waits for imports, workers
+  and the [gateway check](../../internal/ingest/run.go#L71).
+  [Processing](../../internal/process/run.go#L98) waits for both workers.
 - [GO-03a–d](#command-handlers) were open at review time. The three unused
   Kong entries, retry stage check, process config copy and forex forwarding
   method were still present. The duplicate year bounds were tracked under
@@ -247,7 +268,7 @@ The [proposals][todo40] were implemented in items 52–56.
 | --- | --- | --- | --- | --- | --- | --- |
 | GO-03a | Low | Resolved | [Defaults][defaults40] · [variables](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/run.go#L76) · [binding](../../cmd/chop/main.go#L162) | Of 25 entries, http_address, market_manifest and index_zips have no consumers. The HTTP address, price manifest and ZIP directory are set elsewhere. | Remove only the three unused map entries. Preserve the actual settings and the version lookup. | Repeat the help and defaults comparison below. |
 | GO-03b | Low | Resolved | [Kong validation][kong40] · [stage tags](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/cli.go#L284) · [second check](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/daemon.go#L36) | Retry requires a stage and enumerates the choices. The parser rejects invalid inputs before the handler can repeat those rules. List has an optional stage and still needs its check. | Remove the retry check and simplify the [list validator](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/daemon.go#L110) to accept empty or valid stages. Keep [daemon validation](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/ingest/commands.go#L339). | Repeat the invalid cases below. Preserve valid requests, list limits and the retry preview. |
-| GO-03c | Low | Resolved | [Single use][simple40] · [process configuration](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/workers.go#L144) | After TEST-06a only Run calls processRunCLI.config. The method copies fields into a literal and sends the reader to a separate function for the sole call. | Build the existing process.Config in Run. Keep [startup](../../cmd/chop/worker_startup.go#L73) responsible for stores and cleanup. | Run [missing storage](https://github.com/wingmans/go-chopstick/blob/bfe8eea660dd62d0234cae36e8e80ded54c73784/cmd/chop/workers_test.go#L14) and [worker flags](https://github.com/wingmans/go-chopstick/blob/bfe8eea660dd62d0234cae36e8e80ded54c73784/cmd/chop/workers_test.go#L90). |
+| GO-03c | Low | Resolved | [Single use][simple40] · [process configuration](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/workers.go#L144) | After TEST-06a only Run calls processRunCLI.config. The method copies fields into a literal and sends the reader to a separate function for the sole call. | Build the existing process.Config in Run. Keep [startup][worker-process] responsible for stores and cleanup. | Run [missing storage](https://github.com/wingmans/go-chopstick/blob/bfe8eea660dd62d0234cae36e8e80ded54c73784/cmd/chop/workers_test.go#L14) and [worker flags](https://github.com/wingmans/go-chopstick/blob/bfe8eea660dd62d0234cae36e8e80ded54c73784/cmd/chop/workers_test.go#L90). |
 
 ### Report and test ownership
 
@@ -278,9 +299,10 @@ The [proposals][todo40] were implemented in items 52–56.
 
 No command or override changes proposed. The [functional review][later40]
 remains separate. Keep the [launch flags](../../setup-dev.sh#L196),
-the [independent worker startup](../../cmd/chop/worker_startup.go#L24)
-and the CLI's existing exit status contract.
+independent startup for [ingest][worker-ingest] and
+[processing][worker-process] and the CLI's existing exit status contract.
 
+[old-worker]: https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/worker_startup.go#L24
 [defaults40]: ../cli-rules.md#5-settings-and-defaults
 [kong40]: ../cli-rules.md#3-kong-and-command-compatibility
 [thin40]: ../cli-rules.md#1-thin-cli-boundary-cmdname

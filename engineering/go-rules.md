@@ -49,8 +49,8 @@ and code for hypothetical future requirements.
 [filer]: ../internal/edgar/filing/workflow/reprocess.go#L85
 [scope]: ../AGENTS.md#implementation-scope
 [cli]: cli-rules.md#4-io-signals-and-exit-codes
-[ingest]: ../internal/ingest/run.go#L39
-[process]: ../internal/process/run.go#L54
+[ingest]: ../internal/ingest/run.go#L83
+[process]: ../internal/process/run.go#L90
 [transactions]: database-conventions.md#provisioning-and-transaction-boundaries
 [reads]: ../TODO.md#database-and-market
 [lint]: ../.golangci.yml

@@ -65,6 +65,21 @@ func Provision(ctx context.Context, url string) error {
 	return nil
 }
 
+// CheckJetStream checks a service's required resources before its workers start.
+func CheckJetStream(ctx context.Context, url, service string, durables ...string) error {
+	bus, err := Connect(ctx, url)
+	if err != nil {
+		return err
+	}
+	defer bus.CloseImmediately()
+
+	if err := bus.CheckResources(ctx, durables...); err != nil {
+		return fmt.Errorf("%s JetStream resources: %w; inspect with ./bin/chop doctor", service, err)
+	}
+
+	return nil
+}
+
 // CheckResources verifies the stream and the requested durable consumers.
 // An empty list checks every consumer.
 func (n *NATS) CheckResources(ctx context.Context, durables ...string) error {

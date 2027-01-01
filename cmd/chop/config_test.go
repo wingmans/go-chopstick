@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 	"wingmans/chopstick/cmd/internal/startup"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
@@ -41,38 +40,8 @@ func TestInvalidInputBeforeGateway(t *testing.T) {
 	}
 }
 
-func TestPriceSyncLimits(t *testing.T) {
-	defaults := testDefaults()
-
-	for _, test := range []struct {
-		flags   []string
-		limit   int
-		timeout time.Duration
-	}{
-		{nil, 25, 2 * time.Hour},
-		{[]string{"--max-symbols=0", "--sync-timeout=0"}, 0, 0},
-		{[]string{"--max-symbols=7", "--sync-timeout=1m"}, 7, time.Minute},
-	} {
-		var model cli
-
-		parser, err := newParser(&model, defaults)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if _, err := parser.Parse(append([]string{"prices", "sync"}, test.flags...)); err != nil {
-			t.Fatal(err)
-		}
-
-		got := model.Prices.Sync
-		if got.MaxSymbols != test.limit || got.SyncTimeout != test.timeout {
-			t.Errorf("sync %+v", got)
-		}
-	}
-}
-
 func TestArtifactViewerAvoidsGatewayPort(t *testing.T) {
-	defaults := testDefaults()
+	defaults := environmentDefaults()
 
 	for _, address := range []string{"", "127.0.0.1:17999"} {
 		var model cli

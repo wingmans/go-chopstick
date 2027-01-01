@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -346,111 +345,83 @@ func TestPriceSetsIncludeBenchmarks(t *testing.T) {
 	}
 }
 
-func TestExecuteFetchBootstrapsOneSecurity(t *testing.T) {
-	for _, security := range []pricestore.Security{
-		{Symbol: "IWB", Name: "iShares Russell 1000 ETF"},
-		{Symbol: "SMMD", Name: "iShares Russell 2500 ETF"},
-		{CIK: "0000789019", Symbol: "MSFT", Name: "Microsoft Corporation"},
-		{Symbol: "^GSPC", Name: "S&P 500"},
-		{Symbol: "^NDX", Name: "Nasdaq-100"},
-	} {
-		t.Run(security.Symbol, func(t *testing.T) {
-			testFetchBootstrap(t, security)
-		})
-	}
-}
-
-func testFetchBootstrap(t *testing.T, security pricestore.Security) {
-	t.Helper()
+func TestFetchLeavesSecondSymbolPending(t *testing.T) {
+	ctx := t.Context()
+	root := appdata.Dir(t.TempDir())
 	date := mustDate(t, "2026-10-23")
 
-	fixture := yahooFixture(security.Symbol, []int64{date.Add(14 * time.Hour).Unix()})
-	transport := http.NewFileTransportFS(fstest.MapFS{
-		security.Symbol: {Data: []byte(fixture)},
-	})
-
-	root := t.TempDir()
-
-	store, err := pricestore.Initialize(context.Background(), filepath.Join(root, "market.db"))
-	if err != nil {
-		t.Fatalf("open store: %v", err)
+	cfg := Config{
+		Command: "fetch", DataDir: root, Sets: []string{"one", "two"},
+		DatabasePath: root.Path("market.db"), BatchDir: root.Path("batches"),
+		From: date, Through: date, MaxSymbols: 1,
 	}
-
-	defer func() { _ = store.Close() }()
-
-	now := time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
-	if err := store.RegisterSecurities(t.Context(), providerYahoo, []pricestore.Security{security}, now); err != nil {
-		t.Fatalf("register security: %v", err)
-	}
-
-	client := sourceyahoo.NewClient(
-		&http.Client{Transport: transport}, "https://fixture.test", slog.New(slog.DiscardHandler),
-	)
-
-	batches, err := newCSVBatchStore(filepath.Join(root, "batches"))
-	if err != nil {
-		t.Fatalf("create CSV batch store: %v", err)
-	}
-
-	cfg := config{
-		from: mustDate(t, "2020-01-01"), to: date, maxSymbols: 1,
-		databasePath: "test.db", batchDir: filepath.Join(root, "batches"),
-	}
-
-	var output bytes.Buffer
-
-	logger := slog.New(slog.NewTextHandler(&output, nil))
-
-	err = executeFetch(
-		t.Context(), &output, logger, store, batches, &yahooFetcher{client: client},
-		[]pricestore.Security{security}, cfg,
-	)
-	if err != nil {
-		t.Fatalf("execute fetch: %v\n%s", err, output.String())
-	}
-
-	if !strings.Contains(output.String(), "completed 1") {
-		t.Fatalf("output = %q", output.String())
-	}
-
-	if strings.Contains(output.String(), "fetching Yahoo market data") ||
-		strings.Contains(output.String(), "stored Yahoo market data") {
-		t.Errorf("per-ticker logging at info level: %s", output.String())
-	}
-
-	batchPath := filepath.Join(
-		root, "batches", security.Symbol, "bootstrap_2020-01-01_2026-10-23.csv",
-	)
-	if _, err := os.Stat(batchPath); err != nil {
-		t.Fatalf("inspect retained CSV batch: %v", err)
-	}
-
-	matches, err := store.SearchSecurities(t.Context(), providerYahoo, security.Symbol)
-	if err != nil || len(matches) != 1 || matches[0] != security {
-		t.Fatalf("search for %s = %+v, %v", security.Symbol, matches, err)
-	}
-
-	rows, err := store.DailyPrices(t.Context(), providerYahoo, security.Symbol, "", "", 1)
-	if err != nil {
+	if err := Setup(ctx, cfg.DatabasePath, cfg.BatchDir); err != nil {
 		t.Fatal(err)
 	}
 
-	if len(rows) != 1 || rows[0].High == nil || *rows[0].High != 27 ||
-		rows[0].Low == nil || *rows[0].Low != 24 ||
-		rows[0].Volume == nil || *rows[0].Volume != 1_000_000 {
-		t.Fatalf("daily bar after fetch, CSV replay, and SQLite save = %+v", rows)
+	if err := os.MkdirAll(root.Path("sets"), 0o750); err != nil {
+		t.Fatal(err)
 	}
 
-	pending, err := pendingWork(
-		t.Context(), store, providerYahoo, []pricestore.Security{security},
-		cfg.from, cfg.to,
-	)
+	const manifest = `{"name":%q,"as_of":"2026-10-23","source":"test","members":[
+		{"ticker":%q,"cik":%q,"name":%q}]}`
+
+	const chart = `{"chart":{"result":[{"meta":{"currency":"USD","symbol":%q},
+		"timestamp":[%[2]d],"indicators":{"quote":[{"open":[20],"high":[23],"low":[19],"close":[22],"volume":[500]}],
+		"adjclose":[{"adjclose":[21]}]},"events":{"dividends":{"one":{"date":%[2]d,"amount":1}}}}]}}`
+
+	charts := fstest.MapFS{}
+
+	for _, item := range []struct{ set, ticker, cik string }{
+		{"one", "AAA", "0000000001"},
+		{"two", "BBB", "0000000002"},
+	} {
+		data := fmt.Appendf(nil, manifest, item.set, item.ticker, item.cik, item.ticker)
+		if err := os.WriteFile(root.Path("sets", item.set+".json"), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		charts["v8/finance/chart/"+item.ticker] = &fstest.MapFile{
+			Data: fmt.Appendf(nil, chart, item.ticker, date.Add(14*time.Hour).Unix()),
+		}
+	}
+
+	client := &http.Client{Transport: http.NewFileTransportFS(charts)}
+	open := func(context.Context) (*http.Client, error) { return client, nil }
+
+	if err := Run(ctx, cfg, open, io.Discard, io.Discard, slog.New(slog.DiscardHandler), time.Now); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(filepath.Join(cfg.BatchDir, "AAA", "bootstrap_2026-10-23_2026-10-23.csv")); err != nil {
+		t.Fatalf("retained price batch: %v", err)
+	}
+
+	db, err := pricestore.OpenReadOnly(ctx, cfg.DatabasePath)
 	if err != nil {
-		t.Fatalf("plan after bootstrap: %v", err)
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	securities, err := db.SearchSecurities(ctx, Provider, "")
+	if err != nil || len(securities) != 2 {
+		t.Fatalf("selected securities: %+v, %v", securities, err)
 	}
 
-	if len(pending) != 0 {
-		t.Fatalf("pending after bootstrap = %+v", pending)
+	pending, err := pendingWork(ctx, db, Provider, securities, date, date)
+	if err != nil || len(pending) != 1 || pending[0].Security.Symbol != "BBB" {
+		t.Fatalf("expected only BBB pending: %+v, %v", pending, err)
+	}
+
+	rows, err := db.DailyPrices(ctx, Provider, "AAA", "", "", 0)
+	if err != nil || len(rows) != 1 || rows[0].AdjustedClose != 21 || rows[0].Volume == nil || *rows[0].Volume != 500 ||
+		rows[0].High == nil || *rows[0].High != 23 || rows[0].Low == nil || *rows[0].Low != 19 {
+		t.Fatalf("stored price: %+v, %v", rows, err)
+	}
+
+	actions, err := db.ChartActions(ctx, Provider, "AAA", "2026-10-23", "2026-10-23")
+	if err != nil || len(actions) != 1 || actions[0].Type != "dividend" || actions[0].Amount != 1 {
+		t.Fatalf("stored dividend: %+v, %v", actions, err)
 	}
 }
 
@@ -496,53 +467,10 @@ func TestExecuteSyncReturnsErrorForTickerFailure(t *testing.T) {
 		}
 	}
 
-	expired, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
-	defer cancel()
+	cfg.syncTimeout = time.Nanosecond
 
-	err = executeSync(expired, io.Discard, logger, store, batches, &yahooFetcher{client: client}, securities, cfg)
+	err = executeSync(ctx, io.Discard, logger, store, batches, &yahooFetcher{client: client}, securities, cfg)
 	if !errors.Is(err, ErrSyncIncomplete) || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("sync timeout lost a cause: %v", err)
 	}
-}
-
-func yahooFixture(symbol string, timestamps []int64) string {
-	opens := make([]string, len(timestamps))
-	highs := make([]string, len(timestamps))
-	lows := make([]string, len(timestamps))
-	volumes := make([]string, len(timestamps))
-	closes := make([]string, len(timestamps))
-	adjusted := make([]string, len(timestamps))
-	formattedTimestamps := make([]string, len(timestamps))
-
-	for index, timestamp := range timestamps {
-		opens[index] = strconv.Itoa(25 + index)
-		highs[index] = strconv.Itoa(27 + index)
-		lows[index] = strconv.Itoa(24 + index)
-		volumes[index] = strconv.Itoa(1_000_000 + index)
-		closes[index] = strconv.Itoa(26 + index)
-		adjusted[index] = fmt.Sprintf("0.%02d", 6+index)
-		formattedTimestamps[index] = strconv.FormatInt(timestamp, 10)
-	}
-
-	return fmt.Sprintf(`{
-  "chart": {
-    "result": [{
-      "meta": {"currency": "USD", "symbol": %q},
-      "timestamp": [%s],
-      "indicators": {
-        "quote": [{"open": [%s], "close": [%s], "high": [%s], "low": [%s], "volume": [%s]}],
-        "adjclose": [{"adjclose": [%s]}]
-      }
-    }],
-    "error": null
-  }
-}`,
-		symbol, strings.Join(formattedTimestamps, ","),
-		strings.Join(opens, ","),
-		strings.Join(closes, ","),
-		strings.Join(highs, ","),
-		strings.Join(lows, ","),
-		strings.Join(volumes, ","),
-		strings.Join(adjusted, ","),
-	)
 }

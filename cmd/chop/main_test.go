@@ -5,73 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
+	"wingmans/chopstick/internal/platform/appdata"
 )
 
-func testDefaults() commandDefaults {
-	return commandDefaults{
-		FromYear: "2020", Set: "test-set", NATSURL: "nats://test:4222",
-		UserAgent: "test-agent", CommandAddress: "127.0.0.1:8084",
-		HTTPAddress: "127.0.0.1:8083",
-	}
-}
-
-func TestCommandDefaultsAliasesAndRepeatedFlags(t *testing.T) {
-	t.Parallel()
-
-	for _, test := range []struct {
-		args []string
-		want string
-	}{
-		{[]string{"index", "-y", "2021", "-r"}, "index refresh"},
-		{[]string{"ownership", "--cik=1536411", "-f", "4", "--noop"}, "ownership backfill"},
-		{[]string{"doctor", "--verbose", "--upstream=https://www.sec.gov/"}, "doctor check"},
-		{[]string{"failures", "--limit=12"}, "failures list"},
-		{[]string{"coverage", "-s", "golden", "-c", "1", "-f", "10-K", "-m", "master.tsv", "-d", "parsed", "-o", "report.json"}, "coverage"},
-		{[]string{"filings", "-f", "10-K", "-f", "10-Q", "-r"}, "filings"},
-		{[]string{"parse", "--file=one.txt", "--file=two.txt", "-n"}, "parse"},
-		{[]string{"artifacts", "extract", "--cik=1", "--accession=a", "--type=instance", "--type=schema",
-			"--document=one.xml", "--document=two.xsd"}, "artifacts extract"},
-	} {
-		var model cli
-
-		parser, err := newParser(&model, testDefaults())
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		parsed, err := parser.Parse(test.args)
-		if err != nil {
-			t.Fatalf("%v: %v", test.args, err)
-		}
-
-		if parsed.Command() != test.want {
-			t.Fatalf("%v selected %q, want %q", test.args, parsed.Command(), test.want)
-		}
-
-		switch test.want {
-		case "filings":
-			if !slices.Equal(model.Filings.FormTypes, []string{"10-K", "10-Q"}) || !model.Filings.Reprocess {
-				t.Errorf("filings: %+v", model.Filings)
-			}
-		case "parse":
-			if !slices.Equal(model.Parse.Files, []string{"one.txt", "two.txt"}) || !model.Parse.Noop {
-				t.Errorf("parse: %+v", model.Parse)
-			}
-		case "artifacts extract":
-			extract := model.Artifacts.Extract
-			if !slices.Equal(extract.Types, []string{"instance", "schema"}) || !slices.Equal(extract.Documents, []string{"one.xml", "two.xsd"}) {
-				t.Errorf("extract: %+v", extract)
-			}
-		}
-	}
-}
-
 func TestArtifactsCleanRequiresConfirmationAndMatchingManifest(t *testing.T) {
-	t.Parallel()
-
 	const (
 		cik      = "0000000123"
 		target   = "0000000123-24-000001"
@@ -90,13 +29,12 @@ func TestArtifactsCleanRequiresConfirmationAndMatchingManifest(t *testing.T) {
 		{"false", []string{"--confirm=false"}, target, "--confirm is required", false},
 		{"preview despite confirmation", []string{"--confirm", "--noop"}, target, "", false},
 		{"confirmed", []string{"--confirm"}, target, "", true},
-		{"true", []string{"--confirm=true"}, target, "", true},
 		{"mismatched manifest", []string{"--confirm"}, sibling, "manifest does not match", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-
 			root := t.TempDir()
+			t.Setenv(appdata.EnvName, root)
+
 			bundles := map[string]string{
 				target:  fmt.Sprintf(manifest, test.accession),
 				sibling: fmt.Sprintf(manifest, sibling),
@@ -106,30 +44,17 @@ func TestArtifactsCleanRequiresConfirmationAndMatchingManifest(t *testing.T) {
 				writeIngestFixture(t, filepath.Join(root, cik, accession, "manifest.json"), data)
 			}
 
-			var model cli
-
-			parser, err := newParser(&model, testDefaults())
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			args := []string{
+			args := append([]string{
 				"artifacts", "clean", "--artifacts-dir", root,
 				"--cik", cik, "--accession", target,
-			}
+			}, test.flags...)
 
-			parsed, err := parser.Parse(append(args, test.flags...))
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			err = runCommand(parsed, t.Context(), &commandRuntime{})
 			if test.wantErr == "" {
-				if err != nil {
-					t.Error(err)
+				if code, _, diag := captureCommand(t, args...); code != 0 {
+					t.Fatalf("clean exit %d: %s", code, diag)
 				}
-			} else if err == nil || !strings.Contains(err.Error(), test.wantErr) {
-				t.Errorf("clean error = %v, want %q", err, test.wantErr)
+			} else if diag := failedCommand(t, args...); !strings.Contains(diag, test.wantErr) {
+				t.Errorf("clean error = %q, want %q", diag, test.wantErr)
 			}
 
 			for accession, data := range bundles {

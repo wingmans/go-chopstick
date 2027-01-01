@@ -1,5 +1,60 @@
 # Test effectiveness audit
 
+## CLI test review
+
+**2027-01-01 · Workflow ownership.** Applying the [CLI test rule][scope]
+left 14 tests in `cmd/chop`. The [startup test][startup] now calls
+`process.Run` with only the analysis database missing. It caught a change
+that initialized an empty database and continued to the broker. With
+`OpenExisting` restored, the worker returned the missing file error, path
+and setup command and left the file absent.
+
+The ownership [replay][replay] and [resume][resume] tests caught skipped
+history and an acknowledged download after a failed ledger update. The
+[handoff test][handoff] caught a missing 8-K publication. It drains retained
+work after the download job closes. It does not restart a running service.
+
+The [membership test][members] checks which duplicate holding wins. The
+[price test][fetch] uses two generic symbols and caught an ignored limit.
+The [operator test][quality] checks CSV content. These tests no longer
+check CLI flag forwarding. Removed `TestNewsCandidateSeedAndOnDemandDownload`
+and its check of manual download priority.
+
+The affected packages and `wsl_v5` passed with disposable data and local
+JetStream. The queue tests skip when the test broker is unavailable.
+
+[scope]: ../cli-rules.md#tests
+[startup]: ../../internal/process/run_test.go
+[replay]: ../../internal/edgar/ownership/replay_test.go
+[resume]: ../../internal/edgar/ownership/resume_test.go
+[handoff]: ../../internal/process/handoff_test.go
+[members]: ../../internal/ingest/membership/russell_history_test.go
+[fetch]: ../../internal/ingest/prices/run_test.go#L348
+[quality]: ../../internal/operator/quality_test.go
+
+**2026-12-31 · After TEST-09.** Removed four tests from `cmd/chop`, leaving
+20. `TestConstituentsListOffline` duplicated the operator's table. A one-time
+run of `chop constituents list` with an invalid gateway listed all four
+indexes, exited successfully and left the temporary data directory empty.
+
+Both `TestPriceSyncLimits` and the old ingest test passed with the timeout
+disabled in a disposable checkout. The [ingest test][sync-timeout] now
+uses the configured timeout. It caught the fault and passed 20 runs with
+the timeout restored. Both packages and `wsl_v5` passed.
+
+`TestForexExportFlagsOverrideEnvironment` and
+`TestCommandDefaultsAliasesAndRepeatedFlags` stopped before dispatch. An
+offline export preview confirmed that an empty start date cleared the
+environment value (F22).
+
+Both tests in [main_test.go](../../cmd/chop/main_test.go) now call `Run`.
+In a disposable checkout, bypassing confirmation deleted a test bundle
+(F1). Routing errors through the logger hid the diagnostic with logging
+off (F3). Both tests caught their respective faults. The unchanged CLI
+passed the package tests and `wsl_v5`.
+
+[sync-timeout]: ../../internal/ingest/prices/run_test.go#L428
+
 ## CLI follow-up verification
 
 **2026-12-31 · TEST-09 resolved.** The [batch register][batch09] lists
@@ -11,13 +66,15 @@ The [shared fixtures](../../internal/testhelper/) serve tests only.
 Neither executable depends on them.
 
 The [confirmation and previews](../../cmd/chop/config_test.go),
-[price limit](../../cmd/chop/russell_prices_test.go),
+[price limit][cli-price-79],
 [help](../../cmd/chop/workers_test.go),
-[CSV](../../cmd/chop/ownership_replay_test.go) and
+[CSV][cli-csv-79] and
 [retry diagnostic](../../cmd/chop/daemon_test.go) caught the temporary
 faults described below.
 
 [batch09]: repository-audit-results.md#cli-follow-up
+[cli-price-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/russell_prices_test.go#L20
+[cli-csv-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/ownership_replay_test.go#L54
 
 **60 · TEST-09a · 2026-12-31.** The old combined rejection test accepted a
 missing set. The new check fails when an overlay bypasses confirmation. The set
@@ -633,7 +690,7 @@ on an empty root, after `chop setup --polling` and then after
 `chop setup --analysis`. Each run exited 1 before readiness. Stderr named
 the missing polling, analysis or ownership file and the corresponding
 setup command. Each file stayed absent until explicit setup.
-[Startup order](../../cmd/chop/worker_startup.go#L73) explains the sequence.
+[Startup order](../../internal/process/run.go#L51) explains the sequence.
 
 A temporary master index held one 10-K each for CIKs 123 and 456.
 `chop filings --noop --log=off` with `--cik=123` and then `--cik=999`

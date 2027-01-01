@@ -20,11 +20,8 @@ where the result goes.
 - Create the root context, register SIGINT and SIGTERM, configure logging
   and select output destinations. Dispatch the command and map its result
   to an exit code.
-- Check startup requirements and construct only the dependencies the
-  selected operation needs. Startup may open stores, acquire existing
-  locks, check JetStream resources and construct clients, listeners and
-  servers. Release these resources on every return, including startup
-  failures.
+- For worker commands, call the service's `Run` function with the context,
+  typed configuration and logger. Return its error to the dispatcher.
 - Keep `chop ingest run` and `chop process run` independent. Processing and
   local viewing must work without the gateway. Help, version and offline
   commands must work without network access or gateway credentials.
@@ -45,15 +42,28 @@ If the web UI or a worker would need to repeat a decision, put it in the
 - Application packages own queries, data changes, transactions, protocol
   payloads, retries and recovery. Workers own reconnections and supervision.
   Request handlers own request-scoped resources.
+- Each service owns its startup requirements and resource lifetime.
+  [Ingest](../internal/ingest/run.go) and
+  [processing](../internal/process/run.go) acquire their locks, open
+  existing stores and check JetStream before starting workers. They
+  release resources on startup failure and shutdown.
 - In verbose holder reports, `internal/operator` uses the web viewer's
   [artifactviewer.URL](../internal/web/components/artifactviewer/links.go)
   so the CLI and web share CIK normalization and filing paths.
 
+### Tests
+
+Keep a test in `cmd/<name>` only if it protects a specific
+[CLI decision](#executable). If the same failure matters to a direct
+caller, test it in the package that owns the behavior. For example,
+`process.Run` must return an actionable error for a missing database.
+The executable maps that error to stderr and exit status 1.
+
 ## 2. Structure and wiring
 
-- Keep related commands in adjacent files and share startup helpers in
-  `cmd/internal/`. Call the feature directly when a wrapper would only
-  forward arguments.
+- Keep related commands in adjacent files. Use `cmd/internal/` for shared
+  executable concerns such as environment loading and signal handling.
+  Call the feature directly when a wrapper would only forward arguments.
 - Use explicit constructors and ordinary Go functions. Limit Kong bindings
   to command dispatch. Keep parser types, process environment access,
   `os.Args`, signal registration, `os.Exit` and fatal logging out of the

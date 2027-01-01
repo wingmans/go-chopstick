@@ -16,10 +16,15 @@ import (
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
-	"wingmans/chopstick/internal/testhelper"
 )
 
-const userAgent = "constituents-test"
+const (
+	userAgent      = "constituents-test"
+	iwbPath        = "/us/products/239707/ishares-russell-1000-etf/latest-holdings.csv"
+	smmdPath       = "/us/products/288024/ishares-russell-2500-etf/latest-holdings.csv"
+	russellTickers = `{"1":{"ticker":"BF-A","cik_str":42},"2":{"ticker":"BF.B","cik_str":42},
+		"3":{"ticker":"DUP","cik_str":555},"4":{"ticker":"DUP","cik_str":333}}`
+)
 
 func russellClient(t *testing.T, handler http.HandlerFunc) *http.Client {
 	t.Helper()
@@ -45,13 +50,13 @@ func TestRussellSync(t *testing.T) {
 		switch r.URL.Path {
 		case "/tickers":
 			secCalls.Add(1)
-			fmt.Fprint(w, testhelper.RussellTickers)
-		case testhelper.IWBPath:
+			fmt.Fprint(w, russellTickers)
+		case iwbPath:
 			iwbCalls.Add(1)
-			fmt.Fprint(w, testhelper.RussellCSV(false))
-		case testhelper.SMMDPath:
+			fmt.Fprint(w, russellCSV(false))
+		case smmdPath:
 			smmdCalls.Add(1)
-			fmt.Fprint(w, testhelper.RussellCSV(true))
+			fmt.Fprint(w, russellCSV(true))
 		default:
 			t.Errorf("unexpected request %s", r.URL.Path)
 		}
@@ -147,12 +152,12 @@ func TestRussellFailureIsolation(t *testing.T) {
 		root := t.TempDir()
 		client := russellClient(t, func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
-			case testhelper.IWBPath:
+			case iwbPath:
 				http.Error(w, "failed", http.StatusForbidden)
-			case testhelper.SMMDPath:
-				fmt.Fprint(w, testhelper.RussellCSV(true))
+			case smmdPath:
+				fmt.Fprint(w, russellCSV(true))
 			default:
-				fmt.Fprint(w, testhelper.RussellTickers)
+				fmt.Fprint(w, russellTickers)
 			}
 		})
 
@@ -169,8 +174,8 @@ func TestRussellFailureIsolation(t *testing.T) {
 
 func TestRussellVersionHistory(t *testing.T) {
 	root := t.TempDir()
-	base := testhelper.RussellCSV(false)
-	first := syncRussellVersion(t, root, base, testhelper.RussellTickers, "written", 1)
+	base := russellCSV(false)
+	first := syncRussellVersion(t, root, base, russellTickers, "written", 1)
 
 	original, err := os.ReadFile(first)
 	if err != nil {
@@ -182,12 +187,12 @@ func TestRussellVersionHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	syncRussellVersion(t, root, base, testhelper.RussellTickers, "unchanged", 1)
+	syncRussellVersion(t, root, base, russellTickers, "unchanged", 1)
 	lines := strings.Split(base, "\n")
 	lines[3], lines[4] = lines[4], lines[3]
 	reordered := strings.ReplaceAll(strings.Join(lines, "\n"), "1.00", "1.0000")
-	syncRussellVersion(t, root, reordered, testhelper.RussellTickers, "unchanged", 1)
-	syncRussellVersion(t, root, strings.Replace(base, "Dec 16", "Dec 17", 1), testhelper.RussellTickers, "unchanged", 1)
+	syncRussellVersion(t, root, reordered, russellTickers, "unchanged", 1)
+	syncRussellVersion(t, root, strings.Replace(base, "Dec 16", "Dec 17", 1), russellTickers, "unchanged", 1)
 
 	after, err := os.Stat(first)
 	if err != nil || !before.ModTime().Equal(after.ModTime()) {
@@ -195,14 +200,14 @@ func TestRussellVersionHistory(t *testing.T) {
 	}
 
 	changed := strings.Replace(base, "1.00", "1.01", 1)
-	syncRussellVersion(t, root, changed, testhelper.RussellTickers, "written", 2)
+	syncRussellVersion(t, root, changed, russellTickers, "written", 2)
 
-	third := syncRussellVersion(t, root, base, testhelper.RussellTickers, "written", 3)
+	third := syncRussellVersion(t, root, base, russellTickers, "written", 3)
 	if !strings.HasSuffix(third, first[strings.LastIndex(first, "_"):]) {
 		t.Fatal("reversion must reproduce the first digest")
 	}
 
-	resolved := strings.Replace(testhelper.RussellTickers, "DUP", "OTHER", 1)
+	resolved := strings.Replace(russellTickers, "DUP", "OTHER", 1)
 	latest := syncRussellVersion(t, root, base, resolved, "written", 4)
 	syncRussellVersion(t, root, strings.Replace(base, "Dec 16", "Dec 15", 1), resolved, "failed", 4)
 	syncRussellVersion(t, root, "<html>error</html>", resolved, "failed", 4)
@@ -236,7 +241,7 @@ func syncRussellVersion(t *testing.T, root, csv, directory, outcome string, coun
 	dir := filepath.Join(root, "raw", "constituents", "russell1000")
 
 	client := russellClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == testhelper.IWBPath {
+		if r.URL.Path == iwbPath {
 			fmt.Fprint(w, csv)
 
 			return
@@ -267,4 +272,29 @@ func syncRussellVersion(t *testing.T, root, csv, directory, outcome string, coun
 	}
 
 	return filepath.Join(dir, last)
+}
+
+func russellCSV(smmd bool) string {
+	var b strings.Builder
+
+	count := 1000
+	if smmd {
+		count = 2500
+
+		fmt.Fprintln(&b, "iShares Russell 2500 ETF\nFund Holdings as of,\"Dec 16, 2026\"")
+		fmt.Fprintln(&b, "Ticker,Name,Sector,Asset Class,Market Value,Exchange,Shares,Weight (%)")
+	} else {
+		fmt.Fprintln(&b, "iShares Russell 1000 ETF\nFund Holdings as of,\"Dec 16, 2026\"")
+		fmt.Fprintln(&b, "Ticker,Name,Sector,Asset Class,Market Value,Exchange,Quantity,Market Weight")
+	}
+
+	for _, ticker := range []string{"BF B", "BF A", "DUP"} {
+		fmt.Fprintf(&b, "%s,Issuer,Goods,Equity,100,NYSE,20,1.00\n", ticker)
+	}
+
+	for i := 3; i < count; i++ {
+		fmt.Fprintf(&b, "T%d,Issuer,Goods,Equity,100,NYSE,20,0.00\n", i)
+	}
+
+	return b.String()
 }

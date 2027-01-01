@@ -13,22 +13,51 @@ import (
 	"wingmans/chopstick/internal/edgar/ownership"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest/edgar"
+	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/ctxlog"
+	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/platform/sqlite"
 	"wingmans/chopstick/internal/platform/transport"
 	"wingmans/chopstick/internal/platform/workers"
+	"wingmans/chopstick/internal/platform/xerr"
 
 	ownershipstore "wingmans/chopstick/internal/edgar/ownership/store"
 	pollingstore "wingmans/chopstick/internal/ingest/edgar/polling/store"
 )
 
-// Run starts discovery, acquisition, and the local command server.
-func Run(ctx context.Context, cfg Config, server *transport.Server, client *http.Client,
-	gate *sec.RequestGate, store *pollingstore.Store, ownershipDB *ownershipstore.Store, logger *slog.Logger,
-) error {
+// Run opens the existing stores and starts acquisition and the local command server.
+func Run(ctx context.Context, cfg Config, gateway outbound.Config, logger *slog.Logger) (err error) {
+	lock, err := appdata.AcquireLock(cfg.DataDir.Path("chop-ingest.lock"))
+	if err != nil {
+		return fmt.Errorf("start chop ingest run: %w", err)
+	}
+	defer func() { err = errors.Join(err, lock.Close()) }()
+
+	store, err := pollingstore.OpenExisting(ctx, cfg.PollingDB)
+	if err != nil {
+		return sqlite.SetupError(err, "Polling", cfg.PollingDB, "./bin/chop setup --polling --polling-db "+xerr.ShellArg(cfg.PollingDB))
+	}
+	defer func() { err = errors.Join(err, store.Close()) }()
+
+	ownershipDB, err := ownershipstore.OpenReadOnly(ctx, cfg.OwnershipDB)
+	if err != nil {
+		return sqlite.SetupError(err, "Ownership", cfg.OwnershipDB, "./bin/chop setup --ownership --ownership-db "+xerr.ShellArg(cfg.OwnershipDB))
+	}
+	defer func() { err = errors.Join(err, ownershipDB.Close()) }()
+
+	if err := events.CheckJetStream(ctx, cfg.NATSURL, "ingest", events.SelectionDurable,
+		events.SubmissionDurable, events.RequestedDurable, events.OwnershipHistoryDurable, events.OwnershipProcessDurable); err != nil {
+		return err
+	}
+
+	client := outbound.NewClient(gateway, 30*time.Second)
+	defer client.CloseIdleConnections()
+
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	ctx = ctxlog.WithLogger(ctx, logger)
+	gate := sec.NewRequestGate()
 	admin := &adminHandler{config: cfg, startedAt: time.Now().UTC(), logger: logger}
 	acquisition := edgar.SubmissionConfig{
 		Directory: cfg.FilingsDirectory, UserAgent: cfg.UserAgent,
@@ -37,6 +66,13 @@ func Run(ctx context.Context, cfg Config, server *transport.Server, client *http
 	}
 
 	var running sync.WaitGroup
+
+	// A slow gateway must not delay the local command server.
+	running.Go(func() {
+		if err := outbound.CheckGateway(ctx, gateway); err != nil && ctx.Err() == nil {
+			logger.Warn("outbound gateway unavailable; downloads may fail", "error", err)
+		}
+	})
 
 	running.Go(func() {
 		reconcileAtStartup(ctx, cfg.DiscoveryConfig, client, logger.With("role", "reconcile"), gate)
@@ -56,7 +92,8 @@ func Run(ctx context.Context, cfg Config, server *transport.Server, client *http
 		"ownership_forms", ownership.SupportedFormTypes(),
 		"on_demand_forms", []string{"S-1", "S-1/A"})
 
-	err := server.Start(ctx, func(payload []byte) []byte { return admin.Handle(ctx, payload) })
+	server := transport.NewServer(cfg.CommandAddress)
+	err = server.Start(ctx, func(payload []byte) []byte { return admin.Handle(ctx, payload) })
 
 	cancel()
 	running.Wait()

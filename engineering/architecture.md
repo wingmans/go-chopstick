@@ -10,9 +10,10 @@ stores the views served by web.
 The executables share one Go module. Nested `internal` directories let Go
 enforce each app's private implementation boundary.
 
-- `cmd/chop` owns Kong parsing, signal handling and operator dispatch.
-  `chop ingest run` wires `internal/ingest`. The `edgar`, `forex`, `prices`,
-  and `membership` packages sit alongside each other under `ingest`.
+- `cmd/chop` parses arguments, resolves settings, handles signals, configures
+  logging, dispatches commands and translates errors into exit codes.
+- `chop ingest run` calls [ingest.Run](../internal/ingest/run.go).
+  Ingest owns the gateway check and the local command server.
   `internal/ingest/edgar` owns Atom, quarterly-index import, reconciliation,
   selection, submission acquisition, and the polling store. Setup and
   processing access the polling database through ingest's API.
@@ -21,8 +22,8 @@ enforce each app's private implementation boundary.
 - `internal/ingest/daemon` defines the commands and JSON payloads used by
   `chop`, `chop-web`, and `chop ingest run`. `internal/platform/transport`
   handles the TCP exchange.
-- `chop process run` wires `internal/process` for financial extraction
-  and ownership processing. The workers are private to
+- `chop process run` calls [process.Run](../internal/process/run.go) for
+  financial extraction and ownership processing. The workers are private to
   processing. The operator runs backfill through the ingest and process APIs.
   Financial extraction and operator filing commands share the submission
   workflow in `internal/edgar/filing/workflow`.
@@ -100,7 +101,9 @@ provision the SQLite schemas and JetStream resources. The `--market`,
 If a required database is missing or uninitialized, the service exits before
 starting its workers or listener and prints the database path and the setup
 command. Run that command, then restart the service. Services open existing
-databases only.
+databases only. Ingest and processing each acquire their own lock, open
+their stores and check the required JetStream consumers. Each service
+releases its resources on startup failure or after its workers stop.
 
 - `chop ingest run` requires polling and ownership.
 - `chop process run` requires polling, analysis, and ownership.

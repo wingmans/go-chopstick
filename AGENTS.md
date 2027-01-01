@@ -26,10 +26,12 @@ and replays inputs after schema changes.
 
 Every test must justify its maintenance cost. Prioritize parsing, ingest,
 financial accuracy, data integrity and recovery. Use realistic inputs with
-independently known results. A new feature or a coverage target alone
-does not justify a new test. Reuse or extend existing tests first.
+independently known results. Reuse or extend existing tests first.
+A new feature, a coverage target or a past audit finding alone cannot
+justify a test.
 
-Before adding a test, name a realistic failure in a sentence or case name.
+Before adding or keeping a test, name a realistic failure in one sentence.
+If the only justification is an elaborate hypothetical, delete the test.
 Check the caller's result at the smallest useful boundary. Test the workflow
 when a failure spans packages. Prefer temporary SQLite and `httptest`.
 Group cases with shared setup and assertions. Skip tests of third-party
