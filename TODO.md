@@ -23,8 +23,9 @@ argument forwarding.
 
 - [ ] Preserve close failures in taxonomy JSON reports and ownership status
       ([GO-02a–b][go39]).
-- [ ] Review the duplicate taxonomy year bounds, ownership wrapper and
-      local parsing dispatch ([GO-02c–e][go39]).
+- [x] Use the SEC filter for taxonomy year bounds ([GO-02c][go39]).
+- [ ] Review the ownership wrapper and local parsing dispatch
+      ([GO-02d–e][go39]).
 
 ### GO-03. Command handlers
 

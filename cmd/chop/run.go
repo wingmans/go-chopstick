@@ -407,7 +407,6 @@ func (c taxonomyOptions) run(ctx context.Context, runtime *commandRuntime, opera
 	return operator.Taxonomy(ctx, os.Stdout, operator.TaxonomyConfig{
 		Operation: operation, File: c.File, TaxonomyPath: c.Taxonomy,
 		ParsedDir: c.ParsedDir, Filter: filter, SetName: c.Set,
-		FromYear: c.FromYear, ToYear: c.ToYear,
 		Format: c.Format, OutputPath: c.Output, Noop: c.Noop,
 	})
 }

@@ -1,5 +1,11 @@
 # Go code review
 
+## CLI follow-up verification  **57 · GO-02c · 2026-12-31.** Removed the second
+pair of bounds and the repeated checks in both taxonomy scans. Compared JSON
+against 6ed7cc2 apart from generation time. Lint and coverage each selected
+both local fixtures for 2025 and neither for either excluding bound. All eight
+selections, counts and metadata matched.
+
 ## Filing packages
 
 **41 · GO-04 · 2026-12-31 · Review complete.** At `e61494c`, five
@@ -94,7 +100,7 @@ callers below and checked the relevant tests. This was a technical review.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| GO-02c | Low | Open | [Existing types][simple39] · [caller](../../cmd/chop/run.go#L399) · [lint](../../internal/operator/taxonomy.go#L216) · [coverage](../../internal/operator/taxonomy.go#L265) | The CLI passes both validated year bounds in Filter and copies of them in TaxonomyConfig. Both scans repeat the [SEC year check](../../internal/edgar/sec/index_reader.go#L198). The JSON selection uses the copies. | Use Filter for selection and JSON metadata. Remove the duplicate bounds, arguments and inYearRange in this package. Preserve JSON field names. | Repeat the eight selections below and compare both counts and metadata. |
+| GO-02c | Low | Resolved | [Existing types][simple39] · [caller](../../cmd/chop/run.go#L399) · [lint](../../internal/operator/taxonomy.go#L216) · [coverage](../../internal/operator/taxonomy.go#L265) | The CLI passes both validated year bounds in Filter and copies of them in TaxonomyConfig. Both scans repeat the [SEC year check](../../internal/edgar/sec/index_reader.go#L198). The JSON selection uses the copies. | Use Filter for selection and JSON metadata. Remove the duplicate bounds, arguments and inYearRange in this package. Preserve JSON field names. | Repeat the eight selections below and compare both counts and metadata. |
 | GO-02d | Low | Open | [Forwarding][simple39] · [caller](../../internal/operator/ownership.go#L21) · [ImportOwnership](../../internal/operator/workflows.go#L146) | The only caller already imports the importer. This exported function forwards all three arguments and both results unchanged. | Call ownershipimporter.Run directly in runOwnership and remove the wrapper. | Search tracked Go files for ImportOwnership. Rerun importer, preview and writer checks. |
 | GO-02e | Low | Open | [Single use][simple39] · [ProcessSubmissions](../../internal/operator/commands.go#L273) · [parse](../../internal/operator/workflows.go#L34) | One file selects the source to log. Another repeats that choice to dispatch the same config. Only ProcessSubmissions calls parse. | Keep the local processing config and the explicit file or index call together in ProcessSubmissions. Retain the shared processingResult. | Compare explicit, indexed and index-free replay, previews, logging and output errors. |
 

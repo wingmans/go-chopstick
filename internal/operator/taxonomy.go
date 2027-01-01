@@ -66,9 +66,9 @@ func Taxonomy(ctx context.Context, output io.Writer, cfg TaxonomyConfig) error {
 	paths := []string{cfg.File}
 	if cfg.File == "" {
 		if cfg.Operation == "coverage" {
-			paths, err = parsedFilingPaths(ctx, cfg.ParsedDir, cfg.Filter, cfg.FromYear, cfg.ToYear)
+			paths, err = parsedFilingPaths(ctx, cfg.ParsedDir, cfg.Filter)
 		} else {
-			paths, err = filingViewPaths(ctx, cfg.ParsedDir, cfg.Filter, cfg.FromYear, cfg.ToYear)
+			paths, err = filingViewPaths(ctx, cfg.ParsedDir, cfg.Filter)
 		}
 
 		if err != nil {
@@ -87,7 +87,7 @@ func Taxonomy(ctx context.Context, output io.Writer, cfg TaxonomyConfig) error {
 		Selection: taxonomySelection{
 			File: cfg.File, Set: cfg.SetName, CIK: cfg.Filter.CIK, CIKs: cfg.Filter.CIKs,
 			FormTypes: cfg.Filter.FormTypes, Year: cfg.Filter.Year,
-			FromYear: cfg.FromYear, ToYear: cfg.ToYear,
+			FromYear: cfg.Filter.FromYear, ToYear: cfg.Filter.ToYear,
 		},
 		Summary: taxonomyBatchSummary{
 			Selected: 0, Failed: 0, Findings: 0, QualityIssues: 0,
@@ -191,7 +191,7 @@ func Taxonomy(ctx context.Context, output io.Writer, cfg TaxonomyConfig) error {
 
 // filingViewPaths returns the paths to all filing-view.json files in the given directory that match the filter.
 // The returned paths are sorted in lexicographical order.
-func filingViewPaths(ctx context.Context, directory string, filter sec.IndexFilter, fromYear, toYear int) ([]string, error) {
+func filingViewPaths(ctx context.Context, directory string, filter sec.IndexFilter) ([]string, error) {
 	paths := []string{}
 
 	err := filepath.WalkDir(directory, func(path string, entry os.DirEntry, walkErr error) error {
@@ -213,9 +213,6 @@ func filingViewPaths(ctx context.Context, directory string, filter sec.IndexFilt
 		}
 
 		dateFiled, _ := parseFilingDate(view.Metadata.FilingDate)
-		if !inYearRange(dateFiled.Year(), fromYear, toYear) {
-			return nil
-		}
 
 		if !sec.MatchesIndexFilter(sec.EdgarIndex{
 			CIK: view.Metadata.CIK, CompanyName: view.Metadata.Company,
@@ -240,7 +237,7 @@ func filingViewPaths(ctx context.Context, directory string, filter sec.IndexFilt
 
 // parsedFilingPaths returns the paths to all filing.json files in the given directory that match the filter.
 // The returned paths are sorted in lexicographical order.
-func parsedFilingPaths(ctx context.Context, directory string, filter sec.IndexFilter, fromYear, toYear int) ([]string, error) {
+func parsedFilingPaths(ctx context.Context, directory string, filter sec.IndexFilter) ([]string, error) {
 	paths := []string{}
 
 	err := filepath.WalkDir(directory, func(path string, entry os.DirEntry, walkErr error) error {
@@ -262,9 +259,6 @@ func parsedFilingPaths(ctx context.Context, directory string, filter sec.IndexFi
 		}
 
 		dateFiled, _ := parseFilingDate(filing.Metadata.FilingDate)
-		if !inYearRange(dateFiled.Year(), fromYear, toYear) {
-			return nil
-		}
 
 		if !sec.MatchesIndexFilter(sec.EdgarIndex{
 			CIK: filing.Metadata.CIK, CompanyName: "",
@@ -328,10 +322,6 @@ func writeTaxonomyText(output io.Writer, path, text string) error {
 	}
 
 	return nil
-}
-
-func inYearRange(year, fromYear, toYear int) bool {
-	return (fromYear == 0 || year >= fromYear) && (toYear == 0 || year <= toYear)
 }
 
 func parseFilingDate(value string) (time.Time, error) {

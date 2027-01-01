@@ -173,8 +173,6 @@ type TaxonomyConfig struct {
 	ParsedDir    string
 	Filter       sec.IndexFilter
 	SetName      string
-	FromYear     int
-	ToYear       int
 	Format       string
 	OutputPath   string
 }
