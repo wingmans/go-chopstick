@@ -8,7 +8,6 @@ import (
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest"
-	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/process"
 )
 
@@ -142,14 +141,12 @@ type processRunCLI struct {
 }
 
 func (c *processRunCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	return runProcess(ctx, c.config(runtime.DataDir), runtime.Logger)
-}
-
-func (c *processRunCLI) config(dir appdata.Dir) process.Config {
-	return process.Config{
-		DataDir: dir,
+	cfg := process.Config{
+		DataDir: runtime.DataDir,
 		NATSURL: c.NATSURL, PollingDB: c.PollingDB, OwnershipDB: c.OwnershipDB,
 		AnalysisDB: c.AnalysisDB, FilingsDirectory: c.FilingsDir,
 		ParsedDirectory: c.ParsedDir, MaxAttempts: c.MaxAttempts,
 	}
+
+	return runProcess(ctx, cfg, runtime.Logger)
 }
