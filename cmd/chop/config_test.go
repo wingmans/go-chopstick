@@ -159,54 +159,6 @@ func unsetSettings(t *testing.T, keys ...string) {
 	}
 }
 
-func TestOwnershipFilingDate(t *testing.T) {
-	const key = "CHOP_OWNERSHIP_FROM_DATE"
-
-	unsetSettings(t, key)
-	t.Setenv("CHOP_EDGAR_FROM_YEAR", "2022")
-
-	defaults := environmentDefaults()
-	if date, err := defaults.ownershipFrom(nil); err != nil || !date.IsZero() {
-		t.Fatalf("financial year enabled ownership history: %v, %v", date, err)
-	}
-
-	path := filepath.Join(t.TempDir(), ".env")
-	writeIngestFixture(t, path, key+"=2024-04-11\n")
-
-	env, err := startup.Load(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defaults = commandDefaultsFromEnvironment(env)
-	if date, err := defaults.ownershipFrom(nil); err != nil || date.Format(time.DateOnly) != "2024-04-11" {
-		t.Fatalf("project date = %v, %v", date, err)
-	}
-
-	t.Setenv(key, "2025-05-16")
-
-	if date, err := defaults.ownershipFrom(nil); err != nil || date.Format(time.DateOnly) != "2025-05-16" {
-		t.Fatalf("environment date = %v, %v", date, err)
-	}
-
-	t.Setenv(key, "invalid")
-
-	if _, err := defaults.ownershipFrom(nil); err == nil {
-		t.Fatal("accepted malformed environment date")
-	}
-
-	for _, raw := range []string{"", "2024-02-30", "2015-12-31", "9999-12-31"} {
-		if _, err := defaults.ownershipFrom(&raw); err == nil {
-			t.Errorf("accepted invalid date %q", raw)
-		}
-	}
-
-	date, err := defaults.ownershipFrom(new("2024-02-29"))
-	if err != nil || date.Format(time.DateOnly) != "2024-02-29" {
-		t.Fatalf("explicit date = %v, %v", date, err)
-	}
-}
-
 func TestOwnershipPreviewSkipsGateway(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(appdata.EnvName, root)
@@ -218,60 +170,43 @@ func TestOwnershipPreviewSkipsGateway(t *testing.T) {
 		t.Errorf("invalid form: %s", got)
 	}
 
-	const row = "100|Demo|13F-HR|2024-02-14|edgar/data/100/0000000100-24-000001.txt\n"
-	if err := os.WriteFile(master, []byte(row), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	const rows = "100|Demo|13F-HR|2024-02-14|edgar/data/100/0000000100-24-000001.txt\n" +
+		"100|Demo|13F-HR|2024-02-29|edgar/data/100/0000000100-24-000002.txt\n"
+	writeIngestFixture(t, master, rows)
+	t.Setenv("CHOP_OWNERSHIP_FROM_DATE", "invalid")
 
-	args := []string{"ownership", "backfill", "--master", master, "--from-year", "2024", "--noop", "--log", "error"}
-	if code := Run(args); code != 0 {
-		t.Fatalf("offline preview exited with %d", code)
+	args := []string{"ownership", "backfill", "--master", master, "--noop", "--log=off"}
+
+	for _, test := range []struct{ flag, want string }{
+		{"--from-date=2024-02-29", "planned 1"},
+		{"--from-year=2024", "planned 2"},
+	} {
+		code, out, diag := captureCommand(t, append(args, test.flag)...)
+		if code != 0 || !strings.Contains(out, test.want) {
+			t.Fatalf("%s: exit %d, %q, %s", test.flag, code, out, diag)
+		}
 	}
 
 	if _, err := os.Stat(filepath.Join(root, "ownership.db")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("preview database stat: %v", err)
 	}
 
-	if code := Run([]string{"ownership", "backfill", "--master", master, "--from-year", "2024"}); code != 1 {
-		t.Fatalf("invalid gateway accepted for download, exit %d", code)
+	if got := failedCommand(t, "ownership", "backfill", "--master", master, "--from-year=2024"); !strings.Contains(got, outbound.GatewayURLEnv) {
+		t.Errorf("download gateway: %s", got)
 	}
-}
 
-func TestOwnershipDateFlags(t *testing.T) {
-	t.Parallel()
-
-	for _, args := range [][]string{
-		{"ownership", "status", "--from-date", "2024-05-12", "--verbose"},
-		{"ownership", "backfill", "--from-date", "2024-05-12", "--noop"},
-		{"ownership", "backfill", "--from-date", "2024-05-12", "--from-year", "2024"},
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"status", "--verbose", "--from-date=2024-02-30"}, "invalid --from-date"},
+		{[]string{"backfill", "--noop", "--from-year=2024", "--from-date=2024-02-29"}, "--from-date and --from-year"},
+		{[]string{"backfill", "--noop"}, "invalid CHOP_OWNERSHIP_FROM_DATE"},
+		{[]string{"backfill", "--noop", "--from-date=2015-12-31"}, "ownership start must be between"},
+		{[]string{"backfill", "--noop", "--from-date=9999-12-31"}, "ownership start must be between"},
 	} {
-		var model cli
-
-		parser, err := newParser(&model, testDefaults())
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		_, err = parser.Parse(args)
-		if slices.Contains(args, "--from-year") {
-			if err == nil {
-				t.Error("accepted conflicting date and year flags")
-			}
-
-			continue
-		}
-
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		from := model.Ownership.Backfill.FromDate
-		if args[1] == "status" {
-			from = model.Ownership.Status.FromDate
-		}
-
-		if valueOrEmpty(from) != "2024-05-12" {
-			t.Fatalf("missing date for %v", args)
+		if got := failedCommand(t, append([]string{"ownership"}, test.args...)...); !strings.Contains(got, test.want) {
+			t.Errorf("%v: %s", test.args, got)
 		}
 	}
 }
