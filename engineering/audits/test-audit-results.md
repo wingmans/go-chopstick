@@ -82,6 +82,12 @@ calls SyncConstituents using a loopback gateway. It checks 500 members, repeat
 imports, an incomplete directory, export and the unchanged snapshot after an
 identity conflict. The Russell price workflow still passed.
 
+**75 · TEST-09 · 2026-12-31.** The membership cases call SyncRussell directly
+with local gateway responses. They cover fund choice and request counts,
+ambiguous identities, partial failures, revisions, unchanged files and
+tampering. Only the synthetic holdings and paths are shared with the CLI price
+workflow. No application helper was exported.
+
 ## CLI test ownership
 
 **TEST-09 · 2026-12-31 · Review at `6ed7cc2`.** Used the approved

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,13 +14,17 @@ import (
 	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
+	"wingmans/chopstick/internal/testhelper"
 )
 
 func TestRussellPriceCommands(t *testing.T) {
 	var sources, charts atomic.Int32
 
 	day := time.Date(2026, 12, 16, 15, 0, 0, 0, time.UTC).Unix()
-	root := mockRussell(t, func(w http.ResponseWriter, r *http.Request) {
+	root := t.TempDir()
+	t.Setenv(appdata.EnvName, root)
+
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/healthz":
 			w.WriteHeader(http.StatusOK)
@@ -27,15 +32,15 @@ func TestRussellPriceCommands(t *testing.T) {
 			http.Error(w, "denied", http.StatusForbidden)
 		case "/files/company_tickers.json":
 			sources.Add(1)
-			fmt.Fprint(w, strings.TrimSuffix(tickerFixture, "}")+`,"5":{"ticker":"SYY","cik_str":2134688}}`)
-		case iwbPath:
+			fmt.Fprint(w, strings.TrimSuffix(testhelper.RussellTickers, "}")+`,"5":{"ticker":"SYY","cik_str":2134688}}`)
+		case testhelper.IWBPath:
 			sources.Add(1)
-			fmt.Fprint(w, strings.ReplaceAll(fundCSV(false), "Dec 16", "Dec 15"))
+			fmt.Fprint(w, strings.ReplaceAll(testhelper.RussellCSV(false), "Dec 16", "Dec 15"))
 			fmt.Fprintln(w, "SYY,SYSCO HOLDINGS CORP,Consumer Staples,Equity,26726471.04,NYSE,352406,0.06")
 			fmt.Fprintln(w, "SYY,SYSCO HOLDINGS,Consumer Staples,Equity,174343.68,NYSE,2304,-")
-		case smmdPath:
+		case testhelper.SMMDPath:
 			sources.Add(1)
-			fmt.Fprint(w, fundCSV(true))
+			fmt.Fprint(w, testhelper.RussellCSV(true))
 		case "/v8/finance/chart/SMMD":
 			charts.Add(1)
 			http.Error(w, "unexpected second chart", http.StatusBadRequest)
@@ -52,9 +57,13 @@ func TestRussellPriceCommands(t *testing.T) {
 			t.Errorf("unexpected gateway request %s %s", r.Host, r.URL.Path)
 			http.NotFound(w, r)
 		}
-	})
+	}))
+	t.Cleanup(gateway.Close)
+	t.Setenv(outbound.GatewayURLEnv, gateway.URL)
+	t.Setenv(outbound.GatewayUserEnv, "test")
+	t.Setenv(outbound.GatewayPassEnv, "test")
 
-	if code := runConstituents([]string{"sync", "--index", "russell1000", "--index", "russell2500"}); code != 0 {
+	if code := Run([]string{"constituents", "sync", "--index", "russell1000", "--index", "russell2500"}); code != 0 {
 		t.Fatalf("holdings sync exit code %d", code)
 	}
 
