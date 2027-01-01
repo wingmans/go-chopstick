@@ -72,3 +72,15 @@ func startTestJetStream(t *testing.T) string {
 		}
 	}
 }
+
+func writeIngestFixture(t *testing.T, path, data string) {
+	t.Helper()
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

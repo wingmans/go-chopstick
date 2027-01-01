@@ -280,6 +280,7 @@ See [remaining proposals](../../TODO.md#code-and-test-reviews) and the
 - [x] 42 · [CLI rules][cli42] and [TEST-09 review][tests42]
 - [x] 43 · F37 · reject blank setup paths before preview or execution.
 - [x] 44 · F38 · derive setup counts from the provisioned stores.
+- [x] 45 · F16 · move local ingest reporting to operator.
 
 [cli42]: cli-iaudit-findings.md#cli-follow-up
 [tests42]: test-audit-results.md#cli-test-ownership

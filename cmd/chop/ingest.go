@@ -2,11 +2,8 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"io"
 	"os"
 	"time"
-	"wingmans/chopstick/internal/ingest"
 	"wingmans/chopstick/internal/ingest/prices"
 	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/platform/appdata"
@@ -27,7 +24,19 @@ type ingestStatusCLI struct {
 }
 
 func (c *ingestStatusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
-	return c.printStatus(ctx, runtime.commandDefaults, os.Stdout, time.Now(), runtime.Verbose)
+	manifest, err := c.manifestPath(runtime.DataDir)
+	if err != nil {
+		return err
+	}
+
+	settings, err := runtime.configForSet(c.Set)
+	cfg := settings.Ingest()
+
+	if err == nil {
+		err = cfg.Validate()
+	}
+
+	return operator.IngestStatus(ctx, os.Stdout, cfg, err, manifest, c.MarketDB, time.Now(), runtime.Verbose, c.Filings)
 }
 
 func (c *ingestStatusCLI) manifestPath(dir appdata.Dir) (string, error) {
@@ -40,45 +49,4 @@ func (c *ingestStatusCLI) manifestPath(dir appdata.Dir) (string, error) {
 	}
 
 	return prices.SetManifestPath(dir, *c.Set)
-}
-
-func (c *ingestStatusCLI) printStatus(ctx context.Context, defaults commandDefaults, out io.Writer, now time.Time, verbose bool) error {
-	manifest, err := c.manifestPath(defaults.DataDir)
-	if err != nil {
-		return err
-	}
-
-	freshness, err := prices.InspectFreshness(ctx, defaults.DataDir, manifest, c.MarketDB, now)
-	if err != nil {
-		return err
-	}
-
-	if err := operator.PriceFreshness(out, freshness, now, verbose); err != nil {
-		return err
-	}
-
-	if err := c.printEDGARCoverage(ctx, defaults, out, now, verbose); err != nil {
-		return fmt.Errorf("EDGAR local index coverage unavailable: %w", err)
-	}
-
-	return nil
-}
-
-func (c *ingestStatusCLI) printEDGARCoverage(ctx context.Context, defaults commandDefaults, out io.Writer, now time.Time, verbose bool) error {
-	settings, err := defaults.configForSet(c.Set)
-	if err != nil {
-		return err
-	}
-
-	config := settings.Ingest()
-	if err := config.Validate(); err != nil {
-		return err
-	}
-
-	coverage, err := ingest.InspectIndexCoverage(ctx, config, now, verbose && c.Filings != nil)
-	if err != nil {
-		return err
-	}
-
-	return operator.IndexCoverage(out, config.SetName, coverage, verbose, c.Filings)
 }

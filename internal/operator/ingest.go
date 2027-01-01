@@ -3,6 +3,7 @@ package operator
 import (
 	"bufio"
 	"cmp"
+	"context"
 	"fmt"
 	"io"
 	"time"
@@ -10,7 +11,32 @@ import (
 	"wingmans/chopstick/internal/ingest/prices"
 )
 
-func PriceFreshness(output io.Writer, freshness prices.Freshness, now time.Time, verbose bool) error {
+// IngestStatus keeps the price report available even when EDGAR settings or files fail.
+func IngestStatus(ctx context.Context, out io.Writer, cfg ingest.Config, settingsErr error,
+	manifest, marketDB string, now time.Time, verbose bool, filings *string,
+) error {
+	freshness, err := prices.InspectFreshness(ctx, cfg.DataDir, manifest, marketDB, now)
+	if err != nil {
+		return err
+	}
+
+	if err := priceFreshness(out, freshness, now, verbose); err != nil {
+		return err
+	}
+
+	if settingsErr != nil {
+		return fmt.Errorf("EDGAR local index coverage unavailable: %w", settingsErr)
+	}
+
+	coverage, err := ingest.InspectIndexCoverage(ctx, cfg, now, verbose && filings != nil)
+	if err != nil {
+		return fmt.Errorf("EDGAR local index coverage unavailable: %w", err)
+	}
+
+	return indexCoverage(out, cfg.SetName, coverage, verbose, filings)
+}
+
+func priceFreshness(output io.Writer, freshness prices.Freshness, now time.Time, verbose bool) error {
 	out := bufio.NewWriter(output)
 	fmt.Fprintf(out, "Ingest status as of %s\n", now.Format(time.DateOnly))
 
@@ -33,7 +59,7 @@ func PriceFreshness(output io.Writer, freshness prices.Freshness, now time.Time,
 	return out.Flush()
 }
 
-func IndexCoverage(output io.Writer, set string, coverage ingest.IndexCoverage, verbose bool, filings *string) error {
+func indexCoverage(output io.Writer, set string, coverage ingest.IndexCoverage, verbose bool, filings *string) error {
 	out := bufio.NewWriter(output)
 
 	latest := "none"

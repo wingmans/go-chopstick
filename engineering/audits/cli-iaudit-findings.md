@@ -27,6 +27,12 @@ the CLI. Old and new previews listed the same six stores with an unreachable
 broker and wrote nothing. On a temporary broker, full setup created precisely
 those six files and reported six ready. Setup tests and wsl_v5 passed.
 
+**45 · F16 · 2026-12-31.** The CLI mixed market and EDGAR queries with report
+assembly. Moved the workflow and local coverage fixture to operator. The
+previous and new binaries returned identical output, diagnostics and status for
+a missing market store, absent index and malformed EDGAR year. Ingest and forex
+status tests and wsl_v5 passed.
+
 ## Production responsibilities in cmd/chop
 
 **2026-12-31 · Review at `6ed7cc2`.** Applied the approved
@@ -62,7 +68,7 @@ current behavior and needs approval. Omitted flags would keep their defaults.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| F16 | Low | Reopened | [Reports][cli-prod] · [ingest status](../../cmd/chop/ingest.go#L45) · [formatters](../../internal/operator/ingest.go#L13) | The CLI queries both sources, decides whether to load individual filings and coordinates two reports. The [write error fix](#operator-results-and-diagnostics) still works. | Move the queries and report sequence into operator. Resolve settings in the CLI and preserve the timing of EDGAR errors. | [Existing fixture](../../cmd/chop/ingest_test.go#L165). Missing market storage leaves stdout empty. Missing EDGAR input leaves the price summary visible. Both exit 1. Keep broken writer and filing filters. |
+| F16 | Low | Resolved | [Reports][cli-prod] · [ingest status](../../cmd/chop/ingest.go#L45) · [formatters](../../internal/operator/ingest.go#L13) | The CLI queries both sources, decides whether to load individual filings and coordinates two reports. The [write error fix](#operator-results-and-diagnostics) still works. | Move the queries and report sequence into operator. Resolve settings in the CLI and preserve the timing of EDGAR errors. | [Existing fixture](../../cmd/chop/ingest_test.go#L165). Missing market storage leaves stdout empty. Missing EDGAR input leaves the price summary visible. Both exit 1. Keep broken writer and filing filters. |
 | F39 | Low | Open | [Selection][cli-prod] · [replay labels](../../cmd/chop/register.go#L79) · [replay](../../internal/register/sic.go#L89) | The CLI appends profiles, calendar and indexes independently of the full replay branch in Register. A new source could run uncounted. | Let Register supply the replay scope for preview and execution. Keep the final line in the CLI. | `register reprocess --noop` showed five sources. Each explicit SEC source showed one. Preserve the offline path. |
 | F40 | Low | Open | [Selection][cli-prod] · [sync](../../cmd/chop/constituents.go#L45) · [membership](../../internal/ingest/membership/sources.go#L15) · [execution](../../internal/operator/constituents.go#L41) | With no index, the CLI reports sp500 but passes an empty list to the workflow, which separately chooses S&P 500. | Resolve the indexes once in membership. Pass that selection to both the summary and sync. | Preview showed one default or two explicit Russell funds. Reject invalid selections before gateway setup (F29). |
 | F41 | Low | Open | [Imports][cli-prod] · [snapshot](../../cmd/chop/constituents.go#L77) · [Register](../../internal/register/index_replay.go#L16) | The CLI loads the file, chooses validation or import and counts input members. Only the write path goes through ImportIndex. | Put reviewed file handling and preview beside ImportIndex. Keep the existing in-memory import for sync. | The Nasdaq fixture preview counted 101 members. Invalid input failed. Check no writes on preview and [publication on import](../../cmd/chop/constituents_test.go#L55). |
