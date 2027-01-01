@@ -44,17 +44,12 @@ func (c *constituentsListCLI) Run() error {
 
 func (c *constituentsSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	options := membership.SyncOptions{Indexes: c.Indexes, Output: c.Output, WikipediaURL: c.WikipediaURL, TickerURL: c.TickerURL}
-	if err := options.Validate(); err != nil {
+	if err := options.Resolve(); err != nil {
 		return err
 	}
 
-	indexes := options.Indexes
-	if len(indexes) == 0 {
-		indexes = []string{"sp500"}
-	}
-
 	if c.Noop {
-		_, err := fmt.Printf("Indexes selected for sync: %d (%s)\n", len(indexes), strings.Join(indexes, ", "))
+		_, err := fmt.Printf("Indexes selected for sync: %d (%s)\n", len(options.Indexes), strings.Join(options.Indexes, ", "))
 
 		return err
 	}
@@ -69,7 +64,7 @@ func (c *constituentsSyncCLI) Run(ctx context.Context, runtime *commandRuntime) 
 		return err
 	}
 
-	_, err = fmt.Printf("Indexes synced: %d (%s)\n", len(indexes), strings.Join(indexes, ", "))
+	_, err = fmt.Printf("Indexes synced: %d (%s)\n", len(options.Indexes), strings.Join(options.Indexes, ", "))
 
 	return err
 }

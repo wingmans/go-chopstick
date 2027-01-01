@@ -29,7 +29,7 @@ func ConstituentSources(out io.Writer) error {
 }
 
 func SyncConstituents(ctx context.Context, client *http.Client, dir appdata.Dir, c membership.SyncOptions, userAgent string, out io.Writer) error {
-	if err := c.Validate(); err != nil {
+	if err := c.Resolve(); err != nil {
 		return err
 	}
 
@@ -49,7 +49,7 @@ func SyncConstituents(ctx context.Context, client *http.Client, dir appdata.Dir,
 
 	store := register.At(dir.Root())
 
-	history, err := store.IndexHistory(ctx, "sp500", "")
+	history, err := store.IndexHistory(ctx, c.Indexes[0], "")
 	if err != nil {
 		return fmt.Errorf("load latest S&P 500 snapshot: %w", err)
 	}

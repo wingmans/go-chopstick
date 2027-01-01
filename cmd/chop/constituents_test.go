@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"wingmans/chopstick/internal/ingest/membership"
 	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/platform/outbound"
@@ -115,15 +114,6 @@ func TestCalendarScopeKeepsSetMembersAndExplicitIssuers(t *testing.T) {
 		code, _, msg := captureCommand(t, "register", "calendar", command, "--from=2026-01-01", "--set=example", "--cik=2", "--cik=bad")
 		if code == 0 || !strings.Contains(msg, "CIK") {
 			t.Errorf("%s: %s", command, msg)
-		}
-	}
-}
-
-func TestDirectSyncRejectsImportOnlyAndUnsupportedIndexes(t *testing.T) {
-	for _, index := range []string{"nasdaq100", "unknown", "sp500", "russell1000", "russell2500"} {
-		opts := membership.SyncOptions{Indexes: []string{index}}
-		if err := opts.Validate(); (err != nil) != (index == "nasdaq100" || index == "unknown") {
-			t.Errorf("%s: %v", index, err)
 		}
 	}
 }

@@ -16,7 +16,12 @@ func (o SyncOptions) Russell() bool {
 	return len(o.Indexes) > 0 && !slices.Contains(o.Indexes, "sp500")
 }
 
-func (o SyncOptions) Validate() error {
+// Resolve selects the default index and checks the requested combination.
+func (o *SyncOptions) Resolve() error {
+	if len(o.Indexes) == 0 {
+		o.Indexes = []string{"sp500"}
+	}
+
 	if slices.Contains(o.Indexes, "nasdaq100") {
 		return errors.New("use chop constituents import <snapshot> for nasdaq100")
 	}
