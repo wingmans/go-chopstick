@@ -45,6 +45,24 @@ script, live sync or replay ran.
 
 [filter83]: ../../internal/edgar/sec/index_reader.go#L170
 
+### Forex pair selection
+
+**84 · CLI7 · 2027-01-02 · Verified.** Kept currency filters and the
+existing defaults at `a31509f`. [Sync][sync84] selected the two stored
+pairs (GBP/EUR and USD/EUR) or zero on an empty store. Explicit BRL
+selected BRL/EUR on the empty store. [Replay][replay84] selected both
+cached pairs (BRL/EUR and JPY/EUR) on either store.
+[Development setup][setup84] uses this offline replay.
+
+Eight previews matched before and after the documentation update.
+Fixture contents and all 65 help pages stayed unchanged. The forex
+selection, default start, status and XML replay tests passed. No live
+requests or Go changes.
+
+[sync84]: ../../internal/ingest/forex/workflow.go#L96
+[replay84]: ../../internal/ingest/forex/workflow.go#L180
+[setup84]: ../../setup-dev.sh#L246
+
 ## January 2 preview checks
 
 **2027-01-02 · `aa9ab85` · [Work plan][syntax-task].** Rechecked

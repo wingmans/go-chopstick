@@ -41,9 +41,9 @@ the maintainer's choices and verify approved edits in the same items.
 - [x] 83 · [Clarify CIK selection][cik83] in help. `--cik` narrows filing
   results and includes extra issuers in Calendar. Check the four issuers
   from [development setup](setup-dev.sh#L252).
-- [ ] 84 · Keep unfiltered `forex sync` on all stored pairs. Leave offline
-  XML replay to `forex reprocess` and constituent sets to prices. Check
-  both an empty store and an explicit currency.
+- [x] 84 · [Keep forex selection by currency][pairs84]. Unfiltered
+  `forex sync` selects all stored pairs. `forex reprocess` replays cached
+  XML offline. Constituent sets remain specific to prices in market data.
 - [ ] 85 · Keep separate options for a single year, a range, a bootstrap
   date and ownership discovery. Compare dates with the same meaning
   across commands before renaming anything. Check environment defaults.
@@ -270,6 +270,7 @@ separately from the audit cleanup.
 [technical]: engineering/audits/repository-audit-results.md#cli-follow-up
 [sets82]: engineering/audits/cli-iaudit-findings.md#repeated-sets
 [cik83]: engineering/audits/cli-iaudit-findings.md#cik-selection
+[pairs84]: engineering/audits/cli-iaudit-findings.md#forex-pair-selection
 [dates80]: engineering/audits/cli-iaudit-findings.md#forex-sync-dates
 [scope81]: engineering/audits/cli-iaudit-findings.md#historical-ownership-previews
 [spellings]: docs/cli-reference.md#naming-differences

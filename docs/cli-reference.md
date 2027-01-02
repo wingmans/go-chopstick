@@ -122,7 +122,9 @@ issuer alongside the selected set, which defaults to `us-gaap`.
 | `failures` | Stages are `download`, `process` and `ownership`. The list limit defaults to 50. |
 | `filings`, `parse`, `taxonomy` | Choose `--year` or a year range. For `parse` and `taxonomy`, a local `--file` excludes filing filters. |
 | `parse --reprocess` | Scans all cached financial submissions across issuers and years without a master index. Filters narrow the scan. Explicit `--file` inputs bypass it. |
-| `forex` | Sync rejects invalid dates and reversed ranges even when no pairs match. Export defaults to `USD` against `EUR` for the past month in UTC. Choose `text` (default), `json` or `csv`. |
+| `forex sync` | Defaults to all stored pairs, or none on an empty database. Use `--currency` to start a new pair. The default denomination for a new pair is `EUR`. Invalid dates and reversed ranges fail even when no pairs match. |
+| `forex reprocess` | Replays [retained ECB XML](ecb-ingest.md#synchronization-and-freshness) offline. Defaults to all cached pairs, even on an empty database. |
+| `forex export` | Defaults to `USD` against `EUR` for the past month in UTC. Choose `text` (default), `json` or `csv`. |
 | `index` | Import requires one selection among `--file`, `--latest`, `--year` or a range with either or both bounds. Refresh starts in 2016 by default. |
 | `ingest run`, `process run`, `ownership resume` | Workers use 5 attempts by default. Ingest polls every `1m`. The command endpoint defaults to `127.0.0.1:8084` and NATS to `nats://127.0.0.1:4222`. |
 | `ingest status` | Use `--set` or `--manifest`. With `--verbose`, choose `missing`, `downloaded` or `all` for `--filings`. |

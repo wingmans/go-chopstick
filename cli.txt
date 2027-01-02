@@ -249,8 +249,8 @@ chop forex sync
   Dates     --from=DATE  --to=DATE
   Options   --noop (-n)
   Storage   --database=PATH  --cache-dir=PATH
-  Updates stored pairs. An explicit currency can start a new pair.
-  With no stored pairs and no currency, sync selects zero pairs.
+  With no currency filters, sync updates every pair in the database.
+  An empty database selects none. Use --currency to start a new pair.
   Invalid dates and reversed ranges fail even when no pairs match.
 
 chop forex reprocess
@@ -258,7 +258,8 @@ chop forex reprocess
   Dates     --from=DATE  --to=DATE
   Options   --noop (-n)
   Storage   --database=PATH  --cache-dir=PATH
-  Reads all matching pairs from retained ECB XML offline.
+  Replays retained ECB XML offline. With no currency filters, it selects
+  every cached pair, even when the database is empty.
 
 chop forex export
   Select    --currency=CODE (-c)  --currency-denom=CODE (-n)
