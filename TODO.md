@@ -200,6 +200,9 @@ Changing a preview into a write requires explicit approval.
 
 ### CLI7. Review CLI consistency and syntax
 
+The [functional review][cli7-review] records F44–F46 and the decisions
+awaiting approval.
+
 - [ ] After maintainer sign-off on the [technical CLI cleanup][cli-review],
       review the commands, their help and the [CLI reference][cli-ref]
       from the operator's perspective. Compare command names, argument
@@ -211,6 +214,7 @@ Changing a preview into a write requires explicit approval.
 [go40]: engineering/audits/cli-iaudit-findings.md#command-handlers
 [go41]: engineering/audits/go-audit-results.md#filing-packages
 [cli-review]: engineering/audits/cli-iaudit-findings.md#december-29-recheck
+[cli7-review]: engineering/audits/cli-iaudit-findings.md#functional-cli-review
 [cli-ref]: docs/cli-reference.md
 [done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
 [tests]: engineering/audits/test-audit.md

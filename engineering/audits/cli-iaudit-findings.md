@@ -1,5 +1,122 @@
 # CLI audit results
 
+## Functional CLI review
+
+**2027-01-01 · [CLI7][syntax-task] · `b83a480` · Draft for review.**
+Compared the local [inventory][syntax-inventory], all 50 commands, 14
+groups and root help with the [reference][syntax-ref]. The inventory
+was uncommitted at the start and joined the commit during the review.
+The tested Go sources stayed unchanged. See the [procedure][syntax-procedure]
+and [earlier review](#cli-follow-up). This pass covers `chop` syntax and
+operator choices. It changes no behavior.
+
+### Actionable findings
+
+Two new defects and one selection risk remain open. No findings reopened
+or closed. The naming and default choices below need approval.
+
+| ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
+| --- | --- | --- | --- | --- | --- | --- |
+| F44 | Medium | Open | [Settings][syntax-settings] · [sync](../../internal/ingest/forex/workflow.go#L83) · [window](../../internal/ingest/forex/workflow.go#L124) | Invalid dates succeed when no pairs match. The window is checked inside the pair loop. | Validate supplied bounds before selection. Keep per-pair defaults in the loop. | Repeat the empty-store checks below. A valid empty selection must still succeed. |
+| F45 | Medium | Open | [Results][syntax-results] · [backfill](../../cmd/chop/maintenance.go#L60) · [rebuild](../../cmd/chop/maintenance.go#L92) · [scope](../../internal/ingest/edgar/ownership_scope.go#L18) | Both previews print `ownership from 0001-01-01` when historical ownership discovery is disabled. That suggests the entire history is in scope. | Say that historical ownership discovery is off when the date is unset. | Compare omitted, environment and explicit dates for both previews. Never execute a rebuild for this check. |
+| F46 | Medium | Open | [Selection][syntax-flags] · [filings](../../cmd/chop/filings.go#L20) · [backfill](../../cmd/chop/maintenance.go#L23) · [prices](../../cmd/chop/prices.go#L38) | Repeated `--set` silently discards the earlier selection in filings and backfill. Prices combines the selections. A copied invocation can omit issuers without a warning. | Recommend rejecting a second value where only one is supported. Preserve existing multi-set price selection. | Compare both orders on disjoint sets. Review compatibility before changing accepted inputs. |
+
+### Reproduction and scope
+
+- **F44.** With an empty disposable forex database,
+  `chop forex sync --noop --from=2025-02-30` exited 0 with zero pairs. Adding
+  `--currency=USD` gave exit 1. An invalid end date and a reversed
+  range behaved the same way. Status and replay rejected all three
+  without a currency. [Replay validates before selection][syntax-range].
+- **F45.** With a one-issuer set, `backfill --set=one --noop` and
+  `rebuild edgar --set=one --noop` printed the year-one date. A configured
+  start or explicit `--from-date` printed the requested date. The
+  [financial filter][syntax-scope] uses the set. Historical ownership
+  discovery uses a separate date window.
+- **F46.** One synthetic set contained issuer 1 and another contained
+  issuers 2 and 3. Each had a single indexed filing per issuer.
+  `filings --set=one --set=two --noop` selected two. Reversing the flags
+  selected one. Backfill gave the same counts. Prices sync selected
+  three in either order. No new overlap policy is proposed.
+- With the first set and `--cik=2`, filings selected zero. Calendar sync
+  selected two, including issuer 1. The [calendar][syntax-calendar]
+  adds issuers, even to the default set. [Development setup][syntax-dev]
+  uses that behavior. Preserve it and describe it in help.
+
+### Subcommand cleanup proposals
+
+| Current command | Action | Target command or flag | Reason and caller impact |
+| --- | --- | --- | --- |
+| Bare groups | Change defaults | Show group help when no action is given | Two show help, eight return errors and four dispatch. `index` can refresh files and `ownership` can start backfill. [Setup][syntax-doctor] uses `doctor --set`. Decide separately whether to retire shortcuts with arguments. |
+| `backfill`, `filings`, `parse`, `coverage` | Keep | Existing paths | They run the historical pipeline, download and process matches, process local files and measure coverage respectively. [EDGAR][syntax-e2e], [taxonomy][syntax-tax] and [setup][syntax-backfill] depend on them. |
+| `index refresh`, `index import`, `index status` | Keep | Existing explicit verbs | Refresh obtains the SEC index. Import submits work to ingest. Status reports progress. Both scripts already spell out `index refresh`. |
+| `failures retry` | Keep | Require `--stage` and clarify scope in help | [Retry][syntax-retry] resets attempts and republishes unresolved work for the stage. [Resume][syntax-resume] drains pending ownership downloads. A list limit never limits retry. [Preview][syntax-cap] reports a lower bound at 500. Removing retry would remove a documented recovery action. |
+| `register map-ownership` | Defer to [CLI5][syntax-apply] | Preserve the current preview default pending approval | [Current behavior][syntax-map] requires `--apply` to write. Switching the default turns an existing [preview example][syntax-example] into a write. No in-tree script uses it. |
+| `register report` | Keep separate for now | [CLI6][syntax-report] | A security snapshot uses `--as-of`. Calendar status needs a start date and issuer selection. There is no agreed window for combining them. |
+| `forex sync`, `forex reprocess` | Keep | Currency filters | Sync on an empty store selected zero pairs. Explicit BRL selected one. Replay uses retained XML. Syncing stored pairs and replaying retained data are different operations. |
+
+### Flags and arguments
+
+- Retain the sole positional input, the [snapshot][syntax-snapshot] for
+  `constituents import`. Use named filters and keep alternative file
+  inputs explicit. A required flag can still identify a filter.
+- Of 32 commands with `--noop`, 31 accept `-n` for preview. On
+  [forex export][syntax-export] it takes a denomination. Preserve
+  `-n USD` until callers can migrate. Keep the existing `--dry-run`
+  aliases for [index import][syntax-import] and [doctor repair][syntax-repair].
+- Prefer long options in examples. On [index refresh][syntax-index],
+  `-y` is a starting year and `-r` refreshes the latest quarter.
+  On [filings][syntax-filings], they mean one year and reprocessing.
+  The same `-o` chooses a format for forex export and a path for coverage.
+  Avoid silently assigning new meanings to existing shortcuts.
+
+### Verification and limits
+
+All 65 help invocations succeeded. Paths and option names matched after
+accounting for aliases. A temporary build stopped after parsing to verify
+bare groups, aliases and conflicting mapping flags without dispatch.
+The ordinary binary ran local previews on disposable data with an invalid
+gateway. Reviewed the Makefile, Air configuration, setup and scripts.
+External callers are unknown. No live imports, resets or retries ran.
+
+Rechecked F3, F6, F19, F20, F23, F28, F29 and F40 for diagnostics,
+offline previews, invalid limits, index selection, service help and
+constituent defaults. Traced F13 and F42 in source. F30's syntax choices
+remain under review. Other historical findings were outside this pass.
+
+### Hardcoded values missing overrides
+
+No findings. The observed issues require no new configuration options.
+
+[syntax-task]: ../../TODO.md#cli7-review-cli-consistency-and-syntax
+[syntax-apply]: ../../TODO.md#cli5-align-chop-register-map-ownership-with-the-preview-convention
+[syntax-report]: ../../TODO.md#cli6-review-calendar-status-in-chop-register-report
+[syntax-procedure]: cli-iaudit.md
+[syntax-inventory]: ../../cli.txt
+[syntax-ref]: ../../docs/cli-reference.md#commands-and-parameters
+[syntax-flags]: ../cli-rules.md#3-kong-and-command-compatibility
+[syntax-settings]: ../cli-rules.md#5-settings-and-defaults
+[syntax-results]: ../cli-rules.md#4-io-signals-and-exit-codes
+[syntax-range]: ../../internal/ingest/forex/workflow.go#L171
+[syntax-scope]: ../../internal/ingest/edgar/ownership_scope.go#L9
+[syntax-calendar]: ../../internal/register/calendar_sync.go#L44
+[syntax-dev]: ../../setup-dev.sh#L252
+[syntax-doctor]: ../../setup-dev.sh#L243
+[syntax-e2e]: ../../scripts/edgar-e2e.sh#L45
+[syntax-tax]: ../../scripts/taxonomy-validation.sh#L531
+[syntax-backfill]: ../../setup-dev.sh#L48
+[syntax-retry]: ../../internal/ingest/edgar/polling/failures.go#L13
+[syntax-resume]: ../../cmd/chop/workers.go#L81
+[syntax-cap]: ../../internal/ingest/admin/commands.go#L178
+[syntax-map]: ../../cmd/chop/register.go#L110
+[syntax-example]: ../../docs/cheat-sheet.md#L127
+[syntax-snapshot]: ../../cmd/chop/constituents.go#L31
+[syntax-export]: ../../cmd/chop/forex.go#L47
+[syntax-index]: ../../cmd/chop/index.go#L23
+[syntax-import]: ../../cmd/chop/index.go#L35
+[syntax-repair]: ../../cmd/chop/doctor.go#L25
+[syntax-filings]: ../../cmd/chop/filings.go#L22
+
 ## CLI follow-up
 
 **2027-01-01 · Worker startup.** The [CLI rules][worker-rule] now give
