@@ -247,6 +247,7 @@ chop forex sync
   Storage   --database=PATH  --cache-dir=PATH
   Updates stored pairs. An explicit currency can start a new pair.
   With no stored pairs and no currency, sync selects zero pairs.
+  Invalid dates and reversed ranges fail even when no pairs match.
 
 chop forex reprocess
   Select    --currency=CODE  --currency-denom=CODE

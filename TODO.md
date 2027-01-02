@@ -27,7 +27,7 @@ the maintainer's choices and verify approved edits in the same items.
 
 ### Confirmed defects
 
-- [ ] 80 · [F44][cli-defects] · Reject invalid forex sync dates even when
+- [x] 80 · [F44][dates80] · Reject invalid forex sync dates even when
   no pairs match. Check invalid bounds, reversed dates and a valid empty
   selection. Preserve each pair's default start date.
 - [ ] 81 · [F45][cli-defects] · Say when historical ownership discovery is
@@ -271,6 +271,7 @@ separately from the audit cleanup.
 [go41]: engineering/audits/go-audit-results.md#filing-packages
 [technical]: engineering/audits/repository-audit-results.md#cli-follow-up
 [cli-defects]: engineering/audits/cli-iaudit-findings.md#actionable-findings
+[dates80]: engineering/audits/cli-iaudit-findings.md#forex-sync-dates
 [spellings]: docs/cli-reference.md#naming-differences
 [cli7-review]: engineering/audits/cli-iaudit-findings.md#functional-cli-review
 [cli-ref]: docs/cli-reference.md

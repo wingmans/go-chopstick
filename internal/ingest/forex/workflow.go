@@ -88,6 +88,11 @@ func SyncPairs(ctx context.Context, client *http.Client, path, cacheRoot string,
 		return 0, err
 	}
 
+	// Validate even when no pairs match. Each pair still needs its own start date.
+	if _, err := coverageWindow(filter, now); err != nil {
+		return 0, err
+	}
+
 	series, err := Inventory(ctx, path)
 	if err != nil {
 		return 0, err

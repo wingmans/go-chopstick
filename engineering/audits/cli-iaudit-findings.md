@@ -26,6 +26,20 @@ All 65 help checks matched the updated [inventory][syntax-inventory]
 and [reference][syntax-ref] after accounting for documented aliases.
 No live sync, backfill or rebuild ran. F46 remains a separate decision.
 
+### Forex sync dates
+
+**80 · F44 · 2027-01-02 · Resolved.** On `34e77dc` the four invalid ranges
+above still returned 0 on an empty store. [SyncPairs][sync80] now checks
+the range before reading the inventory. All four returned 1 with or
+without a currency. Valid empty selections returned 0. GBP and USD
+resumed on their separate stored dates. An explicit start overrode both.
+
+All 14 disposable preview checks passed. Database contents stayed
+unchanged. The forex packages, operator forex tests, 65 help checks and
+`wsl_v5` passed. No live ECB requests ran.
+
+[sync80]: ../../internal/ingest/forex/workflow.go#L92
+
 ## Functional CLI review
 
 **2027-01-01 · [CLI7][syntax-task] · `b83a480` · Draft for review.**
@@ -38,12 +52,12 @@ operator choices. It changes no behavior.
 
 ### Actionable findings
 
-Two new defects and one selection risk remain open. No findings reopened
-or closed. The naming and default choices below need approval.
+The review found two defects and one selection risk. The table tracks
+their current status. Naming and default choices below need approval.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| F44 | Medium | Open | [Settings][syntax-settings] · [sync](../../internal/ingest/forex/workflow.go#L83) · [window](../../internal/ingest/forex/workflow.go#L124) | Invalid dates succeed when no pairs match. The window is checked inside the pair loop. | Validate supplied bounds before selection. Keep per-pair defaults in the loop. | Repeat the empty-store checks below. A valid empty selection must still succeed. |
+| F44 | Medium | Resolved | [Settings][syntax-settings] · [sync][sync80] · [window](../../internal/ingest/forex/workflow.go#L129) | Invalid dates succeeded when no pairs matched. Only the pair loop checked the range. | Validate supplied bounds before selection. Keep per-pair defaults in the loop. | [80](#forex-sync-dates) verified invalid ranges and valid empty selections. |
 | F45 | Medium | Open | [Results][syntax-results] · [backfill](../../cmd/chop/maintenance.go#L60) · [rebuild](../../cmd/chop/maintenance.go#L92) · [scope](../../internal/ingest/edgar/ownership_scope.go#L18) | Both previews print `ownership from 0001-01-01` when historical ownership discovery is disabled. That suggests the entire history is in scope. | Say that historical ownership discovery is off when the date is unset. | Compare omitted, environment and explicit dates for both previews. Never execute a rebuild for this check. |
 | F46 | Medium | Open | [Selection][syntax-flags] · [filings](../../cmd/chop/filings.go#L20) · [backfill](../../cmd/chop/maintenance.go#L23) · [prices](../../cmd/chop/prices.go#L38) | Repeated `--set` silently discards the earlier selection in filings and backfill. Prices combines the selections. A copied invocation can omit issuers without a warning. | Recommend rejecting a second value where only one is supported. Preserve existing multi-set price selection. | Compare both orders on disjoint sets. Review compatibility before changing accepted inputs. |
 
@@ -123,7 +137,7 @@ No findings. The observed issues require no new configuration options.
 [syntax-flags]: ../cli-rules.md#3-kong-and-command-compatibility
 [syntax-settings]: ../cli-rules.md#5-settings-and-defaults
 [syntax-results]: ../cli-rules.md#4-io-signals-and-exit-codes
-[syntax-range]: ../../internal/ingest/forex/workflow.go#L171
+[syntax-range]: ../../internal/ingest/forex/workflow.go#L176
 [syntax-scope]: ../../internal/ingest/edgar/ownership_scope.go#L9
 [syntax-calendar]: ../../internal/register/calendar_sync.go#L44
 [syntax-dev]: ../../setup-dev.sh#L252
