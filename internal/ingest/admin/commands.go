@@ -1,5 +1,5 @@
-// Package daemon defines the local command contract for the ingest worker.
-package daemon
+// Package admin defines the local commands for the ingest service.
+package admin
 
 import (
 	"context"
@@ -53,7 +53,7 @@ type IndexImportRequest struct {
 	DryRun   bool   `json:"dry_run,omitempty"`
 }
 
-// IndexImportResponse acknowledges a daemon-owned import.
+// IndexImportResponse reports whether ingest accepted the import.
 type IndexImportResponse struct {
 	Accepted bool `json:"accepted"`
 }
@@ -174,7 +174,7 @@ func ListFailures(ctx context.Context, address, stage string, limit int) ([]Fail
 	return response.Failures, err
 }
 
-// PreviewRetry returns a lower bound when the listing reaches the daemon limit.
+// PreviewRetry returns a lower bound when the list reaches MaxFailureLimit.
 func PreviewRetry(ctx context.Context, address, stage string) (count int, limited bool, err error) {
 	rows, err := ListFailures(ctx, address, stage, MaxFailureLimit)
 	if err != nil {

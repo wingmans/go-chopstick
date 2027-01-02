@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 	"wingmans/chopstick/internal/edgar/sec"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 	"wingmans/chopstick/internal/platform/appdata"
 )
 
@@ -26,7 +26,7 @@ func validConfig(t *testing.T) Config {
 
 	return Config{
 		NATSURL:           "nats://127.0.0.1:4222",
-		CommandAddress:    daemon.DefaultAddress,
+		CommandAddress:    admin.DefaultAddress,
 		PollingDB:         filepath.Join(root, "polling.db"),
 		FilingsDirectory:  filepath.Join(root, "filings"),
 		ParsedDirectory:   filepath.Join(root, "parsed"),

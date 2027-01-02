@@ -19,7 +19,7 @@ enforce each app's private implementation boundary.
   processing access the polling database through ingest's API.
   `internal/ingest/membership` acquires index membership snapshots, using the
   shared set model in `internal/constituents`.
-- `internal/ingest/daemon` defines the commands and JSON payloads used by
+- `internal/ingest/admin` defines the commands and JSON payloads used by
   `chop`, `chop-web`, and `chop ingest run`. `internal/platform/transport`
   handles the TCP exchange.
 - `chop process run` calls [process.Run](../internal/process/run.go) for
@@ -115,7 +115,7 @@ stores SEC profiles, securities, dated index membership, and calendar
 observations. Its calendar extraction runs through the CLI.
 `chop constituents` coordinates index acquisition, import and replay.
 
-The ingest and process daemons each hold a lock for their own role.
+The ingest and process services each hold a lock for their own role.
 `chop-web` can read committed data while backfill writes to the databases.
 
 Keep schema definitions and static queries together in each store's `sql/`

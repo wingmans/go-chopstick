@@ -182,7 +182,7 @@ See [post-replay validation][s5].
       before changing exit codes.
 - [ ] Evaluate the proposed codes of `2` for invalid arguments or
       configuration, `130` for CLI interruption by SIGINT and `143` for
-      SIGTERM. Keep graceful daemon shutdown at `0`.
+      SIGTERM. Keep graceful service shutdown at `0`.
 
 ### CLI5. Align `chop register map-ownership` with the preview convention
 

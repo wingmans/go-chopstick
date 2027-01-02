@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 	"wingmans/chopstick/internal/platform/ctxlog"
 	"wingmans/chopstick/internal/web"
 	"wingmans/chopstick/internal/web/site"
@@ -51,5 +51,5 @@ func (r downloadRequester) RequestDownload(ctx context.Context, accession string
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 
-	return daemon.RequestDownload(ctx, r.address, accession)
+	return admin.RequestDownload(ctx, r.address, accession)
 }

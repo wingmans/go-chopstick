@@ -10,7 +10,7 @@ import (
 	"wingmans/chopstick/internal/edgar/events"
 	"wingmans/chopstick/internal/edgar/sec"
 	"wingmans/chopstick/internal/ingest"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 	"wingmans/chopstick/internal/platform/appdata"
 	"wingmans/chopstick/internal/process"
 
@@ -51,7 +51,7 @@ func Defaults(dir appdata.Dir) Config {
 	return Config{
 		DataDir:           dir,
 		NATSURL:           events.DefaultURL,
-		CommandAddress:    daemon.DefaultAddress,
+		CommandAddress:    admin.DefaultAddress,
 		PollingDB:         dir.Path("polling.db"),
 		FilingsDirectory:  dir.Path("cache", "filings"),
 		ParsedDirectory:   dir.Path("parsed"),

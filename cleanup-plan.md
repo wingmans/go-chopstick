@@ -316,7 +316,7 @@ or draft promotion. A6a, A7 and A8 remain separate.
 [joint-filing]: engineering/audits/repository-audit-results.md#edgar-06-decision--2026-12-29
 [index]: engineering/README.md
 [cli-boundary]: engineering/cli-rules.md#1-thin-cli-boundary-cmdname
-[status-cmd]: cmd/chop/daemon.go
+[status-cmd]: cmd/chop/status.go
 [status-report]: internal/operator/status.go
 [doc01]: engineering/audits/repository-audit-results.md
 [reporting]: engineering/audits/README.md

@@ -2,6 +2,18 @@
 
 ## CLI test review
 
+**2027-01-01 · TEST-09 follow-up.** Removed the remaining tests and
+output capture helpers from `cmd/chop`. The executable now has no local
+tests. This supersedes the earlier retention advice for that package.
+The [operator test](../../internal/operator/ingest_test.go#L18) caught
+an incorrect download count in a disposable copy. The CLI test checked
+which set appeared in each heading and missed the count.
+
+The removed tests also caught a dropped index preview flag and selection
+of the wrong database schema. Those CLI decisions and confirmation checks
+no longer have direct regression tests. The offline Go suite passed
+after removal. Only `wsl_v5` ran for lint on the affected packages.
+
 **2027-01-01 · Workflow ownership.** Applying the [CLI test rule][scope]
 left 14 tests in `cmd/chop`. The [startup test][startup] now calls
 `process.Run` with only the analysis database missing. It caught a change
@@ -47,7 +59,7 @@ the timeout restored. Both packages and `wsl_v5` passed.
 offline export preview confirmed that an empty start date cleared the
 environment value (F22).
 
-Both tests in [main_test.go](../../cmd/chop/main_test.go) now call `Run`.
+Both tests in [main_test.go][cli-main-79] now call `Run`.
 In a disposable checkout, bypassing confirmation deleted a test bundle
 (F1). Routing errors through the logger hid the diagnostic with logging
 off (F3). Both tests caught their respective faults. The unchanged CLI
@@ -65,14 +77,21 @@ four protected workflows. Test files there fell from 4,190 to 1,982 lines.
 The [shared fixtures](../../internal/testhelper/) serve tests only.
 Neither executable depends on them.
 
-The [confirmation and previews](../../cmd/chop/config_test.go),
+The [confirmation and previews][cli-config-79],
 [price limit][cli-price-79],
-[help](../../cmd/chop/workers_test.go),
+[help][cli-workers-79],
 [CSV][cli-csv-79] and
-[retry diagnostic](../../cmd/chop/daemon_test.go) caught the temporary
+[retry diagnostic][cli-retry-79] caught the temporary
 faults described below.
 
 [batch09]: repository-audit-results.md#cli-follow-up
+[cli-main-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/main_test.go#L72
+[cli-config-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/config_test.go#L101
+[cli-workers-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/workers_test.go#L94
+[cli-retry-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/daemon_test.go#L77
+[cli-listener-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/daemon_test.go#L95
+[cli-assertion-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/daemon_test.go#L122
+[cli-import-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/daemon_test.go#L15
 [cli-price-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/russell_prices_test.go#L20
 [cli-csv-79]: https://github.com/wingmans/go-chopstick/blob/9ad3e607e6b4298ef4ee18fce8ea7a0e742f3959/cmd/chop/ownership_replay_test.go#L54
 
@@ -258,7 +277,7 @@ comparison. No Topaz code was run.
 | TEST-09d | Medium | Resolved | [Previews][io09] · [test](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L259) | Discarding the [preview output](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/run.go#L318) left stdout empty. All 46 offline tests passed. | Check the result alongside the existing file check. | Requiring one planned filing passed normally and rejected the empty preview. |
 | TEST-09e | Low | Resolved | [Help][args09] · [tests](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L561) | All 46 passed when bare `chop` and `chop forex` returned zero without help. The tests only call the argument helper. | Check actual usage in one table covering both commands and `forex -?`. | The table passed normally and rejected both blank results. |
 | TEST-09f | Low | Resolved | [CSV][io09] · [dispatch](../../cmd/chop/quality.go#L29) · [test](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L605) | Ignoring CSV after parsing passed all 46 offline tests. | Read CSV from the CLI using the existing replay fixture. Leave field calculations to the operator test. | The June 2026 value report included accession `0001536411-26-000006`. The faulty version failed CSV decoding. |
-| TEST-09g | Low | Resolved | [Write errors][io09] · [listener](../../cmd/chop/daemon_test.go#L95) · [assertion](../../cmd/chop/daemon_test.go#L122) | The test caught a discarded write error. It accepted a second retry attempt because the listener had closed. The second request never reached a receiver. | Name the test for reporting failed output after an accepted retry. | Retain the broken writer case. A claim about exactly one attempt would require an observer that can receive another request. |
+| TEST-09g | Low | Resolved | [Write errors][io09] · [listener][cli-listener-79] · [assertion][cli-assertion-79] | The test caught a discarded write error. It accepted a second retry attempt because the listener had closed. The second request never reached a receiver. | Name the test for reporting failed output after an accepted retry. | Retain the broken writer case. A claim about exactly one attempt would require an observer that can receive another request. |
 
 ### Keep at the CLI
 
@@ -267,7 +286,7 @@ comparison. No Topaz code was run.
 | TestInvalidSyncChoicesBeforeGateway | [config_test.go:35](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L35) | Bypassing index validation exposed the broken gateway. Only this test failed among the 46 offline cases (F29). |
 | TestConfigDefaultFinancialFormsIncludeAmendments | [config_test.go:136](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L136) | Removing amendments from the CLI defaults dropped three forms. Keep while [the CLI](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/config.go#L41) and [filing forms](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/internal/edgar/filing/forms/forms.go#L11) have independent lists. |
 | TestIndexAndFilingPreviewsSkipGateway | [config_test.go:324](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/config_test.go#L324) | Dropping the CIK selected both issuers. The two previews require one match and zero matches, and the master must stay intact (F23, TEST-06b). |
-| TestSubmitIndexImportSendsTypedRequest | [daemon_test.go:15](../../cmd/chop/daemon_test.go#L15) | Forcing the outgoing dry-run field to false failed against the local receiver. This protects the command-to-daemon handoff (F20). |
+| TestSubmitIndexImportSendsTypedRequest | [index import test][cli-import-79] | Forcing the outgoing dry-run field to false failed against the local receiver. This protects the command-to-daemon handoff (F20). |
 | TestForexExportFlagsOverrideEnvironment | [forex_test.go:17](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/forex_test.go#L17) | Treating an explicit empty start date as absent brought back the environment date. The caller needs to be able to clear it (F22). |
 | TestArtifactsCleanRequiresConfirmationAndMatchingManifest | [main_test.go:239](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L239) | Bypassing confirmation removed a disposable bundle on omission and false. The [artifact check](../../internal/edgar/artifacts/artifacts_test.go#L60) only sees a request to remove it (F1). |
 | TestOperatorErrorSurvivesLogFiltering | [main_test.go:650](https://github.com/wingmans/go-chopstick/blob/6ed7cc28ce03723dfa2f12a65f8122c4715028b5/cmd/chop/main_test.go#L650) | Routing errors through the logger hid the diagnostic under quiet settings. Only this test failed among the 46 offline cases (F3). |

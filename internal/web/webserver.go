@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 	"wingmans/chopstick/internal/platform/appdata"
 )
 
@@ -28,7 +28,7 @@ func Defaults(dir appdata.Dir) Config {
 	return Config{
 		DataDir:         dir,
 		HTTPAddress:     "127.0.0.1:8083",
-		CommandAddress:  daemon.DefaultAddress,
+		CommandAddress:  admin.DefaultAddress,
 		PollingDB:       dir.Path("polling.db"),
 		AnalysisDB:      dir.Path("analysis.db"),
 		OwnershipDB:     dir.Path("ownership.db"),

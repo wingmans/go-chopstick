@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 	"wingmans/chopstick/internal/operator"
 )
 
@@ -33,8 +33,8 @@ func (c *statusCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 }
 
 func (c *failuresListCLI) Run(ctx context.Context) error {
-	if c.Limit <= 0 || c.Limit > daemon.MaxFailureLimit {
-		return fmt.Errorf("--limit must be between 1 and %d", daemon.MaxFailureLimit)
+	if c.Limit <= 0 || c.Limit > admin.MaxFailureLimit {
+		return fmt.Errorf("--limit must be between 1 and %d", admin.MaxFailureLimit)
 	}
 
 	switch c.Stage {
@@ -43,7 +43,7 @@ func (c *failuresListCLI) Run(ctx context.Context) error {
 		return errors.New("--stage must be download, process, or ownership")
 	}
 
-	rows, err := daemon.ListFailures(ctx, c.CommandAddress, c.Stage, c.Limit)
+	rows, err := admin.ListFailures(ctx, c.CommandAddress, c.Stage, c.Limit)
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func (c *failuresListCLI) Run(ctx context.Context) error {
 
 func (c *failuresRetryCLI) Run(ctx context.Context) error {
 	if c.Noop {
-		count, limited, err := daemon.PreviewRetry(ctx, c.CommandAddress, c.Stage)
+		count, limited, err := admin.PreviewRetry(ctx, c.CommandAddress, c.Stage)
 		if err != nil {
 			return err
 		}
@@ -69,7 +69,7 @@ func (c *failuresRetryCLI) Run(ctx context.Context) error {
 		return err
 	}
 
-	retried, err := daemon.RetryFailures(ctx, c.CommandAddress, c.Stage)
+	retried, err := admin.RetryFailures(ctx, c.CommandAddress, c.Stage)
 	if err != nil {
 		return err
 	}

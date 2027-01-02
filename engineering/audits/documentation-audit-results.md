@@ -34,7 +34,7 @@ for scope, exclusions and test limits.
 ### A1–A3 and DOC-01 · 2026-12-29
 
 **Verified · chunk 14 on d961801.** The plan still placed failure
-tables in the CLI. The [command](../../cmd/chop/daemon.go#L32) delegates
+tables in the CLI. The [command](../../cmd/chop/status.go#L51) delegates
 them to operator. Corrected the viewer startup owner and linked the
 [assigned inventory](#a1-and-a3-inventory). The [Go guide][go-check]
 now distinguishes supervised workers from routine sequential work and

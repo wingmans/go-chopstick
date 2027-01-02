@@ -83,7 +83,7 @@ each quarter successfully reconciled into the discovery store. On startup:
 
 This makes an unchanged startup nearly constant-time instead of rescanning all
 history. A fresh rebuild still scans every retained quarter, but ordinary
-daemon restarts do not.
+ingest restarts do not.
 
 The existing index import provenance may be reusable. Avoid creating a second
 overlapping state model merely for startup reconciliation.

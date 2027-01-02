@@ -6,7 +6,7 @@ Start a review with the requested Git diff and its base revision, or a
 named list of packages, routes, commands or documents. Include relevant
 untracked files when reviewing a working tree. Identify the exact files
 and sections that define expected behavior, including unchanged contracts
-and affected callers. Examples include Kong tags, daemon messages, SQL
+and affected callers. Examples include Kong tags, ingest commands, SQL
 queries, schemas, templates and [repository instructions](../../AGENTS.md).
 
 For a full audit, inventory the requested area first. Divide it into

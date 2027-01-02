@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 	"wingmans/chopstick/internal/edgar/events"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 )
 
 func TestIndexGapsAndFailureTables(t *testing.T) {
-	status := daemon.IndexStatusResponse{AvailablePeriods: []string{"2025-QTR4", "2026-QTR1"}, ImportedPeriods: []string{"2025-QTR2", "2025-QTR4"}}
+	status := admin.IndexStatusResponse{AvailablePeriods: []string{"2025-QTR4", "2026-QTR1"}, ImportedPeriods: []string{"2025-QTR2", "2025-QTR4"}}
 
 	var out strings.Builder
 	if err := WriteIndexStatus(&out, status); err != nil ||
@@ -22,7 +22,7 @@ func TestIndexGapsAndFailureTables(t *testing.T) {
 		t.Errorf("index write: %v", err)
 	}
 
-	for _, rows := range [][]daemon.Failure{nil, {{Stage: "process", AccessionNumber: "0000000123-26-000001", LastError: "broken input"}}} {
+	for _, rows := range [][]admin.Failure{nil, {{Stage: "process", AccessionNumber: "0000000123-26-000001", LastError: "broken input"}}} {
 		out.Reset()
 
 		if err := WriteFailures(&out, rows); err != nil {
@@ -42,10 +42,10 @@ func TestIndexGapsAndFailureTables(t *testing.T) {
 func TestStatusQueues(t *testing.T) {
 	t.Parallel()
 
-	status := &daemon.Status{
+	status := &admin.Status{
 		HTTPAddress: "127.0.0.1:8083",
-		Pipeline:    daemon.PipelineStats{Failures: 5},
-		Consumers: []daemon.ConsumerStatus{
+		Pipeline:    admin.PipelineStats{Failures: 5},
+		Consumers: []admin.ConsumerStatus{
 			{Name: events.SelectionDurable},
 			{Name: events.SubmissionDurable},
 			{Name: events.OwnershipHistoryDurable, Pending: 95737, InFlight: 1},
@@ -98,7 +98,7 @@ func TestStatusQueues(t *testing.T) {
 func TestStatusWithoutQueues(t *testing.T) {
 	t.Parallel()
 
-	status := &daemon.Status{IndexImport: &daemon.IndexImportStatus{State: "running", Phase: "scan"}}
+	status := &admin.Status{IndexImport: &admin.IndexImportStatus{State: "running", Phase: "scan"}}
 
 	var out strings.Builder
 	if err := writeStatus(&out, status, false); err != nil {

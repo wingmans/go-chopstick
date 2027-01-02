@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"wingmans/chopstick/internal/edgar/sec"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 	"wingmans/chopstick/internal/ingest/edgar"
 
 	"wingmans/chopstick/internal/operator"
@@ -83,7 +83,7 @@ func (c *indexImportCLI) Run(ctx context.Context) error {
 		file = absolute
 	}
 
-	err := daemon.ImportIndex(ctx, c.CommandAddress, daemon.IndexImportRequest{
+	err := admin.ImportIndex(ctx, c.CommandAddress, admin.IndexImportRequest{
 		File: file, Latest: c.Latest, Year: c.Year, FromYear: c.FromYear, ToYear: c.ToYear, DryRun: c.DryRun,
 	})
 	if err != nil {
@@ -101,7 +101,7 @@ func (c *indexImportCLI) Run(ctx context.Context) error {
 }
 
 func (c *indexStatusCLI) Run(ctx context.Context) error {
-	status, err := daemon.IndexStatus(ctx, c.CommandAddress)
+	status, err := admin.IndexStatus(ctx, c.CommandAddress)
 	if err != nil {
 		return err
 	}

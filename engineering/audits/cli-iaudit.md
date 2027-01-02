@@ -14,7 +14,7 @@ under `cmd/internal/` and directly invoked packages. Cover every section
 of the CLI specification one command or shared helper at a time.
 
 1. **Boundaries.** Trace a flag into its application operation. For live
-   commands compare the [daemon messages][messages], [TCP exchange][tcp]
+   commands compare the [request types][messages], [TCP exchange][tcp]
    and [ingest dispatch][dispatch]. Check dependency direction and where
    transport types stop. Look for policy duplicated by the CLI.
 2. **Lifetimes.** Trace one failure path at a time, such as cancellation
@@ -26,7 +26,7 @@ of the CLI specification one command or shared helper at a time.
    for each suspected change in precedence, output streams or exit status.
    Record arguments, relevant settings and observed results.
 
-[messages]: ../../internal/ingest/daemon/commands.go
+[messages]: ../../internal/ingest/admin/commands.go
 [tcp]: ../../internal/platform/transport/transport.go
 [dispatch]: ../../internal/ingest/commands.go
 [findings]: cli-iaudit-findings.md

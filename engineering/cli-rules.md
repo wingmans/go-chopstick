@@ -117,7 +117,7 @@ The executable maps that error to stderr and exit status 1.
   during cancellation. Capture Kong's exit callback for in-process tests.
   Only the outermost `main` calls `os.Exit` after deferred cleanup runs.
 - Map errors to exit status at the executable boundary. Preserve the
-  existing 0/1 contract, including zero for graceful daemon shutdown.
+  existing 0/1 contract, including zero for graceful service shutdown.
   [Exit code changes](../TODO.md#in-the-future) remain deferred pending a
   separate compatibility review.
 

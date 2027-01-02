@@ -11,21 +11,21 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 	"wingmans/chopstick/internal/ingest/edgar"
 )
 
 func TestAdminHandlerRejectsUnknownCommand(t *testing.T) {
 	handler := &adminHandler{}
 
-	payload, err := json.Marshal(daemon.Request{Command: "missing"})
+	payload, err := json.Marshal(admin.Request{Command: "missing"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	encoded := handler.Handle(context.Background(), payload)
 
-	var response daemon.Response
+	var response admin.Response
 	if err := json.Unmarshal(encoded, &response); err != nil {
 		t.Fatal(err)
 	}
@@ -55,13 +55,13 @@ func TestFinishedPreviewVisibleAfterImportStops(t *testing.T) {
 
 			return nil
 		}
-		if _, err := h.startIndexImport(t.Context(), &daemon.IndexImportRequest{Latest: true, DryRun: true}); err != nil {
+		if _, err := h.startIndexImport(t.Context(), &admin.IndexImportRequest{Latest: true, DryRun: true}); err != nil {
 			t.Fatal(err)
 		}
 
 		h.imports.Wait()
 
-		result := decodeResponse(t, h.Handle(t.Context(), encodeRequest(t, daemon.Request{Command: daemon.CommandIndexStatus}))).IndexStatus
+		result := decodeResponse(t, h.Handle(t.Context(), encodeRequest(t, admin.Request{Command: admin.CommandIndexStatus}))).IndexStatus
 		if result == nil || result.ActiveImport != nil || result.LastPreview == nil || result.LastPreview.Examined != 17 ||
 			strings.Contains(result.LastPreview.Error, "invalid quarter") != failure ||
 			result.LastImport == nil ||
@@ -72,7 +72,7 @@ func TestFinishedPreviewVisibleAfterImportStops(t *testing.T) {
 	}
 
 	if !strings.Contains(logs.String(), "index import complete") || !strings.Contains(logs.String(), "invalid quarter") {
-		t.Errorf("daemon log: %s", &logs)
+		t.Errorf("ingest log: %s", &logs)
 	}
 }
 
@@ -99,9 +99,9 @@ func TestAdminHandlerAcceptsOneBackgroundIndexImport(t *testing.T) {
 		},
 	}
 
-	request := daemon.Request{
-		Command: daemon.CommandImportIndex,
-		IndexImport: &daemon.IndexImportRequest{
+	request := admin.Request{
+		Command: admin.CommandImportIndex,
+		IndexImport: &admin.IndexImportRequest{
 			Latest: true,
 		},
 	}
@@ -142,7 +142,7 @@ func TestAdminHandlerAcceptsOneBackgroundIndexImport(t *testing.T) {
 	waitForNoActiveIndexImport(t, handler)
 }
 
-func TestAdminHandlerCancelsIndexImportWithDaemon(t *testing.T) {
+func TestAdminHandlerCancelsIndexImportOnShutdown(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	canceled := make(chan struct{})
 
@@ -159,9 +159,9 @@ func TestAdminHandlerCancelsIndexImportWithDaemon(t *testing.T) {
 		},
 	}
 
-	request := daemon.Request{
-		Command: daemon.CommandImportIndex,
-		IndexImport: &daemon.IndexImportRequest{
+	request := admin.Request{
+		Command: admin.CommandImportIndex,
+		IndexImport: &admin.IndexImportRequest{
 			Latest: true,
 		},
 	}
@@ -200,8 +200,8 @@ func TestAdminHandlerReportsIndexStatus(t *testing.T) {
 
 	handler := &adminHandler{config: config}
 	response := decodeResponse(t, handler.Handle(t.Context(),
-		encodeRequest(t, daemon.Request{
-			Command: daemon.CommandIndexStatus,
+		encodeRequest(t, admin.Request{
+			Command: admin.CommandIndexStatus,
 		})))
 
 	if response.Error != "" || response.IndexStatus == nil {
@@ -231,7 +231,7 @@ func indexCommandConfig(t *testing.T) Config {
 	}
 }
 
-func encodeRequest(t *testing.T, request daemon.Request) []byte {
+func encodeRequest(t *testing.T, request admin.Request) []byte {
 	t.Helper()
 
 	payload, err := json.Marshal(request)
@@ -242,10 +242,10 @@ func encodeRequest(t *testing.T, request daemon.Request) []byte {
 	return payload
 }
 
-func decodeResponse(t *testing.T, payload []byte) daemon.Response {
+func decodeResponse(t *testing.T, payload []byte) admin.Response {
 	t.Helper()
 
-	var response daemon.Response
+	var response admin.Response
 	if err := json.Unmarshal(payload, &response); err != nil {
 		t.Fatal(err)
 	}

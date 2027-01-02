@@ -260,8 +260,8 @@ transport.
 `doctor` performs direct dependency checks so it remains useful when NATS or
 `chop ingest run` is unavailable. Backfill and rebuild use the databases and
 JetStream directly. Index import uses the local command transport and
-ingest-owned storage paths. Index status uses the same transport and does
-not inspect daemon storage from the CLI process.
+ingest-owned storage paths. Index status uses the same transport to query
+the ingest service without opening its storage from the CLI.
 
 JetStream carries selected filings to the downloader and acquisition
 outcomes to processing. Processing reads raw filings from disk and builds

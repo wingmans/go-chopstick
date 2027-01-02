@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 	"wingmans/chopstick/internal/ingest/edgar"
 	"wingmans/chopstick/internal/ingest/edgar/polling"
 	"wingmans/chopstick/internal/platform/ctxlog"
@@ -24,44 +24,44 @@ type adminHandler struct {
 	startedAt   time.Time
 	logger      *slog.Logger
 	mu          sync.Mutex
-	active      *daemon.IndexImportStatus
-	lastPreview *daemon.IndexImportStatus
+	active      *admin.IndexImportStatus
+	lastPreview *admin.IndexImportStatus
 	importer    func(context.Context, edgar.Config, *slog.Logger) error
 	imports     sync.WaitGroup
 }
 
 // Handle decodes one local CLI command and delegates it to application logic.
 func (h *adminHandler) Handle(ctx context.Context, payload []byte) []byte {
-	var request daemon.Request
+	var request admin.Request
 	if err := json.Unmarshal(payload, &request); err != nil {
-		return encodeCommandResponse(daemon.Response{},
+		return encodeCommandResponse(admin.Response{},
 			fmt.Errorf("decode command: %w", err))
 	}
 
-	response := daemon.Response{}
+	response := admin.Response{}
 
 	var err error
 
 	switch request.Command {
-	case daemon.CommandStatus:
-		var status daemon.Status
+	case admin.CommandStatus:
+		var status admin.Status
 
 		status, err = h.status(ctx)
 		response.Status = &status
-	case daemon.CommandListFailures:
+	case admin.CommandListFailures:
 		response.Failures, err = h.listFailures(ctx, request)
-	case daemon.CommandRetryFailures:
+	case admin.CommandRetryFailures:
 		response.Retried, err = h.retryFailures(ctx, request.Stage)
-	case daemon.CommandImportIndex:
+	case admin.CommandImportIndex:
 		var accepted bool
 
 		accepted, err = h.startIndexImport(ctx, request.IndexImport)
-		response.IndexImport = &daemon.IndexImportResponse{
+		response.IndexImport = &admin.IndexImportResponse{
 			Accepted: accepted,
 		}
-	case daemon.CommandIndexStatus:
+	case admin.CommandIndexStatus:
 		response.IndexStatus, err = h.indexStatus()
-	case daemon.CommandDownload:
+	case admin.CommandDownload:
 		err = h.requestDownload(ctx, request.Accession)
 	default:
 		err = fmt.Errorf("unknown command %q", request.Command)
@@ -70,7 +70,7 @@ func (h *adminHandler) Handle(ctx context.Context, payload []byte) []byte {
 	return encodeCommandResponse(response, err)
 }
 
-func (h *adminHandler) indexStatus() (*daemon.IndexStatusResponse, error) {
+func (h *adminHandler) indexStatus() (*admin.IndexStatusResponse, error) {
 	inventory, err := edgar.InspectIndex(
 		h.config.IndexDirectory, h.config.MasterPath,
 	)
@@ -78,7 +78,7 @@ func (h *adminHandler) indexStatus() (*daemon.IndexStatusResponse, error) {
 		return nil, err
 	}
 
-	result := &daemon.IndexStatusResponse{
+	result := &admin.IndexStatusResponse{
 		Directory: inventory.Directory, MasterPath: inventory.MasterPath,
 		MasterState:      inventory.MasterState,
 		AvailablePeriods: inventory.AvailablePeriods,
@@ -88,7 +88,7 @@ func (h *adminHandler) indexStatus() (*daemon.IndexStatusResponse, error) {
 	}
 
 	if inventory.LastImport != nil {
-		result.LastImport = &daemon.IndexImportSummary{
+		result.LastImport = &admin.IndexImportSummary{
 			CommittedAt: inventory.LastImport.CommittedAt,
 			Files:       inventory.LastImport.Files,
 			Periods:     inventory.LastImport.Periods,
@@ -101,7 +101,7 @@ func (h *adminHandler) indexStatus() (*daemon.IndexStatusResponse, error) {
 	return result, nil
 }
 
-func encodeCommandResponse(response daemon.Response, responseErr error) []byte {
+func encodeCommandResponse(response admin.Response, responseErr error) []byte {
 	if responseErr != nil {
 		response.Error = responseErr.Error()
 	}
@@ -114,32 +114,32 @@ func encodeCommandResponse(response daemon.Response, responseErr error) []byte {
 	return payload
 }
 
-func (h *adminHandler) status(ctx context.Context) (daemon.Status, error) {
+func (h *adminHandler) status(ctx context.Context) (admin.Status, error) {
 	store, err := pollingstore.OpenExisting(ctx, h.config.PollingDB)
 	if err != nil {
-		return daemon.Status{}, err
+		return admin.Status{}, err
 	}
 	defer func() { _ = store.Close() }()
 
 	stats, err := store.Stats(ctx)
 	if err != nil {
-		return daemon.Status{}, err
+		return admin.Status{}, err
 	}
 
 	bus, err := events.Connect(ctx, h.config.NATSURL)
 	if err != nil {
-		return daemon.Status{}, err
+		return admin.Status{}, err
 	}
 	defer func() { _ = bus.Close() }()
 
 	stream, err := bus.JetStream().StreamInfo(events.StreamName)
 	if err != nil {
-		return daemon.Status{}, err
+		return admin.Status{}, err
 	}
 
-	result := daemon.Status{
+	result := admin.Status{
 		StartedAt: h.startedAt, HTTPAddress: h.config.HTTPAddress,
-		Pipeline: daemon.PipelineStats{
+		Pipeline: admin.PipelineStats{
 			Accessions: stats.Accessions, OutboxPending: stats.OutboxPending,
 			OutboxPublished: stats.OutboxPublished, Failures: stats.Failures,
 		},
@@ -158,7 +158,7 @@ func (h *adminHandler) status(ctx context.Context) (daemon.Status, error) {
 		}
 
 		if consumerErr != nil {
-			return daemon.Status{}, consumerErr
+			return admin.Status{}, consumerErr
 		}
 
 		result.Consumers = append(result.Consumers, consumer)
@@ -168,20 +168,20 @@ func (h *adminHandler) status(ctx context.Context) (daemon.Status, error) {
 }
 
 // ConsumerStatus reads the queue without consuming or acknowledging messages.
-func ConsumerStatus(ctx context.Context, bus *events.NATS, durable string) (daemon.ConsumerStatus, error) {
+func ConsumerStatus(ctx context.Context, bus *events.NATS, durable string) (admin.ConsumerStatus, error) {
 	info, err := bus.JetStream().ConsumerInfo(events.StreamName, durable, nats.Context(ctx))
 	if err != nil {
-		return daemon.ConsumerStatus{}, err
+		return admin.ConsumerStatus{}, err
 	}
 
-	return daemon.ConsumerStatus{
+	return admin.ConsumerStatus{
 		Name: durable, Pending: info.NumPending,
 		InFlight: info.NumAckPending, Redelivered: info.NumRedelivered,
 	}, nil
 }
 
 func (h *adminHandler) startIndexImport(ctx context.Context,
-	request *daemon.IndexImportRequest,
+	request *admin.IndexImportRequest,
 ) (bool, error) {
 	if request == nil {
 		return false, errors.New("index import request is required")
@@ -213,7 +213,7 @@ func (h *adminHandler) startIndexImport(ctx context.Context,
 		return false, errors.New("an index import is already running")
 	}
 
-	h.active = &daemon.IndexImportStatus{
+	h.active = &admin.IndexImportStatus{
 		State: "accepted", Phase: "starting",
 		StartedAt: now, UpdatedAt: now,
 	}
@@ -286,14 +286,14 @@ func (h *adminHandler) updateIndexImport(progress edgar.Progress) {
 	h.active.Duplicates = progress.Duplicates
 }
 
-func (h *adminHandler) lastIndexPreview() *daemon.IndexImportStatus {
+func (h *adminHandler) lastIndexPreview() *admin.IndexImportStatus {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
 	return h.lastPreview
 }
 
-func (h *adminHandler) activeIndexImport() *daemon.IndexImportStatus {
+func (h *adminHandler) activeIndexImport() *admin.IndexImportStatus {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -307,9 +307,9 @@ func (h *adminHandler) activeIndexImport() *daemon.IndexImportStatus {
 }
 
 func (h *adminHandler) listFailures(ctx context.Context,
-	request daemon.Request,
-) ([]daemon.Failure, error) {
-	if request.Limit <= 0 || request.Limit > daemon.MaxFailureLimit {
+	request admin.Request,
+) ([]admin.Failure, error) {
+	if request.Limit <= 0 || request.Limit > admin.MaxFailureLimit {
 		request.Limit = 50
 	}
 
@@ -328,9 +328,9 @@ func (h *adminHandler) listFailures(ctx context.Context,
 		rows = rows[:request.Limit]
 	}
 
-	result := make([]daemon.Failure, 0, len(rows))
+	result := make([]admin.Failure, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, daemon.Failure{
+		result = append(result, admin.Failure{
 			Stage: displayFailureStage(row.Stage), AccessionNumber: row.AccessionNumber,
 			Attempts: row.Attempts, LastFailedAt: row.LastFailedAt,
 			LastError: row.LastError,

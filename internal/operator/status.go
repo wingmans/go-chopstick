@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 	"wingmans/chopstick/internal/edgar/events"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 )
 
 // Status reports the live ingest worker's pipeline and queues.
 func Status(ctx context.Context, output io.Writer, address string, verbose bool) error {
-	status, err := daemon.PipelineStatus(ctx, address)
+	status, err := admin.PipelineStatus(ctx, address)
 	if err != nil {
 		return err
 	}
@@ -20,7 +20,7 @@ func Status(ctx context.Context, output io.Writer, address string, verbose bool)
 	return writeStatus(output, status, verbose)
 }
 
-func indexPreview(p daemon.IndexImportStatus) string {
+func indexPreview(p admin.IndexImportStatus) string {
 	line := fmt.Sprintf("  %-22s%s files=%d examined=%d queued=%d duplicates=%d", "last preview", p.State, p.Files, p.Examined, p.Queued, p.Duplicates)
 	if p.Error != "" {
 		line += ": " + p.Error
@@ -29,7 +29,7 @@ func indexPreview(p daemon.IndexImportStatus) string {
 	return line
 }
 
-func writeStatus(output io.Writer, status *daemon.Status, verbose bool) error {
+func writeStatus(output io.Writer, status *admin.Status, verbose bool) error {
 	var report strings.Builder
 
 	fmt.Fprintln(&report, "Chop status")

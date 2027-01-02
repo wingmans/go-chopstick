@@ -1,54 +1,328 @@
+Chop command inventory
+
+Current syntax, in help order. Values in capitals stand for inputs.
+Parentheses show aliases. Repeat a flag marked ... to supply more values.
+Dates use YYYY-MM-DD. Required rows show what the parser requires.
+Some operations also require a choice, configuration or confirmation.
+
+Global flags
+  --help (-h)  --log=LEVEL  --verbose  --version (-v)
+
+Bare groups
+  Help      chop itself, forex, constituents
+  Defaults  doctor, failures, index, ownership (shown below)
+  Error     artifacts, ingest, prices, process, rebuild, register,
+            register calendar, taxonomy
+
+EDGAR selection
+  For filings, parse, coverage and taxonomy, --set selects one set.
+  --cik narrows that set. Use --year or a range where both are offered.
+  With backfill or filings, repeating --set silently selects the last set.
+
+EDGAR data
+==========
+
 chop backfill
+  Select    --set=NAME
+  Dates     --from-year=YEAR  --from-date=DATE
+  Options   --noop (-n)
+  Service   --nats-url=URL
+  Needs --set or CHOP_EDGAR_SET. The set filters only financial filings.
+  --from-year selects financial history. --from-date starts ownership.
+
 chop filings
+  Select    --set=NAME  --cik=CIK (-c)  --form-type=TYPE (-f)...
+            --accessions-file=PATH
+  Dates     --year=YEAR (-y)  --from-year=YEAR  --to-year=YEAR
+  Options   --noop (-n)  --reprocess (-r)
+  Storage   --analysis-db=PATH
+  Downloads and processes matching master index entries.
+
 chop parse
+  Select    --set=NAME  --cik=CIK (-c)  --form-type=TYPE (-f)...  --file=PATH...
+  Dates     --year=YEAR (-y)  --from-year=YEAR  --to-year=YEAR
+  Options   --noop (-n)  --reprocess (-r)
+  Storage   --analysis-db=PATH
+  Use local .txt files or filters. --file excludes the filters.
+  Without --file, --reprocess scans the cache instead of the master index.
+
 chop coverage
+  Select    --set=NAME (-s)  --cik=CIK (-c)  --form-type=TYPE (-f)...
+  Dates     --from-year=YEAR  --to-year=YEAR
+  Options   --noop (-n)  --out=PATH (-o)
+  Storage   --analysis-db=PATH  --master=PATH (-m)  --indexes-dir=PATH
+            --filings-dir=PATH  --parsed-dir=PATH (-d)
+  Compares indexed filings with local results. Use both bounds for one year.
+
 chop index
+  Default   chop index refresh
+
 chop index refresh
+  Dates     --from-year=YEAR (-y)  --latest (-r)
+  Options   --noop (-n)
+  Downloads SEC indexes and rebuilds the local master index.
+
 chop index import
+  Select    --file=PATH
+  Dates     --year=YEAR  --from-year=YEAR  --to-year=YEAR  --latest
+  Options   --noop (-n, --dry-run)
+  Service   --command-address=HOST:PORT
+  Select a file, the latest quarter, a year or a year range.
+  Submits a request to running ingest.
+
 chop index status
+  Service   --command-address=HOST:PORT
+  Reads the import status from running ingest.
+
 chop ownership
+  Default   chop ownership backfill
+
 chop ownership quality
+  Select    --cik=CIK  --issue=ISSUE
+  Dates     --quarter=DATE
+  Options   --csv
+  Storage   --database=PATH
+
 chop ownership holders
+  Required  --cik=CIK
+  Dates     --quarter=DATE
+  Storage   --database=PATH
+
 chop ownership backfill
+  Select    --cik=CIK  --form-type=TYPE (-f)...
+  Dates     --from-year=YEAR  --to-year=YEAR  --from-date=DATE
+  Options   --noop (-n)  --reprocess (-r)
+  Storage   --database=PATH  --master=PATH  --cache-dir=PATH
+  Choose --from-year or --from-date. --cik selects the filer.
+
 chop ownership replay
+  Options   --noop (-n)
+  Storage   --database=PATH  --cache-dir=PATH
+  Reads cached ownership filings offline across all dates.
+
 chop ownership resume
+  Options   --noop (-n)
+  Storage   --ownership-db=PATH  --polling-db=PATH  --filings-dir=PATH
+  Service   --nats-url=URL  --max-attempts=COUNT
+
 chop ownership status
+  Dates     --from-date=DATE
+  Storage   --database=PATH
+
 chop artifacts list
+  Required  --cik=CIK  --accession=NUMBER
+  Storage   --filings-dir=PATH  --parsed-dir=PATH  --artifacts-dir=PATH
+
 chop artifacts extract
+  Required  --cik=CIK  --accession=NUMBER
+  Select    --type=TYPE...  --document=NAME...
+  Options   --noop (-n)  --all
+  Storage   --filings-dir=PATH  --parsed-dir=PATH  --artifacts-dir=PATH
+  Choose --all, --document or --type.
+
 chop artifacts serve
+  Required  --cik=CIK  --accession=NUMBER
+  Storage   --filings-dir=PATH  --parsed-dir=PATH  --artifacts-dir=PATH
+  Service   --address=HOST:PORT
+
 chop artifacts clean
+  Required  --cik=CIK  --accession=NUMBER
+  Options   --noop (-n)  --confirm
+  Storage   --filings-dir=PATH  --parsed-dir=PATH  --artifacts-dir=PATH
+  Removal requires --confirm. --noop only previews.
+
 chop taxonomy lint
+  Select    --set=NAME (-s)  --cik=CIK (-c)  --form-type=TYPE (-f)...
+            --file=PATH (-i)  --taxonomy=PATH (-t)
+  Dates     --year=YEAR (-y)  --from-year=YEAR  --to-year=YEAR
+  Options   --noop (-n)  --format=FORMAT  --out=PATH (-o)
+  Storage   --parsed-dir=PATH (-d)
+
 chop taxonomy coverage
+  Select    --set=NAME (-s)  --cik=CIK (-c)  --form-type=TYPE (-f)...
+            --file=PATH (-i)  --taxonomy=PATH (-t)
+  Dates     --year=YEAR (-y)  --from-year=YEAR  --to-year=YEAR
+  Options   --noop (-n)  --format=FORMAT  --out=PATH (-o)
+  Storage   --parsed-dir=PATH (-d)
+
+Market data
+===========
+
 chop prices fetch
+  Select    --set=NAME...  --manifest=PATH  --ticker=SYMBOL (-t)...
+  Dates     --bootstrap-from=DATE (--from)  --to=DATE
+  Options   --noop (-n)  --max-symbols=COUNT  --max-duration=DURATION
+  Storage   --database=PATH  --batch-dir=PATH
+
 chop prices sync
+  Select    --set=NAME...  --manifest=PATH  --ticker=SYMBOL (-t)...
+  Dates     --bootstrap-from=DATE (--from)  --to=DATE
+  Options   --noop (-n)  --max-symbols=COUNT  --max-duration=DURATION
+            --sync-timeout=DURATION
+  Storage   --database=PATH  --batch-dir=PATH
+  All price commands accept repeated --set or one --manifest.
+  Omitting both selects golden/us-gaap.json.
+
 chop prices reprocess
+  Select    --set=NAME...  --manifest=PATH  --ticker=SYMBOL (-t)...
+  Dates     --from=DATE  --to=DATE
+  Options   --noop (-n)
+  Storage   --database=PATH  --batch-dir=PATH
+
 chop prices status
+  Select    --set=NAME...  --manifest=PATH  --ticker=SYMBOL (-t)...
+  Dates     --bootstrap-from=DATE (--from)  --to=DATE
+  Storage   --database=PATH  --batch-dir=PATH
+
 chop prices repair
+  Required  --ticker=SYMBOL (-t)...  --from=DATE  --to=DATE
+  Select    --set=NAME...  --manifest=PATH
+  Options   --noop (-n)
+  Storage   --database=PATH  --batch-dir=PATH
+
 chop constituents list
+  Global flags only.
+
 chop constituents sync
+  Select    --index=NAME...
+  Options   --noop (-n)  --output=PATH (-o)
+  Service   --ticker-url=URL (-t)  --wikipedia-url=URL (-w)
+  Defaults to sp500. You can combine russell1000 and russell2500.
+  Request sp500 separately.
+
 chop constituents import
+  Required  <snapshot>
+  Options   --noop (-n)
+
 chop constituents reprocess
+  Select    --index=NAME
+  Options   --noop (-n)
+  Defaults to both sp500 and nasdaq100.
+
 chop register map-ownership
+  Options   --noop (-n)  --apply
+  Previews by default. --apply writes changes. Choose --apply or --noop.
+
 chop register status
+  Select    --source=NAME
+
 chop register sync
+  Select    --source=NAME
+  Options   --noop (-n)
+  Defaults to both SEC sources, sic-codes and submissions.
+
 chop register reprocess
+  Select    --source=NAME
+  Options   --noop (-n)
+  Omitting --source also includes profiles, calendar and index snapshots.
+
 chop register report
+  Dates     --as-of=DATE
+
 chop register calendar sync
+  Required  --from=DATE
+  Select    --set=NAME  --cik=CIK...
+  Options   --noop (-n)
+  All calendar commands default to us-gaap. --cik adds issuers to the set.
+
 chop register calendar reprocess
+  Required  --from=DATE
+  Select    --set=NAME  --cik=CIK...
+  Options   --noop (-n)
+
 chop register calendar status
+  Required  --from=DATE
+  Select    --set=NAME  --cik=CIK...
+
 chop forex status
+  Select    --currency=CODE  --currency-denom=CODE
+  Dates     --from=DATE  --to=DATE
+  Storage   --database=PATH
+
 chop forex sync
+  Select    --currency=CODE  --currency-denom=CODE
+  Dates     --from=DATE  --to=DATE
+  Options   --noop (-n)
+  Storage   --database=PATH  --cache-dir=PATH
+  Updates stored pairs. An explicit currency can start a new pair.
+  With no stored pairs and no currency, sync selects zero pairs.
+
 chop forex reprocess
+  Select    --currency=CODE  --currency-denom=CODE
+  Dates     --from=DATE  --to=DATE
+  Options   --noop (-n)
+  Storage   --database=PATH  --cache-dir=PATH
+  Reads all matching pairs from retained ECB XML offline.
+
 chop forex export
+  Select    --currency=CODE (-c)  --currency-denom=CODE (-n)
+  Dates     --from=DATE (-s, --start, -d)  --to=DATE (-e, --end)
+  Options   --noop  --output=FORMAT (-o)
+  Here -n takes a denomination. Use --noop to preview.
+
+Operations
+==========
+
 chop doctor
+  Default   chop doctor check
+
 chop doctor check
+  Select    --set=NAME
+  Storage   --analysis-db=PATH  --ownership-db=PATH  --polling-db=PATH
+            --master=PATH  --filings-dir=PATH  --parsed-dir=PATH
+  Service   --nats-url=URL  --upstream=URL...
+
 chop doctor repair
+  Select    --set=NAME
+  Options   --noop (-n, --dry-run)
+  Storage   --analysis-db=PATH  --ownership-db=PATH  --polling-db=PATH
+            --filings-dir=PATH  --parsed-dir=PATH
+  Service   --nats-url=URL
+
 chop ingest run
+  Dates     --from-date=DATE
+  Storage   --ownership-db=PATH  --polling-db=PATH  --filings-dir=PATH
+  Service   --command-address=HOST:PORT  --nats-url=URL  --base-url=URL
+            --user-agent=TEXT  --interval=DURATION  --max-attempts=COUNT
+
 chop ingest status
+  Select    --set=NAME  --manifest=PATH  --filings=STATE
+  Storage   --market-db=PATH
+
 chop process run
+  Storage   --analysis-db=PATH  --ownership-db=PATH  --polling-db=PATH
+            --filings-dir=PATH  --parsed-dir=PATH
+  Service   --nats-url=URL  --max-attempts=COUNT
+
 chop setup
+  Select    --analysis  --forex  --market  --ownership  --polling  --register
+  Options   --noop (-n)
+  Storage   --database=PATH  --analysis-db=PATH  --ownership-db=PATH
+            --polling-db=PATH  --filings-dir=PATH  --parsed-dir=PATH
+            --batch-dir=PATH
+  Service   --nats-url=URL
+  Pick at most one target. Omit it for full setup.
+  --database applies to --forex and --market only.
+
 chop status
+  Service   --command-address=HOST:PORT
+
 chop rebuild edgar
+  Select    --set=NAME
+  Dates     --from-year=YEAR  --from-date=DATE
+  Options   --noop (-n)  --confirm
+  Service   --nats-url=URL
+  Requires --set or CHOP_EDGAR_SET. Resetting queues requires --confirm.
+
 chop failures
+  Default   chop failures list
+
 chop failures list
+  Select    --stage=STAGE
+  Options   --limit=COUNT
+  Service   --command-address=HOST:PORT
+
 chop failures retry
+  Required  --stage=STAGE
+  Options   --noop (-n)
+  Service   --command-address=HOST:PORT

@@ -6,10 +6,10 @@ import (
 	"io"
 	"strings"
 	"time"
-	"wingmans/chopstick/internal/ingest/daemon"
+	"wingmans/chopstick/internal/ingest/admin"
 )
 
-func WriteIndexStatus(output io.Writer, status daemon.IndexStatusResponse) error {
+func WriteIndexStatus(output io.Writer, status admin.IndexStatusResponse) error {
 	out := bufio.NewWriter(output)
 	fmt.Fprintln(out, "Chop index status")
 	fmt.Fprintln(out)
@@ -110,7 +110,7 @@ func listOrNone(values []string) string {
 	return strings.Join(values, ", ")
 }
 
-func WriteFailures(output io.Writer, rows []daemon.Failure) error {
+func WriteFailures(output io.Writer, rows []admin.Failure) error {
 	out := bufio.NewWriter(output)
 	if len(rows) == 0 {
 		fmt.Fprintln(out, "No unresolved pipeline failures. 0 failures shown.")
