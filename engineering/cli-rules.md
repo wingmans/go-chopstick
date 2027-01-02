@@ -99,6 +99,10 @@ The executable maps that error to stderr and exit status 1.
   check callers in the Makefile, Air configuration, `setup-dev.sh` and
   `scripts/`. Cover affected invocations with compatibility tests and
   document any required deployment changes.
+- Keep [cli.txt](../cli.txt) in help order. Update it in the same change
+  as any `chop` command, argument, flag, alias or default it describes.
+  Check affected entries against `--help` and the
+  [CLI reference](../docs/cli-reference.md).
 
 ## 4. I/O, signals and exit codes
 

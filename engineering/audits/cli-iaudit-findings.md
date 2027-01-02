@@ -1,5 +1,31 @@
 # CLI audit results
 
+## January 2 preview checks
+
+**2027-01-02 · `aa9ab85` · [Work plan][syntax-task].** Rechecked
+[F44 and F45](#actionable-findings) before editing Go code. Used a
+clean local clone with external network and application data blocked.
+The plan, CLI rules and inventory were pending in the main checkout.
+
+- **80 · F44.** On an empty forex store, `forex sync --noop` returned 0
+  for February 30 in either bound, a reversed range and a malformed
+  `CHOP_FOREX_START_PERIOD`. With `--currency=USD` all four returned 1.
+  Defaults and an explicit valid range overriding the bad setting
+  succeeded with the expected zero or one selected pair.
+- **81 · F45.** Both `backfill` and `rebuild edgar` with
+  `--set=one --from-year=2020 --noop` printed `ownership from 0001-01-01`
+  with no start date. Both printed the configured date and honored an
+  explicit override. All six previews reported one selected CIK.
+
+Six of 18 expectations failed. The fixture database and set contents
+stayed unchanged on repeat and the SQLite write-ahead log was empty.
+The existing focused forex, operator and EDGAR discovery tests passed.
+The sandbox blocked the macOS debug tool, so the local build and tests
+used `-ldflags=-w`.
+All 65 help checks matched the updated [inventory][syntax-inventory]
+and [reference][syntax-ref] after accounting for documented aliases.
+No live sync, backfill or rebuild ran. F46 remains a separate decision.
+
 ## Functional CLI review
 
 **2027-01-01 · [CLI7][syntax-task] · `b83a480` · Draft for review.**
@@ -88,9 +114,9 @@ remain under review. Other historical findings were outside this pass.
 
 No findings. The observed issues require no new configuration options.
 
-[syntax-task]: ../../TODO.md#cli7-review-cli-consistency-and-syntax
-[syntax-apply]: ../../TODO.md#cli5-align-chop-register-map-ownership-with-the-preview-convention
-[syntax-report]: ../../TODO.md#cli6-review-calendar-status-in-chop-register-report
+[syntax-task]: ../../TODO.md#cli-fixes-and-decisions
+[syntax-apply]: ../../TODO.md#register-decisions
+[syntax-report]: ../../TODO.md#register-decisions
 [syntax-procedure]: cli-iaudit.md
 [syntax-inventory]: ../../cli.txt
 [syntax-ref]: ../../docs/cli-reference.md#commands-and-parameters
@@ -359,7 +385,7 @@ forwards that call would give the reviewer another file to open.
 
 Keep all 50 invocations. Preserve the [launcher](../../setup-dev.sh#L196)
 and [EDGAR script](../../scripts/edgar-e2e.sh#L45). Syntax and naming stay
-with [CLI7](../../TODO.md#cli7-review-cli-consistency-and-syntax).
+with [CLI7](../../TODO.md#cli-fixes-and-decisions).
 
 ### Hardcoded values missing overrides in this review
 
@@ -424,8 +450,8 @@ independent startup for [ingest][worker-ingest] and
 [kong40]: ../cli-rules.md#3-kong-and-command-compatibility
 [thin40]: ../cli-rules.md#1-thin-cli-boundary-cmdname
 [simple40]: ../go-rules.md#readable-workflows
-[todo40]: ../../TODO.md#go-03-command-handlers
-[later40]: ../../TODO.md#cli7-review-cli-consistency-and-syntax
+[todo40]: repository-audit-results.md#cli-follow-up
+[later40]: ../../TODO.md#cli-fixes-and-decisions
 
 ## December 30 recheck · chunk 19
 

@@ -28,7 +28,8 @@ chop backfill
   Options   --noop (-n)
   Service   --nats-url=URL
   Needs --set or CHOP_EDGAR_SET. The set filters only financial filings.
-  --from-year selects financial history. --from-date starts ownership.
+  --from-year selects financial history. Historical ownership discovery
+  requires --from-date or CHOP_OWNERSHIP_FROM_DATE.
 
 chop filings
   Select    --set=NAME  --cik=CIK (-c)  --form-type=TYPE (-f)...
@@ -313,6 +314,7 @@ chop rebuild edgar
   Options   --noop (-n)  --confirm
   Service   --nats-url=URL
   Requires --set or CHOP_EDGAR_SET. Resetting queues requires --confirm.
+  Uses the same financial and ownership date rules as chop backfill.
 
 chop failures
   Default   chop failures list
@@ -321,8 +323,11 @@ chop failures list
   Select    --stage=STAGE
   Options   --limit=COUNT
   Service   --command-address=HOST:PORT
+  Lists 50 failures by default. The maximum is 500.
 
 chop failures retry
   Required  --stage=STAGE
   Options   --noop (-n)
   Service   --command-address=HOST:PORT
+  Requeues all unresolved failures in one stage (download, process or
+  ownership). The list limit does not restrict retries.

@@ -2,11 +2,12 @@
 
 ## Agent handoff
 
-See the [completion register][progress] for current status. Keep SEC wire
-names intact and limit lint checks to `wsl_v5` for now. Earlier lint
-counts describe the checks in effect at the time.
+Use the [work plan][progress] for assignments and completion from 80
+onward. The [earlier register](#completion-register) covers 01–79.
+Keep SEC wire names intact and limit lint checks to `wsl_v5` for now.
+Earlier lint counts describe the checks in effect at the time.
 
-[progress]: #completion-register
+[progress]: ../../TODO.md
 
 **Intake at 7ac9ae6.** The original order started with CLI F1 because
 cleanup removed a temporary bundle without confirmation. The dated
@@ -91,6 +92,10 @@ where the same command writes a report.
 | 10 | **Medium then Low** · DOC-04, DOC-05, DOC-06, M12 | [Documentation review](documentation-audit-results.md#guidance-operator-instructions-and-links). Coordinate the staged move with its owner. Reconcile the two scripts, statuses and chapter ownership. Follow [A1–A8](../../cleanup-plan.md#3-implementation-checklist) for publication. |
 
 #### Completion register
+
+**2027-01-02.** Continue in the [work plan][progress]. Reviews 39 and 41
+left eight open Go findings. The functional CLI review also identified
+decisions beyond F44–F46. Each now has one number in the plan.
 
 **December 29 update.** The opening counts describe the intake.
 See the area entries for verification and limits, including

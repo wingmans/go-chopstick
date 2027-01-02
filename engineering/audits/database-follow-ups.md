@@ -93,8 +93,8 @@ including argument order. Use the project binary. No generation needed.
 
 The [December 11 findings](#new-findings) and
 [calendar follow-up](#corporate-calendar-follow-up)
-remain reconciled. [D1](../../TODO.md#d1-review-chart-consistency-postponed)
-and [D2](../../TODO.md#d2-review-catalog-consistency-postponed) remain
+remain reconciled. [D1](../../TODO.md#database-and-market)
+and [D2](../../TODO.md#database-and-market) remain
 acceptable until a report requires one snapshot across separate reads.
 Keep v1, current transactions, setup-only WAL checks and existing pools.
 No new database ID, migration, lock or version check proposed.

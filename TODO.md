@@ -1,222 +1,280 @@
-# Remaining work
+# Work plan
 
-Use the [audit handoff][audit] for assigned chunks. The [verified tasks][done]
-link to the checks for completed work. Keep SEC wire names intact and limit
-lint to `wsl_v5` for now.
+Assign work by number. The [earlier register][done] covers 01–79.
+Give new items the next unused number. Keep numbers when moving work.
+Use labels such as F44, GO-02a and CLI5 only to trace the original evidence.
 
-- [Code and test reviews](#code-and-test-reviews)
+This is the completion register from 80 onward. Follow the [handoff][audit]
+for each assigned batch. Check an item here only after recording the
+decision or verified result in its review. A proposal needs approval
+before it changes behavior. Keep SEC wire names and lint only `wsl_v5`.
+
+- [CLI fixes and decisions](#cli-fixes-and-decisions)
+- [Go cleanup and baseline](#code-and-test-reviews)
 - [Register and ownership](#register-and-ownership)
 - [Russell constituents](#russell-constituents)
 - [Database and market](#database-and-market)
 - [Ingestion and calendar](#ingestion-and-calendar)
 - [Testing and taxonomy](#testing-and-taxonomy)
-- [Portfolio and CLI decisions](#in-the-future)
+- [Portfolio and exit codes](#in-the-future)
+
+## CLI fixes and decisions
+
+The [functional review][cli7-review] (CLI7) covers all 50 commands.
+Keep [cli.txt](cli.txt), help and the [reference][cli-ref] in sync.
+Check callers and present each group of decisions together. Record
+the maintainer's choices and verify approved edits in the same items.
+
+### Confirmed defects
+
+- [ ] 80 · [F44][cli-defects] · Reject invalid forex sync dates even when
+  no pairs match. Check invalid bounds, reversed dates and a valid empty
+  selection. Preserve each pair's default start date.
+- [ ] 81 · [F45][cli-defects] · Say when historical ownership discovery is
+  off in `backfill` and `rebuild edgar` previews. Check omitted, configured
+  and explicit dates and selected counts. Run both only with `--noop`.
+
+### Selection and date proposals
+
+- [ ] 82 · [F46][cli-defects] · Reject a second `--set` on the 13 commands
+  that take one set. Today a later set can silently replace the first.
+  Check both orders with disjoint sets. Keep the five price commands
+  repeatable. Discuss overlaps before changing that policy.
+- [ ] 83 · Keep `--cik` as a filter on filings and an addition to the
+  Calendar set. Explain the difference in help. Verify the extra issuers
+  that [development setup](setup-dev.sh#L252) requests.
+- [ ] 84 · Keep unfiltered `forex sync` on all stored pairs. Leave offline
+  XML replay to `forex reprocess` and constituent sets to prices. Check
+  both an empty store and an explicit currency.
+- [ ] 85 · Keep separate options for a single year, a range, a bootstrap
+  date and ownership discovery. Compare dates with the same meaning
+  across commands before renaming anything. Check environment defaults.
+
+### Command structure and recovery
+
+- [ ] 86 · Decide whether bare groups show help. Check all 14 groups,
+  especially implicit index refresh and ownership backfill. Decide
+  separately on shortcuts with arguments such as `doctor --set`.
+- [ ] 87 · Review the placement of `backfill`, `filings`, `parse`,
+  `coverage` and `index` against the workflows they invoke. Check setup,
+  EDGAR and taxonomy scripts before moving any command.
+- [ ] 88 · Compare what sync, fetch, import, replay and reprocess read,
+  write and download. Agree on verbs only where the operations match.
+- [ ] 89 · Decide whether to retain `failures retry`. Compare retrying a
+  whole stage with `ownership resume`. Check the list limit and the capped
+  preview against the actual retry scope without retrying live failures.
+
+### Arguments and flags
+
+- [ ] 90 · Decide when to use positional inputs and named filters. Check
+  `constituents import <snapshot>`, alternative file inputs and required
+  selectors against the [CLI rules][flags].
+- [ ] 91 · Review [conflicting spellings][spellings] and short flags
+  `-n`, `-r`, `-y` and `-o`. Check output paths versus formats, database
+  options, `forex export -n USD` and both `--dry-run` aliases. Identify
+  affected callers before changing any meaning.
+
+### Register decisions
+
+- [ ] 92 · CLI5 · Decide whether `register map-ownership` should write by
+  default, use `--noop` for preview and retire `--apply`. The command
+  [previews by default][commands]. This change would turn an existing
+  preview into a write and needs explicit approval.
+- [ ] 93 · CLI6 · Decide whether `register report` should include calendar
+  status. Agree on the issuer selection and filing window before combining
+  a calendar interval with an `--as-of` security snapshot.
 
 ## Code and test reviews
 
-Use the [test criteria][tests] and [Go conventions][go] for the remaining
-technical reviews. Keep the CLI thin, with Aserto's Topaz as a reference.
-Test behavior in the package that owns it. Skip tests that only check
-argument forwarding.
+Keep the CLI thin, with Aserto's Topaz as a reference. Test behavior
+in the package that owns it. The [technical cleanup][technical] covered
+GO-03, GO-02c and GO-04c.
 
-### GO-02. Operator workflows
+### Report errors
 
-- [ ] Preserve close failures in taxonomy JSON reports and ownership status
-      ([GO-02a–b][go39]).
-- [x] Use the SEC filter for taxonomy year bounds ([GO-02c][go39]).
-- [ ] Review the ownership wrapper and local parsing dispatch
-      ([GO-02d–e][go39]).
+Reproduce each failure on disposable inputs. Verify that callers see
+both the original failure and any close failure. Leave borrowed writers
+open.
 
-### GO-03. Command handlers
+- [ ] 94 · [GO-02a][go39] · Preserve taxonomy JSON file close errors.
+- [ ] 95 · [GO-02b][go39] · Preserve ownership status store close errors.
+- [ ] 96 · [GO-04a][go41] · Preserve coverage JSON file close errors.
+- [ ] 97 · [GO-04b][go41] · Preserve analysis and master index close
+  errors in coverage, including when opening the index fails.
 
-- [x] Review the unused Kong variables, repeated stage checks and process
-      configuration ([GO-03a–c][go40]).
-- [x] Review forex reporting and the CLI test capture helper
-      ([GO-03d–e][go40]).
+### Simpler workflows
 
-### GO-04. Filing packages
+- [ ] 98 · [GO-02d][go39] · Remove the ownership import forwarding call
+  after checking its callers. Compare preview and output errors.
+- [ ] 99 · [GO-02e][go39] · Choose the local parse source once. Compare
+  explicit files, indexed input and index-free replay, including previews.
+- [ ] 100 · [GO-04d][go41] · Stabilize coverage requests for one issuer
+  across forms and years. Compare repeated runs and preserve counts.
+- [ ] 101 · [GO-04e][go41] · Remove the redundant statement row assignment.
+  Compare normalized output on the existing filing fixtures.
 
-- [ ] Preserve output, index and analysis store close errors in filing
-      coverage reports ([GO-04a–b][go41]).
-- [x] Derive coverage years from the SEC filter ([GO-04c][go41]).
-- [ ] Review the order of acquisition requests ([GO-04d][go41]).
-- [ ] Remove the redundant statement row assignment ([GO-04e][go41]).
+### Module reviews and baseline
+
+- [ ] 102 · Agree on the first module for a readability review. Trace one
+  workflow from entry to result against the [Go conventions][go] and
+  [test criteria][tests]. Give independent fixes their own numbers.
+- [ ] 103 · After the agreed cleanup, record a baseline at a specific
+  revision. Compare help, inventory and scripts, run the offline suite
+  and `wsl_v5`, and list outstanding findings and skipped checks.
 
 ## Register and ownership
 
-### R1. Resolve the SYY issuer conflict (partial)
+Items 104–121 retain their previous scope and priority. Schedule them
+separately from the audit cleanup.
 
-On 2026-12-18, Wikipedia listed Sysco Corp (`0000096021`) and the SEC
-ticker directory listed Sysco Holdings Corp (`0002134688`). Both CIKs
-share the 2026-10-06 8-K (`0001104659-26-114079`) and 8-A12B
-(`0001104659-26-114102`). Register rejects conflicting same-day snapshots.
+- [ ] 104 · R1 · Resolve the SYY issuer conflict (partial)
 
-During development, every change to an existing ticker's CIK requires
-[explicit maintainer approval][cik-approval]. This applies to replay too.
+  On 2026-12-18, Wikipedia listed Sysco Corp (`0000096021`) and the SEC
+  ticker directory listed Sysco Holdings Corp (`0002134688`). Both CIKs
+  share the 2026-10-06 8-K (`0001104659-26-114079`) and 8-A12B
+  (`0001104659-26-114102`). Register rejects conflicting same-day snapshots.
 
-- [ ] Verify the issuer transition and effective date, then obtain approval
-      before changing SYY. The filing or official notice must name both
-      companies, confirm succession and give the effective date.
-- [ ] Resolve the S&P 500 sync conflict and verify that filing and price
-      history remain intact.
+  During development, every change to an existing ticker's CIK requires
+  [explicit maintainer approval][cik-approval]. This applies to replay too.
 
-The operator handles manual archive corrections and Register rebuilds
-during development.
+  - Verify the issuer transition and effective date, then obtain approval
+    before changing SYY. The filing or official notice must name both
+    companies, confirm succession and give the effective date.
+  - Resolve the S&P 500 sync conflict and verify that filing and price
+    history remain intact.
 
-See `chop constituents sync --index sp500` on 2026-12-18 and
-[Register snapshot rules](docs/register.md#comparing-snapshots).
+  The operator handles manual archive corrections and Register rebuilds
+  during development.
 
-### R2. Record index membership dates (postponed)
+  See `chop constituents sync --index sp500` on 2026-12-18 and
+  [Register snapshot rules](docs/register.md#comparing-snapshots).
 
-- [ ] Store official effective dates separately from observation dates.
-      See the [Register index plan][s3].
+- [ ] 105 · R2 · Record index membership dates (postponed)
 
-### O1. Verify June and September 2026 ownership coverage (follow-up)
+  - Store official effective dates separately from observation dates.
+    See the [Register index plan][s3].
 
-- [ ] Once the SEC archive covers December 31, 2026, refresh the indexes.
-- [ ] Recheck the window from June 30, 2026. Run a direct backfill without
-      CIK, form or row limits to record the verified interval.
-- [ ] Check both quarter reports. Each partial warning should clear only
-      when the counts and dates qualify. No replay is needed.
+- [ ] 106 · O1 · Verify June and September 2026 ownership coverage (follow-up)
 
-See [post-replay validation][s5].
+  - Once the SEC archive covers December 31, 2026, refresh the indexes.
+  - Recheck the window from June 30, 2026. Run a direct backfill without
+    CIK, form or row limits to record the verified interval.
+  - Check both quarter reports. Each partial warning should clear only
+    when the counts and dates qualify. No replay is needed.
 
-### O2. Review legacy ownership forms (postponed)
+  See [post-replay validation][s5].
 
-- [ ] Reassess parsing unstructured Schedule 13D/G filings against the
-      [manual backfill and unsupported forms guidance][s4].
+- [ ] 107 · O2 · Review legacy ownership forms (postponed)
+
+  - Reassess parsing unstructured Schedule 13D/G filings against the
+    [manual backfill and unsupported forms guidance][s4].
 
 ## Russell constituents
 
-### RU1. Measure ETF coverage (postponed)
+- [ ] 108 · RU1 · Measure ETF coverage (postponed)
 
-- [ ] Compare IWB and SMMD holdings with authoritative Russell membership
-      lists for the same dates.
-- [ ] Report missing and extra securities before treating either ETF as
-      complete index coverage. See the [Russell plan][s12].
+  - Compare IWB and SMMD holdings with authoritative Russell membership
+    lists for the same dates.
+  - Report missing and extra securities before treating either ETF as
+    complete index coverage. See the [Russell plan][s12].
 
-### RU2. Resolve missing and ambiguous CIKs (postponed)
+- [ ] 109 · RU2 · Resolve missing and ambiguous CIKs (postponed)
 
-- [ ] Check dated, confirmed Register listings or reviewed identifier
-      evidence and record the basis for each match.
-- [ ] Retain uncertain rows as unresolved. See the [CIK enrichment note][s13].
+  - Check dated, confirmed Register listings or reviewed identifier
+    evidence and record the basis for each match.
+  - Retain uncertain rows as unresolved. See the [CIK enrichment note][s13].
 
-### RU3. Compare membership changes (postponed)
+- [ ] 110 · RU3 · Compare membership changes (postponed)
 
-- [ ] Separate membership changes from weight and market value changes.
-- [ ] Report additions, removals, share-class changes and overlap between
-      funds for matching observation dates. See the [Russell plan][s12].
+  - Separate membership changes from weight and market value changes.
+  - Report additions, removals, share-class changes and overlap between
+    funds for matching observation dates. See the [Russell plan][s12].
 
-### RU4. Publish validated Russell sets (postponed)
+- [ ] 111 · RU4 · Publish validated Russell sets (postponed)
 
-- [ ] Define which reviewed revision to use per date and how to handle
-      unresolved holdings.
-- [ ] Support offline Register replay using those revisions.
-- [ ] Publish validated sets with visible ETF provenance. Exclude unresolved
-      CIKs from EDGAR. See the [Russell plan][s12].
+  - Define which reviewed revision to use per date and how to handle
+    unresolved holdings.
+  - Support offline Register replay using those revisions.
+  - Publish validated sets with visible ETF provenance. Exclude unresolved
+    CIKs from EDGAR. See the [Russell plan][s12].
 
 ## Database and market
 
-### M1. Verify missing trading sessions (design needed)
+- [ ] 112 · M1 · Verify missing trading sessions (design needed)
 
-- [ ] Keep a dated exchange calendar and trusted source for each venue.
-- [ ] Check apparent gaps against the calendar and queue repairs.
-- [ ] Record verified no-trade exceptions after a second fetch.
-      See the [market data guide][s7].
+  - Keep a dated exchange calendar and trusted source for each venue.
+  - Check apparent gaps against the calendar and queue repairs.
+  - Record verified no-trade exceptions after a second fetch.
+    See the [market data guide][s7].
 
-### M2. Define price sync policy (postponed)
+- [ ] 113 · M2 · Define price sync policy (postponed)
 
-- [ ] Decide how sync should handle stale constituent lists and delistings.
-- [ ] Decide how to handle missing or invalid prices.
-      See the [market data guide][s7].
+  - Decide how sync should handle stale constituent lists and delistings.
+  - Decide how to handle missing or invalid prices.
+    See the [market data guide][s7].
 
-### D1. Review chart consistency (postponed)
+- [ ] 114 · D1 · Review chart consistency (postponed)
 
-- [ ] Review consistent chart reads during concurrent market sync.
-      See the [chart read finding][s6].
+  - Review consistent chart reads during concurrent market sync.
+    See the [chart read finding][s6].
 
-### D2. Review catalog consistency (postponed)
+- [ ] 115 · D2 · Review catalog consistency (postponed)
 
-- [ ] Check snapshot consistency across polling catalog pages.
-      See the [calendar follow-up][catalog].
+  - Check snapshot consistency across polling catalog pages.
+    See the [calendar follow-up][catalog].
 
 ## Ingestion and calendar
 
-### C2. Expand calendar evidence (postponed)
+- [ ] 116 · C2 · Expand calendar evidence (postponed)
 
-- [ ] Add supplemental issuer and official event sources. Retain evidence.
-- [ ] Compare upcoming earnings for the 19 pilot issuers against their
-      published schedules. See the [calendar plan][s2].
+  - Add supplemental issuer and official event sources. Retain evidence.
+  - Compare upcoming earnings for the 19 pilot issuers against their
+    published schedules. See the [calendar plan][s2].
 
-### C3. Automate calendar acquisition (postponed)
+- [ ] 117 · C3 · Automate calendar acquisition (postponed)
 
-- [ ] Integrate calendar discovery and acquisition into the continuous
-      pipeline. See the [calendar plan][s2].
+  - Integrate calendar discovery and acquisition into the continuous
+    pipeline. See the [calendar plan][s2].
 
 ## Testing and taxonomy
 
-### T2. Coordinate Git history cleanup (postponed)
+- [ ] 118 · T2 · Coordinate Git history cleanup (postponed)
 
-- [ ] After T1, document the fresh clone or rebase procedure.
-- [ ] Coordinate removal of the historical corpus before rewriting shared
-      branches. See the [original testing backlog][s8].
+  - After T1, document the fresh clone or rebase procedure.
+  - Coordinate removal of the historical corpus before rewriting shared
+    branches. See the [original testing backlog][s8].
 
-### X2. Build the external taxonomy tuner (postponed)
+- [ ] 119 · X2 · Build the external taxonomy tuner (postponed)
 
-- [ ] Use filing HTML as evidence for deterministic suggestions. Leave the
-      registry unchanged.
-- [ ] Add a human review step for proposed patches.
-      See the [taxonomy tuner plan][s11].
+  - Use filing HTML as evidence for deterministic suggestions. Leave the
+    registry unchanged.
+  - Add a human review step for proposed patches.
+    See the [taxonomy tuner plan][s11].
 
 ## In the future
 
-### PF1. Design historical portfolio simulation after the audit
+- [ ] 120 · PF1 · Design historical portfolio simulation after the audit
 
-- [ ] After the repository audit, review the [portfolio proposal][portfolio]
-      and agree on the scope and treatment of later corrections before
-      implementing historical simulation.
+  - After the repository audit, review the [portfolio proposal][portfolio]
+    and agree on the scope and treatment of later corrections before
+    implementing historical simulation.
 
-### CLI1. Review exit code compatibility (postponed)
+- [ ] 121 · CLI1 · Review exit code compatibility (postponed)
 
-- [ ] Review script compatibility against the [current CLI rules][s14]
-      before changing exit codes.
-- [ ] Evaluate the proposed codes of `2` for invalid arguments or
-      configuration, `130` for CLI interruption by SIGINT and `143` for
-      SIGTERM. Keep graceful service shutdown at `0`.
-
-### CLI5. Align `chop register map-ownership` with the preview convention
-
-Changing a preview into a write requires explicit approval.
-
-- [ ] Apply verified mappings by default and use `--noop` (`-n`) to
-      preview. Retire `--apply`. Check existing callers first because
-      the [current command][commands] previews when run without flags.
-
-### CLI6. Review calendar status in `chop register report`
-
-- [ ] Decide whether to include a summary of `chop register calendar status`
-      alongside security coverage. Consider which filing dates and issuers
-      the summary would cover.
-
-### CLI7. Review CLI consistency and syntax
-
-The [functional review][cli7-review] records F44–F46 and the decisions
-awaiting approval.
-
-- [ ] After maintainer sign-off on the [technical CLI cleanup][cli-review],
-      review the commands, their help and the [CLI reference][cli-ref]
-      from the operator's perspective. Compare command names, argument
-      order, flag names, shorthand and defaults across similar operations.
-      Include the preview convention in CLI5. Present proposed changes and
-      their impact on existing callers for approval before implementation.
+  - Review script compatibility against the [current CLI rules][s14]
+    before changing exit codes.
+  - Evaluate the proposed codes of `2` for invalid arguments or
+    configuration, `130` for CLI interruption by SIGINT and `143` for
+    SIGTERM. Keep graceful service shutdown at `0`.
 
 [go39]: engineering/audits/go-audit-results.md#operator-workflows
-[go40]: engineering/audits/cli-iaudit-findings.md#command-handlers
 [go41]: engineering/audits/go-audit-results.md#filing-packages
-[cli-review]: engineering/audits/cli-iaudit-findings.md#december-29-recheck
+[technical]: engineering/audits/repository-audit-results.md#cli-follow-up
+[cli-defects]: engineering/audits/cli-iaudit-findings.md#actionable-findings
+[spellings]: docs/cli-reference.md#naming-differences
 [cli7-review]: engineering/audits/cli-iaudit-findings.md#functional-cli-review
 [cli-ref]: docs/cli-reference.md
-[done]: engineering/audits/repository-audit-results.md#backlog-reconciliation
+[done]: engineering/audits/repository-audit-results.md#completion-register
 [tests]: engineering/audits/test-audit.md
 [go]: engineering/go-rules.md
 [commands]: docs/cli-reference.md#previews-and-counts
@@ -235,3 +293,4 @@ awaiting approval.
 [s12]: docs/russel.md
 [s13]: zz-Russel.md
 [s14]: engineering/cli-rules.md#4-io-signals-and-exit-codes
+[flags]: engineering/cli-rules.md#3-kong-and-command-compatibility

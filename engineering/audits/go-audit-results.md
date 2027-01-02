@@ -72,7 +72,7 @@ selection through their callers and tests. Excluded four generated files.
 [io41]: ../cli-rules.md#4-io-signals-and-exit-codes
 [coverage41]: ../../docs/edgar/validation.md#expected-set-coverage
 [simple41]: ../go-rules.md#readable-workflows
-[todo41]: ../../TODO.md#go-04-filing-packages
+[todo41]: ../../TODO.md#code-and-test-reviews
 [liabilities41]: test-audit-results.md#liabilities-across-instances
 [ratios41]: test-audit-results.md#ratios-across-issuers
 [quarter41]: test-audit-results.md#quarterly-evidence-and-duplicate-facts
@@ -85,7 +85,7 @@ selection through their callers and tests. Excluded four generated files.
 five local simplifications. The temporary comparison of 50 command help
 pages found no change from omitting three unused Kong variables. The
 [follow-up](cli-iaudit-findings.md#cli-follow-up) resolved all five.
-The [functional review](../../TODO.md#cli7-review-cli-consistency-and-syntax)
+The [functional review](../../TODO.md#cli-fixes-and-decisions)
 still awaits maintainer sign-off.
 
 ## Operator workflows
@@ -137,7 +137,7 @@ callers below and checked the relevant tests. This was a technical review.
 
 [io39]: ../cli-rules.md#4-io-signals-and-exit-codes
 [simple39]: ../go-rules.md#readable-workflows
-[todo39]: ../../TODO.md#go-02-operator-workflows
+[todo39]: ../../TODO.md#code-and-test-reviews
 [rebuild39]: ../../internal/operator/maintenance/backfill.go#L145
 
 ## Period keys
