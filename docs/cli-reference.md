@@ -20,9 +20,18 @@ and environment variables override defaults.
 | `chop index` | `chop index refresh` |
 | `chop ownership` | `chop ownership backfill` |
 
-Running `chop` alone shows help. Log levels are `critical`, `error`, `warn`,
-`info` (default), `debug`, `trace` and `off`. The `--verbose` flag expands
-operator reports and enables debug logging on services.
+Use `--help` to inspect a group. Bare `index` and `ownership` can download
+and write data. Bare `chop`, `chop forex` and `chop constituents` show
+help. The remaining groups require a subcommand.
+
+The four defaults above apply with no flags or only global flags. Name
+the action before its own flags, as in `chop doctor check --set sp500`,
+`chop failures list --limit 10`, `chop index refresh --latest` and
+`chop ownership backfill --from-year 2025`.
+
+Log levels are `critical`, `error`, `warn`, `info` (default), `debug`,
+`trace` and `off`. The `--verbose` flag expands operator reports and
+enables debug logging on services.
 
 ## Previews and counts
 

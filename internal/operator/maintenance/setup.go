@@ -246,7 +246,7 @@ func ConfigurationError(err error) error {
 		Title: "Chopstick configuration is invalid", Problems: []string{err.Error()}, Cause: err,
 		Hints: []string{
 			"Correct the setting shown above, then verify your configuration:",
-			"  ./bin/chop doctor",
+			"  ./bin/chop doctor check",
 		},
 	}
 }
@@ -353,7 +353,7 @@ func infrastructureFlags(config appconfig.Config) string {
 }
 
 func doctorCommand(config appconfig.Config) string {
-	return "./bin/chop --verbose doctor" + infrastructureFlags(config)
+	return "./bin/chop --verbose doctor check" + infrastructureFlags(config)
 }
 
 func setupCommand(config appconfig.Config) string {

@@ -1,5 +1,45 @@
 # CLI audit results
 
+## January 2 command structure and recovery
+
+The [work plan][syntax-task] continues the [functional review][review82]
+under the [CLI procedure][syntax-procedure]. Verification used a local
+clone with application data, settings, credentials and network blocked.
+
+### Bare groups and explicit actions
+
+**86 · CLI7 · 2027-01-02 · Verified.** Kept the 14 bare groups as they
+were at `277d7ef`. Two [show help][help86], eight require an action and
+four select a default. Revisit help for all groups if implicit
+[index refresh][index86] or [ownership backfill][ownership86] risks
+starting work when the caller expects help.
+
+The [compatibility rule][syntax-flags] now requires an explicit action
+before its flags. Use `index refresh --latest`,
+`ownership backfill --from-year 2025`, [`doctor check --set sp500`][doctor86]
+and [`failures list --limit 10`][list86]. Place shared doctor flags after
+`check` or `repair`. Updated [setup][syntax-doctor], [hints][hints86]
+and examples. Make, Air and scripts had no other affected calls.
+External callers using shortcuts must add the action.
+
+Before dispatch, all 31 flag cases selected a default at baseline.
+All 31 now fail without an action and pass with one. All 72 checks
+passed. Compared 119 invocations including global flags, invalid input
+and worker help (F28). All 65 help pages matched the inventory. Only
+the three doctor pages changed.
+
+The binary rejected the old shortcuts. Doctor check and both repair
+previews kept the selected set and database path, reported missing
+stores and left fixtures unchanged. Six startup and doctor tests,
+`bash -n setup-dev.sh` and `wsl_v5` passed. No live setup or repair ran.
+
+[help86]: ../../cmd/chop/main.go#L150
+[index86]: ../../cmd/chop/index.go#L17
+[ownership86]: ../../cmd/chop/ownership.go#L15
+[doctor86]: ../../cmd/chop/doctor.go#L11
+[list86]: ../../cmd/chop/status.go#L17
+[hints86]: ../../internal/operator/maintenance/setup.go#L356
+
 ## January 2 selection and date decisions
 
 The [work plan][syntax-task] continues the [functional review][review82].
@@ -261,7 +301,7 @@ No findings. The observed issues require no new configuration options.
 [syntax-export]: ../../cmd/chop/forex.go#L47
 [syntax-index]: ../../cmd/chop/index.go#L23
 [syntax-import]: ../../cmd/chop/index.go#L35
-[syntax-repair]: ../../cmd/chop/doctor.go#L25
+[syntax-repair]: ../../cmd/chop/doctor.go#L31
 [syntax-filings]: ../../cmd/chop/filings.go#L22
 
 ## CLI follow-up
@@ -637,8 +677,8 @@ root and explicit settings. Preserve aliases, exit codes and readiness.
 
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| F1 / M06 | High | Resolved | [CLI §3](../cli-rules.md#3-kong-and-command-compatibility) · [cmd/chop/cli.go:185](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L185) → [cmd/chop/run.go:355](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/run.go#L355) → [internal/operator/artifacts.go:25](../../internal/operator/artifacts.go#L25) | With a matching manifest and no confirmation the command returned success and removed the temporary bundle. | Require explicit confirmation before removal as in [cmd/chop/maintenance.go:30](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/maintenance.go#L30). Update [docs/edgar/index.md:120](../../docs/edgar/index.md#L120) and [docs/cli-reference.md:31](../../docs/cli-reference.md#L31). | [Cleanup regression][clean-test] passed on 2026-12-29. See results below. |
-| F18 / M09 | Medium | Resolved | [CLI §5](../cli-rules.md) · [cmd/chop/cli.go:198](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L198), [internal/platform/outbound/client.go:18](../../internal/platform/outbound/client.go#L18) | Both defaults bind loopback port 8090. The default standalone viewer cannot start beside the gateway. | Use a separate viewer default, e.g. the existing 8091 example at [docs/edgar/index.md:116](../../docs/edgar/index.md#L116). Update [docs/cli-reference.md:87](../../docs/cli-reference.md#L87). | Compare defaults, preserve explicit address and loopback validation. Test simultaneous local listeners where permitted. |
+| F1 / M06 | High | Resolved | [CLI §3](../cli-rules.md#3-kong-and-command-compatibility) · [cmd/chop/cli.go:185](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L185) → [cmd/chop/run.go:355](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/run.go#L355) → [internal/operator/artifacts.go:25](../../internal/operator/artifacts.go#L25) | With a matching manifest and no confirmation the command returned success and removed the temporary bundle. | Require explicit confirmation before removal as in [cmd/chop/maintenance.go:30](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/maintenance.go#L30). Update [docs/edgar/index.md:120](../../docs/edgar/index.md#L120) and [docs/cli-reference.md:31](../../docs/cli-reference.md#previews-and-counts). | [Cleanup regression][clean-test] passed on 2026-12-29. See results below. |
+| F18 / M09 | Medium | Resolved | [CLI §5](../cli-rules.md) · [cmd/chop/cli.go:198](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L198), [internal/platform/outbound/client.go:18](../../internal/platform/outbound/client.go#L18) | Both defaults bind loopback port 8090. The default standalone viewer cannot start beside the gateway. | Use a separate viewer default, e.g. the existing 8091 example at [docs/edgar/index.md:116](../../docs/edgar/index.md#L116). Update [docs/cli-reference.md:87](../../docs/cli-reference.md#choices-and-defaults). | Compare defaults, preserve explicit address and loopback validation. Test simultaneous local listeners where permitted. |
 | F28 | Low | Resolved | [CLI §3](../cli-rules.md) · [cmd/chop/main.go:131](../../cmd/chop/main.go#L131), [cmd/internal/startup/startup.go:30](../../cmd/internal/startup/startup.go#L30) | A global option before `ingest run -help` bypasses the legacy service argument conversion. | Find the worker command after global flags, respecting values and the option terminator. | Compare help with and without leading verbosity and log flags for both workers. Ordinary leaf and positional arguments must stay unchanged. |
 | F29 | Low | Resolved | [CLI §3](../cli-rules.md) · [cmd/chop/register.go:45](../../cmd/chop/register.go#L45), [cmd/chop/constituents.go:39](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/constituents.go#L39), [cmd/chop/daemon.go:88](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/daemon.go#L88) | Invalid source or index can reach client setup first. List and retry now share stage validation. | Limit remaining work to checking source and supported index choices before client setup. Keep domain validation. | With a bad gateway, unknown choices must report the option error first. Keep supported sets, omitted defaults and stage behavior. |
 | F30 | Low | Resolved | [CLI §3](../cli-rules.md) · [cmd/chop/cli.go:42](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L42), [cmd/chop/cli.go:54](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L54), [cmd/chop/cli.go:90](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L90), [cmd/chop/cli.go:116](https://github.com/wingmans/go-chopstick/blob/7ac9ae61d00c1a69b4bbb2242133f3a460a10bb8/cmd/chop/cli.go#L116) | History flags still repeat. Selection and coverage have distinct options and short names. | Share only identical historical settings. Leave command-specific confirmation, year and shorthands local. | Compare help, repeated flags and defaults for backfill, rebuild and coverage before and after. |

@@ -14,7 +14,7 @@ type statusCLI struct {
 }
 
 type failuresCLI struct {
-	List  failuresListCLI  `cmd:"" default:"withargs"               help:"List unresolved failures"`
+	List  failuresListCLI  `cmd:"" default:"1" help:"List unresolved failures"`
 	Retry failuresRetryCLI `cmd:"" help:"Retry unresolved failures"`
 }
 type failuresListCLI struct {

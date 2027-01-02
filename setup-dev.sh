@@ -240,7 +240,7 @@ setup_data() {
   run make nats-start
   "$noop" || check_local_nats
   run ./bin/chop --verbose setup
-  run ./bin/chop --verbose doctor "--set=$CHOP_EDGAR_SET"
+  run ./bin/chop --verbose doctor check "--set=$CHOP_EDGAR_SET"
   run ./bin/chop --verbose register reprocess
   run ./bin/chop --verbose prices reprocess --set=sp500
   run ./bin/chop --verbose forex reprocess

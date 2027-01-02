@@ -61,7 +61,7 @@ func Diagnose(ctx context.Context, cfg appconfig.Config, gateway outbound.Config
 
 		report.check("OK", "master index", detail)
 	} else if errors.Is(err, os.ErrNotExist) {
-		report.check("WARN", "master index", "missing; run './bin/chop index'")
+		report.check("WARN", "master index", "missing; run './bin/chop index refresh'")
 	} else {
 		report.check("WARN", "master index", err.Error())
 	}

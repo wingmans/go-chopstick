@@ -64,7 +64,7 @@ func (plan *InfrastructureRepair) Apply(ctx context.Context, config appconfig.Co
 			Title: "Doctor repair is blocked",
 			Hints: []string{
 				"Follow the manual actions and correct any invalid settings listed above.",
-				"See the dependency report with: ./bin/chop doctor",
+				"See the dependency report with: ./bin/chop doctor check",
 			},
 		}
 	}

@@ -50,9 +50,9 @@ the maintainer's choices and verify approved edits in the same items.
 
 ### Command structure and recovery
 
-- [ ] 86 · Decide whether bare groups show help. Check all 14 groups,
-  especially implicit index refresh and ownership backfill. Decide
-  separately on shortcuts with arguments such as `doctor --set`.
+- [x] 86 · [Keep bare group defaults][groups86]. Require explicit actions
+  before their flags. Revisit showing help for all groups if implicit
+  index refresh or ownership backfill becomes a problem.
 - [ ] 87 · Review the placement of `backfill`, `filings`, `parse`,
   `coverage` and `index` against the workflows they invoke. Check setup,
   EDGAR and taxonomy scripts before moving any command.
@@ -272,6 +272,7 @@ separately from the audit cleanup.
 [cik83]: engineering/audits/cli-iaudit-findings.md#cik-selection
 [pairs84]: engineering/audits/cli-iaudit-findings.md#forex-pair-selection
 [dates85]: engineering/audits/cli-iaudit-findings.md#date-selection
+[groups86]: engineering/audits/cli-iaudit-findings.md#bare-groups-and-explicit-actions
 [dates80]: engineering/audits/cli-iaudit-findings.md#forex-sync-dates
 [scope81]: engineering/audits/cli-iaudit-findings.md#historical-ownership-previews
 [spellings]: docs/cli-reference.md#naming-differences

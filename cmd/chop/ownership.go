@@ -12,7 +12,7 @@ import (
 type ownershipCLI struct {
 	Quality  ownershipQualityCLI  `cmd:"" help:"Review local 13F disclosures and supporting evidence"`
 	Holders  ownershipHoldersCLI  `cmd:"" help:"Rank institutional holders by issuer and reporting quarter"`
-	Backfill ownershipBackfillCLI `cmd:"" default:"withargs"                                                help:"Import historical ownership filings"`
+	Backfill ownershipBackfillCLI `cmd:"" default:"1" help:"Import historical ownership filings"`
 	Replay   ownershipReplayCLI   `cmd:"" help:"Process cached ownership filings offline across all dates"`
 	Resume   ownershipResumeCLI   `cmd:"" help:"Drain queued ownership downloads and exit"`
 	Status   ownershipStatusCLI   `cmd:"" help:"Show ownership status"`

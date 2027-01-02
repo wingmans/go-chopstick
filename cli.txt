@@ -15,6 +15,9 @@ Bare groups
   Defaults  doctor, failures, index, ownership (shown below)
   Error     artifacts, ingest, prices, process, rebuild, register,
             register calendar, taxonomy
+  Use --help to inspect a group. Bare index starts refresh and bare
+  ownership starts backfill. Both can download and write data.
+  With action flags, name the action first, e.g. chop doctor check --set sp500.
 
 EDGAR selection
   For filings, parse, coverage and taxonomy, --cik narrows the selection.

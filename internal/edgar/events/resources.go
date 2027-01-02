@@ -74,7 +74,7 @@ func CheckJetStream(ctx context.Context, url, service string, durables ...string
 	defer bus.CloseImmediately()
 
 	if err := bus.CheckResources(ctx, durables...); err != nil {
-		return fmt.Errorf("%s JetStream resources: %w; inspect with ./bin/chop doctor", service, err)
+		return fmt.Errorf("%s JetStream resources: %w; inspect with ./bin/chop doctor check", service, err)
 	}
 
 	return nil

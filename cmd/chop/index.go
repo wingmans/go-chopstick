@@ -14,7 +14,7 @@ import (
 )
 
 type indexCLI struct {
-	Refresh indexRefreshCLI `cmd:"" default:"withargs"                              help:"Refresh local SEC indexes"`
+	Refresh indexRefreshCLI `cmd:"" default:"1" help:"Refresh local SEC indexes"`
 	Import  indexImportCLI  `cmd:"" help:"Import local indexes"`
 	Status  indexStatusCLI  `cmd:"" help:"Show index inventory and import coverage"`
 }

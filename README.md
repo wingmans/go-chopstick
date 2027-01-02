@@ -63,7 +63,7 @@ workers, NATS and the gateway stopped. A new download from News needs ingest.
 Use another terminal for operator commands:
 
 ```bash
-./bin/chop doctor
+./bin/chop doctor check
 ./bin/chop status
 ./bin/chop failures list
 ```

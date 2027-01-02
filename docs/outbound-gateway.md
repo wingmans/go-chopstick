@@ -54,10 +54,10 @@ gateway. These gateway checks use
 a host denied by the allowlist and make no upstream request.
 
 To test actual upstream requests through the gateway, pass one or more HTTPS
-URLs to `chop doctor`. The command prints the HTTP status for each URL.
+URLs to `chop doctor check`. The command prints the HTTP status for each URL.
 
 ```bash
-./bin/chop doctor \
+./bin/chop doctor check \
   --upstream https://www.sec.gov/files/company_tickers.json \
   --upstream 'https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=5d&interval=1d'
 ```

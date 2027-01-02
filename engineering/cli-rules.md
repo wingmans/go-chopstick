@@ -90,6 +90,9 @@ The executable maps that error to stderr and exit status 1.
   default subcommands, repeated flags, aliases, supported single-dash
   service flags and `-v` for version. Service `--verbose` selects debug
   logging even with `--log`. Operator `--verbose` expands reports.
+- Group defaults apply only with no flags or only global flags. Put
+  action flags after the explicit subcommand. Use explicit commands
+  in scripts, examples and recovery messages.
 - When a selector repeats, combine the selections or return an error.
   Never silently discard an earlier selection. For example, price commands
   combine repeated `--set` values. Commands that take one set reject a

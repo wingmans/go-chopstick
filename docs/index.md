@@ -91,7 +91,7 @@ Ingest requires polling and ownership. Processing and web also require
 analysis. If a required database is missing, the service exits with status 1
 and prints the missing path and the `chop setup` command to run. Both
 workers require JetStream. Web opens the Market, Forex, and Register
-databases when a request needs them. `./bin/chop doctor` reports
+databases when a request needs them. `./bin/chop doctor check` reports
 infrastructure and gateway health separately.
 
 The ingest worker needs the `edgar-requested-v1` JetStream consumer for
@@ -122,7 +122,7 @@ See [ownership scope](ownership-scope.md) and [News](news.md).
 Use another terminal for application commands:
 
 ```bash
-./bin/chop doctor
+./bin/chop doctor check
 ./bin/chop status
 ./bin/chop failures list
 ./bin/chop failures retry --stage download
