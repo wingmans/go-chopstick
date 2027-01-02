@@ -58,9 +58,9 @@ the maintainer's choices and verify approved edits in the same items.
 - [x] 88 · [Compare downloads and offline work][verbs88]. Keep sync,
   fetch, import, replay and reprocess. Document when `--reprocess`
   can still download missing files.
-- [ ] 89 · Decide whether to retain `failures retry`. Compare retrying a
-  whole stage with `ownership resume`. Check the list limit and the capped
-  preview against the actual retry scope without retrying live failures.
+- [x] 89 · [Keep failure retry and ownership resume][retry89]. Retry
+  covers a whole stage even when the preview stops at 500. Resume
+  drains pending historical ownership downloads.
 
 ### Arguments and flags
 
@@ -275,6 +275,7 @@ separately from the audit cleanup.
 [groups86]: engineering/audits/cli-iaudit-findings.md#bare-groups-and-explicit-actions
 [edgar87]: engineering/audits/cli-iaudit-findings.md#edgar-command-placement
 [verbs88]: engineering/audits/cli-iaudit-findings.md#downloads-and-offline-work
+[retry89]: engineering/audits/cli-iaudit-findings.md#failure-retry-and-ownership-resume
 [dates80]: engineering/audits/cli-iaudit-findings.md#forex-sync-dates
 [scope81]: engineering/audits/cli-iaudit-findings.md#historical-ownership-previews
 [spellings]: docs/cli-reference.md#naming-differences

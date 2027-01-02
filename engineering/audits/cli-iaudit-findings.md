@@ -4,7 +4,8 @@
 
 The [work plan][syntax-task] continues the [functional review][review82]
 under the [CLI procedure][syntax-procedure]. Verification used a local
-clone with application data, settings, credentials and network blocked.
+clone with application data, settings, credentials and external network
+access blocked.
 
 ### Bare groups and explicit actions
 
@@ -101,6 +102,35 @@ imports or command changes.
 [register88]: ../../internal/register/sic.go#L94
 [calendar88]: ../../internal/register/calendar_sync.go#L171
 [replay88]: ../../internal/edgar/ownership/importer/replay.go#L57
+
+### Failure retry and ownership resume
+
+**89 · CLI7 · 2027-01-02 · Reviewed at `8e63a01`.** No findings.
+Keep both commands. [Retry][syntax-retry] resets attempts and republishes
+unresolved work for one [stage][stage89]. [Resume][resume89] drains the
+pending ownership history queue. Historical downloads use the
+[`download` stage][download89]. The `ownership` filter also includes
+`ownership-process`.
+
+With 501 unresolved process failures, [list][list89] returned 50 by
+default and honored limits of 1 and 500. The [preview][syntax-cap]
+reported exact counts at 0 and 499 and `at least 500` at 500 and 501.
+It sent only list requests. The [retry path][retry89] has no list limit.
+An in-memory publisher received all 501 distinct items. One resolved
+item and three other failures were excluded. The selected failures
+remained visible with their attempts reset.
+
+Repeated the scope check before and after documentation changes. A
+temporary loopback listener served responses from the ingest handler
+on disposable SQLite data. Checked list bounds (F19), stage validation,
+resume options (F15), four existing recovery tests and all 65 help
+pages. No live failures, JetStream or ownership downloads were used.
+
+[stage89]: ../../internal/ingest/edgar/polling/store/sql/queries/failures.sql#L50
+[resume89]: ../../internal/ingest/backfill.go#L70
+[download89]: ../../internal/ingest/edgar/submission.go#L53
+[list89]: ../../internal/ingest/commands.go#L327
+[retry89]: ../../internal/ingest/commands.go#L363
 
 ## January 2 selection and date decisions
 

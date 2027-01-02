@@ -50,8 +50,9 @@ include the summary there. With `--noop`, the report goes to stdout.
   They cannot predict how many new records a remote source will return.
 - Calendar previews show both pending syncs and cached files ready for
   replay. Price previews list pending symbols before batch and time limits.
-- Doctor repair and ownership resume inspect JetStream. Failure retry asks
-  ingest for unresolved failures, showing a lower bound at the list limit.
+- Doctor repair and ownership resume inspect JetStream. Failure retry
+  asks ingest for up to 500 unresolved failures in the chosen stage.
+  The preview says `at least 500` when it reaches that limit.
 - Index import submits one request to ingest. Use `chop index status`
   for the resulting counts, including the last preview.
 
@@ -135,7 +136,9 @@ issuer alongside the selected set, which defaults to `us-gaap`.
 | `rebuild edgar` | Resets EDGAR queues and failure records, then replays history into existing databases. |
 | `backfill`, `rebuild edgar` | Supply `--set` or configure `CHOP_EDGAR_SET` for financial filings. Without an ownership start date, `--noop` reports `historical ownership discovery off`. |
 | `constituents` | `sync` defaults to `sp500`. Use `russell1000` and/or `russell2500` separately from `sp500`. Only `sp500` accepts `--output` and `--wikipedia-url`. Import and reprocess accept `sp500` and `nasdaq100`. |
-| `failures` | Stages are `download`, `process` and `ownership`. The list limit defaults to 50. |
+| `failures list` | Stages are `download`, `process` and `ownership`. The list shows up to 50 failures by default. `--limit` accepts 1 through 500. |
+| `failures retry` | Requeues every unresolved failure in the required stage, regardless of the list or preview count. Failures stay visible until the work succeeds. |
+| `ownership resume` | Drains [queued history](ownership-scope.md#resume-queued-history). Historical download failures belong to the `download` stage. |
 | `parse`, `taxonomy` | A local `--file` excludes filing filters. |
 | `parse --reprocess` | Scans all cached financial submissions across issuers and years without a master index. Filters narrow the scan. Explicit `--file` inputs bypass it. |
 | `forex sync` | Defaults to all stored pairs, or none on an empty database. Use `--currency` to start a new pair. The default denomination for a new pair is `EUR`. Invalid dates and reversed ranges fail even when no pairs match. |

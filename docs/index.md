@@ -125,9 +125,14 @@ Use another terminal for application commands:
 ./bin/chop doctor check
 ./bin/chop status
 ./bin/chop failures list
-./bin/chop failures retry --stage download
-./bin/chop failures retry --stage ownership
+./bin/chop failures retry --stage download --noop
+./bin/chop failures retry --stage ownership --noop
 ```
+
+Omit `--noop` to retry **all unresolved failures in the chosen stage**.
+The list limit and the 500-item preview cap only affect what you see.
+Use `ownership resume` to drain pending historical downloads. If a
+download failed, it belongs to the `download` stage.
 
 Backfill and rebuild drain the pipeline queues directly. Stop both workers
 before either command. Keep NATS running. `chop-web` can continue serving

@@ -123,6 +123,8 @@ chop ownership resume
   Options   --noop (-n)
   Storage   --ownership-db=PATH  --polling-db=PATH  --filings-dir=PATH
   Service   --nats-url=URL  --max-attempts=COUNT
+  Drains queued historical ownership downloads. --noop shows pending
+  and in-flight messages.
 
 chop ownership status
   Dates     --from-date=DATE
@@ -360,11 +362,13 @@ chop failures list
   Select    --stage=STAGE
   Options   --limit=COUNT
   Service   --command-address=HOST:PORT
-  Lists 50 failures by default. The maximum is 500.
+  Lists 50 unresolved failures by default. --limit accepts 1 through 500.
 
 chop failures retry
   Required  --stage=STAGE
   Options   --noop (-n)
   Service   --command-address=HOST:PORT
   Requeues all unresolved failures in one stage (download, process or
-  ownership). The list limit does not restrict retries.
+  ownership). --noop reports "at least 500" when the preview reaches 500.
+  The list limit does not restrict retries. Historical ownership downloads
+  are in the download stage.
