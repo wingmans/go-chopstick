@@ -53,9 +53,8 @@ the maintainer's choices and verify approved edits in the same items.
 - [x] 86 · [Keep bare group defaults][groups86]. Require explicit actions
   before their flags. Revisit showing help for all groups if implicit
   index refresh or ownership backfill becomes a problem.
-- [ ] 87 · Review the placement of `backfill`, `filings`, `parse`,
-  `coverage` and `index` against the workflows they invoke. Check setup,
-  EDGAR and taxonomy scripts before moving any command.
+- [x] 87 · [Review EDGAR command placement][edgar87]. Keep the current
+  paths for `backfill`, `filings`, `parse`, `coverage` and `index`.
 - [ ] 88 · Compare what sync, fetch, import, replay and reprocess read,
   write and download. Agree on verbs only where the operations match.
 - [ ] 89 · Decide whether to retain `failures retry`. Compare retrying a
@@ -273,6 +272,7 @@ separately from the audit cleanup.
 [pairs84]: engineering/audits/cli-iaudit-findings.md#forex-pair-selection
 [dates85]: engineering/audits/cli-iaudit-findings.md#date-selection
 [groups86]: engineering/audits/cli-iaudit-findings.md#bare-groups-and-explicit-actions
+[edgar87]: engineering/audits/cli-iaudit-findings.md#edgar-command-placement
 [dates80]: engineering/audits/cli-iaudit-findings.md#forex-sync-dates
 [scope81]: engineering/audits/cli-iaudit-findings.md#historical-ownership-previews
 [spellings]: docs/cli-reference.md#naming-differences

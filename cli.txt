@@ -34,6 +34,8 @@ chop backfill
   Dates     --from-year=YEAR  --from-date=DATE
   Options   --noop (-n)
   Service   --nats-url=URL
+  Refreshes indexes, discovers filings and drains download and processing
+  queues through JetStream.
   Needs --set or CHOP_EDGAR_SET. The set filters only financial filings.
   --from-year starts financial history (CHOP_EDGAR_FROM_YEAR, default 2016).
   Set the ownership start separately with --from-date or
@@ -46,15 +48,16 @@ chop filings
   Dates     --year=YEAR (-y)  --from-year=YEAR  --to-year=YEAR
   Options   --noop (-n)  --reprocess (-r)
   Storage   --analysis-db=PATH
-  Downloads and processes matching master index entries.
+  Selects from the master index, downloads missing filings and processes them.
 
 chop parse
   Select    --set=NAME  --cik=CIK (-c)  --form-type=TYPE (-f)...  --file=PATH...
   Dates     --year=YEAR (-y)  --from-year=YEAR  --to-year=YEAR
   Options   --noop (-n)  --reprocess (-r)
   Storage   --analysis-db=PATH
-  Use local .txt files or filters. --file excludes the filters.
-  Without --file, --reprocess scans the cache instead of the master index.
+  Parses local submissions only. By default the master index selects cached
+  filings. --reprocess scans the cache directly. --file selects explicit
+  .txt files and excludes the filters.
 
 chop coverage
   Select    --set=NAME (-s)  --cik=CIK (-c)  --form-type=TYPE (-f)...
@@ -62,7 +65,8 @@ chop coverage
   Options   --noop (-n)  --out=PATH (-o)
   Storage   --analysis-db=PATH  --master=PATH (-m)  --indexes-dir=PATH
             --filings-dir=PATH  --parsed-dir=PATH (-d)
-  Compares indexed filings with local results. Use both bounds for one year.
+  Reports coverage of indexed filings in JSON. --noop prints counts only.
+  Use both bounds for one year.
 
 chop index
   Default   chop index refresh
@@ -79,7 +83,7 @@ chop index import
   Options   --noop (-n, --dry-run)
   Service   --command-address=HOST:PORT
   Select a file, the latest quarter, a year or a year range.
-  Submits a request to running ingest.
+  Asks running ingest to import local files. Use index status for progress.
 
 chop index status
   Service   --command-address=HOST:PORT

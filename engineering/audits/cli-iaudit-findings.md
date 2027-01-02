@@ -40,6 +40,33 @@ stores and left fixtures unchanged. Six startup and doctor tests,
 [list86]: ../../cmd/chop/status.go#L17
 [hints86]: ../../internal/operator/maintenance/setup.go#L356
 
+### EDGAR command placement
+
+**87 · CLI7 · 2027-01-02 · Reviewed at `6e2f050`.** No findings.
+Keep the current paths. [Setup][syntax-backfill] uses the full
+[backfill pipeline][pipeline87] across ingest and processing.
+The [EDGAR][syntax-e2e] and [taxonomy][syntax-tax] scripts run individual
+steps. [Index maintenance][index87] already groups refresh, import and
+status. Each filing command has a distinct input or result.
+
+Three synthetic filings were indexed. The cache held one of them and
+one additional filing. [Filings][filings87] selected three, [parse][parse87]
+selected one and `parse --reprocess` selected two. An explicit file
+selected one. [Coverage][coverage87] reported three expected, zero parsed
+and two missing. Backfill selected one issuer and index refresh listed
+the requested quarter.
+
+All seven previews matched before and after documentation changes.
+Checked 12 invocations before dispatch, 10 focused tests, 65 help pages
+and Bash syntax for all three scripts. No scripts, live pipeline or
+index import ran.
+
+[pipeline87]: ../../internal/operator/maintenance/backfill.go#L20
+[index87]: ../../cmd/chop/index.go#L42
+[filings87]: ../../internal/edgar/filing/workflow/workflow.go#L21
+[parse87]: ../../internal/edgar/filing/workflow/local.go#L65
+[coverage87]: ../../internal/edgar/filing/report/report.go#L90
+
 ## January 2 selection and date decisions
 
 The [work plan][syntax-task] continues the [functional review][review82].

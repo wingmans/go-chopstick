@@ -113,6 +113,13 @@ include the summary there. With `--noop`, the report goes to stdout.
 
 ## Choices and defaults
 
+Use `backfill` for the historical pipeline through JetStream. For
+[individual filing workflows](edgar/index.md#filing-downloads), use
+`filings` to download missing submissions and process the selection,
+`parse` to process local submissions or `coverage` to compare the index
+with local results. `index refresh` downloads SEC indexes and builds the
+master file. `index import` asks running ingest to read local indexes.
+
 Price commands combine repeated `--set` values. Other commands that accept
 `--set` reject a second occurrence, including `-s` where available.
 
