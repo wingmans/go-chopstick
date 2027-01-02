@@ -40,6 +40,21 @@ unchanged. The forex packages, operator forex tests, 65 help checks and
 
 [sync80]: ../../internal/ingest/forex/workflow.go#L92
 
+### Historical ownership previews
+
+**81 · F45 · 2027-01-02 · Resolved.** On `d355039`, both previews still
+showed `0001-01-01` when the start date was absent. The [preview][ownership81]
+now says `historical ownership discovery off`.
+Configured and explicit dates kept their original output. All six
+checks preserved the financial year, selected count and fixture contents.
+
+The focused EDGAR discovery and operator tests and `wsl_v5` passed.
+The final binary passed all 20 preview checks for 80 and 81 and all 65
+help checks. Both EDGAR commands ran only with `--noop`. No live services
+or application data were used. The full Go suite was outside this check.
+
+[ownership81]: ../../cmd/chop/maintenance.go#L113
+
 ## Functional CLI review
 
 **2027-01-01 · [CLI7][syntax-task] · `b83a480` · Draft for review.**
@@ -58,8 +73,8 @@ their current status. Naming and default choices below need approval.
 | ID | Priority | Status | Rule and source lines | Evidence and impact | Action | Safeguard, verification and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
 | F44 | Medium | Resolved | [Settings][syntax-settings] · [sync][sync80] · [window](../../internal/ingest/forex/workflow.go#L129) | Invalid dates succeeded when no pairs matched. Only the pair loop checked the range. | Validate supplied bounds before selection. Keep per-pair defaults in the loop. | [80](#forex-sync-dates) verified invalid ranges and valid empty selections. |
-| F45 | Medium | Open | [Results][syntax-results] · [backfill](../../cmd/chop/maintenance.go#L60) · [rebuild](../../cmd/chop/maintenance.go#L92) · [scope](../../internal/ingest/edgar/ownership_scope.go#L18) | Both previews print `ownership from 0001-01-01` when historical ownership discovery is disabled. That suggests the entire history is in scope. | Say that historical ownership discovery is off when the date is unset. | Compare omitted, environment and explicit dates for both previews. Never execute a rebuild for this check. |
-| F46 | Medium | Open | [Selection][syntax-flags] · [filings](../../cmd/chop/filings.go#L20) · [backfill](../../cmd/chop/maintenance.go#L23) · [prices](../../cmd/chop/prices.go#L38) | Repeated `--set` silently discards the earlier selection in filings and backfill. Prices combines the selections. A copied invocation can omit issuers without a warning. | Recommend rejecting a second value where only one is supported. Preserve existing multi-set price selection. | Compare both orders on disjoint sets. Review compatibility before changing accepted inputs. |
+| F45 | Medium | Resolved | [Results][syntax-results] · [backfill](../../cmd/chop/maintenance.go#L60) · [rebuild](../../cmd/chop/maintenance.go#L92) · [scope](../../internal/ingest/edgar/ownership_scope.go#L18) | Both previews printed `ownership from 0001-01-01` when historical ownership discovery was disabled. That suggested the entire history was in scope. | Say that historical ownership discovery is off when the date is unset. | [81](#historical-ownership-previews) verified omitted, configured and explicit dates with `--noop` only. |
+| F46 | Medium | Open | [Selection][syntax-flags] · [filings](../../cmd/chop/filings.go#L20) · [backfill](../../cmd/chop/maintenance.go#L24) · [prices](../../cmd/chop/prices.go#L38) | Repeated `--set` silently discards the earlier selection in filings and backfill. Prices combines the selections. A copied invocation can omit issuers without a warning. | Recommend rejecting a second value where only one is supported. Preserve existing multi-set price selection. | Compare both orders on disjoint sets. Review compatibility before changing accepted inputs. |
 
 ### Reproduction and scope
 
@@ -187,7 +202,7 @@ preserve the reviewed source. See the current [command tree][tree79],
 [setup][setup79], [ingest status][status79] and [defaults][defaults79].
 
 [tree79]: ../../cmd/chop/cli.go
-[setup79]: ../../cmd/chop/maintenance.go#L134
+[setup79]: ../../cmd/chop/maintenance.go#L143
 [status79]: ../../internal/operator/ingest.go#L15
 [defaults79]: ../../cmd/chop/run.go#L53
 

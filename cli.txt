@@ -29,7 +29,8 @@ chop backfill
   Service   --nats-url=URL
   Needs --set or CHOP_EDGAR_SET. The set filters only financial filings.
   --from-year selects financial history. Historical ownership discovery
-  requires --from-date or CHOP_OWNERSHIP_FROM_DATE.
+  requires --from-date or CHOP_OWNERSHIP_FROM_DATE. Without either,
+  --noop reports "historical ownership discovery off".
 
 chop filings
   Select    --set=NAME  --cik=CIK (-c)  --form-type=TYPE (-f)...

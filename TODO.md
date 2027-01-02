@@ -30,7 +30,7 @@ the maintainer's choices and verify approved edits in the same items.
 - [x] 80 · [F44][dates80] · Reject invalid forex sync dates even when
   no pairs match. Check invalid bounds, reversed dates and a valid empty
   selection. Preserve each pair's default start date.
-- [ ] 81 · [F45][cli-defects] · Say when historical ownership discovery is
+- [x] 81 · [F45][scope81] · Say when historical ownership discovery is
   off in `backfill` and `rebuild edgar` previews. Check omitted, configured
   and explicit dates and selected counts. Run both only with `--noop`.
 
@@ -272,6 +272,7 @@ separately from the audit cleanup.
 [technical]: engineering/audits/repository-audit-results.md#cli-follow-up
 [cli-defects]: engineering/audits/cli-iaudit-findings.md#actionable-findings
 [dates80]: engineering/audits/cli-iaudit-findings.md#forex-sync-dates
+[scope81]: engineering/audits/cli-iaudit-findings.md#historical-ownership-previews
 [spellings]: docs/cli-reference.md#naming-differences
 [cli7-review]: engineering/audits/cli-iaudit-findings.md#functional-cli-review
 [cli-ref]: docs/cli-reference.md

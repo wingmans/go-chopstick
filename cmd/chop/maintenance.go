@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 	"wingmans/chopstick/internal/operator"
 	"wingmans/chopstick/internal/operator/maintenance"
 
@@ -56,8 +57,8 @@ func (c *backfillCLI) Run(ctx context.Context, runtime *commandRuntime) error {
 	}
 
 	if c.Noop {
-		_, err := fmt.Printf("Would backfill %s from %d (ownership from %s), %d selected CIKs\n",
-			config.SetName, config.FromYear, config.OwnershipFrom.Format("2006-01-02"), len(config.CIKs))
+		_, err := fmt.Printf("Would backfill %s from %d (%s), %d selected CIKs\n",
+			config.SetName, config.FromYear, ownershipPreview(config.OwnershipFrom), len(config.CIKs))
 
 		return err
 	}
@@ -88,8 +89,8 @@ func (c *rebuildEdgarCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 	}
 
 	if c.Noop {
-		_, err := fmt.Printf("Would reset EDGAR queues and failure records, then backfill %s from %d (ownership from %s), %d selected CIKs\n",
-			config.SetName, config.FromYear, config.OwnershipFrom.Format("2006-01-02"), len(config.CIKs))
+		_, err := fmt.Printf("Would reset EDGAR queues and failure records, then backfill %s from %d (%s), %d selected CIKs\n",
+			config.SetName, config.FromYear, ownershipPreview(config.OwnershipFrom), len(config.CIKs))
 
 		return err
 	}
@@ -107,6 +108,14 @@ func (c *rebuildEdgarCLI) Run(ctx context.Context, runtime *commandRuntime) erro
 	_, err = fmt.Printf("Rebuild complete for %s, %d selected CIKs\n", config.SetName, len(config.CIKs))
 
 	return err
+}
+
+func ownershipPreview(from time.Time) string {
+	if from.IsZero() {
+		return "historical ownership discovery off"
+	}
+
+	return "ownership from " + from.Format(time.DateOnly)
 }
 
 func (defaults commandDefaults) historicalConfig(setName, fromYear, natsURL string, fromDate *string) (appconfig.Config, error) {
