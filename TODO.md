@@ -38,9 +38,9 @@ the maintainer's choices and verify approved edits in the same items.
 
 - [x] 82 · [F46][sets82] · Reject a second `--set` on the 13 commands
   that take one set. Keep repeated sets on all five price commands.
-- [ ] 83 · Keep `--cik` as a filter on filings and an addition to the
-  Calendar set. Explain the difference in help. Verify the extra issuers
-  that [development setup](setup-dev.sh#L252) requests.
+- [x] 83 · [Clarify CIK selection][cik83] in help. `--cik` narrows filing
+  results and includes extra issuers in Calendar. Check the four issuers
+  from [development setup](setup-dev.sh#L252).
 - [ ] 84 · Keep unfiltered `forex sync` on all stored pairs. Leave offline
   XML replay to `forex reprocess` and constituent sets to prices. Check
   both an empty store and an explicit currency.
@@ -269,6 +269,7 @@ separately from the audit cleanup.
 [go41]: engineering/audits/go-audit-results.md#filing-packages
 [technical]: engineering/audits/repository-audit-results.md#cli-follow-up
 [sets82]: engineering/audits/cli-iaudit-findings.md#repeated-sets
+[cik83]: engineering/audits/cli-iaudit-findings.md#cik-selection
 [dates80]: engineering/audits/cli-iaudit-findings.md#forex-sync-dates
 [scope81]: engineering/audits/cli-iaudit-findings.md#historical-ownership-previews
 [spellings]: docs/cli-reference.md#naming-differences

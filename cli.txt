@@ -17,8 +17,9 @@ Bare groups
             register calendar, taxonomy
 
 EDGAR selection
-  For filings, parse, coverage and taxonomy, --set selects one set.
-  --cik narrows that set. Use --year or a range where both are offered.
+  For filings, parse, coverage and taxonomy, --cik narrows the selection.
+  With --set, the issuer must also belong to that set.
+  Use --year or a range where both are offered.
 
 EDGAR data
 ==========
@@ -226,7 +227,8 @@ chop register calendar sync
   Required  --from=DATE
   Select    --set=NAME  --cik=CIK...
   Options   --noop (-n)
-  All calendar commands default to us-gaap. --cik adds issuers to the set.
+  All calendar commands include the selected set (default us-gaap).
+  Each --cik includes another issuer alongside those members.
 
 chop register calendar reprocess
   Required  --from=DATE

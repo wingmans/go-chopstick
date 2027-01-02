@@ -12,7 +12,7 @@ import (
 type taxonomyOptions struct {
 	Noop      bool     `short:"n" help:"Preview the report without writing files"`
 	File      string   `help:"Inspect one filing-view.json or filing.json" placeholder:"path"             short:"i"`
-	CIK       string   `help:"Select locally parsed filings for this CIK"  placeholder:"cik"              short:"c"`
+	CIK       string   `help:"Filter by CIK. Also apply --set if given" placeholder:"cik" short:"c"`
 	Set       string   `help:"Select a constituent set"                    placeholder:"name"             short:"s"`
 	FormTypes []string `help:"Select this form type; repeatable"           name:"form-type"               placeholder:"type"   short:"f"`
 	Year      string   `help:"Select filings filed in this year"           placeholder:"year"             short:"y"`

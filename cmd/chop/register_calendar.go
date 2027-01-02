@@ -28,7 +28,7 @@ type calendarStatusCLI calendarScopeCLI
 type calendarScopeCLI struct {
 	From string   `help:"First filing date to include in YYYY-MM-DD format" required:""`
 	Set  string   `default:"us-gaap"                                        help:"Constituent set to include"`
-	CIKs []string `help:"Include another issuer CIK. Repeatable"            name:"cik"`
+	CIKs []string `help:"Include this CIK alongside set members. Repeatable" name:"cik"`
 }
 
 func (c *calendarSyncCLI) Run(ctx context.Context, runtime *commandRuntime) error {

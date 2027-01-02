@@ -29,6 +29,22 @@ using repeated sets outside prices must select one set per invocation.
 [validate82]: ../../cmd/chop/cli.go#L38
 [prices82]: ../../cmd/chop/prices.go#L38
 
+### CIK selection
+
+**83 · CLI7 · 2027-01-02 · Verified.** Kept the [filing filter][filter83]
+and [calendar selection][syntax-calendar]. With a
+one-member set and an outside CIK, the filing preview selected zero.
+Calendar selected two, including with the default set. The four extra
+CIKs from [setup][syntax-dev] brought the calendar count to five.
+
+All 15 results matched `1434fec` byte for byte. Checked filing previews,
+calendar status and both calendar previews on synthetic index entries.
+Only the eight relevant `--cik` lines changed across 65 help pages.
+The Register and SEC selection tests and `wsl_v5` passed. No setup
+script, live sync or replay ran.
+
+[filter83]: ../../internal/edgar/sec/index_reader.go#L170
+
 ## January 2 preview checks
 
 **2027-01-02 · `aa9ab85` · [Work plan][syntax-task].** Rechecked

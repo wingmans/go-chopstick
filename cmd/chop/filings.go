@@ -16,7 +16,7 @@ import (
 )
 
 type selectionCLI struct {
-	CIK       string   `help:"Select filings for this CIK"       placeholder:"cik"  short:"c"`
+	CIK       string   `help:"Filter by CIK. Also apply --set if given" placeholder:"cik" short:"c"`
 	Set       string   `help:"Select a constituent set"          placeholder:"name"`
 	FormTypes []string `help:"Select this form type; repeatable" name:"form-type"   placeholder:"type" short:"f"`
 	Year      string   `help:"Select filings filed in this year" placeholder:"year" short:"y"`
@@ -45,7 +45,7 @@ type parseCLI struct {
 type coverageCLI struct {
 	Noop       bool     `short:"n" help:"Count coverage without writing the report"`
 	Set        string   `help:"Select a constituent set"          placeholder:"name"                        short:"s"`
-	CIK        string   `help:"Select filings for this CIK"       placeholder:"cik"                         short:"c"`
+	CIK        string   `help:"Filter by CIK. Also apply --set if given" placeholder:"cik" short:"c"`
 	FormTypes  []string `help:"Select this form type; repeatable" name:"form-type"                          placeholder:"type" short:"f"`
 	FromYear   int      `help:"First filing year to include"      placeholder:"year"`
 	ToYear     int      `help:"Last filing year to include"       placeholder:"year"`

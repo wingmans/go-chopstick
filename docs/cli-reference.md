@@ -107,6 +107,11 @@ include the summary there. With `--noop`, the report goes to stdout.
 Price commands combine repeated `--set` values. Other commands that accept
 `--set` reject a second occurrence, including `-s` where available.
 
+For `filings`, `parse`, `coverage` and `taxonomy`, combining `--cik` and
+`--set` selects filings that match both filters. A CIK outside the set
+selects nothing. For `register calendar`, each `--cik` includes an extra
+issuer alongside the selected set, which defaults to `us-gaap`.
+
 | Command or group | Selection rules and common defaults |
 | --- | --- |
 | `artifacts` | `extract` needs `--all`, `--document` or `--type`. The viewer listens on `127.0.0.1:8091`. |
