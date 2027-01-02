@@ -90,6 +90,10 @@ The executable maps that error to stderr and exit status 1.
   default subcommands, repeated flags, aliases, supported single-dash
   service flags and `-v` for version. Service `--verbose` selects debug
   logging even with `--log`. Operator `--verbose` expands reports.
+- When a selector repeats, combine the selections or return an error.
+  Never silently discard an earlier selection. For example, price commands
+  combine repeated `--set` values. Commands that take one set reject a
+  second occurrence, including a shorthand.
 - Use `--noop` for finite commands that can preview changes or network
   work. Use `-n` when available. Preserve `--dry-run` for doctor repair
   and index import, including the ingest `dry_run` field. A preview must

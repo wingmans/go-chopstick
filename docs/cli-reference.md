@@ -104,6 +104,9 @@ include the summary there. With `--noop`, the report goes to stdout.
 
 ## Choices and defaults
 
+Price commands combine repeated `--set` values. Other commands that accept
+`--set` reject a second occurrence, including `-s` where available.
+
 | Command or group | Selection rules and common defaults |
 | --- | --- |
 | `artifacts` | `extract` needs `--all`, `--document` or `--type`. The viewer listens on `127.0.0.1:8091`. |

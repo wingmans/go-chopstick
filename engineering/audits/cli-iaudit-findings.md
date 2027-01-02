@@ -1,5 +1,34 @@
 # CLI audit results
 
+## January 2 selection and date decisions
+
+The [work plan][syntax-task] continues the [functional review][review82].
+Checks use a local clone with disposable fixtures. The sandbox denies
+access to application data, local settings, credentials and the network.
+
+### Repeated sets
+
+**82 · F46 · 2027-01-02 · Resolved.** At `3c7bef6`, reversing two disjoint
+sets changed both `filings` and `backfill` previews from two issuers to
+one. Both now exit 1 in either order. A single `--set` still overrides
+the environment. Price sync selected all three symbols in both orders
+before and after the change.
+
+The [CLI check][validate82] uses Kong's parsed flags and the
+[repeatable price option][prices82]. A temporary build stopped before
+dispatch to check all 13 single-set commands, the `doctor` shortcut and
+all five price commands. Before the fix, 51 duplicate cases succeeded
+unexpectedly. All 90 checks now pass, including mixed `-s` and `--set`.
+The price selection and issuer tests and `wsl_v5` passed. All 65 help
+pages were unchanged.
+
+No changes were needed in Make, Air, setup or scripts. External callers
+using repeated sets outside prices must select one set per invocation.
+
+[review82]: #functional-cli-review
+[validate82]: ../../cmd/chop/cli.go#L38
+[prices82]: ../../cmd/chop/prices.go#L38
+
 ## January 2 preview checks
 
 **2027-01-02 · `aa9ab85` · [Work plan][syntax-task].** Rechecked
@@ -74,7 +103,7 @@ their current status. Naming and default choices below need approval.
 | --- | --- | --- | --- | --- | --- | --- |
 | F44 | Medium | Resolved | [Settings][syntax-settings] · [sync][sync80] · [window](../../internal/ingest/forex/workflow.go#L129) | Invalid dates succeeded when no pairs matched. Only the pair loop checked the range. | Validate supplied bounds before selection. Keep per-pair defaults in the loop. | [80](#forex-sync-dates) verified invalid ranges and valid empty selections. |
 | F45 | Medium | Resolved | [Results][syntax-results] · [backfill](../../cmd/chop/maintenance.go#L60) · [rebuild](../../cmd/chop/maintenance.go#L92) · [scope](../../internal/ingest/edgar/ownership_scope.go#L18) | Both previews printed `ownership from 0001-01-01` when historical ownership discovery was disabled. That suggested the entire history was in scope. | Say that historical ownership discovery is off when the date is unset. | [81](#historical-ownership-previews) verified omitted, configured and explicit dates with `--noop` only. |
-| F46 | Medium | Open | [Selection][syntax-flags] · [filings](../../cmd/chop/filings.go#L20) · [backfill](../../cmd/chop/maintenance.go#L24) · [prices](../../cmd/chop/prices.go#L38) | Repeated `--set` silently discards the earlier selection in filings and backfill. Prices combines the selections. A copied invocation can omit issuers without a warning. | Recommend rejecting a second value where only one is supported. Preserve existing multi-set price selection. | Compare both orders on disjoint sets. Review compatibility before changing accepted inputs. |
+| F46 | Medium | Resolved | [Selection][syntax-flags] · [filings](../../cmd/chop/filings.go#L20) · [backfill](../../cmd/chop/maintenance.go#L24) · [prices][prices82] | Repeated `--set` silently discarded the earlier selection in filings and backfill. A copied invocation could omit issuers. | Reject a second value on single-set commands. Preserve combined price selection. | [82](#repeated-sets) checked disjoint sets in both orders and reviewed callers. |
 
 ### Reproduction and scope
 
@@ -349,7 +378,7 @@ and forex. Omitted flags keep their defaults. See F37 above.
 
 ### What stays in the executable
 
-Keep the command tree in [cli.go](../../cmd/chop/cli.go#L5) and shared
+Keep the command tree in [cli.go](../../cmd/chop/cli.go#L9) and shared
 options together. The 13 handlers in [run.go][src-run-140]
 are the main navigation problem. As each family changes, put its flags
 beside its handlers, as in [prices](../../cmd/chop/prices.go#L53).
@@ -361,7 +390,7 @@ forwards that call would give the reviewer another file to open.
 | Production file | Commands | Keep or change |
 | --- | ---: | --- |
 | [main.go](../../cmd/chop/main.go#L29) | 0 | Keep process settings, parsing, signals, streams, dispatch and exit codes. |
-| [cli.go](../../cmd/chop/cli.go#L5) | 0 | Keep the root, global flags and shared options. Group leaf declarations by family. |
+| [cli.go](../../cmd/chop/cli.go#L9) | 0 | Keep the root, global flags and shared options. Group leaf declarations by family. |
 | [config.go](../../cmd/chop/config.go#L16) | 0 | Keep precedence and diagnostics for the winning settings. Reuse defaults (F31). |
 | [run.go](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/run.go#L140) | 13 | Keep flag conflicts, accession file input, confirmation and client selection. Group index, filing, ownership, artifact and taxonomy handlers by area. See GO-03a, GO-02c and GO-04c. |
 | [maintenance.go](https://github.com/wingmans/go-chopstick/blob/8a3665d4e738e8d6c2a5a89eb261f58546c25ac5/cmd/chop/maintenance.go#L14) | 3 | Keep explicit rebuild confirmation, historical settings and setup flag combinations. Address F37–F38. |

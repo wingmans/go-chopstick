@@ -1,6 +1,10 @@
 package main
 
-import "github.com/alecthomas/kong"
+import (
+	"errors"
+
+	"github.com/alecthomas/kong"
+)
 
 type cli struct {
 	loggingCLI `embed:""`
@@ -29,6 +33,22 @@ type cli struct {
 	Status   statusCLI   `cmd:"" group:"operations" help:"Show live application status"`
 	Rebuild  rebuildCLI  `cmd:"" group:"operations" help:"Replay historical data"`
 	Failures failuresCLI `cmd:"" group:"operations" help:"Inspect and retry failures"`
+}
+
+func (*cli) Validate(ctx *kong.Context) error {
+	var sets int
+
+	for _, arg := range ctx.Path {
+		if arg.Flag != nil && arg.Flag.Name == "set" && !arg.Flag.IsCumulative() {
+			sets++
+		}
+	}
+
+	if sets > 1 {
+		return errors.New("--set can only be used once with this command")
+	}
+
+	return nil
 }
 
 type loggingCLI struct {

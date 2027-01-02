@@ -2,6 +2,8 @@ Chop command inventory
 
 Current syntax, in help order. Values in capitals stand for inputs.
 Parentheses show aliases. Repeat a flag marked ... to supply more values.
+Price commands combine repeated --set values. Other commands reject a second
+--set, including its -s shorthand where available.
 Dates use YYYY-MM-DD. Required rows show what the parser requires.
 Some operations also require a choice, configuration or confirmation.
 
@@ -17,7 +19,6 @@ Bare groups
 EDGAR selection
   For filings, parse, coverage and taxonomy, --set selects one set.
   --cik narrows that set. Use --year or a range where both are offered.
-  With backfill or filings, repeating --set silently selects the last set.
 
 EDGAR data
 ==========
