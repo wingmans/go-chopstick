@@ -49,6 +49,7 @@ chop filings
   Options   --noop (-n)  --reprocess (-r)
   Storage   --analysis-db=PATH
   Selects from the master index, downloads missing filings and processes them.
+  --reprocess rebuilds results and reuses existing downloads.
 
 chop parse
   Select    --set=NAME  --cik=CIK (-c)  --form-type=TYPE (-f)...  --file=PATH...
@@ -110,11 +111,13 @@ chop ownership backfill
   Storage   --database=PATH  --master=PATH  --cache-dir=PATH
   --cik selects the filer. Choose --from-year or --from-date. Either
   overrides CHOP_OWNERSHIP_FROM_DATE. The default start year is 2022.
+  --reprocess includes completed filings. Missing inputs can be downloaded.
 
 chop ownership replay
   Options   --noop (-n)
   Storage   --database=PATH  --cache-dir=PATH
-  Reads cached ownership filings offline across all dates.
+  Reads cached ownership filings offline across all dates and reuses
+  completed results for the current parser.
 
 chop ownership resume
   Options   --noop (-n)
@@ -173,6 +176,7 @@ chop prices fetch
   Dates     --bootstrap-from=DATE (--from)  --to=DATE
   Options   --noop (-n)  --max-symbols=COUNT  --max-duration=DURATION
   Storage   --database=PATH  --batch-dir=PATH
+  Runs one batch. Reuses retained CSVs or downloads missing prices.
 
 chop prices sync
   Select    --set=NAME...  --manifest=PATH  --ticker=SYMBOL (-t)...
@@ -182,12 +186,14 @@ chop prices sync
   Storage   --database=PATH  --batch-dir=PATH
   All price commands accept repeated --set or one --manifest.
   Omitting both selects golden/us-gaap.json.
+  Sync runs successive batches while eligible work remains.
 
 chop prices reprocess
   Select    --set=NAME...  --manifest=PATH  --ticker=SYMBOL (-t)...
   Dates     --from=DATE  --to=DATE
   Options   --noop (-n)
   Storage   --database=PATH  --batch-dir=PATH
+  Imports prices and corporate actions from retained CSVs offline.
 
 chop prices status
   Select    --set=NAME...  --manifest=PATH  --ticker=SYMBOL (-t)...
@@ -213,10 +219,12 @@ chop constituents sync
 chop constituents import
   Required  <snapshot>
   Options   --noop (-n)
+  Loads one reviewed sp500 or nasdaq100 JSON snapshot into Register.
 
 chop constituents reprocess
   Select    --index=NAME
   Options   --noop (-n)
+  Restores Register and current JSON sets from retained snapshots.
   Defaults to both sp500 and nasdaq100.
 
 chop register map-ownership
@@ -230,6 +238,7 @@ chop register sync
   Select    --source=NAME
   Options   --noop (-n)
   Defaults to both SEC sources, sic-codes and submissions.
+  Imports pending snapshots and downloads today's missing files.
 
 chop register reprocess
   Select    --source=NAME
@@ -246,11 +255,14 @@ chop register calendar sync
   All calendar commands include the selected set (default us-gaap).
   Each --cik includes another issuer alongside those members.
   --from is the first filing date to include.
+  Downloads missing filings for pending calendar work.
 
 chop register calendar reprocess
   Required  --from=DATE
   Select    --set=NAME  --cik=CIK...
   Options   --noop (-n)
+  Processes pending filings from the cache offline. Both calendar commands
+  skip completed filings for the current parser.
 
 chop register calendar status
   Required  --from=DATE

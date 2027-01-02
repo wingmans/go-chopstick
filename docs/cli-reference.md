@@ -134,7 +134,7 @@ issuer alongside the selected set, which defaults to `us-gaap`.
 | `doctor repair` | Creates missing directories and JetStream resources. Missing databases require explicit `setup`. |
 | `rebuild edgar` | Resets EDGAR queues and failure records, then replays history into existing databases. |
 | `backfill`, `rebuild edgar` | Supply `--set` or configure `CHOP_EDGAR_SET` for financial filings. Without an ownership start date, `--noop` reports `historical ownership discovery off`. |
-| `constituents` | `sync` defaults to `sp500`. Use `russell1000` and/or `russell2500` separately from `sp500`. Only `sp500` accepts `--output` and `--wikipedia-url`. Replay accepts `sp500` and `nasdaq100`. |
+| `constituents` | `sync` defaults to `sp500`. Use `russell1000` and/or `russell2500` separately from `sp500`. Only `sp500` accepts `--output` and `--wikipedia-url`. Import and reprocess accept `sp500` and `nasdaq100`. |
 | `failures` | Stages are `download`, `process` and `ownership`. The list limit defaults to 50. |
 | `parse`, `taxonomy` | A local `--file` excludes filing filters. |
 | `parse --reprocess` | Scans all cached financial submissions across issuers and years without a master index. Filters narrow the scan. Explicit `--file` inputs bypass it. |
@@ -151,6 +151,21 @@ issuer alongside the selected set, which defaults to `us-gaap`.
 | `setup` | Choose at most one target among `--analysis`, `--forex`, `--market`, `--ownership`, `--polling` and `--register`. Only `--forex` and `--market` accept `--database`. Omit the path to use the default. A blank path fails even in preview. |
 | `taxonomy` | Choose `text` (default) or `json` for `--format`. |
 | `chop-web` | The listener defaults to `127.0.0.1:8083`. The ingest command endpoint defaults to `127.0.0.1:8084`. |
+
+## Downloads and offline work
+
+| Workflow | What can download | What runs offline |
+| --- | --- | --- |
+| Prices | `fetch` runs one batch. `sync` repeats batches while work is eligible. Both recover retained data first, save new Yahoo CSVs and update the market database. | `reprocess` imports prices and corporate actions from retained CSVs. |
+| Forex | `sync` restores cached rates, requests missing dates from the ECB and saves XML and rates. | `reprocess` imports rates from retained XML. |
+| Constituents | `sync` updates Register and the current S&P 500 set. Russell sync archives ETF holdings as raw JSON only. | `import` retains one reviewed JSON file. `reprocess` reads archived snapshots. Both update Register and publish the current set. |
+| Register | `sync` imports pending SEC snapshots and downloads today's missing files. | `reprocess` imports retained SEC snapshots. Without `--source` it also processes filing profiles, calendar events and index snapshots. |
+| Register calendar | `sync` can download missing filings for extraction. | `reprocess` uses cached filings. Both extract new, failed or outdated filings and skip completed results for the current parser. |
+| Ownership | `backfill` selects from the index and can download missing filings. | `replay` reads cached submissions and reuses complete results for the current parser. Both store ownership outcomes. |
+
+The `--reprocess` flag forces processing of the selected filings.
+`filings --reprocess` and `ownership backfill --reprocess` can still
+download missing files. `parse --reprocess` stays offline.
 
 ## Date selection
 

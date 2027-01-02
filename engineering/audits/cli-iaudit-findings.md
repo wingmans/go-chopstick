@@ -67,6 +67,41 @@ index import ran.
 [parse87]: ../../internal/edgar/filing/workflow/local.go#L65
 [coverage87]: ../../internal/edgar/filing/report/report.go#L90
 
+### Downloads and offline work
+
+**88 · CLI7 · 2027-01-02 · Reviewed at `d9a91ad`.** No findings.
+Compared the [inputs and outputs][verbs88] of 14 commands and the
+three `--reprocess` flags. Keep the current verbs.
+
+- [Price fetch][batch88] handles one batch. Sync can repeat it. Both
+  can recover CSVs before requesting prices. [Forex sync][rates88]
+  restores retained observations before requesting missing dates.
+- [Constituent import][snapshot88] applies one reviewed snapshot locally.
+  [Index import][import88] submits a request to ingest.
+  [Russell sync][funds88] archives holdings outside Register.
+- [Register reprocess][register88] selected five sources or one with
+  `--source=sic-codes`. [Calendar][calendar88] had three pending filings,
+  one available offline. Calendar reprocess and [ownership replay][replay88]
+  reuse completed results for the current parser. The `--reprocess` flag
+  forces another parse. Of the three commands with that flag, only
+  `parse` always stays offline.
+
+All 18 previews matched before and after the documentation update.
+Checked index import before dispatch. Fifteen focused tests passed,
+including price batch limits, calendar corrections, snapshot import
+and ownership replay. All 65 help pages matched. No live requests,
+imports or command changes.
+
+[verbs88]: ../../docs/cli-reference.md#downloads-and-offline-work
+[batch88]: ../../internal/ingest/prices/run.go#L210
+[rates88]: ../../internal/ingest/forex/forex.go#L155
+[snapshot88]: ../../internal/register/index_replay.go#L16
+[import88]: ../../cmd/chop/index.go#L86
+[funds88]: ../../internal/ingest/membership/russell.go#L27
+[register88]: ../../internal/register/sic.go#L94
+[calendar88]: ../../internal/register/calendar_sync.go#L171
+[replay88]: ../../internal/edgar/ownership/importer/replay.go#L57
+
 ## January 2 selection and date decisions
 
 The [work plan][syntax-task] continues the [functional review][review82].

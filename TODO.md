@@ -55,8 +55,9 @@ the maintainer's choices and verify approved edits in the same items.
   index refresh or ownership backfill becomes a problem.
 - [x] 87 · [Review EDGAR command placement][edgar87]. Keep the current
   paths for `backfill`, `filings`, `parse`, `coverage` and `index`.
-- [ ] 88 · Compare what sync, fetch, import, replay and reprocess read,
-  write and download. Agree on verbs only where the operations match.
+- [x] 88 · [Compare downloads and offline work][verbs88]. Keep sync,
+  fetch, import, replay and reprocess. Document when `--reprocess`
+  can still download missing files.
 - [ ] 89 · Decide whether to retain `failures retry`. Compare retrying a
   whole stage with `ownership resume`. Check the list limit and the capped
   preview against the actual retry scope without retrying live failures.
@@ -273,6 +274,7 @@ separately from the audit cleanup.
 [dates85]: engineering/audits/cli-iaudit-findings.md#date-selection
 [groups86]: engineering/audits/cli-iaudit-findings.md#bare-groups-and-explicit-actions
 [edgar87]: engineering/audits/cli-iaudit-findings.md#edgar-command-placement
+[verbs88]: engineering/audits/cli-iaudit-findings.md#downloads-and-offline-work
 [dates80]: engineering/audits/cli-iaudit-findings.md#forex-sync-dates
 [scope81]: engineering/audits/cli-iaudit-findings.md#historical-ownership-previews
 [spellings]: docs/cli-reference.md#naming-differences
