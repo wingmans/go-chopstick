@@ -44,9 +44,9 @@ the maintainer's choices and verify approved edits in the same items.
 - [x] 84 · [Keep forex selection by currency][pairs84]. Unfiltered
   `forex sync` selects all stored pairs. `forex reprocess` replays cached
   XML offline. Constituent sets remain specific to prices in market data.
-- [ ] 85 · Keep separate options for a single year, a range, a bootstrap
-  date and ownership discovery. Compare dates with the same meaning
-  across commands before renaming anything. Check environment defaults.
+- [x] 85 · [Compare date options and environment defaults][dates85].
+  Keep separate options for a single year, a range, a price bootstrap
+  and ownership discovery. Keep current spellings.
 
 ### Command structure and recovery
 
@@ -271,6 +271,7 @@ separately from the audit cleanup.
 [sets82]: engineering/audits/cli-iaudit-findings.md#repeated-sets
 [cik83]: engineering/audits/cli-iaudit-findings.md#cik-selection
 [pairs84]: engineering/audits/cli-iaudit-findings.md#forex-pair-selection
+[dates85]: engineering/audits/cli-iaudit-findings.md#date-selection
 [dates80]: engineering/audits/cli-iaudit-findings.md#forex-sync-dates
 [scope81]: engineering/audits/cli-iaudit-findings.md#historical-ownership-previews
 [spellings]: docs/cli-reference.md#naming-differences

@@ -117,24 +117,50 @@ issuer alongside the selected set, which defaults to `us-gaap`.
 | `artifacts` | `extract` needs `--all`, `--document` or `--type`. The viewer listens on `127.0.0.1:8091`. |
 | `doctor repair` | Creates missing directories and JetStream resources. Missing databases require explicit `setup`. |
 | `rebuild edgar` | Resets EDGAR queues and failure records, then replays history into existing databases. |
-| `backfill`, `rebuild edgar` | Supply `--set` or configure `CHOP_EDGAR_SET`. Financial history starts in 2016 by default. Use `--from-date` or `CHOP_OWNERSHIP_FROM_DATE` for ownership history. Without either, `--noop` reports `historical ownership discovery off`. |
+| `backfill`, `rebuild edgar` | Supply `--set` or configure `CHOP_EDGAR_SET` for financial filings. Without an ownership start date, `--noop` reports `historical ownership discovery off`. |
 | `constituents` | `sync` defaults to `sp500`. Use `russell1000` and/or `russell2500` separately from `sp500`. Only `sp500` accepts `--output` and `--wikipedia-url`. Replay accepts `sp500` and `nasdaq100`. |
 | `failures` | Stages are `download`, `process` and `ownership`. The list limit defaults to 50. |
-| `filings`, `parse`, `taxonomy` | Choose `--year` or a year range. For `parse` and `taxonomy`, a local `--file` excludes filing filters. |
+| `parse`, `taxonomy` | A local `--file` excludes filing filters. |
 | `parse --reprocess` | Scans all cached financial submissions across issuers and years without a master index. Filters narrow the scan. Explicit `--file` inputs bypass it. |
 | `forex sync` | Defaults to all stored pairs, or none on an empty database. Use `--currency` to start a new pair. The default denomination for a new pair is `EUR`. Invalid dates and reversed ranges fail even when no pairs match. |
 | `forex reprocess` | Replays [retained ECB XML](ecb-ingest.md#synchronization-and-freshness) offline. Defaults to all cached pairs, even on an empty database. |
 | `forex export` | Defaults to `USD` against `EUR` for the past month in UTC. Choose `text` (default), `json` or `csv`. |
-| `index` | Import requires one selection among `--file`, `--latest`, `--year` or a range with either or both bounds. Refresh starts in 2016 by default. |
+| `index` | Import requires one selection among `--file`, `--latest`, `--year` or a range with either or both bounds. |
 | `ingest run`, `process run`, `ownership resume` | Workers use 5 attempts by default. Ingest polls every `1m`. The command endpoint defaults to `127.0.0.1:8084` and NATS to `nats://127.0.0.1:4222`. |
 | `ingest status` | Use `--set` or `--manifest`. With `--verbose`, choose `missing`, `downloaded` or `all` for `--filings`. |
-| `ownership` | For direct backfill, either `--from-date` or `--from-year` overrides `CHOP_OWNERSHIP_FROM_DATE`. Without any of these, backfill starts in 2022. The `holders` command defaults to the last completed quarter. |
+| `ownership holders` | Defaults to the last completed quarter. |
 | `ownership replay` | Reads cached submissions across all dates offline. Rerun to resume. See [offline replay](ownership-scope.md#replay-cached-filings). |
-| `prices` | Choose repeated `--set` or one `--manifest`. Fetch, status and sync start at `1900-01-01` by default. Fetch and sync default to 25 symbols per batch. Sync has a `2h` timeout. |
+| `prices` | Choose repeated `--set` or one `--manifest`. Fetch and sync default to 25 symbols per batch. Sync has a `2h` timeout. |
 | `register` | Sources are `sic-codes` and `submissions`. Calendar commands default to the `us-gaap` set. Ownership mapping previews changes unless given `--apply`. |
 | `setup` | Choose at most one target among `--analysis`, `--forex`, `--market`, `--ownership`, `--polling` and `--register`. Only `--forex` and `--market` accept `--database`. Omit the path to use the default. A blank path fails even in preview. |
 | `taxonomy` | Choose `text` (default) or `json` for `--format`. |
 | `chop-web` | The listener defaults to `127.0.0.1:8083`. The ingest command endpoint defaults to `127.0.0.1:8084`. |
+
+## Date selection
+
+For `filings`, `parse`, `taxonomy` and `index import`, choose one year
+(`--year`) or an inclusive range (`--from-year`, `--to-year`).
+Use either bound alone for an open range. For `coverage`, set both
+bounds to the same year to select one year.
+
+- `index refresh`, `backfill` and `rebuild edgar` take their starting year
+  from `--from-year`, then `CHOP_EDGAR_FROM_YEAR`, then 2016.
+- `backfill` and `rebuild edgar` accept both `--from-year` for financial
+  filings and `--from-date` for ownership filings. The ownership date
+  defaults to `CHOP_OWNERSHIP_FROM_DATE`, as it does for `ingest run`
+  and `ownership status`. With no date, status covers the full database.
+- `ownership backfill` has one start. Choose either `--from-date` or
+  `--from-year`. Either overrides `CHOP_OWNERSHIP_FROM_DATE`. Without a
+  start flag or a configured date, backfill starts in 2022.
+
+| Command | What the date selects |
+| --- | --- |
+| `register calendar` | `--from` is the first filing date to include, like `--from-date` for ownership discovery. |
+| `register report` | `--as-of` selects a security snapshot. It defaults to today in UTC. |
+| `ownership holders`, `ownership quality` | `--quarter` selects a reporting quarter by its end date. |
+| `forex` | `--from` and `--to` bound the observation dates. Only sync and export take missing bounds from `CHOP_FOREX_START_PERIOD` and `CHOP_FOREX_END_PERIOD`. |
+| `prices fetch`, `prices sync`, `prices status` | `--bootstrap-from` (alias `--from`) starts bootstrap or reconciliation, defaulting to `1900-01-01`. Incremental work resumes from stored dates. `--to` sets the target date. |
+| `prices repair`, `prices reprocess` | Repair requires both `--from` and `--to`. Reprocess accepts either bound and defaults to all retained dates. |
 
 ## Naming differences
 
@@ -144,4 +170,4 @@ issuer alongside the selected set, which defaults to `us-gaap`.
 | Output | `--out` selects a path for coverage and taxonomy. `--output` selects a path for constituents and a format for forex. Taxonomy uses `--format`. |
 | Preview | Use `--noop`. Doctor repair and index import also accept `--dry-run`. |
 | Short flags | `-n` means `--currency-denom` for forex export and `--noop` elsewhere. `-r` means `--latest` for index refresh and `--reprocess` elsewhere. |
-| Start date | Forex and calendar use `--from`. Ownership history uses `--from-date`. For prices, fetch, status and sync accept `--bootstrap-from` or `--from`. Repair and reprocess accept only `--from`. |
+| Year | `-y` means `--from-year` for index refresh and `--year` for filings, parse and taxonomy. |

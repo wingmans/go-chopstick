@@ -19,7 +19,9 @@ Bare groups
 EDGAR selection
   For filings, parse, coverage and taxonomy, --cik narrows the selection.
   With --set, the issuer must also belong to that set.
-  Use --year or a range where both are offered.
+  Choose one year (--year) or an inclusive range (--from-year, --to-year).
+  -y means --year for filings, parse and taxonomy. For index refresh it
+  means --from-year.
 
 EDGAR data
 ==========
@@ -30,9 +32,10 @@ chop backfill
   Options   --noop (-n)
   Service   --nats-url=URL
   Needs --set or CHOP_EDGAR_SET. The set filters only financial filings.
-  --from-year selects financial history. Historical ownership discovery
-  requires --from-date or CHOP_OWNERSHIP_FROM_DATE. Without either,
-  --noop reports "historical ownership discovery off".
+  --from-year starts financial history (CHOP_EDGAR_FROM_YEAR, default 2016).
+  Set the ownership start separately with --from-date or
+  CHOP_OWNERSHIP_FROM_DATE. Without either, --noop reports
+  "historical ownership discovery off".
 
 chop filings
   Select    --set=NAME  --cik=CIK (-c)  --form-type=TYPE (-f)...
@@ -65,6 +68,7 @@ chop index refresh
   Dates     --from-year=YEAR (-y)  --latest (-r)
   Options   --noop (-n)
   Downloads SEC indexes and rebuilds the local master index.
+  --from-year defaults to CHOP_EDGAR_FROM_YEAR or 2016.
 
 chop index import
   Select    --file=PATH
@@ -97,7 +101,8 @@ chop ownership backfill
   Dates     --from-year=YEAR  --to-year=YEAR  --from-date=DATE
   Options   --noop (-n)  --reprocess (-r)
   Storage   --database=PATH  --master=PATH  --cache-dir=PATH
-  Choose --from-year or --from-date. --cik selects the filer.
+  --cik selects the filer. Choose --from-year or --from-date. Either
+  overrides CHOP_OWNERSHIP_FROM_DATE. The default start year is 2022.
 
 chop ownership replay
   Options   --noop (-n)
@@ -151,6 +156,10 @@ chop taxonomy coverage
 
 Market data
 ===========
+
+  For prices fetch, sync and status, --bootstrap-from (alias --from)
+  starts bootstrap or reconciliation. Incremental work uses stored dates.
+  For repair and reprocess, --from and --to bound the selected dates.
 
 chop prices fetch
   Select    --set=NAME...  --manifest=PATH  --ticker=SYMBOL (-t)...
@@ -229,6 +238,7 @@ chop register calendar sync
   Options   --noop (-n)
   All calendar commands include the selected set (default us-gaap).
   Each --cik includes another issuer alongside those members.
+  --from is the first filing date to include.
 
 chop register calendar reprocess
   Required  --from=DATE
@@ -252,6 +262,8 @@ chop forex sync
   With no currency filters, sync updates every pair in the database.
   An empty database selects none. Use --currency to start a new pair.
   Invalid dates and reversed ranges fail even when no pairs match.
+  Only forex sync and export read CHOP_FOREX_START_PERIOD and
+  CHOP_FOREX_END_PERIOD. Explicit --from and --to take precedence.
 
 chop forex reprocess
   Select    --currency=CODE  --currency-denom=CODE

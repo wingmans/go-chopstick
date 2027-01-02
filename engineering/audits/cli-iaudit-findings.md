@@ -63,6 +63,35 @@ requests or Go changes.
 [replay84]: ../../internal/ingest/forex/workflow.go#L180
 [setup84]: ../../setup-dev.sh#L246
 
+### Date selection
+
+**85 · CLI7 · 2027-01-02 · Verified.** Compared [date options][dates85]
+on 27 commands at `e8ad586`. Kept the existing names and defaults.
+Calendar `--from` and ownership `--from-date` both select the first
+[filing date][filing85] to include. A [price bootstrap][prices85] can
+start earlier than an incremental update. Use long year flags in
+examples. The [index refresh][syntax-index] shorthand `-y` selects a
+start year. On [filings][syntax-filings] it selects one year. Review
+short flags together in [91][short85].
+
+All 48 checks passed before and after updating the reference. They
+covered inclusive bounds, conflicting flags, aliases and overrides for
+[EDGAR][year85], [ownership][date85] and [forex][forex85]. Backfill
+accepted both starts for separate histories. [Ownership backfill][own85]
+rejected both together. All 65 help pages and fixtures stayed unchanged.
+Fourteen focused tests passed across seven packages. Checked ingest
+settings in source and an invalid index selection before dispatch.
+No worker, live import or rebuild ran.
+
+[dates85]: ../../docs/cli-reference.md#date-selection
+[filing85]: ../../internal/edgar/sec/index_reader.go#L190
+[prices85]: ../../internal/ingest/prices/work.go#L74
+[short85]: ../../TODO.md#arguments-and-flags
+[year85]: ../../cmd/chop/run.go#L58
+[date85]: ../../cmd/chop/run.go#L105
+[forex85]: ../../cmd/chop/forex.go#L66
+[own85]: ../../cmd/chop/ownership.go#L29
+
 ## January 2 preview checks
 
 **2027-01-02 · `aa9ab85` · [Work plan][syntax-task].** Rechecked
